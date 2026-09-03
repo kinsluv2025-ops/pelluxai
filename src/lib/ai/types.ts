@@ -13,8 +13,8 @@ export interface TextProvider {
   isConfigured(): boolean;
   generateText(request: {
     messages: ChatMessage[];
-    model?: string;
-    stream?: boolean;
+    model?: string | undefined;
+    stream?: boolean | undefined;
   }): Promise<Response>;
 }
 
@@ -23,9 +23,9 @@ export interface ImageProvider {
   isConfigured(): boolean;
   generateImage(request: {
     prompt: string;
-    model?: string;
-    size?: string;
-    negativePrompt?: string;
+    model?: string | undefined;
+    size?: string | undefined;
+    negativePrompt?: string | undefined;
   }): Promise<{ url: string }>;
 }
 
@@ -34,11 +34,11 @@ export interface VideoProvider {
   isConfigured(): boolean;
   createVideo(request: {
     prompt: string;
-    model?: string;
-    durationSeconds?: number;
-    aspectRatio?: string;
+    model?: string | undefined;
+    durationSeconds?: number | undefined;
+    aspectRatio?: string | undefined;
   }): Promise<{ id: string; status: string }>;
-  getVideoStatus(id: string): Promise<{ id: string; status: string; url?: string }>;
+  getVideoStatus(id: string): Promise<{ id: string; status: string; url?: string | undefined }>;
 }
 
 export const TEXT_MODELS = [

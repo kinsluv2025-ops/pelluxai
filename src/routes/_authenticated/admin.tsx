@@ -45,7 +45,7 @@ function AdminPage() {
 
   const users = useQuery({
     queryKey: ["admin", "users", search],
-    queryFn: () => adminListUsers({ data: { search: search || undefined } }),
+    queryFn: () => adminListUsers({ data: search ? { search } : {} }),
     enabled: tab === "users",
   });
 

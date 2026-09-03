@@ -50,9 +50,9 @@ function CodeStudio() {
       codeAssist({
         data: {
           action,
-          instruction: instruction || undefined,
-          code: action === "generate" ? undefined : code,
           filename,
+          ...(instruction ? { instruction } : {}),
+          ...(action === "generate" ? {} : { code }),
         },
       }),
     onSuccess: (data) => setResult(data.content),

@@ -45,7 +45,7 @@ export const Route = createFileRoute("/api/chat")({
         try {
           const upstream = await gatewayTextProvider.generateText({
             messages: parsed.data.messages,
-            model: parsed.data.model,
+            ...(parsed.data.model ? { model: parsed.data.model } : {}),
             stream: true,
           });
 

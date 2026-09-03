@@ -45,7 +45,7 @@ async function audit(
     action,
     target_type: targetType,
     target_id: targetId,
-    metadata,
+    metadata: metadata as never,
   });
 }
 
@@ -180,7 +180,7 @@ export const adminListTable = createServerFn({ method: "GET" })
       .order("created_at", { ascending: false })
       .limit(100);
     if (error) throw new Error(error.message);
-    return (rows ?? []) as Array<Record<string, unknown>>;
+    return JSON.parse(JSON.stringify(rows ?? [])) as Array<Record<string, string | number | boolean | null>>;
   });
 
 export const adminProviders = createServerFn({ method: "GET" })
