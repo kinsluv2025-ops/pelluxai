@@ -1,24 +1,128 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import {
+  MessageSquare,
+  ImageIcon,
+  Clapperboard,
+  Code2,
+  FolderKanban,
+  ArrowRight,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { ClickLogo } from "@/components/app-shell";
 
-// No head() here: the home route inherits title/description/og/twitter from
-// __root.tsx, and ships no og:image so serve-time hosting can inject the
-// project's social preview (explicit og:image or latest screenshot).
 export const Route = createFileRoute("/")({
-  component: Index,
+  head: () => ({
+    meta: [
+      { title: "Click AI — Answers, images, video, code and projects" },
+      {
+        name: "description",
+        content:
+          "Click AI is one secure AI workspace for chat, image generation, video generation, coding and full project builds.",
+      },
+      { property: "og:title", content: "Click AI — One AI workspace" },
+      {
+        property: "og:description",
+        content: "Chat, images, video, code and AI-built projects in a single secure workspace.",
+      },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
+  component: Landing,
 });
 
-// IMPORTANT: Replace this placeholder. See ./README.md for routing conventions.
-function Index() {
+const FEATURES = [
+  {
+    icon: MessageSquare,
+    title: "Ask anything",
+    body: "Streaming conversations with markdown and syntax-highlighted code blocks.",
+  },
+  {
+    icon: ImageIcon,
+    title: "Create images",
+    body: "Prompt, tune and manage a gallery of generated visuals from real image models.",
+  },
+  {
+    icon: Clapperboard,
+    title: "Generate video",
+    body: "Asynchronous video jobs with live status tracking and preview playback.",
+  },
+  {
+    icon: Code2,
+    title: "Build with AI",
+    body: "A real code editor with explain, debug, refactor and test generation.",
+  },
+  {
+    icon: FolderKanban,
+    title: "Create projects",
+    body: "Describe an app and get structured, reviewable project files you can edit and preview.",
+  },
+];
+
+function Landing() {
   return (
-    <div
-      className="flex min-h-screen items-center justify-center"
-      style={{ backgroundColor: "#fcfbf8" }}
-    >
-      <img
-        data-lovable-blank-page-placeholder="REMOVE_THIS"
-        src="https://cdn.gpteng.co/blank-app-v1.svg"
-        alt="Your app will live here!"
-      />
+    <div className="min-h-screen bg-background">
+      <header className="mx-auto flex max-w-6xl items-center justify-between px-5 py-5">
+        <ClickLogo />
+        <div className="flex items-center gap-2">
+          <Button asChild variant="ghost" size="sm">
+            <Link to="/auth">Sign in</Link>
+          </Button>
+          <Button asChild size="sm">
+            <Link to="/auth" search={{ mode: "signup" }}>
+              Start Creating
+            </Link>
+          </Button>
+        </div>
+      </header>
+
+      <section className="mx-auto max-w-4xl px-5 pb-16 pt-14 text-center sm:pt-24">
+        <p className="mb-4 inline-flex rounded-full border border-border px-3 py-1 text-xs text-muted-foreground">
+          Multimodal AI workspace
+        </p>
+        <h1 className="text-4xl font-semibold leading-tight sm:text-6xl">
+          Click AI — One workspace for every AI task
+        </h1>
+        <p className="mx-auto mt-5 max-w-2xl text-base text-muted-foreground sm:text-lg">
+          Chat, generate images and video, write code with AI assistance, and build complete
+          projects — all in one secure, authenticated workspace.
+        </p>
+        <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+          <Button asChild size="lg" className="gap-2">
+            <Link to="/auth" search={{ mode: "signup" }}>
+              Start Creating <ArrowRight className="h-4 w-4" aria-hidden />
+            </Link>
+          </Button>
+          <Button asChild size="lg" variant="outline">
+            <a href="#features">Explore Click AI</a>
+          </Button>
+        </div>
+      </section>
+
+      <section id="features" className="mx-auto max-w-6xl px-5 pb-24">
+        <h2 className="mb-6 text-center text-2xl font-semibold">What you can build</h2>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {FEATURES.map((f) => (
+            <article
+              key={f.title}
+              className="rounded-xl border border-border bg-card p-5 transition-colors hover:border-primary/50"
+            >
+              <f.icon className="h-5 w-5 text-primary" aria-hidden />
+              <h3 className="mt-3 text-base font-semibold">{f.title}</h3>
+              <p className="mt-1 text-sm text-muted-foreground">{f.body}</p>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <footer className="border-t border-border">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-5 py-6 text-sm text-muted-foreground">
+          <span>© {new Date().getFullYear()} Click AI</span>
+          <Link to="/auth" className="hover:text-foreground">
+            Sign in
+          </Link>
+        </div>
+      </footer>
     </div>
   );
 }
