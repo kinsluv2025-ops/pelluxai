@@ -2,7 +2,7 @@
 // bundles). Provider secrets are read from process.env at call time and never
 // returned to the browser.
 import type { ImageProvider, TextProvider, VideoProvider, ChatMessage } from "./types";
-import { DEFAULT_IMAGE_MODEL, DEFAULT_TEXT_MODEL } from "./types";
+import { DEFAULT_IMAGE_MODEL, DEFAULT_TEXT_MODEL, DEFAULT_VIDEO_MODEL } from "./types";
 
 const GATEWAY_URL = "https://ai.gateway.lovable.dev/v1/chat/completions";
 
@@ -13,7 +13,14 @@ function imageKey() {
   return process.env["IMAGE_AI_API_KEY"] || process.env["LOVABLE_API_KEY"] || "";
 }
 function videoKey() {
-  return process.env["VIDEO_AI_API_KEY"] || "";
+  return process.env["VIDEO_AI_API_KEY"] || process.env["LOVABLE_API_KEY"] || "";
+}
+/** Any REST video vendor can be wired by overriding this base URL. */
+function videoBaseUrl() {
+  return (process.env["VIDEO_API_BASE_URL"] || "https://ai.gateway.lovable.dev/v1/videos").replace(
+    /\/$/,
+    "",
+  );
 }
 
 export class ProviderError extends Error {
@@ -22,6 +29,16 @@ export class ProviderError extends Error {
     super(message);
     this.status = status;
   }
+}
+
+function mapUpstreamError(status: number, fallback: string): ProviderError {
+  if (status === 429) return new ProviderError("Rate limit reached. Try again shortly.", 429);
+  if (status === 402)
+    return new ProviderError("AI credits exhausted. Add credits to continue.", 402);
+  if (status === 401 || status === 403)
+    return new ProviderError("The provider rejected the configured credentials.", 502);
+  // Never surface raw provider bodies (may contain credentials/ids).
+  return new ProviderError(fallback, 502);
 }
 
 export const gatewayTextProvider: TextProvider = {
@@ -41,13 +58,7 @@ export const gatewayTextProvider: TextProvider = {
       }),
     });
 
-    if (!res.ok) {
-      if (res.status === 429) throw new ProviderError("Rate limit reached. Try again shortly.", 429);
-      if (res.status === 402)
-        throw new ProviderError("AI credits exhausted. Add credits to continue.", 402);
-      // Never surface raw provider bodies (may contain credentials/ids).
-      throw new ProviderError("The AI provider could not complete this request.", 502);
-    }
+    if (!res.ok) throw mapUpstreamError(res.status, "The AI provider could not complete this request.");
     return res;
   },
 };
@@ -85,12 +96,8 @@ export const gatewayImageProvider: ImageProvider = {
       }),
     });
 
-    if (!res.ok) {
-      if (res.status === 429) throw new ProviderError("Rate limit reached. Try again shortly.", 429);
-      if (res.status === 402)
-        throw new ProviderError("AI credits exhausted. Add credits to continue.", 402);
-      throw new ProviderError("The image provider could not complete this request.", 502);
-    }
+    if (!res.ok)
+      throw mapUpstreamError(res.status, "The image provider could not complete this request.");
 
     const json = (await res.json()) as {
       choices?: Array<{ message?: { images?: Array<{ image_url?: { url?: string } }> } }>;
@@ -101,23 +108,124 @@ export const gatewayImageProvider: ImageProvider = {
   },
 };
 
-// No default video vendor is wired up. The adapter reports an honest
-// "not configured" state instead of faking a successful generation.
+/** Normalizes the many shapes vendors use for async job payloads. */
+function readJob(json: Record<string, unknown>): { id: string; status: string; url?: string } {
+  const id = String(json["id"] ?? json["job_id"] ?? json["name"] ?? "");
+  const rawStatus = String(json["status"] ?? json["state"] ?? "processing").toLowerCase();
+  const status = ["succeeded", "success", "completed", "done"].includes(rawStatus)
+    ? "completed"
+    : ["failed", "error", "canceled", "cancelled"].includes(rawStatus)
+      ? "failed"
+      : "processing";
+  const output = json["output"] as Record<string, unknown> | undefined;
+  const url =
+    (json["video_url"] as string | undefined) ??
+    (json["output_url"] as string | undefined) ??
+    (json["url"] as string | undefined) ??
+    (output?.["url"] as string | undefined) ??
+    (Array.isArray(json["data"])
+      ? ((json["data"] as Array<Record<string, unknown>>)[0]?.["url"] as string | undefined)
+      : undefined);
+  return { id, status, ...(url ? { url } : {}) };
+}
+
+/**
+ * Async video adapter. Talks to any REST vendor that exposes
+ * POST <base> (create job) and GET <base>/<id> (poll job).
+ */
 export const videoProvider: VideoProvider = {
-  id: "unconfigured",
+  id: "lovable-ai-gateway-video",
   isConfigured: () => Boolean(videoKey()),
-  async createVideo() {
-    throw new ProviderError("Video generation is not configured yet.", 503);
+  async createVideo({ prompt, model, durationSeconds, aspectRatio }) {
+    const key = videoKey();
+    if (!key) throw new ProviderError("Video generation is not configured yet.", 503);
+
+    const res = await fetch(videoBaseUrl(), {
+      method: "POST",
+      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: model || DEFAULT_VIDEO_MODEL,
+        prompt,
+        ...(durationSeconds ? { duration_seconds: durationSeconds } : {}),
+        ...(aspectRatio ? { aspect_ratio: aspectRatio } : {}),
+      }),
+    });
+
+    if (!res.ok)
+      throw mapUpstreamError(res.status, "The video provider could not start this job.");
+
+    const job = readJob((await res.json()) as Record<string, unknown>);
+    if (!job.id) throw new ProviderError("The video provider returned no job id.", 502);
+    return job;
   },
-  async getVideoStatus() {
-    throw new ProviderError("Video generation is not configured yet.", 503);
+  async getVideoStatus(id) {
+    const key = videoKey();
+    if (!key) throw new ProviderError("Video generation is not configured yet.", 503);
+
+    const res = await fetch(`${videoBaseUrl()}/${encodeURIComponent(id)}`, {
+      headers: { Authorization: `Bearer ${key}` },
+    });
+    if (!res.ok) throw mapUpstreamError(res.status, "Could not read the video job status.");
+    const job = readJob((await res.json()) as Record<string, unknown>);
+    return { ...job, id: job.id || id };
   },
 };
 
 export function providerStatus() {
   return {
-    text: { provider: gatewayTextProvider.id, configured: gatewayTextProvider.isConfigured() },
-    image: { provider: gatewayImageProvider.id, configured: gatewayImageProvider.isConfigured() },
-    video: { provider: videoProvider.id, configured: videoProvider.isConfigured() },
+    text: {
+      provider: gatewayTextProvider.id,
+      configured: gatewayTextProvider.isConfigured(),
+      defaultModel: DEFAULT_TEXT_MODEL,
+    },
+    image: {
+      provider: gatewayImageProvider.id,
+      configured: gatewayImageProvider.isConfigured(),
+      defaultModel: DEFAULT_IMAGE_MODEL,
+    },
+    video: {
+      provider: videoProvider.id,
+      configured: videoProvider.isConfigured(),
+      defaultModel: DEFAULT_VIDEO_MODEL,
+    },
   };
+}
+
+export type ProviderKind = "text" | "image" | "video";
+
+export interface ProviderSetting {
+  kind: ProviderKind;
+  enabled: boolean;
+  default_model: string | null;
+}
+
+/** Admin-managed enable/default-model settings, merged with env configuration. */
+export async function readProviderSettings(): Promise<Record<ProviderKind, ProviderSetting>> {
+  const fallback: Record<ProviderKind, ProviderSetting> = {
+    text: { kind: "text", enabled: true, default_model: DEFAULT_TEXT_MODEL },
+    image: { kind: "image", enabled: true, default_model: DEFAULT_IMAGE_MODEL },
+    video: { kind: "video", enabled: true, default_model: DEFAULT_VIDEO_MODEL },
+  };
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data } = await supabaseAdmin
+      .from("provider_settings")
+      .select("kind, enabled, default_model");
+    for (const row of data ?? []) {
+      const kind = row.kind as ProviderKind;
+      if (fallback[kind]) fallback[kind] = { kind, enabled: row.enabled, default_model: row.default_model };
+    }
+  } catch {
+    /* settings are an override layer; env config still applies */
+  }
+  return fallback;
+}
+
+/** Throws when an admin disabled the capability, otherwise returns the model to use. */
+export async function resolveProvider(kind: ProviderKind, requestedModel?: string | undefined) {
+  const settings = (await readProviderSettings())[kind];
+  if (!settings.enabled) {
+    throw new ProviderError(`${kind} generation is currently disabled by an administrator.`, 503);
+  }
+  return { model: requestedModel || settings.default_model || undefined };
 }
