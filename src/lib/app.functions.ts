@@ -281,7 +281,11 @@ export const createVideoJob = createServerFn({ method: "POST" })
         prompt: data.prompt,
         status: job.status,
         job_id: job.id,
-        metadata: { durationSeconds: data.durationSeconds, aspectRatio: data.aspectRatio },
+        metadata: {
+          durationSeconds: data.durationSeconds,
+          aspectRatio: data.aspectRatio,
+          attempts: 1,
+        },
       })
       .select("id, status, job_id")
       .single();
