@@ -1,0 +1,779 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import {
+  extractJson,
+  fileOperationSchema,
+  generatedProjectSchema,
+  imageRequestSchema,
+  videoRequestSchema,
+  assertProjectSize,
+  safePathSchema,
+  MAX_FILE_BYTES,
+  MAX_PROJECT_FILES,
+} from "@/lib/validation";
+
+/* ---------------------------------------------------------------- helpers */
+
+function fail(error: { message: string } | null) {
+  if (error) throw new Error(error.message);
+}
+
+function friendly(error: unknown, fallback: string) {
+  const message = error instanceof Error ? error.message : fallback;
+  // Never leak credentials or raw provider internals to the client.
+  return message.length > 300 ? fallback : message;
+}
+
+/* ---------------------------------------------------------- conversations */
+
+export const listConversations = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data, error } = await context.supabase
+      .from("conversations")
+      .select("id, title, model, updated_at")
+      .order("updated_at", { ascending: false })
+      .limit(100);
+    fail(error);
+    return data ?? [];
+  });
+
+export const createConversation = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { title?: string; model?: string }) =>
+    z.object({ title: z.string().max(120).optional(), model: z.string().max(80).optional() }).parse(
+      input,
+    ),
+  )
+  .handler(async ({ data, context }) => {
+    const { data: row, error } = await context.supabase
+      .from("conversations")
+      .insert({
+        user_id: context.userId,
+        title: data.title || "New conversation",
+        model: data.model ?? null,
+      })
+      .select("id, title, model, updated_at")
+      .single();
+    fail(error);
+    return row!;
+  });
+
+export const renameConversation = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { id: string; title: string }) =>
+    z.object({ id: z.string().uuid(), title: z.string().min(1).max(120) }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { error } = await context.supabase
+      .from("conversations")
+      .update({ title: data.title })
+      .eq("id", data.id);
+    fail(error);
+    return { ok: true };
+  });
+
+export const deleteConversation = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { id: string }) => z.object({ id: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { error } = await context.supabase.from("conversations").delete().eq("id", data.id);
+    fail(error);
+    return { ok: true };
+  });
+
+export const listMessages = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { conversationId: string }) =>
+    z.object({ conversationId: z.string().uuid() }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { data: rows, error } = await context.supabase
+      .from("messages")
+      .select("id, role, content, created_at")
+      .eq("conversation_id", data.conversationId)
+      .order("created_at", { ascending: true });
+    fail(error);
+    return rows ?? [];
+  });
+
+export const saveMessage = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { conversationId: string; role: string; content: string }) =>
+    z
+      .object({
+        conversationId: z.string().uuid(),
+        role: z.enum(["user", "assistant", "system"]),
+        content: z.string().min(1).max(16_000),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { data: row, error } = await context.supabase
+      .from("messages")
+      .insert({
+        conversation_id: data.conversationId,
+        user_id: context.userId,
+        role: data.role,
+        content: data.content,
+      })
+      .select("id, role, content, created_at")
+      .single();
+    fail(error);
+    await context.supabase
+      .from("conversations")
+      .update({ updated_at: new Date().toISOString() })
+      .eq("id", data.conversationId);
+    return row!;
+  });
+
+export const deleteMessagesFrom = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { conversationId: string; createdAt: string }) =>
+    z.object({ conversationId: z.string().uuid(), createdAt: z.string() }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { error } = await context.supabase
+      .from("messages")
+      .delete()
+      .eq("conversation_id", data.conversationId)
+      .gte("created_at", data.createdAt);
+    fail(error);
+    return { ok: true };
+  });
+
+/* ------------------------------------------------------------- generation */
+
+export const getProviderStatus = createServerFn({ method: "GET" }).handler(async () => {
+  const { providerStatus } = await import("@/lib/ai/providers.server");
+  // Only configured/not-configured status — never key material.
+  return providerStatus();
+});
+
+export const generateImage = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => imageRequestSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    const { gatewayImageProvider } = await import("@/lib/ai/providers.server");
+    const { checkRateLimit } = await import("@/lib/rate-limit.server");
+    checkRateLimit(`image:${context.userId}`, 15, 60_000);
+
+    const count = data.count ?? 1;
+    const results: Array<{ id: string; url: string }> = [];
+
+    for (let i = 0; i < count; i++) {
+      try {
+        const { url } = await gatewayImageProvider.generateImage({
+          prompt: data.prompt,
+          model: data.model,
+          size: data.size,
+          negativePrompt: data.negativePrompt,
+        });
+        const { data: row, error } = await context.supabase
+          .from("generations")
+          .insert({
+            user_id: context.userId,
+            type: "image",
+            provider: gatewayImageProvider.id,
+            model: data.model ?? null,
+            prompt: data.prompt,
+            status: "completed",
+            output_url: url,
+            metadata: { size: data.size ?? null, negativePrompt: data.negativePrompt ?? null },
+          })
+          .select("id, output_url")
+          .single();
+        fail(error);
+        results.push({ id: row!.id, url });
+      } catch (error) {
+        await context.supabase.from("error_logs").insert({
+          user_id: context.userId,
+          service: "image",
+          severity: "error",
+          message: friendly(error, "Image generation failed."),
+        });
+        throw new Error(friendly(error, "Image generation failed."));
+      }
+    }
+
+    void context.supabase.from("api_usage").insert({
+      user_id: context.userId,
+      provider: gatewayImageProvider.id,
+      model: data.model ?? null,
+      operation: "image",
+    });
+
+    return results;
+  });
+
+export const listGenerations = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { type?: "image" | "video" }) =>
+    z.object({ type: z.enum(["image", "video"]).optional() }).parse(input ?? {}),
+  )
+  .handler(async ({ data, context }) => {
+    let query = context.supabase
+      .from("generations")
+      .select("id, type, provider, model, prompt, status, output_url, metadata, created_at")
+      .order("created_at", { ascending: false })
+      .limit(60);
+    if (data.type) query = query.eq("type", data.type);
+    const { data: rows, error } = await query;
+    fail(error);
+    return rows ?? [];
+  });
+
+export const deleteGeneration = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { id: string }) => z.object({ id: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { error } = await context.supabase.from("generations").delete().eq("id", data.id);
+    fail(error);
+    return { ok: true };
+  });
+
+export const createVideoJob = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => videoRequestSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    const { videoProvider } = await import("@/lib/ai/providers.server");
+    if (!videoProvider.isConfigured()) {
+      // Honest configuration state — no fabricated success.
+      throw new Error("Video generation is not configured yet.");
+    }
+    const job = await videoProvider.createVideo(data);
+    const { data: row, error } = await context.supabase
+      .from("generations")
+      .insert({
+        user_id: context.userId,
+        type: "video",
+        provider: videoProvider.id,
+        model: data.model ?? null,
+        prompt: data.prompt,
+        status: job.status,
+        job_id: job.id,
+        metadata: { durationSeconds: data.durationSeconds, aspectRatio: data.aspectRatio },
+      })
+      .select("id, status, job_id")
+      .single();
+    fail(error);
+    return row!;
+  });
+
+export const getVideoJobStatus = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { id: string }) => z.object({ id: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { videoProvider } = await import("@/lib/ai/providers.server");
+    const { data: row, error } = await context.supabase
+      .from("generations")
+      .select("id, job_id, status, output_url")
+      .eq("id", data.id)
+      .single();
+    fail(error);
+    if (!row?.job_id || !videoProvider.isConfigured()) return row!;
+    const status = await videoProvider.getVideoStatus(row.job_id);
+    await context.supabase
+      .from("generations")
+      .update({ status: status.status, output_url: status.url ?? null })
+      .eq("id", data.id);
+    return { ...row, status: status.status, output_url: status.url ?? null };
+  });
+
+/* ------------------------------------------------------------------- code */
+
+const codeActions = ["generate", "explain", "debug", "refactor", "tests", "readme"] as const;
+
+export const codeAssist = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(
+    (input: { action: string; instruction?: string; code?: string; filename?: string }) =>
+      z
+        .object({
+          action: z.enum(codeActions),
+          instruction: z.string().max(4_000).optional(),
+          code: z.string().max(60_000).optional(),
+          filename: z.string().max(200).optional(),
+        })
+        .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { generateTextOnce } = await import("@/lib/ai/providers.server");
+    const { checkRateLimit } = await import("@/lib/rate-limit.server");
+    checkRateLimit(`code:${context.userId}`, 30, 60_000);
+
+    const task: Record<(typeof codeActions)[number], string> = {
+      generate: "Write the requested code. Return code with a short explanation.",
+      explain: "Explain what this code does, clearly and concisely.",
+      debug: "Find bugs in this code and give a corrected version.",
+      refactor: "Refactor this code for clarity and maintainability.",
+      tests: "Write thorough unit tests for this code.",
+      readme: "Write a README.md for this code/project.",
+    };
+
+    try {
+      const content = await generateTextOnce([
+        {
+          role: "system",
+          content:
+            "You are Click AI's coding assistant. Be precise and practical. Use fenced code blocks with language tags.",
+        },
+        {
+          role: "user",
+          content: [
+            task[data.action],
+            data.filename ? `File: ${data.filename}` : "",
+            data.instruction ? `Request: ${data.instruction}` : "",
+            data.code ? `Code:\n\`\`\`\n${data.code}\n\`\`\`` : "",
+          ]
+            .filter(Boolean)
+            .join("\n\n"),
+        },
+      ]);
+      void context.supabase.from("api_usage").insert({
+        user_id: context.userId,
+        provider: "lovable-ai-gateway",
+        operation: `code:${data.action}`,
+      });
+      return { content };
+    } catch (error) {
+      throw new Error(friendly(error, "The coding assistant is unavailable right now."));
+    }
+  });
+
+/* --------------------------------------------------------------- projects */
+
+export const listProjects = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data, error } = await context.supabase
+      .from("projects")
+      .select("id, name, description, updated_at")
+      .order("updated_at", { ascending: false });
+    fail(error);
+    return data ?? [];
+  });
+
+export const getProject = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { id: string }) => z.object({ id: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { data: project, error } = await context.supabase
+      .from("projects")
+      .select("id, name, description, updated_at")
+      .eq("id", data.id)
+      .single();
+    fail(error);
+    const { data: files, error: filesError } = await context.supabase
+      .from("project_files")
+      .select("id, path, content, updated_at")
+      .eq("project_id", data.id)
+      .order("path");
+    fail(filesError);
+    return { project: project!, files: files ?? [] };
+  });
+
+export const createProject = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { name: string; description?: string }) =>
+    z.object({ name: z.string().min(1).max(80), description: z.string().max(500).optional() }).parse(
+      input,
+    ),
+  )
+  .handler(async ({ data, context }) => {
+    const { data: row, error } = await context.supabase
+      .from("projects")
+      .insert({
+        user_id: context.userId,
+        name: data.name,
+        description: data.description ?? null,
+      })
+      .select("id, name, description, updated_at")
+      .single();
+    fail(error);
+    return row!;
+  });
+
+export const deleteProject = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { id: string }) => z.object({ id: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { error } = await context.supabase.from("projects").delete().eq("id", data.id);
+    fail(error);
+    return { ok: true };
+  });
+
+async function snapshotVersion(
+  supabase: { from: (t: string) => any },
+  userId: string,
+  projectId: string,
+  description: string,
+) {
+  const { data: files } = await supabase
+    .from("project_files")
+    .select("path, content")
+    .eq("project_id", projectId);
+  const { data: last } = await supabase
+    .from("project_versions")
+    .select("version_number")
+    .eq("project_id", projectId)
+    .order("version_number", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  const versionNumber = (last?.version_number ?? 0) + 1;
+  const { data: version } = await supabase
+    .from("project_versions")
+    .insert({
+      project_id: projectId,
+      user_id: userId,
+      version_number: versionNumber,
+      description,
+    })
+    .select("id")
+    .single();
+  if (version && files?.length) {
+    await supabase.from("project_version_files").insert(
+      files.map((f: { path: string; content: string }) => ({
+        version_id: version.id,
+        user_id: userId,
+        path: f.path,
+        content: f.content,
+      })),
+    );
+  }
+}
+
+/** AI turns a description into STRUCTURED FILES — never shell commands. */
+export const generateProject = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { prompt: string; projectId?: string }) =>
+    z.object({ prompt: z.string().min(4).max(4_000), projectId: z.string().uuid().optional() }).parse(
+      input,
+    ),
+  )
+  .handler(async ({ data, context }) => {
+    const { generateTextOnce } = await import("@/lib/ai/providers.server");
+    const { checkRateLimit } = await import("@/lib/rate-limit.server");
+    checkRateLimit(`project:${context.userId}`, 8, 60_000);
+
+    const raw = await generateTextOnce([
+      {
+        role: "system",
+        content:
+          'You generate small web projects as JSON only. Respond with {"name","description","files":[{"path","content"}]}. Paths are relative POSIX paths. Never include shell commands, binaries, secrets, or absolute paths. Prefer a static index.html plus assets so the project can be previewed safely.',
+      },
+      { role: "user", content: data.prompt },
+    ]);
+
+    let parsed;
+    try {
+      parsed = generatedProjectSchema.parse(extractJson(raw));
+    } catch {
+      throw new Error("Click AI returned an invalid project structure. Try rephrasing.");
+    }
+    assertProjectSize(parsed.files);
+
+    let projectId = data.projectId;
+    if (!projectId) {
+      const { data: row, error } = await context.supabase
+        .from("projects")
+        .insert({
+          user_id: context.userId,
+          name: parsed.name,
+          description: parsed.description || null,
+        })
+        .select("id")
+        .single();
+      fail(error);
+      projectId = row!.id;
+    } else {
+      await snapshotVersion(context.supabase as any, context.userId, projectId, "Before generation");
+    }
+
+    for (const file of parsed.files) {
+      const { error } = await context.supabase.from("project_files").upsert(
+        {
+          project_id: projectId,
+          user_id: context.userId,
+          path: file.path,
+          content: file.content,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "project_id,path" },
+      );
+      fail(error);
+    }
+
+    await snapshotVersion(context.supabase as any, context.userId, projectId!, "AI generation");
+
+    void context.supabase.from("api_usage").insert({
+      user_id: context.userId,
+      provider: "lovable-ai-gateway",
+      operation: "project-generate",
+    });
+
+    return { projectId: projectId!, name: parsed.name, fileCount: parsed.files.length };
+  });
+
+/** AI proposes structured file operations for review — nothing is auto-run. */
+export const proposeProjectChanges = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { projectId: string; instruction: string }) =>
+    z
+      .object({ projectId: z.string().uuid(), instruction: z.string().min(2).max(4_000) })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { generateTextOnce } = await import("@/lib/ai/providers.server");
+    const { data: files } = await context.supabase
+      .from("project_files")
+      .select("path, content")
+      .eq("project_id", data.projectId);
+
+    const context_ = (files ?? [])
+      .slice(0, 25)
+      .map((f) => `--- ${f.path}\n${f.content.slice(0, 6_000)}`)
+      .join("\n\n");
+
+    const raw = await generateTextOnce([
+      {
+        role: "system",
+        content:
+          'You modify an existing project. Respond with JSON only: {"summary":"...","operations":[{"type":"CREATE_FILE|UPDATE_FILE|DELETE_FILE|RENAME_FILE","path":"...","content":"...","newPath":"..."}]}. Change only what is needed. Never emit shell commands or absolute paths.',
+      },
+      { role: "user", content: `Project files:\n${context_}\n\nRequest: ${data.instruction}` },
+    ]);
+
+    let parsed: { summary: string; operations: unknown[] };
+    try {
+      parsed = z
+        .object({ summary: z.string().max(600).default(""), operations: z.array(z.unknown()).max(40) })
+        .parse(extractJson(raw)) as { summary: string; operations: unknown[] };
+    } catch {
+      throw new Error("Click AI returned changes in an unexpected format. Try again.");
+    }
+
+    const operations = parsed.operations.map((op) => fileOperationSchema.parse(op));
+    return { summary: parsed.summary, operations };
+  });
+
+export const applyProjectChanges = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { projectId: string; operations: unknown[]; description?: string }) =>
+    z
+      .object({
+        projectId: z.string().uuid(),
+        operations: z.array(fileOperationSchema).min(1).max(MAX_PROJECT_FILES),
+        description: z.string().max(200).optional(),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    await snapshotVersion(
+      context.supabase as any,
+      context.userId,
+      data.projectId,
+      data.description || "Before applied changes",
+    );
+
+    for (const op of data.operations) {
+      if (op.type === "DELETE_FILE") {
+        const { error } = await context.supabase
+          .from("project_files")
+          .delete()
+          .eq("project_id", data.projectId)
+          .eq("path", op.path);
+        fail(error);
+      } else if (op.type === "RENAME_FILE") {
+        const { error } = await context.supabase
+          .from("project_files")
+          .update({ path: op.newPath, updated_at: new Date().toISOString() })
+          .eq("project_id", data.projectId)
+          .eq("path", op.path);
+        fail(error);
+      } else {
+        if (op.content.length > MAX_FILE_BYTES) throw new Error(`${op.path} is too large.`);
+        const { error } = await context.supabase.from("project_files").upsert(
+          {
+            project_id: data.projectId,
+            user_id: context.userId,
+            path: op.path,
+            content: op.content,
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: "project_id,path" },
+        );
+        fail(error);
+      }
+    }
+    return { ok: true, applied: data.operations.length };
+  });
+
+export const saveProjectFile = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { projectId: string; path: string; content: string }) =>
+    z
+      .object({
+        projectId: z.string().uuid(),
+        path: safePathSchema,
+        content: z.string().max(MAX_FILE_BYTES),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { error } = await context.supabase.from("project_files").upsert(
+      {
+        project_id: data.projectId,
+        user_id: context.userId,
+        path: data.path,
+        content: data.content,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "project_id,path" },
+    );
+    fail(error);
+    return { ok: true };
+  });
+
+export const deleteProjectFile = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { projectId: string; path: string }) =>
+    z.object({ projectId: z.string().uuid(), path: safePathSchema }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { error } = await context.supabase
+      .from("project_files")
+      .delete()
+      .eq("project_id", data.projectId)
+      .eq("path", data.path);
+    fail(error);
+    return { ok: true };
+  });
+
+export const renameProjectFile = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { projectId: string; path: string; newPath: string }) =>
+    z
+      .object({ projectId: z.string().uuid(), path: safePathSchema, newPath: safePathSchema })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { error } = await context.supabase
+      .from("project_files")
+      .update({ path: data.newPath, updated_at: new Date().toISOString() })
+      .eq("project_id", data.projectId)
+      .eq("path", data.path);
+    fail(error);
+    return { ok: true };
+  });
+
+export const listProjectVersions = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { projectId: string }) =>
+    z.object({ projectId: z.string().uuid() }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { data: rows, error } = await context.supabase
+      .from("project_versions")
+      .select("id, version_number, description, created_at")
+      .eq("project_id", data.projectId)
+      .order("version_number", { ascending: false })
+      .limit(50);
+    fail(error);
+    return rows ?? [];
+  });
+
+export const restoreProjectVersion = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { projectId: string; versionId: string }) =>
+    z.object({ projectId: z.string().uuid(), versionId: z.string().uuid() }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { data: files, error } = await context.supabase
+      .from("project_version_files")
+      .select("path, content")
+      .eq("version_id", data.versionId);
+    fail(error);
+    await snapshotVersion(context.supabase as any, context.userId, data.projectId, "Before restore");
+    await context.supabase.from("project_files").delete().eq("project_id", data.projectId);
+    if (files?.length) {
+      const { error: insertError } = await context.supabase.from("project_files").insert(
+        files.map((f) => ({
+          project_id: data.projectId,
+          user_id: context.userId,
+          path: f.path,
+          content: f.content,
+        })),
+      );
+      fail(insertError);
+    }
+    return { ok: true };
+  });
+
+/* ------------------------------------------------------ profile and usage */
+
+export const getProfile = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data, error } = await context.supabase
+      .from("profiles")
+      .select("id, display_name, avatar_url, default_text_model, default_image_model, default_video_model")
+      .eq("id", context.userId)
+      .maybeSingle();
+    fail(error);
+    return data;
+  });
+
+export const updateProfile = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: Record<string, unknown>) =>
+    z
+      .object({
+        display_name: z.string().max(80).nullable().optional(),
+        avatar_url: z.string().url().max(500).nullable().optional(),
+        default_text_model: z.string().max(80).nullable().optional(),
+        default_image_model: z.string().max(80).nullable().optional(),
+        default_video_model: z.string().max(80).nullable().optional(),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { error } = await context.supabase
+      .from("profiles")
+      .upsert({ id: context.userId, ...data })
+      .eq("id", context.userId);
+    fail(error);
+    return { ok: true };
+  });
+
+export const getUsage = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { days?: number }) =>
+    z.object({ days: z.number().int().min(1).max(365).optional() }).parse(input ?? {}),
+  )
+  .handler(async ({ data, context }) => {
+    const days = data.days ?? 30;
+    const since = new Date(Date.now() - days * 86_400_000).toISOString();
+    const { data: rows, error } = await context.supabase
+      .from("api_usage")
+      .select("operation, provider, model, input_tokens, output_tokens, created_at")
+      .gte("created_at", since)
+      .order("created_at", { ascending: false })
+      .limit(1000);
+    fail(error);
+    const usage = rows ?? [];
+    return {
+      days,
+      total: usage.length,
+      inputTokens: usage.reduce((n, r) => n + (r.input_tokens ?? 0), 0),
+      outputTokens: usage.reduce((n, r) => n + (r.output_tokens ?? 0), 0),
+      byOperation: usage.reduce<Record<string, number>>((acc, r) => {
+        const key = r.operation ?? "other";
+        acc[key] = (acc[key] ?? 0) + 1;
+        return acc;
+      }, {}),
+      recent: usage.slice(0, 25),
+    };
+  });
