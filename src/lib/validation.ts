@@ -20,6 +20,34 @@ export function isSafePath(path: string): boolean {
 
 export const safePathSchema = z.string().refine(isSafePath, "Invalid file path");
 
+export const MAX_ATTACHMENTS = 4;
+export const MAX_ATTACHMENT_TEXT_CHARS = 20_000;
+export const MAX_ATTACHMENT_DATA_URL_CHARS = 2_800_000; // ~2 MB base64 image
+
+/** Chat context attachments: inline images or extracted text only. */
+export const chatAttachmentSchema = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("image"),
+    name: z.string().min(1).max(120),
+    mimeType: z
+      .string()
+      .max(60)
+      .regex(/^image\/(png|jpeg|jpg|webp|gif)$/, "Unsupported image type"),
+    dataUrl: z
+      .string()
+      .max(MAX_ATTACHMENT_DATA_URL_CHARS)
+      .regex(/^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/, "Invalid image data"),
+  }),
+  z.object({
+    kind: z.literal("text"),
+    name: z.string().min(1).max(120),
+    mimeType: z.string().max(60),
+    text: z.string().min(1).max(MAX_ATTACHMENT_TEXT_CHARS),
+  }),
+]);
+
+export type ChatAttachment = z.infer<typeof chatAttachmentSchema>;
+
 export const chatMessageSchema = z.object({
   role: z.enum(["system", "user", "assistant"]),
   content: z.string().min(1).max(MAX_MESSAGE_CHARS),
@@ -29,7 +57,9 @@ export const chatRequestSchema = z.object({
   conversationId: z.string().uuid().nullable().optional(),
   messages: z.array(chatMessageSchema).min(1).max(60),
   model: z.string().max(80).optional(),
+  attachments: z.array(chatAttachmentSchema).max(MAX_ATTACHMENTS).optional(),
 });
+
 
 export const imageRequestSchema = z.object({
   prompt: z.string().min(1).max(MAX_PROMPT_CHARS),
