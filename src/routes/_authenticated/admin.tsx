@@ -176,7 +176,9 @@ function AdminPage() {
         </div>
       )}
 
-      {isTable && (
+      {tab === "admin_audit_logs" && <AuditLogPanel />}
+
+      {isTable && tab !== "admin_audit_logs" && (
         <div className="overflow-x-auto rounded-xl border border-border bg-card">
           <table className="w-full text-left text-xs">
             <thead className="border-b border-border text-muted-foreground">
