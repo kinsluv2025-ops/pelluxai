@@ -22,23 +22,32 @@ function ClickLogo({ className }: { className?: string }) {
   );
 }
 
+const SITE_URL = "https://intelligent-build-platform.lovable.app";
+const OG_IMAGE = `${SITE_URL}/og-click-ai.jpg`;
+const TITLE = "Click AI — AI Chat, Image, Video & Code Workspace";
+const DESCRIPTION =
+  "Click AI is one secure workspace for AI chat, image generation, video generation, coding help and full project builds. Start creating in seconds.";
+
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Click AI — Answers, images, video, code and projects" },
-      {
-        name: "description",
-        content:
-          "Click AI is one secure AI workspace for chat, image generation, video generation, coding and full project builds.",
-      },
-      { property: "og:title", content: "Click AI — One AI workspace" },
-      {
-        property: "og:description",
-        content: "Chat, images, video, code and AI-built projects in a single secure workspace.",
-      },
+      { title: TITLE },
+      { name: "description", content: DESCRIPTION },
+      { property: "og:title", content: TITLE },
+      { property: "og:description", content: DESCRIPTION },
       { property: "og:type", content: "website" },
+      { property: "og:url", content: SITE_URL },
+      { property: "og:site_name", content: "Click AI" },
+      { property: "og:image", content: OG_IMAGE },
+      { property: "og:image:width", content: "1200" },
+      { property: "og:image:height", content: "630" },
+      { property: "og:image:alt", content: "Click AI multimodal AI workspace" },
       { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:title", content: TITLE },
+      { name: "twitter:description", content: DESCRIPTION },
+      { name: "twitter:image", content: OG_IMAGE },
     ],
+    links: [{ rel: "canonical", href: SITE_URL + "/" }],
   }),
   component: Landing,
 });
