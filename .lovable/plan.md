@@ -2,9 +2,16 @@
 
 A dark-first, multimodal AI workspace: chat, image studio, video studio, code studio, project builder, history, settings — with accounts, per-user data isolation, and all AI calls made server-side.
 
-Security note first: you pasted an account password in chat. I will not hardcode it anywhere. Create the admin account through the app's normal sign-up, then I grant it the admin role in the database. Please change that password after signing up, since it is now in chat history.
+Security note first: you pasted an account password in chat. I will not hardcode it anywhere. Sign up `Kinsluv2025@gmail.com` through the app's normal sign-up, then I grant that account SUPER_ADMIN in the database. Change the password right after first sign-in (Settings → Security → Change password, added in this pass), since it is now in chat history.
+
+## Current state (already in place)
+
+- Database is live: `profiles`, `conversations`, `messages`, `projects`, `project_files`, `generations`, `api_usage`, `user_roles`, `admin_audit_logs`, `project_versions`, `project_version_files`, with RLS, grants, role helper functions, and a profile-creation trigger.
+- Public landing page at `/` and an email/password `/auth` page exist and build cleanly.
+- Everything else below is still to build: the app shell, all workspace routes, the server functions, provider adapters, and the admin panel.
 
 ## What gets built in this pass
+
 
 **Shell and brand**
 - Dark-first design system (deep neutral surfaces, one restrained accent, rounded cards, subtle borders, no heavy gradients), responsive sidebar + workspace shell, collapsible on mobile.
