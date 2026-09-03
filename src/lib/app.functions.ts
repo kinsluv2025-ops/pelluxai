@@ -147,9 +147,15 @@ export const deleteMessagesFrom = createServerFn({ method: "POST" })
 /* ------------------------------------------------------------- generation */
 
 export const getProviderStatus = createServerFn({ method: "GET" }).handler(async () => {
-  const { providerStatus } = await import("@/lib/ai/providers.server");
-  // Only configured/not-configured status — never key material.
-  return providerStatus();
+  const { providerStatus, readProviderSettings } = await import("@/lib/ai/providers.server");
+  // Only configured/enabled status and model ids — never key material.
+  const status = providerStatus();
+  const settings = await readProviderSettings();
+  return {
+    text: { ...status.text, ...settings.text, defaultModel: settings.text.default_model ?? status.text.defaultModel },
+    image: { ...status.image, ...settings.image, defaultModel: settings.image.default_model ?? status.image.defaultModel },
+    video: { ...status.video, ...settings.video, defaultModel: settings.video.default_model ?? status.video.defaultModel },
+  };
 });
 
 export const generateImage = createServerFn({ method: "POST" })
