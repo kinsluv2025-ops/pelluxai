@@ -178,7 +178,7 @@ export const generateImage = createServerFn({ method: "POST" })
             user_id: context.userId,
             type: "image",
             provider: gatewayImageProvider.id,
-            model: data.model ?? null,
+            model: resolvedImage.model ?? null,
             prompt: data.prompt,
             status: "completed",
             output_url: url,
@@ -202,7 +202,7 @@ export const generateImage = createServerFn({ method: "POST" })
     void context.supabase.from("api_usage").insert({
       user_id: context.userId,
       provider: gatewayImageProvider.id,
-      model: data.model ?? null,
+      model: resolvedImage.model ?? null,
       operation: "image",
     });
 
