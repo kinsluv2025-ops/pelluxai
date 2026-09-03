@@ -304,15 +304,15 @@ export const adminListAuditLogs = createServerFn({ method: "GET" })
     }
     const { data: rows, error } = await q;
     if (error) throw new Error(error.message);
-    return JSON.parse(JSON.stringify(rows ?? [])) as Array<{
-      id: string;
-      admin_user_id: string | null;
-      action: string;
-      target_type: string | null;
-      target_id: string | null;
-      metadata: unknown;
-      created_at: string;
-    }>;
+    return (rows ?? []).map((row: Record<string, unknown>) => ({
+      id: String(row["id"]),
+      admin_user_id: (row["admin_user_id"] as string | null) ?? null,
+      action: String(row["action"]),
+      target_type: (row["target_type"] as string | null) ?? null,
+      target_id: (row["target_id"] as string | null) ?? null,
+      metadata: row["metadata"] ? JSON.stringify(row["metadata"]) : "",
+      created_at: String(row["created_at"]),
+    }));
   });
 
 /** Distinct actions/target types, so the filters offer real values. */

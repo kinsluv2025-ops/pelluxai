@@ -533,7 +533,7 @@ function AuditLogPanel() {
                   {row.target_type ? `${row.target_type}: ${row.target_id ?? "—"}` : "—"}
                 </td>
                 <td className="max-w-[320px] truncate px-3 py-2 text-muted-foreground">
-                  {row.metadata ? JSON.stringify(row.metadata) : ""}
+                  {row.metadata}
                 </td>
               </tr>
             ))}

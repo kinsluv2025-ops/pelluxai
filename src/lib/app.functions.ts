@@ -298,7 +298,7 @@ const VIDEO_JOB_TIMEOUT_MS = 10 * 60_000;
 /** Automatic retries performed by the system before the job is marked failed. */
 const VIDEO_MAX_AUTO_RETRIES = 2;
 
-type VideoMeta = Record<string, unknown>;
+type VideoMeta = Record<string, string | number | boolean | null>;
 
 /** Re-submits the same prompt to the provider and points the row at the new job. */
 async function restartVideoJob(
@@ -331,7 +331,7 @@ async function restartVideoJob(
     };
     await supabase
       .from("generations")
-      .update({ job_id: job.id, status: job.status || "pending", output_url: null, metadata: next })
+      .update({ job_id: job.id, status: job.status || "pending", output_url: null, metadata: next as never })
       .eq("id", row.id);
     return { id: row.id, status: job.status || "pending", output_url: null, metadata: next };
   } catch (error) {
@@ -342,7 +342,7 @@ async function restartVideoJob(
     };
     await supabase
       .from("generations")
-      .update({ status: "failed", metadata: next })
+      .update({ status: "failed", metadata: next as never })
       .eq("id", row.id);
     return { id: row.id, status: "failed", output_url: null, metadata: next };
   }
@@ -382,7 +382,7 @@ export const getVideoJobStatus = createServerFn({ method: "GET" })
     } catch (pollError) {
       // Transient provider/network problem — surface it without losing the job.
       const next: VideoMeta = { ...meta, lastPollError: friendly(pollError, "Provider unreachable.") };
-      await context.supabase.from("generations").update({ metadata: next }).eq("id", row.id);
+      await context.supabase.from("generations").update({ metadata: next as never }).eq("id", row.id);
       return { ...row, metadata: next };
     }
 
@@ -419,7 +419,7 @@ export const getVideoJobStatus = createServerFn({ method: "GET" })
     const finalStatus = stale ? "failed" : status.status;
     await context.supabase
       .from("generations")
-      .update({ status: finalStatus, output_url: status.url ?? null, metadata: next })
+      .update({ status: finalStatus, output_url: status.url ?? null, metadata: next as never })
       .eq("id", data.id);
     return { ...row, status: finalStatus, output_url: status.url ?? null, metadata: next };
   });
