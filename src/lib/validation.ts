@@ -1,0 +1,80 @@
+import { z } from "zod";
+
+export const MAX_MESSAGE_CHARS = 16_000;
+export const MAX_PROMPT_CHARS = 4_000;
+export const MAX_FILE_BYTES = 2 * 1024 * 1024;
+export const MAX_PROJECT_BYTES = 20 * 1024 * 1024;
+export const MAX_PROJECT_FILES = 120;
+
+const FORBIDDEN_SEGMENTS = ["..", ".git", ".env", "node_modules"];
+
+/** Safe, relative, POSIX-style project path. No traversal, no absolute paths. */
+export function isSafePath(path: string): boolean {
+  if (!path || path.length > 200) return false;
+  if (path.startsWith("/") || /^[a-zA-Z]:/.test(path)) return false;
+  if (!/^[a-zA-Z0-9._/\-]+$/.test(path)) return false;
+  const segments = path.split("/");
+  if (segments.some((s) => s === "" || FORBIDDEN_SEGMENTS.includes(s))) return false;
+  return true;
+}
+
+export const safePathSchema = z.string().refine(isSafePath, "Invalid file path");
+
+export const chatMessageSchema = z.object({
+  role: z.enum(["system", "user", "assistant"]),
+  content: z.string().min(1).max(MAX_MESSAGE_CHARS),
+});
+
+export const chatRequestSchema = z.object({
+  conversationId: z.string().uuid().nullable().optional(),
+  messages: z.array(chatMessageSchema).min(1).max(60),
+  model: z.string().max(80).optional(),
+});
+
+export const imageRequestSchema = z.object({
+  prompt: z.string().min(1).max(MAX_PROMPT_CHARS),
+  negativePrompt: z.string().max(MAX_PROMPT_CHARS).optional(),
+  model: z.string().max(80).optional(),
+  size: z.string().max(20).optional(),
+  count: z.number().int().min(1).max(4).optional(),
+});
+
+export const videoRequestSchema = z.object({
+  prompt: z.string().min(1).max(MAX_PROMPT_CHARS),
+  model: z.string().max(80).optional(),
+  durationSeconds: z.number().int().min(1).max(30).optional(),
+  aspectRatio: z.string().max(12).optional(),
+});
+
+export const fileOperationSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("CREATE_FILE"), path: safePathSchema, content: z.string() }),
+  z.object({ type: z.literal("UPDATE_FILE"), path: safePathSchema, content: z.string() }),
+  z.object({ type: z.literal("DELETE_FILE"), path: safePathSchema }),
+  z.object({ type: z.literal("RENAME_FILE"), path: safePathSchema, newPath: safePathSchema }),
+]);
+
+export type FileOperation = z.infer<typeof fileOperationSchema>;
+
+export const generatedProjectSchema = z.object({
+  name: z.string().min(1).max(80),
+  description: z.string().max(500).optional().default(""),
+  files: z
+    .array(z.object({ path: safePathSchema, content: z.string().max(MAX_FILE_BYTES) }))
+    .min(1)
+    .max(MAX_PROJECT_FILES),
+});
+
+export function assertProjectSize(files: Array<{ content: string }>) {
+  const total = files.reduce((n, f) => n + f.content.length, 0);
+  if (total > MAX_PROJECT_BYTES) throw new Error("Project exceeds the maximum allowed size.");
+}
+
+/** Extract the first JSON object from a model response (handles code fences). */
+export function extractJson(text: string): unknown {
+  const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/);
+  const raw = fenced ? fenced[1] : text;
+  const start = raw.indexOf("{");
+  const end = raw.lastIndexOf("}");
+  if (start === -1 || end === -1) throw new Error("The AI response was not valid JSON.");
+  return JSON.parse(raw.slice(start, end + 1));
+}

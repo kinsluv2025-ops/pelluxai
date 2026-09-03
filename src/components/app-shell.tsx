@@ -1,0 +1,185 @@
+import { useEffect, useState, type ReactNode } from "react";
+import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  MessageSquare,
+  ImageIcon,
+  Video,
+  Code2,
+  FolderKanban,
+  History,
+  Settings,
+  Shield,
+  LogOut,
+  Menu,
+  X,
+  Sparkles,
+} from "lucide-react";
+
+import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+
+const NAV = [
+  { to: "/chat", label: "Chat", icon: MessageSquare },
+  { to: "/images", label: "Image Studio", icon: ImageIcon },
+  { to: "/videos", label: "Video Studio", icon: Video },
+  { to: "/code", label: "Code", icon: Code2 },
+  { to: "/projects", label: "Projects", icon: FolderKanban },
+  { to: "/history", label: "History", icon: History },
+  { to: "/settings", label: "Settings", icon: Settings },
+] as const;
+
+export function ClickLogo({ className }: { className?: string }) {
+  return (
+    <span className={cn("inline-flex items-center gap-2 font-semibold tracking-tight", className)}>
+      <span className="grid size-7 place-items-center rounded-lg bg-primary text-primary-foreground">
+        <Sparkles className="size-4" aria-hidden />
+      </span>
+      Click AI
+    </span>
+  );
+}
+
+export function AppShell({ children, isAdmin }: { children: ReactNode; isAdmin?: boolean }) {
+  const [open, setOpen] = useState(false);
+  const [email, setEmail] = useState<string | null>(null);
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+
+  useEffect(() => {
+    void supabase.auth.getUser().then(({ data }) => setEmail(data.user?.email ?? null));
+  }, []);
+
+  useEffect(() => setOpen(false), [pathname]);
+
+  async function signOut() {
+    await queryClient.cancelQueries();
+    queryClient.clear();
+    await supabase.auth.signOut();
+    void navigate({ to: "/auth", search: { mode: "signin" }, replace: true });
+  }
+
+  return (
+    <div className="flex min-h-screen bg-background text-foreground">
+      <aside
+        className={cn(
+          "fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-border bg-card transition-transform md:static md:translate-x-0",
+          open ? "translate-x-0" : "-translate-x-full",
+        )}
+      >
+        <div className="flex items-center justify-between px-4 py-4">
+          <Link to="/chat">
+            <ClickLogo />
+          </Link>
+          <button
+            className="md:hidden"
+            onClick={() => setOpen(false)}
+            aria-label="Close navigation"
+          >
+            <X className="size-5" />
+          </button>
+        </div>
+
+        <div className="px-3">
+          <Button asChild className="w-full justify-start" size="sm">
+            <Link to="/chat" search={{ c: undefined }}>
+              <MessageSquare className="size-4" /> New chat
+            </Link>
+          </Button>
+        </div>
+
+        <nav className="mt-4 flex-1 space-y-1 overflow-y-auto px-3 pb-4">
+          {NAV.map((item) => (
+            <Link
+              key={item.to}
+              to={item.to}
+              className={cn(
+                "flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                pathname.startsWith(item.to) && "bg-accent text-foreground",
+              )}
+            >
+              <item.icon className="size-4" aria-hidden />
+              {item.label}
+            </Link>
+          ))}
+          {isAdmin && (
+            <Link
+              to="/admin"
+              className={cn(
+                "flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground",
+                pathname.startsWith("/admin") && "bg-accent text-foreground",
+              )}
+            >
+              <Shield className="size-4" aria-hidden />
+              Admin
+            </Link>
+          )}
+        </nav>
+
+        <div className="border-t border-border p-3">
+          <p className="truncate px-1 text-xs text-muted-foreground">{email ?? "Signed in"}</p>
+          <Button variant="ghost" size="sm" className="mt-2 w-full justify-start" onClick={signOut}>
+            <LogOut className="size-4" /> Sign out
+          </Button>
+        </div>
+      </aside>
+
+      {open && (
+        <div
+          className="fixed inset-0 z-30 bg-black/60 md:hidden"
+          onClick={() => setOpen(false)}
+          aria-hidden
+        />
+      )}
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="flex items-center gap-3 border-b border-border px-4 py-3 md:hidden">
+          <button onClick={() => setOpen(true)} aria-label="Open navigation">
+            <Menu className="size-5" />
+          </button>
+          <ClickLogo />
+        </header>
+        <main className="min-w-0 flex-1">{children}</main>
+      </div>
+    </div>
+  );
+}
+
+export function EmptyState({
+  title,
+  description,
+  children,
+}: {
+  title: string;
+  description?: string;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="grid place-items-center rounded-xl border border-dashed border-border p-10 text-center">
+      <div className="max-w-md">
+        <h2 className="text-base font-medium">{title}</h2>
+        {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
+        {children && <div className="mt-4">{children}</div>}
+      </div>
+    </div>
+  );
+}
+
+export function ErrorState({ message }: { message: string }) {
+  return (
+    <div className="rounded-xl border border-destructive/40 bg-destructive/10 p-4 text-sm text-destructive-foreground">
+      {message}
+    </div>
+  );
+}
+
+export function PageHeader({ title, description }: { title: string; description?: string }) {
+  return (
+    <div className="mb-6">
+      <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
+      {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
+    </div>
+  );
+}

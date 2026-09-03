@@ -1,0 +1,380 @@
+import { useEffect, useRef, useState } from "react";
+import { createFileRoute } from "@tanstack/react-router";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import Markdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+import rehypeHighlight from "rehype-highlight";
+import { Copy, Plus, RefreshCw, Send, Square, Trash2, Pencil } from "lucide-react";
+import { toast } from "sonner";
+
+import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { EmptyState } from "@/components/app-shell";
+import {
+  createConversation,
+  deleteConversation,
+  listConversations,
+  listMessages,
+  renameConversation,
+  saveMessage,
+} from "@/lib/app.functions";
+import { TEXT_MODELS, DEFAULT_TEXT_MODEL } from "@/lib/ai/types";
+import { cn } from "@/lib/utils";
+
+type ChatSearch = { c?: string | undefined };
+
+export const Route = createFileRoute("/_authenticated/chat")({
+  validateSearch: (search: Record<string, unknown>): ChatSearch => ({
+    c: typeof search["c"] === "string" ? (search["c"] as string) : undefined,
+  }),
+  head: () => ({
+    meta: [
+      { title: "Chat — Click AI" },
+      { name: "description", content: "Streaming AI conversations saved to your Click AI account." },
+      { name: "robots", content: "noindex" },
+    ],
+  }),
+  component: ChatPage,
+});
+
+const SUGGESTIONS = [
+  "Explain vector databases like I'm a product manager",
+  "Draft a launch email for an AI writing tool",
+  "Refactor this React component for readability",
+  "Plan a 3-day trip to Lisbon on a budget",
+];
+
+type UIMessage = { id: string; role: "user" | "assistant"; content: string; created_at?: string };
+
+function ChatPage() {
+  const { c } = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const queryClient = useQueryClient();
+
+  const [model, setModel] = useState<string>(DEFAULT_TEXT_MODEL);
+  const [input, setInput] = useState("");
+  const [streaming, setStreaming] = useState("");
+  const [busy, setBusy] = useState(false);
+  const abortRef = useRef<AbortController | null>(null);
+  const bottomRef = useRef<HTMLDivElement>(null);
+
+  const conversations = useQuery({ queryKey: ["conversations"], queryFn: () => listConversations() });
+  const messages = useQuery({
+    queryKey: ["messages", c],
+    queryFn: () => (c ? listMessages({ data: { conversationId: c } }) : Promise.resolve([])),
+    enabled: Boolean(c),
+  });
+
+  const list = (messages.data ?? []) as UIMessage[];
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [list.length, streaming]);
+
+  const removeConversation = useMutation({
+    mutationFn: (id: string) => deleteConversation({ data: { id } }),
+    onSuccess: async (_r, id) => {
+      await queryClient.invalidateQueries({ queryKey: ["conversations"] });
+      if (id === c) void navigate({ search: { c: undefined } });
+    },
+  });
+
+  async function streamAnswer(conversationId: string, history: UIMessage[]) {
+    const { data: session } = await supabase.auth.getSession();
+    const token = session.session?.access_token;
+    const controller = new AbortController();
+    abortRef.current = controller;
+    setBusy(true);
+    setStreaming("");
+
+    try {
+      const res = await fetch("/api/chat", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        signal: controller.signal,
+        body: JSON.stringify({
+          conversationId,
+          model,
+          messages: history.map((m) => ({ role: m.role, content: m.content })),
+        }),
+      });
+
+      if (!res.ok || !res.body) {
+        const payload = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(payload.error ?? "The AI service is unavailable right now.");
+      }
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      let full = "";
+
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split("\n");
+        buffer = lines.pop() ?? "";
+        for (const line of lines) {
+          if (!line.startsWith("data: ")) continue;
+          const payload = line.slice(6).trim();
+          if (payload === "[DONE]") continue;
+          try {
+            const json = JSON.parse(payload) as {
+              choices?: Array<{ delta?: { content?: string } }>;
+            };
+            const delta = json.choices?.[0]?.delta?.content;
+            if (delta) {
+              full += delta;
+              setStreaming(full);
+            }
+          } catch {
+            /* partial frame */
+          }
+        }
+      }
+
+      if (full.trim()) {
+        await saveMessage({ data: { conversationId, role: "assistant", content: full } });
+      }
+      await queryClient.invalidateQueries({ queryKey: ["messages", conversationId] });
+    } catch (error) {
+      if ((error as Error).name !== "AbortError") {
+        toast.error(error instanceof Error ? error.message : "Something went wrong.");
+      }
+    } finally {
+      setStreaming("");
+      setBusy(false);
+      abortRef.current = null;
+    }
+  }
+
+  async function send(text: string) {
+    const content = text.trim();
+    if (!content || busy) return;
+
+    let conversationId = c;
+    if (!conversationId) {
+      const conversation = await createConversation({
+        data: { title: content.slice(0, 60), model },
+      });
+      conversationId = conversation.id;
+      await queryClient.invalidateQueries({ queryKey: ["conversations"] });
+      void navigate({ search: { c: conversationId } });
+    }
+
+    setInput("");
+    const saved = await saveMessage({ data: { conversationId, role: "user", content } });
+    await queryClient.invalidateQueries({ queryKey: ["messages", conversationId] });
+    await streamAnswer(conversationId, [...list, saved as UIMessage]);
+  }
+
+  async function regenerate() {
+    if (!c || busy) return;
+    const lastAssistant = [...list].reverse().find((m) => m.role === "assistant");
+    if (lastAssistant?.created_at) {
+      const { deleteMessagesFrom } = await import("@/lib/app.functions");
+      await deleteMessagesFrom({
+        data: { conversationId: c, createdAt: lastAssistant.created_at },
+      });
+      await queryClient.invalidateQueries({ queryKey: ["messages", c] });
+    }
+    const history = list.filter((m) => m.id !== lastAssistant?.id);
+    await streamAnswer(c, history);
+  }
+
+  async function editAndResend(message: UIMessage) {
+    if (!c) return;
+    const next = window.prompt("Edit your message", message.content);
+    if (!next?.trim() || !message.created_at) return;
+    const { deleteMessagesFrom } = await import("@/lib/app.functions");
+    await deleteMessagesFrom({ data: { conversationId: c, createdAt: message.created_at } });
+    await queryClient.invalidateQueries({ queryKey: ["messages", c] });
+    await send(next);
+  }
+
+  return (
+    <div className="flex h-[calc(100vh-3.25rem)] md:h-screen">
+      <div className="hidden w-64 shrink-0 flex-col border-r border-border lg:flex">
+        <div className="flex items-center justify-between px-4 py-3">
+          <h2 className="text-sm font-medium">Conversations</h2>
+          <Button size="icon" variant="ghost" onClick={() => navigate({ search: { c: undefined } })}>
+            <Plus className="size-4" />
+            <span className="sr-only">New conversation</span>
+          </Button>
+        </div>
+        <div className="flex-1 space-y-1 overflow-y-auto px-2 pb-4">
+          {(conversations.data ?? []).map((conversation) => (
+            <div
+              key={conversation.id}
+              className={cn(
+                "group flex items-center gap-1 rounded-lg px-2 py-1.5 text-sm hover:bg-accent",
+                conversation.id === c && "bg-accent",
+              )}
+            >
+              <button
+                className="min-w-0 flex-1 truncate text-left"
+                onClick={() => navigate({ search: { c: conversation.id } })}
+              >
+                {conversation.title}
+              </button>
+              <button
+                aria-label="Rename conversation"
+                className="opacity-0 group-hover:opacity-100"
+                onClick={async () => {
+                  const title = window.prompt("Rename conversation", conversation.title);
+                  if (!title) return;
+                  await renameConversation({ data: { id: conversation.id, title } });
+                  await queryClient.invalidateQueries({ queryKey: ["conversations"] });
+                }}
+              >
+                <Pencil className="size-3.5 text-muted-foreground" />
+              </button>
+              <button
+                aria-label="Delete conversation"
+                className="opacity-0 group-hover:opacity-100"
+                onClick={() => removeConversation.mutate(conversation.id)}
+              >
+                <Trash2 className="size-3.5 text-muted-foreground" />
+              </button>
+            </div>
+          ))}
+          {conversations.data?.length === 0 && (
+            <p className="px-2 py-4 text-xs text-muted-foreground">No conversations yet.</p>
+          )}
+        </div>
+      </div>
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
+          <select
+            aria-label="Model"
+            className="rounded-md border border-input bg-background px-2 py-1.5 text-sm"
+            value={model}
+            onChange={(e) => setModel(e.target.value)}
+          >
+            {TEXT_MODELS.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.label}
+              </option>
+            ))}
+          </select>
+          <div className="flex gap-2">
+            {busy ? (
+              <Button size="sm" variant="outline" onClick={() => abortRef.current?.abort()}>
+                <Square className="size-4" /> Stop
+              </Button>
+            ) : (
+              <Button size="sm" variant="outline" onClick={regenerate} disabled={!c || !list.length}>
+                <RefreshCw className="size-4" /> Regenerate
+              </Button>
+            )}
+          </div>
+        </div>
+
+        <div className="flex-1 space-y-4 overflow-y-auto px-4 py-6">
+          {!c && !list.length && (
+            <div className="mx-auto max-w-2xl">
+              <EmptyState
+                title="What should we work on?"
+                description="Ask anything. Conversations are saved to your account."
+              >
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {SUGGESTIONS.map((s) => (
+                    <button
+                      key={s}
+                      onClick={() => void send(s)}
+                      className="rounded-lg border border-border p-3 text-left text-sm hover:bg-accent"
+                    >
+                      {s}
+                    </button>
+                  ))}
+                </div>
+              </EmptyState>
+            </div>
+          )}
+
+          <div className="mx-auto max-w-3xl space-y-4">
+            {list.map((message) => (
+              <article
+                key={message.id}
+                className={cn(
+                  "group rounded-xl border border-border p-4",
+                  message.role === "user" ? "bg-card" : "bg-card/50",
+                )}
+              >
+                <div className="mb-2 flex items-center justify-between text-xs text-muted-foreground">
+                  <span>{message.role === "user" ? "You" : "Click AI"}</span>
+                  <div className="flex gap-2 opacity-0 transition-opacity group-hover:opacity-100">
+                    <button
+                      aria-label="Copy message"
+                      onClick={() => {
+                        void navigator.clipboard.writeText(message.content);
+                        toast.success("Copied");
+                      }}
+                    >
+                      <Copy className="size-3.5" />
+                    </button>
+                    {message.role === "user" && (
+                      <button aria-label="Edit and resend" onClick={() => void editAndResend(message)}>
+                        <Pencil className="size-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+                <div className="prose prose-invert max-w-none prose-pre:bg-muted prose-pre:text-foreground">
+                  <Markdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeHighlight]}>
+                    {message.content}
+                  </Markdown>
+                </div>
+              </article>
+            ))}
+
+            {streaming && (
+              <article className="rounded-xl border border-border bg-card/50 p-4">
+                <p className="mb-2 text-xs text-muted-foreground">Click AI</p>
+                <div className="prose prose-invert max-w-none">
+                  <Markdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeHighlight]}>
+                    {streaming}
+                  </Markdown>
+                </div>
+              </article>
+            )}
+            <div ref={bottomRef} />
+          </div>
+        </div>
+
+        <form
+          className="border-t border-border p-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void send(input);
+          }}
+        >
+          <div className="mx-auto flex max-w-3xl gap-2">
+            <Textarea
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              placeholder="Message Click AI…"
+              rows={2}
+              aria-label="Message"
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey) {
+                  e.preventDefault();
+                  void send(input);
+                }
+              }}
+            />
+            <Button type="submit" disabled={busy || !input.trim()} aria-label="Send message">
+              <Send className="size-4" />
+            </Button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
