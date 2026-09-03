@@ -3,9 +3,13 @@
 
 export type ChatRole = "system" | "user" | "assistant";
 
+export type ChatContentPart =
+  | { type: "text"; text: string }
+  | { type: "image_url"; image_url: { url: string } };
+
 export interface ChatMessage {
   role: ChatRole;
-  content: string;
+  content: string | ChatContentPart[];
 }
 
 export interface TextProvider {
@@ -51,7 +55,13 @@ export const IMAGE_MODELS = [
   { id: "google/gemini-2.5-flash-image", label: "Gemini 2.5 Flash Image" },
 ] as const;
 
-export const VIDEO_MODELS = [{ id: "provider-default", label: "Provider default" }] as const;
+export const VIDEO_MODELS = [
+  { id: "google/veo-3.1-fast", label: "Veo 3.1 Fast (balanced)" },
+  { id: "google/veo-3.1-lite", label: "Veo 3.1 Lite (cheapest)" },
+  { id: "google/veo-3.1", label: "Veo 3.1 (highest quality)" },
+  { id: "google/gemini-omni-1.1-flash", label: "Gemini Omni 1.1 Flash" },
+] as const;
 
 export const DEFAULT_TEXT_MODEL = TEXT_MODELS[0].id;
 export const DEFAULT_IMAGE_MODEL = IMAGE_MODELS[0].id;
+export const DEFAULT_VIDEO_MODEL = VIDEO_MODELS[0].id;
