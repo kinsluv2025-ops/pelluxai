@@ -1,0 +1,13 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1788471835970,
+      "tag": "0000_security_hardening_helpers_and_policies_v2",
+      "breakpoints": true
+    }
+  ]
+}
