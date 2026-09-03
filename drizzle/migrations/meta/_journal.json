@@ -8,6 +8,13 @@
       "when": 1788471835970,
       "tag": "0000_security_hardening_helpers_and_policies_v2",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1788473739597,
+      "tag": "0001_provider_settings",
+      "breakpoints": true
     }
   ]
 }

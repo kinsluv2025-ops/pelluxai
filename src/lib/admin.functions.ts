@@ -187,7 +187,75 @@ export const adminProviders = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     await requireAdmin(context as never);
-    const { providerStatus } = await import("@/lib/ai/providers.server");
-    // Configured / not configured only — secret values are never returned.
-    return providerStatus();
+    const { providerStatus, readProviderSettings } = await import("@/lib/ai/providers.server");
+    // Configured / not configured plus admin settings.
+    // SECURITY: key material is never read here and never returned.
+    const status = providerStatus();
+    const settings = await readProviderSettings();
+    return (["text", "image", "video"] as const).map((kind) => ({
+      kind,
+      provider: status[kind].provider,
+      configured: status[kind].configured,
+      enabled: settings[kind].enabled,
+      defaultModel: settings[kind].default_model ?? status[kind].defaultModel,
+    }));
+  });
+
+export const adminUpdateProvider = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { kind: string; enabled: boolean; defaultModel: string }) =>
+    z
+      .object({
+        kind: z.enum(["text", "image", "video"]),
+        enabled: z.boolean(),
+        defaultModel: z.string().min(1).max(80).regex(/^[a-zA-Z0-9._\/-]+$/, "Invalid model id"),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    await requireAdmin(context as never, WRITE_ROLES);
+    const db = await admin();
+    const { data: before } = await db
+      .from("provider_settings")
+      .select("enabled, default_model")
+      .eq("kind", data.kind)
+      .maybeSingle();
+
+    const { error } = await db.from("provider_settings").upsert({
+      kind: data.kind,
+      enabled: data.enabled,
+      default_model: data.defaultModel,
+      updated_at: new Date().toISOString(),
+      updated_by: context.userId,
+    });
+    if (error) throw new Error(error.message);
+
+    await audit(context.userId, "PROVIDER_SETTINGS_UPDATED", "provider", data.kind, {
+      before: before ?? null,
+      after: { enabled: data.enabled, default_model: data.defaultModel },
+    });
+    return { ok: true };
+  });
+
+/**
+ * Phase 2 sandbox controls. Real execution runs in a separate isolated
+ * service; the admin action is always recorded here so it stays traceable.
+ */
+export const adminSandboxAction = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { sandboxId: string; action: string; reason?: string }) =>
+    z
+      .object({
+        sandboxId: z.string().min(1).max(120),
+        action: z.enum(["STOP", "DESTROY"]),
+        reason: z.string().max(500).optional(),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    await requireAdmin(context as never, WRITE_ROLES);
+    await audit(context.userId, `SANDBOX_${data.action}`, "sandbox", data.sandboxId, {
+      reason: data.reason ?? null,
+    });
+    return { ok: true, recorded: true };
   });

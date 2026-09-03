@@ -8,7 +8,13 @@
 - Streaming /api/chat endpoint with auth, validation, rate limiting, usage tracking
 - Authenticated shell + routes: /chat, /images, /videos, /code, /projects, /projects/$id, /history, /settings, /admin
 
+- Video provider adapter (async create/poll, configurable REST base URL)
+- Chat file/image attachments included in /api/chat
+- Admin providers UI (enable + default model, no secrets) with audit logging
+- Audit logs for provider/model changes, suspensions, sandbox stop/destroy
+- Shared /api guard: auth + body cap + zod validation + per-op rate limits
+
 ## Next
 - Assign SUPER_ADMIN role to the owner account after signup
-- Video provider key wiring
+- Set VIDEO_AI_API_KEY to activate Video Studio
 - Phase 2: isolated sandbox execution + preview gateway (separate service)

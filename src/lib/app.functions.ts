@@ -147,18 +147,25 @@ export const deleteMessagesFrom = createServerFn({ method: "POST" })
 /* ------------------------------------------------------------- generation */
 
 export const getProviderStatus = createServerFn({ method: "GET" }).handler(async () => {
-  const { providerStatus } = await import("@/lib/ai/providers.server");
-  // Only configured/not-configured status — never key material.
-  return providerStatus();
+  const { providerStatus, readProviderSettings } = await import("@/lib/ai/providers.server");
+  // Only configured/enabled status and model ids — never key material.
+  const status = providerStatus();
+  const settings = await readProviderSettings();
+  return {
+    text: { ...status.text, ...settings.text, defaultModel: settings.text.default_model ?? status.text.defaultModel },
+    image: { ...status.image, ...settings.image, defaultModel: settings.image.default_model ?? status.image.defaultModel },
+    video: { ...status.video, ...settings.video, defaultModel: settings.video.default_model ?? status.video.defaultModel },
+  };
 });
 
 export const generateImage = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => imageRequestSchema.parse(input))
   .handler(async ({ data, context }) => {
-    const { gatewayImageProvider } = await import("@/lib/ai/providers.server");
-    const { checkRateLimit } = await import("@/lib/rate-limit.server");
-    checkRateLimit(`image:${context.userId}`, 15, 60_000);
+    const { gatewayImageProvider, resolveProvider } = await import("@/lib/ai/providers.server");
+    const { enforceRateLimit } = await import("@/lib/api-guard.server");
+    enforceRateLimit("image", context.userId);
+    const resolvedImage = await resolveProvider("image", data.model);
 
     const count = data.count ?? 1;
     const results: Array<{ id: string; url: string }> = [];
@@ -167,7 +174,7 @@ export const generateImage = createServerFn({ method: "POST" })
       try {
         const { url } = await gatewayImageProvider.generateImage({
           prompt: data.prompt,
-          model: data.model,
+          model: resolvedImage.model,
           size: data.size,
           negativePrompt: data.negativePrompt,
         });
@@ -177,7 +184,7 @@ export const generateImage = createServerFn({ method: "POST" })
             user_id: context.userId,
             type: "image",
             provider: gatewayImageProvider.id,
-            model: data.model ?? null,
+            model: resolvedImage.model ?? null,
             prompt: data.prompt,
             status: "completed",
             output_url: url,
@@ -201,7 +208,7 @@ export const generateImage = createServerFn({ method: "POST" })
     void context.supabase.from("api_usage").insert({
       user_id: context.userId,
       provider: gatewayImageProvider.id,
-      model: data.model ?? null,
+      model: resolvedImage.model ?? null,
       operation: "image",
     });
 
@@ -238,19 +245,39 @@ export const createVideoJob = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => videoRequestSchema.parse(input))
   .handler(async ({ data, context }) => {
-    const { videoProvider } = await import("@/lib/ai/providers.server");
+    const { videoProvider, resolveProvider } = await import("@/lib/ai/providers.server");
+    const { enforceRateLimit } = await import("@/lib/api-guard.server");
+    enforceRateLimit("video", context.userId);
     if (!videoProvider.isConfigured()) {
       // Honest configuration state — no fabricated success.
       throw new Error("Video generation is not configured yet.");
     }
-    const job = await videoProvider.createVideo(data);
+    const resolvedVideo = await resolveProvider("video", data.model);
+    let job: { id: string; status: string };
+    try {
+      job = await videoProvider.createVideo({ ...data, model: resolvedVideo.model });
+    } catch (error) {
+      await context.supabase.from("error_logs").insert({
+        user_id: context.userId,
+        service: "video",
+        severity: "error",
+        message: friendly(error, "Video job could not be created."),
+      });
+      throw new Error(friendly(error, "Video job could not be created."));
+    }
+    void context.supabase.from("api_usage").insert({
+      user_id: context.userId,
+      provider: videoProvider.id,
+      model: resolvedVideo.model ?? null,
+      operation: "video",
+    });
     const { data: row, error } = await context.supabase
       .from("generations")
       .insert({
         user_id: context.userId,
         type: "video",
         provider: videoProvider.id,
-        model: data.model ?? null,
+        model: resolvedVideo.model ?? null,
         prompt: data.prompt,
         status: job.status,
         job_id: job.id,
@@ -267,6 +294,8 @@ export const getVideoJobStatus = createServerFn({ method: "GET" })
   .inputValidator((input: { id: string }) => z.object({ id: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     const { videoProvider } = await import("@/lib/ai/providers.server");
+    const { enforceRateLimit } = await import("@/lib/api-guard.server");
+    enforceRateLimit("videoStatus", context.userId);
     const { data: row, error } = await context.supabase
       .from("generations")
       .select("id, job_id, status, output_url")
@@ -274,7 +303,12 @@ export const getVideoJobStatus = createServerFn({ method: "GET" })
       .single();
     fail(error);
     if (!row?.job_id || !videoProvider.isConfigured()) return row!;
-    const status = await videoProvider.getVideoStatus(row.job_id);
+    let status: { id: string; status: string; url?: string | undefined };
+    try {
+      status = await videoProvider.getVideoStatus(row.job_id);
+    } catch {
+      return row;
+    }
     await context.supabase
       .from("generations")
       .update({ status: status.status, output_url: status.url ?? null })
@@ -301,8 +335,8 @@ export const codeAssist = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { generateTextOnce } = await import("@/lib/ai/providers.server");
-    const { checkRateLimit } = await import("@/lib/rate-limit.server");
-    checkRateLimit(`code:${context.userId}`, 30, 60_000);
+    const { enforceRateLimit } = await import("@/lib/api-guard.server");
+    enforceRateLimit("code", context.userId);
 
     const task: Record<(typeof codeActions)[number], string> = {
       generate: "Write the requested code. Return code with a short explanation.",
@@ -455,8 +489,8 @@ export const generateProject = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { generateTextOnce } = await import("@/lib/ai/providers.server");
-    const { checkRateLimit } = await import("@/lib/rate-limit.server");
-    checkRateLimit(`project:${context.userId}`, 8, 60_000);
+    const { enforceRateLimit } = await import("@/lib/api-guard.server");
+    enforceRateLimit("project", context.userId);
 
     const raw = await generateTextOnce([
       {

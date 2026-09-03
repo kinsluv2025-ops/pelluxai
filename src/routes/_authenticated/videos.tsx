@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2, RotateCcw } from "lucide-react";
@@ -8,7 +8,13 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { EmptyState, PageHeader } from "@/components/app-shell";
-import { createVideoJob, getProviderStatus, listGenerations } from "@/lib/app.functions";
+import {
+  createVideoJob,
+  getProviderStatus,
+  getVideoJobStatus,
+  listGenerations,
+} from "@/lib/app.functions";
+import { VIDEO_MODELS, DEFAULT_VIDEO_MODEL } from "@/lib/ai/types";
 
 export const Route = createFileRoute("/_authenticated/videos")({
   head: () => ({
@@ -26,6 +32,7 @@ function VideoStudio() {
   const [prompt, setPrompt] = useState("");
   const [duration, setDuration] = useState(5);
   const [aspectRatio, setAspectRatio] = useState("16:9");
+  const [model, setModel] = useState<string>(DEFAULT_VIDEO_MODEL);
 
   const status = useQuery({ queryKey: ["providers"], queryFn: () => getProviderStatus() });
   const jobs = useQuery({
@@ -34,11 +41,26 @@ function VideoStudio() {
     refetchInterval: 15_000,
   });
 
+  // Poll the provider for every job that has not settled yet.
+  const pending = (jobs.data ?? []).filter(
+    (job) => job.status !== "completed" && job.status !== "failed",
+  );
+  useEffect(() => {
+    if (!pending.length) return;
+    const timer = setInterval(async () => {
+      await Promise.all(
+        pending.map((job) => getVideoJobStatus({ data: { id: job.id } }).catch(() => null)),
+      );
+      await queryClient.invalidateQueries({ queryKey: ["generations", "video"] });
+    }, 8_000);
+    return () => clearInterval(timer);
+  }, [pending.map((j) => j.id).join(","), queryClient]);
+
   const configured = status.data?.video.configured ?? false;
 
   const create = useMutation({
     mutationFn: () =>
-      createVideoJob({ data: { prompt, durationSeconds: duration, aspectRatio } }),
+      createVideoJob({ data: { prompt, model, durationSeconds: duration, aspectRatio } }),
     onSuccess: async () => {
       toast.success("Video job created");
       await queryClient.invalidateQueries({ queryKey: ["generations", "video"] });
@@ -96,6 +118,19 @@ function VideoStudio() {
               </option>
             ))}
           </select>
+          <Label htmlFor="vmodel">Model</Label>
+          <select
+            id="vmodel"
+            className="w-full rounded-md border border-input bg-background px-2 py-2 text-sm"
+            value={model}
+            onChange={(e) => setModel(e.target.value)}
+          >
+            {VIDEO_MODELS.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.label}
+              </option>
+            ))}
+          </select>
           <Label htmlFor="ratio">Aspect ratio</Label>
           <select
             id="ratio"
@@ -130,7 +165,12 @@ function VideoStudio() {
               </div>
               {job.output_url ? (
                 <video controls src={job.output_url} className="mt-3 w-full rounded-lg" />
-              ) : job.status === "failed" ? (
+              ) : job.status !== "failed" ? (
+                <p className="mt-3 flex items-center gap-2 text-xs text-muted-foreground">
+                  <Loader2 className="size-3.5 animate-spin" /> Rendering — this page updates
+                  automatically when the provider finishes.
+                </p>
+              ) : (
                 <Button
                   size="sm"
                   variant="outline"
@@ -142,7 +182,7 @@ function VideoStudio() {
                 >
                   <RotateCcw className="size-3.5" /> Retry
                 </Button>
-              ) : null}
+              )}
             </div>
           ))
         ) : (
