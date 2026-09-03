@@ -8,3 +8,7 @@
 ## Pending
 - Clarify user's request to update homepage social/search information
 - Rebuild missing MVP files if requested (app shell, auth routes, chat/images/videos/code/projects/history/settings/admin UI)
+
+## Build fixes (2026-09-03)
+- [x] Install @supabase/supabase-js
+- [x] Add /auth route referenced by homepage links
