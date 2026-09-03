@@ -1,10 +1,10 @@
 # Click AI Build Roadmap
 
-## In Progress
-- Build Click AI MVP UI and feature routes
+## Completed
+- Fixed security findings: SUPA_anon_security_definer_function_executable, SUPA_authenticated_security_definer_function_executable, error_logs_no_user_policy, is_admin_function_flaw
+- Updated @tanstack/react-start to 1.168.49 (with @tanstack/react-router 1.170.32 and @tanstack/router-plugin 1.168.35); build verified
+- Fixed homepage SEO: added h1 and descriptive body copy in src/routes/index.tsx
 
-## New Tasks
-- Fix security findings: SUPA_anon_security_definer_function_executable, SUPA_authenticated_security_definer_function_executable, error_logs_no_user_policy, is_admin_function_flaw
-- Update @tanstack/react-start to a secure version and verify build
-- Fix homepage SEO: add h1 and descriptive body copy
+## Pending
 - Clarify user's request to update homepage social/search information
+- Rebuild missing MVP files if requested (app shell, auth routes, chat/images/videos/code/projects/history/settings/admin UI)
