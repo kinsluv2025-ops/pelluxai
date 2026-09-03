@@ -6,9 +6,21 @@ import {
   Code2,
   FolderKanban,
   ArrowRight,
+  Sparkles,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { ClickLogo } from "@/components/app-shell";
+import { cn } from "@/lib/utils";
+
+function ClickLogo({ className }: { className?: string }) {
+  return (
+    <span className={cn("flex items-center gap-2 font-display text-lg font-semibold", className)}>
+      <span className="grid h-7 w-7 place-items-center rounded-lg bg-primary text-primary-foreground">
+        <Sparkles className="h-4 w-4" aria-hidden />
+      </span>
+      Click AI
+    </span>
+  );
+}
 
 export const Route = createFileRoute("/")({
   head: () => ({
