@@ -14,6 +14,10 @@
 - Audit logs for provider/model changes, suspensions, sandbox stop/destroy
 - Shared /api guard: auth + body cap + zod validation + per-op rate limits
 
+- Video job auto-retry/timeout recovery with clear failure states
+- Chat attachment inline previews + content-type labels
+- Audit log filters, search, CSV/JSON export
+
 ## Next
 - Assign SUPER_ADMIN role to the owner account after signup
 - Set VIDEO_AI_API_KEY to activate Video Studio
