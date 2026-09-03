@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Loader2, RotateCcw } from "lucide-react";
+import { AlertTriangle, Loader2, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -13,8 +13,11 @@ import {
   getProviderStatus,
   getVideoJobStatus,
   listGenerations,
+  retryVideoJob,
 } from "@/lib/app.functions";
 import { VIDEO_MODELS, DEFAULT_VIDEO_MODEL } from "@/lib/ai/types";
+
+const MAX_AUTO_ATTEMPTS = 3;
 
 export const Route = createFileRoute("/_authenticated/videos")({
   head: () => ({
@@ -57,6 +60,15 @@ function VideoStudio() {
   }, [pending.map((j) => j.id).join(","), queryClient]);
 
   const configured = status.data?.video.configured ?? false;
+
+  const retry = useMutation({
+    mutationFn: (id: string) => retryVideoJob({ data: { id } }),
+    onSuccess: async () => {
+      toast.success("Retrying video job");
+      await queryClient.invalidateQueries({ queryKey: ["generations", "video"] });
+    },
+    onError: (error) => toast.error(error instanceof Error ? error.message : "Retry failed."),
+  });
 
   const create = useMutation({
     mutationFn: () =>
