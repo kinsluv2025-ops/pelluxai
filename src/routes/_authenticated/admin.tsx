@@ -12,7 +12,9 @@ import {
   adminOverview,
   adminProviders,
   adminSetSuspended,
+  adminUpdateProvider,
 } from "@/lib/admin.functions";
+import { IMAGE_MODELS, TEXT_MODELS, VIDEO_MODELS } from "@/lib/ai/types";
 
 export const Route = createFileRoute("/_authenticated/admin")({
   head: () => ({
@@ -60,6 +62,17 @@ function AdminPage() {
     queryKey: ["admin", "table", tab],
     queryFn: () => adminListTable({ data: { table: tab as (typeof TABLES)[number]["id"] } }),
     enabled: isTable,
+  });
+
+  const updateProvider = useMutation({
+    mutationFn: (input: { kind: "text" | "image" | "video"; enabled: boolean; defaultModel: string }) =>
+      adminUpdateProvider({ data: input }),
+    onSuccess: async () => {
+      toast.success("Provider settings saved");
+      await queryClient.invalidateQueries({ queryKey: ["admin", "providers"] });
+      await queryClient.invalidateQueries({ queryKey: ["providers"] });
+    },
+    onError: (error) => toast.error(error instanceof Error ? error.message : "Not permitted."),
   });
 
   const suspend = useMutation({
@@ -147,21 +160,20 @@ function AdminPage() {
       )}
 
       {tab === "providers" && (
-        <ul className="space-y-2 text-sm">
-          {providers.data &&
-            Object.entries(providers.data).map(([kind, info]) => (
-              <li
-                key={kind}
-                className="flex justify-between rounded-xl border border-border bg-card p-3"
-              >
-                <span className="capitalize">{kind}</span>
-                <span className="text-muted-foreground">
-                  {info.configured ? "Configured" : "Not configured"}
-                </span>
-              </li>
-            ))}
-          <p className="text-xs text-muted-foreground">Secret values are never exposed here.</p>
-        </ul>
+        <div className="space-y-3">
+          {(providers.data ?? []).map((info) => (
+            <ProviderCard
+              key={info.kind}
+              info={info}
+              onSave={(payload) => updateProvider.mutate(payload)}
+              saving={updateProvider.isPending}
+            />
+          ))}
+          <p className="text-xs text-muted-foreground">
+            API keys live on the server only — no secret value is ever shown or editable here. Every
+            change is written to the audit log.
+          </p>
+        </div>
       )}
 
       {isTable && (
@@ -192,6 +204,82 @@ function AdminPage() {
         </div>
       )}
     </div>
+  );
+}
+
+type ProviderInfo = {
+  kind: "text" | "image" | "video";
+  provider: string;
+  configured: boolean;
+  enabled: boolean;
+  defaultModel: string;
+};
+
+const MODELS_BY_KIND = {
+  text: TEXT_MODELS,
+  image: IMAGE_MODELS,
+  video: VIDEO_MODELS,
+} as const;
+
+function ProviderCard({
+  info,
+  onSave,
+  saving,
+}: {
+  info: ProviderInfo;
+  onSave: (input: { kind: ProviderInfo["kind"]; enabled: boolean; defaultModel: string }) => void;
+  saving: boolean;
+}) {
+  const [enabled, setEnabled] = useState(info.enabled);
+  const [model, setModel] = useState(info.defaultModel);
+  const options = MODELS_BY_KIND[info.kind];
+  const dirty = enabled !== info.enabled || model !== info.defaultModel;
+
+  return (
+    <form
+      className="grid gap-3 rounded-xl border border-border bg-card p-4 sm:grid-cols-[1fr_220px_auto] sm:items-end"
+      onSubmit={(e) => {
+        e.preventDefault();
+        onSave({ kind: info.kind, enabled, defaultModel: model });
+      }}
+    >
+      <div>
+        <p className="text-sm font-medium capitalize">{info.kind} provider</p>
+        <p className="text-xs text-muted-foreground">
+          {info.provider} · {info.configured ? "Key configured" : "Key not configured"}
+        </p>
+        <label className="mt-2 flex items-center gap-2 text-xs">
+          <input
+            type="checkbox"
+            checked={enabled}
+            onChange={(e) => setEnabled(e.target.checked)}
+            aria-label={`Enable ${info.kind} provider`}
+          />
+          Enabled for users
+        </label>
+      </div>
+      <div>
+        <label className="text-xs text-muted-foreground" htmlFor={`model-${info.kind}`}>
+          Default model
+        </label>
+        <select
+          id={`model-${info.kind}`}
+          className="mt-1 w-full rounded-md border border-input bg-background px-2 py-2 text-sm"
+          value={model}
+          onChange={(e) => setModel(e.target.value)}
+        >
+          {options.some((o) => o.id === model) ? null : <option value={model}>{model}</option>}
+          {options.map((o) => (
+            <option key={o.id} value={o.id}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+      </div>
+      <Button type="submit" size="sm" disabled={!dirty || saving}>
+        Save
+      </Button>
+    </form>
   );
 }
 
