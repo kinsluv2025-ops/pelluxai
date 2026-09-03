@@ -1,51 +1,55 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { authenticateRequest } from "@/lib/auth.server";
-import { chatRequestSchema } from "@/lib/validation";
-import { checkRateLimit } from "@/lib/rate-limit.server";
+import { GuardFailure, guardApiRequest, jsonError } from "@/lib/api-guard.server";
+import { chatRequestSchema, type ChatAttachment } from "@/lib/validation";
+import type { ChatContentPart, ChatMessage } from "@/lib/ai/types";
 
-const MAX_BODY_BYTES = 200_000;
+/** Folds uploaded context into the final user turn as multimodal content. */
+function withAttachments(
+  messages: Array<{ role: "system" | "user" | "assistant"; content: string }>,
+  attachments: ChatAttachment[] | undefined,
+): ChatMessage[] {
+  if (!attachments?.length) return messages;
+  const lastUserIndex = messages.map((m) => m.role).lastIndexOf("user");
+  if (lastUserIndex === -1) return messages;
 
-function jsonError(message: string, status: number) {
-  return new Response(JSON.stringify({ error: message }), {
-    status,
-    headers: { "content-type": "application/json" },
-  });
+  const textNotes = attachments
+    .filter((a): a is Extract<ChatAttachment, { kind: "text" }> => a.kind === "text")
+    .map((a) => `Attached file "${a.name}":\n\n${a.text}`);
+
+  const parts: ChatContentPart[] = [
+    { type: "text", text: [messages[lastUserIndex]!.content, ...textNotes].join("\n\n") },
+    ...attachments
+      .filter((a): a is Extract<ChatAttachment, { kind: "image" }> => a.kind === "image")
+      .map((a) => ({ type: "image_url" as const, image_url: { url: a.dataUrl } })),
+  ];
+
+  return messages.map((m, i) => (i === lastUserIndex ? { role: m.role, content: parts } : m));
 }
 
 export const Route = createFileRoute("/api/chat")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        // SECURITY: identity comes from the verified session token only.
-        const auth = await authenticateRequest(request).catch(() => null);
-        if (!auth) return jsonError("You need to sign in to use chat.", 401);
-
-        const raw = await request.text();
-        if (raw.length > MAX_BODY_BYTES) return jsonError("Request is too large.", 413);
-
-        let body: unknown;
+        let auth;
+        let data;
         try {
-          body = JSON.parse(raw);
-        } catch {
+          // SECURITY: auth, size cap, schema validation and rate limit in one place.
+          ({ auth, data } = await guardApiRequest(request, "chat", chatRequestSchema));
+        } catch (error) {
+          if (error instanceof GuardFailure) return error.response;
           return jsonError("Invalid request.", 400);
         }
 
-        const parsed = chatRequestSchema.safeParse(body);
-        if (!parsed.success) return jsonError("Invalid request.", 400);
+        const { gatewayTextProvider, ProviderError, resolveProvider } = await import(
+          "@/lib/ai/providers.server"
+        );
 
         try {
-          checkRateLimit(`chat:${auth.userId}`, 30, 60_000);
-        } catch (e) {
-          return jsonError(e instanceof Error ? e.message : "Rate limit reached.", 429);
-        }
-
-        const { gatewayTextProvider, ProviderError } = await import("@/lib/ai/providers.server");
-
-        try {
+          const { model } = await resolveProvider("text", data.model);
           const upstream = await gatewayTextProvider.generateText({
-            messages: parsed.data.messages,
-            ...(parsed.data.model ? { model: parsed.data.model } : {}),
+            messages: withAttachments(data.messages, data.attachments),
+            ...(model ? { model } : {}),
             stream: true,
           });
 
@@ -53,7 +57,7 @@ export const Route = createFileRoute("/api/chat")({
           void auth.supabase.from("api_usage").insert({
             user_id: auth.userId,
             provider: gatewayTextProvider.id,
-            model: parsed.data.model ?? null,
+            model: model ?? null,
             operation: "chat",
           });
 
