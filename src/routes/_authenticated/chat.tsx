@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import rehypeHighlight from "rehype-highlight";
-import { Copy, Paperclip, Plus, RefreshCw, Send, Square, Trash2, Pencil, X } from "lucide-react";
+import { Copy, FileText, Paperclip, Plus, RefreshCw, Send, Square, Trash2, Pencil, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { supabase } from "@/integrations/supabase/client";
@@ -94,6 +94,8 @@ function ChatPage() {
   const [streaming, setStreaming] = useState("");
   const [busy, setBusy] = useState(false);
   const [attachments, setAttachments] = useState<ChatAttachment[]>([]);
+  // Session record of what was actually sent with each message, for confirmation.
+  const [sentAttachments, setSentAttachments] = useState<Record<string, ChatAttachment[]>>({});
   const abortRef = useRef<AbortController | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -232,9 +234,12 @@ function ChatPage() {
     const files = attachments;
     setAttachments([]);
     const stored = files.length
-      ? `${content}\n\n_Attached: ${files.map((f) => f.name).join(", ")}_`
+      ? `${content}\n\n_Attached: ${files.map((f) => `${f.name} (${f.mimeType})`).join(", ")}_`
       : content;
     const saved = await saveMessage({ data: { conversationId, role: "user", content: stored } });
+    if (files.length) {
+      setSentAttachments((current) => ({ ...current, [(saved as UIMessage).id]: files }));
+    }
     await queryClient.invalidateQueries({ queryKey: ["messages", conversationId] });
     await streamAnswer(conversationId, [...list, saved as UIMessage], files);
   }
@@ -397,6 +402,14 @@ function ChatPage() {
                     {message.content}
                   </Markdown>
                 </div>
+                {sentAttachments[message.id]?.length ? (
+                  <div className="mt-3 border-t border-border/60 pt-3">
+                    <p className="mb-2 text-xs text-muted-foreground">
+                      Context sent with this message
+                    </p>
+                    <AttachmentGrid files={sentAttachments[message.id]!} />
+                  </div>
+                ) : null}
               </article>
             ))}
 
@@ -423,24 +436,10 @@ function ChatPage() {
         >
           <div className="mx-auto max-w-3xl space-y-2">
             {attachments.length > 0 && (
-              <ul className="flex flex-wrap gap-2">
-                {attachments.map((file, i) => (
-                  <li
-                    key={`${file.name}-${i}`}
-                    className="flex items-center gap-1 rounded-full border border-border px-2 py-1 text-xs"
-                  >
-                    <Paperclip className="size-3" />
-                    <span className="max-w-[160px] truncate">{file.name}</span>
-                    <button
-                      type="button"
-                      aria-label={`Remove ${file.name}`}
-                      onClick={() => setAttachments((c) => c.filter((_, j) => j !== i))}
-                    >
-                      <X className="size-3" />
-                    </button>
-                  </li>
-                ))}
-              </ul>
+              <AttachmentGrid
+                files={attachments}
+                onRemove={(i) => setAttachments((c) => c.filter((_, j) => j !== i))}
+              />
             )}
             <div className="flex gap-2">
             <input
@@ -483,5 +482,54 @@ function ChatPage() {
         </form>
       </div>
     </div>
+  );
+}
+
+/** Inline preview + content-type label so the user can confirm what was sent. */
+function AttachmentGrid({
+  files,
+  onRemove,
+}: {
+  files: ChatAttachment[];
+  onRemove?: (index: number) => void;
+}) {
+  return (
+    <ul className="flex flex-wrap gap-2">
+      {files.map((file, i) => (
+        <li
+          key={`${file.name}-${i}`}
+          className="flex max-w-[260px] items-center gap-2 rounded-lg border border-border bg-background p-2"
+        >
+          {file.kind === "image" ? (
+            <img
+              src={file.dataUrl}
+              alt={file.name}
+              className="size-10 shrink-0 rounded object-cover"
+            />
+          ) : (
+            <span className="flex size-10 shrink-0 items-center justify-center rounded bg-muted">
+              <FileText className="size-4 text-muted-foreground" />
+            </span>
+          )}
+          <span className="min-w-0">
+            <span className="block truncate text-xs">{file.name}</span>
+            <span className="block truncate text-[11px] text-muted-foreground">
+              {file.mimeType}
+              {file.kind === "text" ? ` · ${file.text.length.toLocaleString()} chars` : ""}
+            </span>
+          </span>
+          {onRemove && (
+            <button
+              type="button"
+              aria-label={`Remove ${file.name}`}
+              className="ml-1 shrink-0"
+              onClick={() => onRemove(i)}
+            >
+              <X className="size-3.5 text-muted-foreground" />
+            </button>
+          )}
+        </li>
+      ))}
+    </ul>
   );
 }

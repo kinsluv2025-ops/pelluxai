@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Loader2, RotateCcw } from "lucide-react";
+import { AlertTriangle, Loader2, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -13,8 +13,11 @@ import {
   getProviderStatus,
   getVideoJobStatus,
   listGenerations,
+  retryVideoJob,
 } from "@/lib/app.functions";
 import { VIDEO_MODELS, DEFAULT_VIDEO_MODEL } from "@/lib/ai/types";
+
+const MAX_AUTO_ATTEMPTS = 3;
 
 export const Route = createFileRoute("/_authenticated/videos")({
   head: () => ({
@@ -57,6 +60,15 @@ function VideoStudio() {
   }, [pending.map((j) => j.id).join(","), queryClient]);
 
   const configured = status.data?.video.configured ?? false;
+
+  const retry = useMutation({
+    mutationFn: (id: string) => retryVideoJob({ data: { id } }),
+    onSuccess: async () => {
+      toast.success("Retrying video job");
+      await queryClient.invalidateQueries({ queryKey: ["generations", "video"] });
+    },
+    onError: (error) => toast.error(error instanceof Error ? error.message : "Retry failed."),
+  });
 
   const create = useMutation({
     mutationFn: () =>
@@ -155,36 +167,84 @@ function VideoStudio() {
 
       <div className="mt-6 space-y-3">
         {jobs.data?.length ? (
-          jobs.data.map((job) => (
-            <div key={job.id} className="rounded-xl border border-border bg-card p-4">
-              <div className="flex items-center justify-between gap-3">
-                <p className="line-clamp-1 text-sm">{job.prompt}</p>
-                <span className="rounded-full border border-border px-2 py-0.5 text-xs capitalize">
-                  {job.status}
-                </span>
+          jobs.data.map((job) => {
+            const meta = (job.metadata ?? {}) as Record<string, unknown>;
+            const attempts = Number(meta["attempts"] ?? 1);
+            const lastError = typeof meta["lastError"] === "string" ? meta["lastError"] : null;
+            const pollError =
+              typeof meta["lastPollError"] === "string" ? meta["lastPollError"] : null;
+            const failed = job.status === "failed";
+            const retrying = !failed && !job.output_url && attempts > 1;
+            return (
+              <div key={job.id} className="rounded-xl border border-border bg-card p-4">
+                <div className="flex items-center justify-between gap-3">
+                  <p className="line-clamp-1 text-sm">{job.prompt}</p>
+                  <span
+                    className={
+                      "rounded-full border px-2 py-0.5 text-xs capitalize " +
+                      (failed
+                        ? "border-destructive/40 text-destructive"
+                        : job.output_url
+                          ? "border-border text-muted-foreground"
+                          : "border-border")
+                    }
+                  >
+                    {failed ? "Failed" : job.output_url ? "Completed" : retrying ? "Retrying" : job.status}
+                  </span>
+                </div>
+
+                {attempts > 1 && (
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    Attempt {attempts} of {MAX_AUTO_ATTEMPTS}
+                    {meta["lastRetryAutomatic"] === true ? " (recovered automatically)" : ""}
+                  </p>
+                )}
+
+                {job.output_url ? (
+                  <video controls src={job.output_url} className="mt-3 w-full rounded-lg" />
+                ) : !failed ? (
+                  <>
+                    <p className="mt-3 flex items-center gap-2 text-xs text-muted-foreground">
+                      <Loader2 className="size-3.5 animate-spin" />
+                      {retrying
+                        ? "Recovering after a provider failure — a new job is running."
+                        : "Rendering — this page updates automatically when the provider finishes."}
+                    </p>
+                    {pollError && (
+                      <p className="mt-2 flex items-center gap-2 text-xs text-amber-500">
+                        <AlertTriangle className="size-3.5" /> Status check problem: {pollError}
+                      </p>
+                    )}
+                  </>
+                ) : (
+                  <div className="mt-3 space-y-2">
+                    <p className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/5 p-2 text-xs text-destructive">
+                      <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
+                      <span>
+                        {lastError ?? "The provider could not finish this video."}{" "}
+                        {attempts > 1
+                          ? `Automatic recovery was attempted ${attempts - 1} time(s).`
+                          : ""}
+                      </span>
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={retry.isPending || !configured}
+                        onClick={() => retry.mutate(job.id)}
+                      >
+                        <RotateCcw className="size-3.5" /> Try again
+                      </Button>
+                      <Button size="sm" variant="ghost" onClick={() => setPrompt(job.prompt)}>
+                        Edit prompt
+                      </Button>
+                    </div>
+                  </div>
+                )}
               </div>
-              {job.output_url ? (
-                <video controls src={job.output_url} className="mt-3 w-full rounded-lg" />
-              ) : job.status !== "failed" ? (
-                <p className="mt-3 flex items-center gap-2 text-xs text-muted-foreground">
-                  <Loader2 className="size-3.5 animate-spin" /> Rendering — this page updates
-                  automatically when the provider finishes.
-                </p>
-              ) : (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="mt-3"
-                  onClick={() => {
-                    setPrompt(job.prompt);
-                    create.mutate();
-                  }}
-                >
-                  <RotateCcw className="size-3.5" /> Retry
-                </Button>
-              )}
-            </div>
-          ))
+            );
+          })
         ) : (
           <EmptyState title="No video jobs yet" description="Created jobs will be listed here." />
         )}

@@ -259,3 +259,76 @@ export const adminSandboxAction = createServerFn({ method: "POST" })
     });
     return { ok: true, recorded: true };
   });
+
+/** Filterable audit-log query used by the /admin audit view (and its CSV export). */
+export const adminListAuditLogs = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(
+    (input: {
+      search?: string;
+      action?: string;
+      targetType?: string;
+      adminUserId?: string;
+      from?: string;
+      to?: string;
+      limit?: number;
+    }) =>
+      z
+        .object({
+          search: z.string().max(200).optional(),
+          action: z.string().max(80).optional(),
+          targetType: z.string().max(40).optional(),
+          adminUserId: z.string().uuid().optional(),
+          from: z.string().datetime().optional(),
+          to: z.string().datetime().optional(),
+          limit: z.number().int().min(1).max(1000).optional(),
+        })
+        .parse(input ?? {}),
+  )
+  .handler(async ({ data, context }) => {
+    await requireAdmin(context as never);
+    const db = await admin();
+    let q = db
+      .from("admin_audit_logs")
+      .select("id, admin_user_id, action, target_type, target_id, metadata, created_at")
+      .order("created_at", { ascending: false })
+      .limit(data.limit ?? 200);
+    if (data.action) q = q.eq("action", data.action);
+    if (data.targetType) q = q.eq("target_type", data.targetType);
+    if (data.adminUserId) q = q.eq("admin_user_id", data.adminUserId);
+    if (data.from) q = q.gte("created_at", data.from);
+    if (data.to) q = q.lte("created_at", data.to);
+    if (data.search) {
+      const term = `%${data.search.replace(/[%,]/g, "")}%`;
+      q = q.or(`action.ilike.${term},target_id.ilike.${term},target_type.ilike.${term}`);
+    }
+    const { data: rows, error } = await q;
+    if (error) throw new Error(error.message);
+    return (rows ?? []).map((row: Record<string, unknown>) => ({
+      id: String(row["id"]),
+      admin_user_id: (row["admin_user_id"] as string | null) ?? null,
+      action: String(row["action"]),
+      target_type: (row["target_type"] as string | null) ?? null,
+      target_id: (row["target_id"] as string | null) ?? null,
+      metadata: row["metadata"] ? JSON.stringify(row["metadata"]) : "",
+      created_at: String(row["created_at"]),
+    }));
+  });
+
+/** Distinct actions/target types, so the filters offer real values. */
+export const adminAuditFacets = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await requireAdmin(context as never);
+    const db = await admin();
+    const { data: rows } = await db
+      .from("admin_audit_logs")
+      .select("action, target_type")
+      .order("created_at", { ascending: false })
+      .limit(1000);
+    const list = (rows ?? []) as Array<{ action: string; target_type: string | null }>;
+    return {
+      actions: Array.from(new Set(list.map((r) => r.action))).sort(),
+      targetTypes: Array.from(new Set(list.map((r) => r.target_type).filter(Boolean) as string[])).sort(),
+    };
+  });
