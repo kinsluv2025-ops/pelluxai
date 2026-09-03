@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import rehypeHighlight from "rehype-highlight";
-import { Copy, Plus, RefreshCw, Send, Square, Trash2, Pencil } from "lucide-react";
+import { Copy, Paperclip, Plus, RefreshCw, Send, Square, Trash2, Pencil, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { supabase } from "@/integrations/supabase/client";
@@ -20,6 +20,11 @@ import {
   saveMessage,
 } from "@/lib/app.functions";
 import { TEXT_MODELS, DEFAULT_TEXT_MODEL } from "@/lib/ai/types";
+import {
+  MAX_ATTACHMENTS,
+  MAX_ATTACHMENT_TEXT_CHARS,
+  type ChatAttachment,
+} from "@/lib/validation";
 import { cn } from "@/lib/utils";
 
 type ChatSearch = { c?: string | undefined };
@@ -47,6 +52,38 @@ const SUGGESTIONS = [
 
 type UIMessage = { id: string; role: "user" | "assistant"; content: string; created_at?: string };
 
+const MAX_ATTACHMENT_BYTES = 2 * 1024 * 1024;
+const TEXT_EXTENSIONS =
+  /\.(txt|md|markdown|json|csv|ya?ml|ts|tsx|js|jsx|css|html|py|rb|go|rs|java|sql|sh|env\.example)$/i;
+
+function readAsDataUrl(file: File) {
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(new Error("Could not read the file."));
+    reader.readAsDataURL(file);
+  });
+}
+
+/** Client-side conversion; the server re-validates every attachment. */
+async function toAttachment(file: File): Promise<ChatAttachment> {
+  if (file.size > MAX_ATTACHMENT_BYTES) throw new Error(`${file.name} is larger than 2 MB.`);
+  if (file.type.startsWith("image/")) {
+    return {
+      kind: "image",
+      name: file.name.slice(0, 120),
+      mimeType: file.type === "image/jpg" ? "image/jpeg" : file.type,
+      dataUrl: await readAsDataUrl(file),
+    };
+  }
+  if (file.type.startsWith("text/") || TEXT_EXTENSIONS.test(file.name)) {
+    const text = (await file.text()).slice(0, MAX_ATTACHMENT_TEXT_CHARS);
+    if (!text.trim()) throw new Error(`${file.name} is empty.`);
+    return { kind: "text", name: file.name.slice(0, 120), mimeType: file.type || "text/plain", text };
+  }
+  throw new Error(`${file.name} is not a supported attachment (images or text files only).`);
+}
+
 function ChatPage() {
   const { c } = Route.useSearch();
   const navigate = Route.useNavigate();
@@ -56,7 +93,9 @@ function ChatPage() {
   const [input, setInput] = useState("");
   const [streaming, setStreaming] = useState("");
   const [busy, setBusy] = useState(false);
+  const [attachments, setAttachments] = useState<ChatAttachment[]>([]);
   const abortRef = useRef<AbortController | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
 
   const conversations = useQuery({ queryKey: ["conversations"], queryFn: () => listConversations() });
@@ -80,7 +119,28 @@ function ChatPage() {
     },
   });
 
-  async function streamAnswer(conversationId: string, history: UIMessage[]) {
+  async function addFiles(files: FileList | null) {
+    if (!files?.length) return;
+    const next: ChatAttachment[] = [];
+    for (const file of Array.from(files)) {
+      if (attachments.length + next.length >= MAX_ATTACHMENTS) {
+        toast.error(`You can attach up to ${MAX_ATTACHMENTS} files.`);
+        break;
+      }
+      try {
+        next.push(await toAttachment(file));
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "Could not attach that file.");
+      }
+    }
+    if (next.length) setAttachments((current) => [...current, ...next]);
+  }
+
+  async function streamAnswer(
+    conversationId: string,
+    history: UIMessage[],
+    files: ChatAttachment[] = [],
+  ) {
     const { data: session } = await supabase.auth.getSession();
     const token = session.session?.access_token;
     const controller = new AbortController();
@@ -100,6 +160,7 @@ function ChatPage() {
           conversationId,
           model,
           messages: history.map((m) => ({ role: m.role, content: m.content })),
+          ...(files.length ? { attachments: files } : {}),
         }),
       });
 
@@ -168,9 +229,14 @@ function ChatPage() {
     }
 
     setInput("");
-    const saved = await saveMessage({ data: { conversationId, role: "user", content } });
+    const files = attachments;
+    setAttachments([]);
+    const stored = files.length
+      ? `${content}\n\n_Attached: ${files.map((f) => f.name).join(", ")}_`
+      : content;
+    const saved = await saveMessage({ data: { conversationId, role: "user", content: stored } });
     await queryClient.invalidateQueries({ queryKey: ["messages", conversationId] });
-    await streamAnswer(conversationId, [...list, saved as UIMessage]);
+    await streamAnswer(conversationId, [...list, saved as UIMessage], files);
   }
 
   async function regenerate() {
@@ -355,7 +421,47 @@ function ChatPage() {
             void send(input);
           }}
         >
-          <div className="mx-auto flex max-w-3xl gap-2">
+          <div className="mx-auto max-w-3xl space-y-2">
+            {attachments.length > 0 && (
+              <ul className="flex flex-wrap gap-2">
+                {attachments.map((file, i) => (
+                  <li
+                    key={`${file.name}-${i}`}
+                    className="flex items-center gap-1 rounded-full border border-border px-2 py-1 text-xs"
+                  >
+                    <Paperclip className="size-3" />
+                    <span className="max-w-[160px] truncate">{file.name}</span>
+                    <button
+                      type="button"
+                      aria-label={`Remove ${file.name}`}
+                      onClick={() => setAttachments((c) => c.filter((_, j) => j !== i))}
+                    >
+                      <X className="size-3" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div className="flex gap-2">
+            <input
+              ref={fileInputRef}
+              type="file"
+              multiple
+              accept="image/*,text/*,.md,.json,.csv,.ts,.tsx,.js,.jsx,.css,.html,.py,.sql,.yml,.yaml"
+              className="hidden"
+              onChange={(e) => {
+                void addFiles(e.target.files);
+                e.target.value = "";
+              }}
+            />
+            <Button
+              type="button"
+              variant="outline"
+              aria-label="Attach files"
+              onClick={() => fileInputRef.current?.click()}
+            >
+              <Paperclip className="size-4" />
+            </Button>
             <Textarea
               value={input}
               onChange={(e) => setInput(e.target.value)}
@@ -372,6 +478,7 @@ function ChatPage() {
             <Button type="submit" disabled={busy || !input.trim()} aria-label="Send message">
               <Send className="size-4" />
             </Button>
+            </div>
           </div>
         </form>
       </div>
