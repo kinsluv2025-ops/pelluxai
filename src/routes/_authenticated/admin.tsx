@@ -56,7 +56,7 @@ function AdminPage() {
   });
 
   const isTable = TABLES.some((t) => t.id === tab);
-  const rows = useQuery<Array<Record<string, unknown>>>({
+  const rows = useQuery({
     queryKey: ["admin", "table", tab],
     queryFn: () => adminListTable({ data: { table: tab as (typeof TABLES)[number]["id"] } }),
     enabled: isTable,
