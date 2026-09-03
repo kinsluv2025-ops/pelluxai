@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { EmptyState, ErrorState, PageHeader } from "@/components/app-shell";
 import {
+  adminAuditFacets,
+  adminListAuditLogs,
   adminListTable,
   adminListUsers,
   adminOverview,
@@ -61,7 +63,7 @@ function AdminPage() {
   const rows = useQuery({
     queryKey: ["admin", "table", tab],
     queryFn: () => adminListTable({ data: { table: tab as (typeof TABLES)[number]["id"] } }),
-    enabled: isTable,
+    enabled: isTable && tab !== "admin_audit_logs",
   });
 
   const updateProvider = useMutation({
@@ -290,6 +292,258 @@ function Metric({ label, value }: { label: string; value: number }) {
     <div className="rounded-xl border border-border bg-card p-4">
       <p className="text-xs text-muted-foreground">{label}</p>
       <p className="text-2xl font-semibold">{value.toLocaleString()}</p>
+    </div>
+  );
+}
+
+type AuditFilters = {
+  search: string;
+  action: string;
+  targetType: string;
+  adminUserId: string;
+  from: string;
+  to: string;
+};
+
+const EMPTY_FILTERS: AuditFilters = {
+  search: "",
+  action: "",
+  targetType: "",
+  adminUserId: "",
+  from: "",
+  to: "",
+};
+
+function toIso(value: string, endOfDay = false) {
+  if (!value) return undefined;
+  const date = new Date(endOfDay ? `${value}T23:59:59.999Z` : `${value}T00:00:00.000Z`);
+  return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
+}
+
+function csvCell(value: unknown) {
+  const text = value === null || value === undefined ? "" : typeof value === "object" ? JSON.stringify(value) : String(value);
+  return `"${text.replace(/"/g, '""')}"`;
+}
+
+function download(name: string, mime: string, content: string) {
+  const url = URL.createObjectURL(new Blob([content], { type: mime }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+/** Audit log with advanced filters, free-text search and CSV/JSON export. */
+function AuditLogPanel() {
+  const [draft, setDraft] = useState<AuditFilters>(EMPTY_FILTERS);
+  const [filters, setFilters] = useState<AuditFilters>(EMPTY_FILTERS);
+  const [limit, setLimit] = useState(200);
+
+  const facets = useQuery({ queryKey: ["admin", "audit", "facets"], queryFn: () => adminAuditFacets() });
+
+  const logs = useQuery({
+    queryKey: ["admin", "audit", filters, limit],
+    queryFn: () =>
+      adminListAuditLogs({
+        data: {
+          limit,
+          ...(filters.search ? { search: filters.search } : {}),
+          ...(filters.action ? { action: filters.action } : {}),
+          ...(filters.targetType ? { targetType: filters.targetType } : {}),
+          ...(filters.adminUserId ? { adminUserId: filters.adminUserId } : {}),
+          ...(toIso(filters.from) ? { from: toIso(filters.from)! } : {}),
+          ...(toIso(filters.to, true) ? { to: toIso(filters.to, true)! } : {}),
+        },
+      }),
+  });
+
+  const rows = logs.data ?? [];
+
+  function exportCsv() {
+    const headers = ["created_at", "action", "admin_user_id", "target_type", "target_id", "metadata"];
+    const body = rows
+      .map((r) => headers.map((h) => csvCell((r as Record<string, unknown>)[h])).join(","))
+      .join("\n");
+    download(`audit-log-${new Date().toISOString().slice(0, 10)}.csv`, "text/csv", `${headers.join(",")}\n${body}`);
+  }
+
+  return (
+    <div className="space-y-4">
+      <form
+        className="grid gap-3 rounded-xl border border-border bg-card p-4 md:grid-cols-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          setFilters(draft);
+        }}
+      >
+        <div>
+          <label className="text-xs text-muted-foreground" htmlFor="audit-search">
+            Search (action, target)
+          </label>
+          <Input
+            id="audit-search"
+            className="mt-1"
+            value={draft.search}
+            onChange={(e) => setDraft({ ...draft, search: e.target.value })}
+            placeholder="e.g. SUSPENDED"
+          />
+        </div>
+        <div>
+          <label className="text-xs text-muted-foreground" htmlFor="audit-action">
+            Action
+          </label>
+          <select
+            id="audit-action"
+            className="mt-1 w-full rounded-md border border-input bg-background px-2 py-2 text-sm"
+            value={draft.action}
+            onChange={(e) => setDraft({ ...draft, action: e.target.value })}
+          >
+            <option value="">All actions</option>
+            {(facets.data?.actions ?? []).map((a) => (
+              <option key={a} value={a}>
+                {a}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label className="text-xs text-muted-foreground" htmlFor="audit-target">
+            Target type
+          </label>
+          <select
+            id="audit-target"
+            className="mt-1 w-full rounded-md border border-input bg-background px-2 py-2 text-sm"
+            value={draft.targetType}
+            onChange={(e) => setDraft({ ...draft, targetType: e.target.value })}
+          >
+            <option value="">All targets</option>
+            {(facets.data?.targetTypes ?? []).map((t) => (
+              <option key={t} value={t}>
+                {t}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label className="text-xs text-muted-foreground" htmlFor="audit-admin">
+            Admin user ID
+          </label>
+          <Input
+            id="audit-admin"
+            className="mt-1"
+            value={draft.adminUserId}
+            onChange={(e) => setDraft({ ...draft, adminUserId: e.target.value })}
+            placeholder="uuid"
+          />
+        </div>
+        <div>
+          <label className="text-xs text-muted-foreground" htmlFor="audit-from">
+            From
+          </label>
+          <Input
+            id="audit-from"
+            type="date"
+            className="mt-1"
+            value={draft.from}
+            onChange={(e) => setDraft({ ...draft, from: e.target.value })}
+          />
+        </div>
+        <div>
+          <label className="text-xs text-muted-foreground" htmlFor="audit-to">
+            To
+          </label>
+          <Input
+            id="audit-to"
+            type="date"
+            className="mt-1"
+            value={draft.to}
+            onChange={(e) => setDraft({ ...draft, to: e.target.value })}
+          />
+        </div>
+        <div className="flex flex-wrap items-center gap-2 md:col-span-3">
+          <Button type="submit" size="sm">
+            Apply filters
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              setDraft(EMPTY_FILTERS);
+              setFilters(EMPTY_FILTERS);
+            }}
+          >
+            Reset
+          </Button>
+          <select
+            aria-label="Result limit"
+            className="rounded-md border border-input bg-background px-2 py-1.5 text-sm"
+            value={limit}
+            onChange={(e) => setLimit(Number(e.target.value))}
+          >
+            {[100, 200, 500, 1000].map((n) => (
+              <option key={n} value={n}>
+                Last {n}
+              </option>
+            ))}
+          </select>
+          <span className="ml-auto text-xs text-muted-foreground">{rows.length} entries</span>
+          <Button type="button" size="sm" variant="outline" disabled={!rows.length} onClick={exportCsv}>
+            Export CSV
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={!rows.length}
+            onClick={() =>
+              download(
+                `audit-log-${new Date().toISOString().slice(0, 10)}.json`,
+                "application/json",
+                JSON.stringify(rows, null, 2),
+              )
+            }
+          >
+            Export JSON
+          </Button>
+        </div>
+      </form>
+
+      <div className="overflow-x-auto rounded-xl border border-border bg-card">
+        <table className="w-full text-left text-xs">
+          <thead className="border-b border-border text-muted-foreground">
+            <tr>
+              {["When", "Action", "Admin", "Target", "Details"].map((h) => (
+                <th key={h} className="px-3 py-2 font-medium">
+                  {h}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={row.id} className="border-b border-border/50 align-top">
+                <td className="whitespace-nowrap px-3 py-2">
+                  {new Date(row.created_at).toLocaleString()}
+                </td>
+                <td className="px-3 py-2 font-medium">{row.action}</td>
+                <td className="max-w-[180px] truncate px-3 py-2">{row.admin_user_id ?? "—"}</td>
+                <td className="max-w-[200px] truncate px-3 py-2">
+                  {row.target_type ? `${row.target_type}: ${row.target_id ?? "—"}` : "—"}
+                </td>
+                <td className="max-w-[320px] truncate px-3 py-2 text-muted-foreground">
+                  {row.metadata ? JSON.stringify(row.metadata) : ""}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {logs.isLoading && <p className="p-4 text-sm text-muted-foreground">Loading…</p>}
+        {!logs.isLoading && rows.length === 0 && (
+          <p className="p-4 text-sm text-muted-foreground">No audit entries match these filters.</p>
+        )}
+      </div>
     </div>
   );
 }
