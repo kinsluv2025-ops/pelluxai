@@ -45,7 +45,7 @@ function AdminPage() {
 
   const users = useQuery({
     queryKey: ["admin", "users", search],
-    queryFn: () => adminListUsers({ data: { search: search || undefined } }),
+    queryFn: () => adminListUsers({ data: search ? { search } : {} }),
     enabled: tab === "users",
   });
 
@@ -56,7 +56,7 @@ function AdminPage() {
   });
 
   const isTable = TABLES.some((t) => t.id === tab);
-  const rows = useQuery({
+  const rows = useQuery<Array<Record<string, unknown>>>({
     queryKey: ["admin", "table", tab],
     queryFn: () => adminListTable({ data: { table: tab as (typeof TABLES)[number]["id"] } }),
     enabled: isTable,

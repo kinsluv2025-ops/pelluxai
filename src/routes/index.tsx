@@ -87,7 +87,7 @@ function Landing() {
         <ClickLogo />
         <div className="flex items-center gap-2">
           <Button asChild variant="ghost" size="sm">
-            <Link to="/auth">Sign in</Link>
+            <Link to="/auth" search={{ mode: "signin" }}>Sign in</Link>
           </Button>
           <Button asChild size="sm">
             <Link to="/auth" search={{ mode: "signup" }}>
@@ -139,7 +139,7 @@ function Landing() {
       <footer className="border-t border-border">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-5 py-6 text-sm text-muted-foreground">
           <span>© {new Date().getFullYear()} Click AI</span>
-          <Link to="/auth" className="hover:text-foreground">
+          <Link to="/auth" search={{ mode: "signin" }} className="hover:text-foreground">
             Sign in
           </Link>
         </div>
