@@ -289,6 +289,61 @@ export const createVideoJob = createServerFn({ method: "POST" })
     return row!;
   });
 
+/** A job is considered stuck (and retried) if it never settles in this window. */
+const VIDEO_JOB_TIMEOUT_MS = 10 * 60_000;
+/** Automatic retries performed by the system before the job is marked failed. */
+const VIDEO_MAX_AUTO_RETRIES = 2;
+
+type VideoMeta = Record<string, unknown>;
+
+/** Re-submits the same prompt to the provider and points the row at the new job. */
+async function restartVideoJob(
+  supabase: any,
+  row: {
+    id: string;
+    prompt: string | null;
+    model: string | null;
+    metadata: VideoMeta | null;
+  },
+  reason: string,
+  automatic: boolean,
+) {
+  const { videoProvider } = await import("@/lib/ai/providers.server");
+  const meta: VideoMeta = { ...(row.metadata ?? {}) };
+  const attempts = Number(meta["attempts"] ?? 1);
+  try {
+    const job = await videoProvider.createVideo({
+      prompt: row.prompt ?? "",
+      model: row.model ?? undefined,
+      durationSeconds: Number(meta["durationSeconds"] ?? 5),
+      aspectRatio: String(meta["aspectRatio"] ?? "16:9"),
+    } as never);
+    const next: VideoMeta = {
+      ...meta,
+      attempts: attempts + 1,
+      lastError: reason,
+      lastRetryAt: new Date().toISOString(),
+      lastRetryAutomatic: automatic,
+    };
+    await supabase
+      .from("generations")
+      .update({ job_id: job.id, status: job.status || "pending", output_url: null, metadata: next })
+      .eq("id", row.id);
+    return { id: row.id, status: job.status || "pending", output_url: null, metadata: next };
+  } catch (error) {
+    const next: VideoMeta = {
+      ...meta,
+      lastError: friendly(error, reason),
+      failedAt: new Date().toISOString(),
+    };
+    await supabase
+      .from("generations")
+      .update({ status: "failed", metadata: next })
+      .eq("id", row.id);
+    return { id: row.id, status: "failed", output_url: null, metadata: next };
+  }
+}
+
 export const getVideoJobStatus = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { id: string }) => z.object({ id: z.string().uuid() }).parse(input))
@@ -296,24 +351,102 @@ export const getVideoJobStatus = createServerFn({ method: "GET" })
     const { videoProvider } = await import("@/lib/ai/providers.server");
     const { enforceRateLimit } = await import("@/lib/api-guard.server");
     enforceRateLimit("videoStatus", context.userId);
-    const { data: row, error } = await context.supabase
+    const { data: rawRow, error } = await context.supabase
       .from("generations")
-      .select("id, job_id, status, output_url")
+      .select("id, job_id, status, output_url, prompt, model, metadata, created_at")
       .eq("id", data.id)
       .single();
     fail(error);
-    if (!row?.job_id || !videoProvider.isConfigured()) return row!;
+    const row = rawRow as unknown as {
+      id: string;
+      job_id: string | null;
+      status: string;
+      output_url: string | null;
+      prompt: string | null;
+      model: string | null;
+      metadata: VideoMeta | null;
+      created_at: string;
+    };
+    if (!row?.job_id || !videoProvider.isConfigured()) return row;
+
+    const meta: VideoMeta = { ...(row.metadata ?? {}) };
+    const attempts = Number(meta["attempts"] ?? 1);
+
     let status: { id: string; status: string; url?: string | undefined };
     try {
       status = await videoProvider.getVideoStatus(row.job_id);
-    } catch {
-      return row;
+    } catch (pollError) {
+      // Transient provider/network problem — surface it without losing the job.
+      const next: VideoMeta = { ...meta, lastPollError: friendly(pollError, "Provider unreachable.") };
+      await context.supabase.from("generations").update({ metadata: next }).eq("id", row.id);
+      return { ...row, metadata: next };
     }
+
+    const failed = status.status === "failed";
+    const settled = failed || status.status === "completed";
+    const stale =
+      !settled && Date.now() - new Date(row.created_at).getTime() > VIDEO_JOB_TIMEOUT_MS;
+
+    if ((failed || stale) && attempts <= VIDEO_MAX_AUTO_RETRIES) {
+      // Automatic recovery: resubmit the same prompt to the provider.
+      return {
+        ...row,
+        ...(await restartVideoJob(
+          context.supabase,
+          row,
+          failed ? "Provider reported a failed job." : "Job timed out before the provider finished.",
+          true,
+        )),
+      };
+    }
+
+    const next: VideoMeta = {
+      ...meta,
+      lastPollError: null,
+      ...(failed || stale
+        ? {
+            lastError: failed
+              ? "Provider reported a failed job."
+              : "Job timed out before the provider finished.",
+            failedAt: new Date().toISOString(),
+          }
+        : {}),
+    };
+    const finalStatus = stale ? "failed" : status.status;
     await context.supabase
       .from("generations")
-      .update({ status: status.status, output_url: status.url ?? null })
+      .update({ status: finalStatus, output_url: status.url ?? null, metadata: next })
       .eq("id", data.id);
-    return { ...row, status: status.status, output_url: status.url ?? null };
+    return { ...row, status: finalStatus, output_url: status.url ?? null, metadata: next };
+  });
+
+/** Manual "try again" from Video Studio — resets attempts and resubmits. */
+export const retryVideoJob = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { id: string }) => z.object({ id: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { videoProvider } = await import("@/lib/ai/providers.server");
+    const { enforceRateLimit } = await import("@/lib/api-guard.server");
+    enforceRateLimit("video", context.userId);
+    if (!videoProvider.isConfigured()) throw new Error("Video generation is not configured yet.");
+    const { data: rawRow, error } = await context.supabase
+      .from("generations")
+      .select("id, prompt, model, metadata")
+      .eq("id", data.id)
+      .single();
+    fail(error);
+    const row = rawRow as unknown as {
+      id: string;
+      prompt: string | null;
+      model: string | null;
+      metadata: VideoMeta | null;
+    };
+    return restartVideoJob(
+      context.supabase,
+      { ...row, metadata: { ...(row.metadata ?? {}), attempts: 1 } },
+      "Manual retry requested.",
+      false,
+    );
   });
 
 /* ------------------------------------------------------------------- code */
