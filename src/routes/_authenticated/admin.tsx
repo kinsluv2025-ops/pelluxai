@@ -8,15 +8,22 @@ import { Input } from "@/components/ui/input";
 import { EmptyState, ErrorState, PageHeader } from "@/components/app-shell";
 import {
   adminAuditFacets,
+  adminInviteUser,
   adminListAuditLogs,
   adminListTable,
   adminListUsers,
   adminOverview,
   adminProviders,
   adminSetSuspended,
+  adminSetUserRole,
   adminUpdateProvider,
+  type AdminRole,
 } from "@/lib/admin.functions";
 import { IMAGE_MODELS, TEXT_MODELS, VIDEO_MODELS } from "@/lib/ai/types";
+
+const ROLES: AdminRole[] = ["SUPER_ADMIN", "ADMIN", "SUPPORT", "MODERATOR", "ANALYST"];
+type RoleOption = AdminRole | "NONE";
+
 
 /** Audit views are shareable: every filter lives in the URL. */
 type AdminSearch = {
