@@ -603,3 +603,86 @@ export const adminUsageDashboard = createServerFn({ method: "GET" })
       })),
     };
   });
+
+/** Daily AI usage + cost trend and a live feed of the newest chat messages. */
+export const adminAiDashboard = createServerFn({ method: "GET" })
+  .middleware([requireActiveUser])
+  .inputValidator((input: { days?: number }) =>
+    z.object({ days: z.number().int().min(1).max(60).default(14) }).parse(input ?? {}),
+  )
+  .handler(async ({ data, context }) => {
+    await requireAdmin(context as never);
+    const db = await admin();
+    const since = new Date(Date.now() - data.days * 86_400_000).toISOString();
+
+    const [{ data: usage }, { data: gens }, { data: msgs }] = await Promise.all([
+      db
+        .from("api_usage")
+        .select("provider, model, operation, input_tokens, output_tokens, created_at")
+        .gte("created_at", since)
+        .limit(20000),
+      db.from("generations").select("type, status, created_at").gte("created_at", since),
+      db
+        .from("messages")
+        .select("id, role, content, created_at, user_id, conversation_id")
+        .order("created_at", { ascending: false })
+        .limit(40),
+    ]);
+
+    const dayKey = (iso: string) => iso.slice(0, 10);
+    const days: string[] = [];
+    for (let i = data.days - 1; i >= 0; i--) {
+      days.push(new Date(Date.now() - i * 86_400_000).toISOString().slice(0, 10));
+    }
+    const series = new Map(
+      days.map((d) => [d, { day: d, requests: 0, tokens: 0, cost: 0, generations: 0 }]),
+    );
+
+    for (const u of usage ?? []) {
+      const row = series.get(dayKey(u.created_at));
+      if (!row) continue;
+      row.requests += 1;
+      row.tokens += (u.input_tokens ?? 0) + (u.output_tokens ?? 0);
+      const op = u.operation ?? "text";
+      if (UNIT_COST[op]) {
+        row.cost += UNIT_COST[op]!;
+      } else {
+        const rate = RATE_CARD[u.model ?? ""] ?? RATE_CARD["default"]!;
+        row.cost +=
+          ((u.input_tokens ?? 0) / 1_000_000) * rate.in +
+          ((u.output_tokens ?? 0) / 1_000_000) * rate.out;
+      }
+    }
+    for (const g of gens ?? []) {
+      const row = series.get(dayKey(g.created_at));
+      if (row) row.generations += 1;
+    }
+
+    const daily = [...series.values()].map((r) => ({
+      ...r,
+      cost: Math.round(r.cost * 10000) / 10000,
+    }));
+
+    const emailById = new Map<string, string>();
+    const { data: authList } = await db.auth.admin.listUsers({ page: 1, perPage: 200 });
+    for (const u of authList?.users ?? []) emailById.set(u.id, u.email ?? "");
+
+    return {
+      days: data.days,
+      daily,
+      totals: {
+        requests: daily.reduce((n, d) => n + d.requests, 0),
+        tokens: daily.reduce((n, d) => n + d.tokens, 0),
+        cost: Math.round(daily.reduce((n, d) => n + d.cost, 0) * 100) / 100,
+        generations: daily.reduce((n, d) => n + d.generations, 0),
+      },
+      feed: (msgs ?? []).map((m) => ({
+        id: m.id,
+        role: m.role,
+        createdAt: m.created_at,
+        conversationId: m.conversation_id,
+        email: emailById.get(m.user_id) ?? "unknown",
+        excerpt: (m.content ?? "").slice(0, 180),
+      })),
+    };
+  });
