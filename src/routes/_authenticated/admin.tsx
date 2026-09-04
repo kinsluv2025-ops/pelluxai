@@ -18,7 +18,33 @@ import {
 } from "@/lib/admin.functions";
 import { IMAGE_MODELS, TEXT_MODELS, VIDEO_MODELS } from "@/lib/ai/types";
 
+/** Audit views are shareable: every filter lives in the URL. */
+type AdminSearch = {
+  tab?: string | undefined;
+  search?: string | undefined;
+  action?: string | undefined;
+  targetType?: string | undefined;
+  adminUserId?: string | undefined;
+  from?: string | undefined;
+  to?: string | undefined;
+  limit?: number | undefined;
+};
+
+function str(value: unknown) {
+  return typeof value === "string" && value ? value : undefined;
+}
+
 export const Route = createFileRoute("/_authenticated/admin")({
+  validateSearch: (search: Record<string, unknown>): AdminSearch => ({
+    tab: str(search["tab"]),
+    search: str(search["search"]),
+    action: str(search["action"]),
+    targetType: str(search["targetType"]),
+    adminUserId: str(search["adminUserId"]),
+    from: str(search["from"]),
+    to: str(search["to"]),
+    limit: Number(search["limit"]) > 0 ? Number(search["limit"]) : undefined,
+  }),
   head: () => ({
     meta: [
       { title: "Admin — Click AI" },
