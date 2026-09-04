@@ -208,6 +208,10 @@ function VideoStudio() {
               typeof meta["lastPollError"] === "string" ? meta["lastPollError"] : null;
             const failed = job.status === "failed";
             const retrying = !failed && !job.output_url && attempts > 1;
+            const failure = describeVideoFailure(
+              lastError,
+              typeof meta["errorCategory"] === "string" ? (meta["errorCategory"] as string) : null,
+            );
             return (
               <div key={job.id} className="rounded-xl border border-border bg-card p-4">
                 <div className="flex items-center justify-between gap-3">
