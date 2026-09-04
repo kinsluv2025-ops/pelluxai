@@ -66,8 +66,10 @@ const TABLES = [
 
 function AdminPage() {
   const queryClient = useQueryClient();
+  // A shared audit-log link opens straight on the audit tab.
+  const urlTab = Route.useSearch().tab;
   const [tab, setTab] = useState<"dashboard" | "users" | "providers" | (typeof TABLES)[number]["id"]>(
-    "dashboard",
+    (urlTab as "dashboard") ?? "dashboard",
   );
   const [search, setSearch] = useState("");
 
