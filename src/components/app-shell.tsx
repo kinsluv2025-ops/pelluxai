@@ -140,7 +140,17 @@ export function AppShell({ children, isAdmin }: { children: ReactNode; isAdmin?:
             <Menu className="size-5" />
           </button>
           <ClickLogo />
+          {isAdmin && (
+            <Link
+              to="/admin"
+              className="ml-auto flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1.5 text-xs text-muted-foreground"
+            >
+              <Shield className="size-4" aria-hidden />
+              Admin
+            </Link>
+          )}
         </header>
+
         <main className="min-w-0 flex-1">{children}</main>
       </div>
     </div>
