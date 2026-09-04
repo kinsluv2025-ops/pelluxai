@@ -29,3 +29,12 @@
 
 - SUPER_ADMIN granted to owner account; admin nav appears for role holders
 - Admin > Users: invite staff by email (no passwords) + grant/revoke roles, audit-logged
+
+## Phase 2 — external sandbox execution (this turn)
+- [x] `sandboxes` table + RLS (own read, admin read, suspended blocked)
+- [x] Provider-independent `SandboxProvider` with E2B and Daytona adapters (`SANDBOX_PROVIDER` swap)
+- [x] Approved runtime profiles only (static / node / vite) — no client-supplied shell commands
+- [x] Authenticated `startProjectSandbox` / `getProjectSandbox` / `stopProjectSandbox` with rate limits and file-size caps
+- [x] Project workspace "Run sandbox" panel with live status, logs and iframe preview
+- [x] `/admin` Usage tab: per-provider spend estimate, tokens, job health, live provider/model swap
+- [ ] Blocked: real end-to-end run needs `E2B_API_KEY` (or Daytona) and `VIDEO_AI_API_KEY` — credentials were declined
