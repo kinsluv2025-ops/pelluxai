@@ -208,7 +208,10 @@ function ProjectWorkspace() {
               />
             </div>
           )}
+
+          <SandboxPanel projectId={id} />
         </section>
+
 
         <aside className="space-y-4">
           <div className="space-y-2 rounded-xl border border-border bg-card p-4">
