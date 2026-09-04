@@ -1,0 +1,313 @@
+// SECURITY: server-only (*.server.ts is blocked from client bundles).
+// Sandbox credentials are read from process.env at call time and never
+// returned to the browser. No shell command from the client is ever executed:
+// the start command is chosen here from a fixed allow-list of runtime
+// profiles.
+import { SANDBOX_LIMITS } from "./types";
+import type { SandboxFile, SandboxHandle, SandboxProvider } from "./types";
+
+export class SandboxError extends Error {
+  status: number;
+  constructor(message: string, status = 502) {
+    super(message);
+    this.status = status;
+  }
+}
+
+/** Approved runtime profiles. The client may only pick one of these ids. */
+export const RUNTIME_PROFILES = {
+  static: {
+    label: "Static site (HTML/CSS/JS)",
+    command: "python3 -m http.server 3000",
+    port: 3000,
+    workdir: "/home/user/app",
+  },
+  node: {
+    label: "Node.js (npm start)",
+    command: "npm install --no-audit --no-fund && PORT=3000 npm start",
+    port: 3000,
+    workdir: "/home/user/app",
+  },
+  vite: {
+    label: "Vite dev server",
+    command: "npm install --no-audit --no-fund && npm run dev -- --host 0.0.0.0 --port 3000",
+    port: 3000,
+    workdir: "/home/user/app",
+  },
+} as const;
+
+export type RuntimeProfileId = keyof typeof RUNTIME_PROFILES;
+
+export function assertSafeFiles(files: SandboxFile[]) {
+  if (!files.length) throw new SandboxError("This project has no files to run.", 400);
+  if (files.length > SANDBOX_LIMITS.maxFiles)
+    throw new SandboxError("This project has too many files to run in a sandbox.", 400);
+  let total = 0;
+  for (const file of files) {
+    if (file.path.includes("..") || file.path.startsWith("/"))
+      throw new SandboxError("Invalid file path in project.", 400);
+    const size = new TextEncoder().encode(file.content).length;
+    if (size > SANDBOX_LIMITS.maxFileBytes)
+      throw new SandboxError(`${file.path} is too large to run in a sandbox.`, 400);
+    total += size;
+  }
+  if (total > SANDBOX_LIMITS.maxTotalBytes)
+    throw new SandboxError("This project is too large to run in a sandbox.", 400);
+}
+
+// ---------------------------------------------------------------- E2B ------
+
+const E2B_API = "https://api.e2b.dev";
+
+function e2bKey() {
+  return process.env["E2B_API_KEY"] ?? "";
+}
+
+function e2bHost(sandboxId: string, port: number) {
+  return `https://${port}-${sandboxId}.e2b.app`;
+}
+
+async function e2bJson<T>(path: string, init: RequestInit): Promise<T> {
+  const res = await fetch(`${E2B_API}${path}`, {
+    ...init,
+    headers: {
+      "X-API-KEY": e2bKey(),
+      "Content-Type": "application/json",
+      ...(init.headers as Record<string, string> | undefined),
+    },
+  });
+  if (!res.ok) {
+    // Never surface raw provider bodies (may include ids/credentials).
+    throw new SandboxError(
+      res.status === 401 || res.status === 403
+        ? "The sandbox service rejected the configured credentials."
+        : "The sandbox service could not complete this request.",
+      502,
+    );
+  }
+  return (await res.json()) as T;
+}
+
+export const e2bSandboxProvider: SandboxProvider = {
+  id: "e2b",
+  isConfigured: () => Boolean(e2bKey()),
+
+  async create({ files, startCommand, port, timeoutSeconds }) {
+    if (!e2bKey()) throw new SandboxError("Sandbox execution is not configured yet.", 503);
+    assertSafeFiles(files);
+    const runPort = port ?? SANDBOX_LIMITS.defaultPort;
+
+    const created = await e2bJson<{ sandboxID: string; clientID?: string; endAt?: string }>(
+      "/sandboxes",
+      {
+        method: "POST",
+        body: JSON.stringify({
+          templateID: process.env["E2B_TEMPLATE_ID"] || "base",
+          timeout: timeoutSeconds ?? SANDBOX_LIMITS.timeoutSeconds,
+          metadata: { app: "click-ai" },
+        }),
+      },
+    );
+
+    const sandboxId = created.sandboxID;
+    const envd = e2bHost(sandboxId, 49983);
+    const workdir = "/home/user/app";
+
+    for (const file of files) {
+      const form = new FormData();
+      form.append("file", new Blob([file.content], { type: "text/plain" }), file.path.split("/").pop()!);
+      const res = await fetch(
+        `${envd}/files?path=${encodeURIComponent(`${workdir}/${file.path}`)}&username=user`,
+        { method: "POST", headers: { "X-API-KEY": e2bKey() }, body: form },
+      );
+      if (!res.ok) throw new SandboxError("Could not upload project files to the sandbox.", 502);
+    }
+
+    let logs = "";
+    const start = await fetch(`${envd}/process.Process/Start`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-API-KEY": e2bKey() },
+      body: JSON.stringify({
+        process: {
+          cmd: "/bin/bash",
+          args: ["-lc", startCommand ?? RUNTIME_PROFILES.static.command],
+          cwd: workdir,
+          envs: { PORT: String(runPort) },
+        },
+      }),
+    });
+    logs = (await start.text()).slice(0, 8000);
+    if (!start.ok) {
+      return {
+        externalId: sandboxId,
+        previewUrl: null,
+        status: "failed",
+        logs: logs || "The sandbox could not start the project.",
+      };
+    }
+
+    return {
+      externalId: sandboxId,
+      previewUrl: e2bHost(sandboxId, runPort),
+      status: "running",
+      logs,
+      expiresAt: created.endAt,
+    };
+  },
+
+  async status(externalId) {
+    if (!e2bKey()) throw new SandboxError("Sandbox execution is not configured yet.", 503);
+    const res = await fetch(`${E2B_API}/sandboxes/${encodeURIComponent(externalId)}`, {
+      headers: { "X-API-KEY": e2bKey() },
+    });
+    if (res.status === 404) {
+      return { externalId, previewUrl: null, status: "stopped", logs: "" };
+    }
+    if (!res.ok) throw new SandboxError("Could not read the sandbox status.", 502);
+    const body = (await res.json()) as { state?: string; endAt?: string };
+    const running = (body.state ?? "running") === "running";
+    return {
+      externalId,
+      previewUrl: running ? e2bHost(externalId, SANDBOX_LIMITS.defaultPort) : null,
+      status: running ? "running" : "stopped",
+      logs: "",
+      expiresAt: body.endAt,
+    };
+  },
+
+  async stop(externalId) {
+    if (!e2bKey()) return;
+    await fetch(`${E2B_API}/sandboxes/${encodeURIComponent(externalId)}`, {
+      method: "DELETE",
+      headers: { "X-API-KEY": e2bKey() },
+    }).catch(() => undefined);
+  },
+};
+
+// ------------------------------------------------------------- Daytona -----
+
+function daytonaKey() {
+  return process.env["DAYTONA_API_KEY"] ?? "";
+}
+function daytonaApi() {
+  return (process.env["DAYTONA_API_URL"] || "https://app.daytona.io/api").replace(/\/$/, "");
+}
+
+async function daytonaFetch(path: string, init: RequestInit = {}) {
+  const res = await fetch(`${daytonaApi()}${path}`, {
+    ...init,
+    headers: {
+      Authorization: `Bearer ${daytonaKey()}`,
+      "Content-Type": "application/json",
+      ...(init.headers as Record<string, string> | undefined),
+    },
+  });
+  if (!res.ok) {
+    throw new SandboxError(
+      res.status === 401 || res.status === 403
+        ? "The sandbox service rejected the configured credentials."
+        : "The sandbox service could not complete this request.",
+      502,
+    );
+  }
+  return res;
+}
+
+export const daytonaSandboxProvider: SandboxProvider = {
+  id: "daytona",
+  isConfigured: () => Boolean(daytonaKey()),
+
+  async create({ files, startCommand, port, timeoutSeconds }) {
+    if (!daytonaKey()) throw new SandboxError("Sandbox execution is not configured yet.", 503);
+    assertSafeFiles(files);
+    const runPort = port ?? SANDBOX_LIMITS.defaultPort;
+
+    const createRes = await daytonaFetch("/sandbox", {
+      method: "POST",
+      body: JSON.stringify({
+        snapshot: process.env["DAYTONA_SNAPSHOT"] || undefined,
+        public: true,
+        autoStopInterval: Math.ceil((timeoutSeconds ?? SANDBOX_LIMITS.timeoutSeconds) / 60),
+        labels: { app: "click-ai" },
+      }),
+    });
+    const created = (await createRes.json()) as { id: string };
+    const id = created.id;
+    const workdir = "/home/daytona/app";
+
+    for (const file of files) {
+      const form = new FormData();
+      form.append("file", new Blob([file.content], { type: "text/plain" }), file.path.split("/").pop()!);
+      const res = await fetch(
+        `${daytonaApi()}/toolbox/${encodeURIComponent(id)}/toolbox/files/upload?path=${encodeURIComponent(
+          `${workdir}/${file.path}`,
+        )}`,
+        { method: "POST", headers: { Authorization: `Bearer ${daytonaKey()}` }, body: form },
+      );
+      if (!res.ok) throw new SandboxError("Could not upload project files to the sandbox.", 502);
+    }
+
+    const exec = await daytonaFetch(`/toolbox/${encodeURIComponent(id)}/toolbox/process/execute`, {
+      method: "POST",
+      body: JSON.stringify({
+        command: `nohup bash -lc ${JSON.stringify(startCommand ?? RUNTIME_PROFILES.static.command)} > /tmp/app.log 2>&1 &`,
+        cwd: workdir,
+        timeout: 60,
+      }),
+    });
+    const logs = (await exec.text()).slice(0, 8000);
+
+    let previewUrl: string | null = null;
+    try {
+      const preview = await daytonaFetch(`/sandbox/${encodeURIComponent(id)}/ports/${runPort}/preview-url`);
+      const body = (await preview.json()) as { url?: string };
+      previewUrl = body.url ?? null;
+    } catch {
+      previewUrl = null;
+    }
+
+    return { externalId: id, previewUrl, status: previewUrl ? "running" : "starting", logs };
+  },
+
+  async status(externalId) {
+    if (!daytonaKey()) throw new SandboxError("Sandbox execution is not configured yet.", 503);
+    const res = await daytonaFetch(`/sandbox/${encodeURIComponent(externalId)}`);
+    const body = (await res.json()) as { state?: string };
+    const running = (body.state ?? "").toLowerCase().includes("start") || body.state === "started";
+    let previewUrl: string | null = null;
+    if (running) {
+      try {
+        const preview = await daytonaFetch(
+          `/sandbox/${encodeURIComponent(externalId)}/ports/${SANDBOX_LIMITS.defaultPort}/preview-url`,
+        );
+        previewUrl = ((await preview.json()) as { url?: string }).url ?? null;
+      } catch {
+        previewUrl = null;
+      }
+    }
+    return { externalId, previewUrl, status: running ? "running" : "stopped", logs: "" };
+  },
+
+  async stop(externalId) {
+    if (!daytonaKey()) return;
+    await fetch(`${daytonaApi()}/sandbox/${encodeURIComponent(externalId)}`, {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${daytonaKey()}` },
+    }).catch(() => undefined);
+  },
+};
+
+/** Swap providers with SANDBOX_PROVIDER=e2b|daytona; falls back to whichever is configured. */
+export function activeSandboxProvider(): SandboxProvider {
+  const preferred = (process.env["SANDBOX_PROVIDER"] || "").toLowerCase();
+  if (preferred === "daytona") return daytonaSandboxProvider;
+  if (preferred === "e2b") return e2bSandboxProvider;
+  if (e2bSandboxProvider.isConfigured()) return e2bSandboxProvider;
+  if (daytonaSandboxProvider.isConfigured()) return daytonaSandboxProvider;
+  return e2bSandboxProvider;
+}
+
+export function sandboxStatusSummary() {
+  const provider = activeSandboxProvider();
+  return { provider: provider.id, configured: provider.isConfigured() };
+}
