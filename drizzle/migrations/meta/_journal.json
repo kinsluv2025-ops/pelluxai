@@ -43,6 +43,13 @@
       "when": 1788512036445,
       "tag": "0005_provider_credentials",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1788526527939,
+      "tag": "0006_explicit_deny_profiles_delete_and_sandbox_writes",
+      "breakpoints": true
     }
   ]
 }
