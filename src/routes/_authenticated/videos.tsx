@@ -39,27 +39,58 @@ function VideoStudio() {
   const [aspectRatio, setAspectRatio] = useState("16:9");
   const [model, setModel] = useState<string>(DEFAULT_VIDEO_MODEL);
 
+  const [live, setLive] = useState(false);
+
   const status = useQuery({ queryKey: ["providers"], queryFn: () => getProviderStatus() });
   const jobs = useQuery({
     queryKey: ["generations", "video"],
     queryFn: () => listGenerations({ data: { type: "video" } }),
-    refetchInterval: 15_000,
+    // Realtime pushes the updates; this is only a safety net.
+    refetchInterval: 60_000,
   });
 
-  // Poll the provider for every job that has not settled yet.
+  // Push channel: any row change written by the status poller lands here
+  // instantly, so previews appear the moment the provider finishes.
+  useEffect(() => {
+    const channel = supabase
+      .channel("video-generations")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "generations" },
+        () => {
+          void queryClient.invalidateQueries({ queryKey: ["generations", "video"] });
+        },
+      )
+      .subscribe((state) => setLive(state === "SUBSCRIBED"));
+    return () => {
+      setLive(false);
+      void supabase.removeChannel(channel);
+    };
+  }, [queryClient]);
+
+  // Poll the provider for every job that has not settled yet; each poll writes
+  // the row, which the realtime channel above turns into an immediate refresh.
   const pending = (jobs.data ?? []).filter(
     (job) => job.status !== "completed" && job.status !== "failed",
   );
   useEffect(() => {
     if (!pending.length) return;
-    const timer = setInterval(async () => {
+    let cancelled = false;
+    const tick = async () => {
       await Promise.all(
         pending.map((job) => getVideoJobStatus({ data: { id: job.id } }).catch(() => null)),
       );
-      await queryClient.invalidateQueries({ queryKey: ["generations", "video"] });
-    }, 8_000);
-    return () => clearInterval(timer);
-  }, [pending.map((j) => j.id).join(","), queryClient]);
+      if (!cancelled && !live) {
+        await queryClient.invalidateQueries({ queryKey: ["generations", "video"] });
+      }
+    };
+    void tick();
+    const timer = setInterval(() => void tick(), 5_000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [pending.map((j) => j.id).join(","), queryClient, live]);
 
   const configured = status.data?.video.configured ?? false;
 
