@@ -114,6 +114,27 @@ function AdminPage() {
     onError: (error) => toast.error(error instanceof Error ? error.message : "Not permitted."),
   });
 
+  const setRole = useMutation({
+    mutationFn: (input: { userId: string; role: AdminRole; grant: boolean }) =>
+      adminSetUserRole({ data: input }),
+    onSuccess: async () => {
+      toast.success("Role updated");
+      await queryClient.invalidateQueries({ queryKey: ["admin", "users"] });
+    },
+    onError: (error) => toast.error(error instanceof Error ? error.message : "Not permitted."),
+  });
+
+  const invite = useMutation({
+    mutationFn: (input: { email: string; role: RoleOption }) => adminInviteUser({ data: input }),
+    onSuccess: async (result) => {
+      toast.success(result.invited ? "Invite sent" : "Existing user updated");
+      setInviteEmail("");
+      await queryClient.invalidateQueries({ queryKey: ["admin", "users"] });
+    },
+    onError: (error) => toast.error(error instanceof Error ? error.message : "Could not invite."),
+  });
+
+
   if (overview.isError) {
     return <ErrorState message="You do not have access to the admin area." />;
   }
