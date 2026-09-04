@@ -251,20 +251,34 @@ function VideoStudio() {
                   </>
                 ) : (
                   <div className="mt-3 space-y-2">
-                    <p className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/5 p-2 text-xs text-destructive">
-                      <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
-                      <span>
-                        {lastError ?? "The provider could not finish this video."}{" "}
+                    <div className="space-y-1 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-xs">
+                      <p className="flex items-start gap-2 font-medium text-destructive">
+                        <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
+                        {failure.title}
+                      </p>
+                      <p className="text-muted-foreground">
+                        <span className="text-foreground">What happened:</span> {failure.detail}
                         {attempts > 1
-                          ? `Automatic recovery was attempted ${attempts - 1} time(s).`
+                          ? ` Automatic recovery was attempted ${attempts - 1} time(s).`
                           : ""}
-                      </span>
-                    </p>
+                      </p>
+                      <p className="text-muted-foreground">
+                        <span className="text-foreground">What to do:</span> {failure.nextStep}
+                      </p>
+                      <p className="text-muted-foreground">
+                        Provider: {job.provider ?? "unknown"} · Category: {failure.category}
+                        {failure.retryable
+                          ? failure.retryAfterSeconds
+                            ? ` · Retry in ~${failure.retryAfterSeconds}s`
+                            : " · Safe to retry now"
+                          : " · Retrying will not help until this is resolved"}
+                      </p>
+                    </div>
                     <div className="flex flex-wrap gap-2">
                       <Button
                         size="sm"
                         variant="outline"
-                        disabled={retry.isPending || !configured}
+                        disabled={retry.isPending || !configured || !failure.retryable}
                         onClick={() => retry.mutate(job.id)}
                       >
                         <RotateCcw className="size-3.5" /> Try again
