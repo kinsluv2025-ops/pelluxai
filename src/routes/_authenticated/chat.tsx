@@ -135,7 +135,31 @@ function ChatPage() {
         toast.error(error instanceof Error ? error.message : "Could not attach that file.");
       }
     }
-    if (next.length) setAttachments((current) => [...current, ...next]);
+    if (!next.length) return;
+    setAttachments((current) => [...current, ...next]);
+
+    // OCR runs in the background so the composer stays responsive.
+    for (const file of next) {
+      if (file.kind !== "image") continue;
+      setOcrPending((current) => ({ ...current, [file.dataUrl]: true }));
+      void extractImageText({ data: { dataUrl: file.dataUrl, name: file.name } })
+        .then((result) => {
+          if (!result.text) return;
+          setAttachments((current) =>
+            current.map((a) =>
+              a.kind === "image" && a.dataUrl === file.dataUrl ? { ...a, ocrText: result.text } : a,
+            ),
+          );
+        })
+        .catch(() => undefined)
+        .finally(() =>
+          setOcrPending((current) => {
+            const rest = { ...current };
+            delete rest[file.dataUrl];
+            return rest;
+          }),
+        );
+    }
   }
 
   async function streamAnswer(
