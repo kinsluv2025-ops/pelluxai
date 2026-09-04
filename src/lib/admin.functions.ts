@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireActiveUser } from "@/lib/active-user.server";
 
 export type AdminRole = "SUPER_ADMIN" | "ADMIN" | "SUPPORT" | "MODERATOR" | "ANALYST";
 
@@ -58,14 +58,14 @@ async function countOf(table: string, since?: string) {
 }
 
 export const getMyAdminRoles = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireActiveUser])
   .handler(async ({ context }) => {
     const { data } = await context.supabase.from("user_roles").select("role");
     return { roles: ((data ?? []) as Array<{ role: AdminRole }>).map((r) => r.role) };
   });
 
 export const adminOverview = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireActiveUser])
   .handler(async ({ context }) => {
     const { role } = await requireAdmin(context as never);
     const dayAgo = new Date(Date.now() - 86_400_000).toISOString();
@@ -106,7 +106,7 @@ export const adminOverview = createServerFn({ method: "GET" })
   });
 
 export const adminListUsers = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireActiveUser])
   .inputValidator((input: { search?: string }) =>
     z.object({ search: z.string().max(120).optional() }).parse(input ?? {}),
   )
@@ -144,7 +144,7 @@ const ROLE_VALUES = ["SUPER_ADMIN", "ADMIN", "SUPPORT", "MODERATOR", "ANALYST"] 
 
 /** Grant or revoke an admin role. SUPER_ADMIN only. */
 export const adminSetUserRole = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireActiveUser])
   .inputValidator((input: { userId: string; role: AdminRole; grant: boolean }) =>
     z
       .object({
@@ -184,7 +184,7 @@ export const adminSetUserRole = createServerFn({ method: "POST" })
  * receives an invite link and chooses their own password.
  */
 export const adminInviteUser = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireActiveUser])
   .inputValidator((input: { email: string; role?: AdminRole | "NONE" }) =>
     z
       .object({
@@ -225,7 +225,7 @@ export const adminInviteUser = createServerFn({ method: "POST" })
 
 
 export const adminSetSuspended = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireActiveUser])
   .inputValidator((input: { userId: string; suspended: boolean }) =>
     z.object({ userId: z.string().uuid(), suspended: z.boolean() }).parse(input),
   )
@@ -247,7 +247,7 @@ export const adminSetSuspended = createServerFn({ method: "POST" })
   });
 
 export const adminListTable = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireActiveUser])
   .inputValidator((input: { table: string }) =>
     z
       .object({
@@ -284,7 +284,7 @@ export const adminListTable = createServerFn({ method: "GET" })
   });
 
 export const adminProviders = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireActiveUser])
   .handler(async ({ context }) => {
     await requireAdmin(context as never);
     const { providerStatus, readProviderSettings } = await import("@/lib/ai/providers.server");
@@ -302,7 +302,7 @@ export const adminProviders = createServerFn({ method: "GET" })
   });
 
 export const adminUpdateProvider = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireActiveUser])
   .inputValidator((input: { kind: string; enabled: boolean; defaultModel: string }) =>
     z
       .object({
@@ -342,7 +342,7 @@ export const adminUpdateProvider = createServerFn({ method: "POST" })
  * service; the admin action is always recorded here so it stays traceable.
  */
 export const adminSandboxAction = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireActiveUser])
   .inputValidator((input: { sandboxId: string; action: string; reason?: string }) =>
     z
       .object({
@@ -362,7 +362,7 @@ export const adminSandboxAction = createServerFn({ method: "POST" })
 
 /** Filterable audit-log query used by the /admin audit view (and its CSV export). */
 export const adminListAuditLogs = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireActiveUser])
   .inputValidator(
     (input: {
       search?: string;
@@ -417,7 +417,7 @@ export const adminListAuditLogs = createServerFn({ method: "GET" })
 
 /** Distinct actions/target types, so the filters offer real values. */
 export const adminAuditFacets = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireActiveUser])
   .handler(async ({ context }) => {
     await requireAdmin(context as never);
     const db = await admin();
