@@ -178,18 +178,22 @@ function AdminPage() {
       </div>
 
       {tab === "dashboard" && overview.data && (
-        <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-5">
-          <Metric label="Users" value={overview.data.users} />
-          <Metric label="New (24h)" value={overview.data.newUsers} />
-          <Metric label="Conversations" value={overview.data.conversations} />
-          <Metric label="Messages" value={overview.data.messages} />
-          <Metric label="Projects" value={overview.data.projects} />
-          <Metric label="Images" value={overview.data.images} />
-          <Metric label="Videos" value={overview.data.videos} />
-          <Metric label="AI requests" value={overview.data.aiRequests} />
-          <Metric label="Errors (24h)" value={overview.data.recentErrors} />
+        <div className="space-y-6">
+          <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-5">
+            <Metric label="Users" value={overview.data.users} />
+            <Metric label="New (24h)" value={overview.data.newUsers} />
+            <Metric label="Conversations" value={overview.data.conversations} />
+            <Metric label="Messages" value={overview.data.messages} />
+            <Metric label="Projects" value={overview.data.projects} />
+            <Metric label="Images" value={overview.data.images} />
+            <Metric label="Videos" value={overview.data.videos} />
+            <Metric label="AI requests" value={overview.data.aiRequests} />
+            <Metric label="Errors (24h)" value={overview.data.recentErrors} />
+          </div>
+          <AiDashboardPanel />
         </div>
       )}
+
 
       {tab === "users" && (
         <div className="space-y-4">
