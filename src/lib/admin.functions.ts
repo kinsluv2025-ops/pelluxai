@@ -66,8 +66,7 @@ async function countOf(table: string, since?: string) {
 export const getMyAdminRoles = createServerFn({ method: "GET" })
   .middleware([requireActiveUser])
   .handler(async ({ context }) => {
-    const { data } = await context.supabase.from("user_roles").select("role");
-    return { roles: ((data ?? []) as Array<{ role: AdminRole }>).map((r) => r.role) };
+    return { roles: await rolesFor(context.userId) };
   });
 
 export const adminOverview = createServerFn({ method: "GET" })
