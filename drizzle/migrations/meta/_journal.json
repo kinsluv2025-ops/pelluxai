@@ -36,6 +36,13 @@
       "when": 1788510107172,
       "tag": "0004_create_sandboxes",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1788512036445,
+      "tag": "0005_provider_credentials",
+      "breakpoints": true
     }
   ]
 }
