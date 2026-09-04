@@ -17,6 +17,13 @@ import {
   restoreProjectVersion,
   saveProjectFile,
 } from "@/lib/app.functions";
+import {
+  getProjectSandbox,
+  getSandboxStatus,
+  RUNTIME_PROFILE_OPTIONS,
+  startProjectSandbox,
+  stopProjectSandbox,
+} from "@/lib/sandbox.functions";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/projects/$id")({
@@ -289,6 +296,118 @@ function ProjectWorkspace() {
           </div>
         </aside>
       </div>
+    </div>
+  );
+}
+
+/**
+ * Runs the generated project in an isolated container provided by an external
+ * sandbox service. Nothing is executed on Click AI's own servers.
+ */
+function SandboxPanel({ projectId }: { projectId: string }) {
+  const queryClient = useQueryClient();
+  const [profile, setProfile] = useState<"static" | "node" | "vite">("static");
+
+  const service = useQuery({ queryKey: ["sandbox-service"], queryFn: () => getSandboxStatus() });
+  const sandbox = useQuery({
+    queryKey: ["sandbox", projectId],
+    queryFn: () => getProjectSandbox({ data: { projectId } }),
+    refetchInterval: (query) => (query.state.data?.status === "starting" ? 4000 : false),
+  });
+
+  const start = useMutation({
+    mutationFn: () => startProjectSandbox({ data: { projectId, profile } }),
+    onSuccess: async () => {
+      toast.success("Sandbox started");
+      await queryClient.invalidateQueries({ queryKey: ["sandbox", projectId] });
+    },
+    onError: (error) => toast.error(error instanceof Error ? error.message : "Could not start sandbox."),
+  });
+
+  const stop = useMutation({
+    mutationFn: (sandboxId: string) => stopProjectSandbox({ data: { sandboxId } }),
+    onSuccess: async () => {
+      toast.success("Sandbox stopped");
+      await queryClient.invalidateQueries({ queryKey: ["sandbox", projectId] });
+    },
+    onError: (error) => toast.error(error instanceof Error ? error.message : "Could not stop sandbox."),
+  });
+
+  const current = sandbox.data;
+  const configured = service.data?.configured ?? false;
+
+  return (
+    <div className="space-y-3 rounded-xl border border-border bg-card p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 className="text-sm font-medium">Run in sandbox</h2>
+          <p className="text-xs text-muted-foreground">
+            Isolated container preview{service.data ? ` via ${service.data.provider}` : ""}. No code runs
+            on Click AI servers.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            className="h-9 rounded-md border border-input bg-background px-2 text-sm"
+            value={profile}
+            onChange={(e) => setProfile(e.target.value as typeof profile)}
+          >
+            {RUNTIME_PROFILE_OPTIONS.map((option) => (
+              <option key={option.id} value={option.id}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+          <Button size="sm" disabled={!configured || start.isPending} onClick={() => start.mutate()}>
+            {start.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Play className="size-3.5" />}
+            Run sandbox
+          </Button>
+          {current?.status === "running" && (
+            <Button size="sm" variant="outline" onClick={() => stop.mutate(current.id)} disabled={stop.isPending}>
+              Stop
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {!configured && (
+        <p className="text-xs text-amber-500">
+          Sandbox execution is not configured yet. An administrator must add the sandbox service
+          credentials (E2B or Daytona) before generated projects can run.
+        </p>
+      )}
+
+      {current && (
+        <div className="space-y-2">
+          <p className="text-xs text-muted-foreground">
+            Status: <span className="font-medium text-foreground">{current.status}</span>
+            {current.error ? ` — ${current.error}` : ""}
+          </p>
+          {current.preview_url && current.status === "running" && (
+            <>
+              <a
+                className="text-xs underline"
+                href={current.preview_url}
+                target="_blank"
+                rel="noreferrer noopener"
+              >
+                Open preview in a new tab
+              </a>
+              <iframe
+                title="Sandbox preview"
+                src={current.preview_url}
+                sandbox="allow-scripts allow-forms allow-same-origin"
+                className="h-[420px] w-full rounded-lg border border-border bg-white"
+              />
+            </>
+          )}
+          {current.logs && (
+            <pre className="max-h-40 overflow-auto rounded-lg bg-muted p-3 text-[11px] leading-relaxed">
+              {current.logs}
+            </pre>
+          )}
+        </div>
+      )}
     </div>
   );
 }
