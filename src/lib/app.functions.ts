@@ -327,6 +327,7 @@ async function restartVideoJob(
       ...meta,
       attempts: attempts + 1,
       lastError: reason,
+      errorCategory: categorizeVideoError(reason),
       lastRetryAt: new Date().toISOString(),
       lastRetryAutomatic: automatic,
     };
