@@ -25,13 +25,39 @@ async function requireAdmin(
 /**
  * `user_roles` is service-role only (no anon/authenticated grants), so role
  * reads always go through the privileged client, keyed by the verified userId.
+ * A read failure is NOT the same as "no roles": callers must be able to tell
+ * "you are not an admin" apart from "the check could not run".
  */
-async function rolesFor(userId: string): Promise<AdminRole[]> {
-  const db = await admin();
+export type RoleLookup =
+  | { ok: true; roles: AdminRole[] }
+  | { ok: false; roles: []; reason: "server_config" | "lookup_failed" };
+
+async function lookupRoles(userId: string): Promise<RoleLookup> {
+  let db: Awaited<ReturnType<typeof admin>>;
+  try {
+    db = await admin();
+    // Touching the proxy forces credential validation up front.
+    void db.from;
+  } catch {
+    return { ok: false, roles: [], reason: "server_config" };
+  }
   const { data, error } = await db.from("user_roles").select("role").eq("user_id", userId);
-  if (error) throw new Error("Not authorized.");
-  return ((data ?? []) as Array<{ role: AdminRole }>).map((r) => r.role);
+  if (error) return { ok: false, roles: [], reason: "lookup_failed" };
+  return { ok: true, roles: ((data ?? []) as Array<{ role: AdminRole }>).map((r) => r.role) };
 }
+
+async function rolesFor(userId: string): Promise<AdminRole[]> {
+  const result = await lookupRoles(userId);
+  if (!result.ok) {
+    throw new Error(
+      result.reason === "server_config"
+        ? "The admin role check is unavailable: server credentials are not configured."
+        : "The admin role check could not be completed. Please try again.",
+    );
+  }
+  return result.roles;
+}
+
 
 async function admin() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
