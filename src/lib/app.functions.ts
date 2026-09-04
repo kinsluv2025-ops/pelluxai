@@ -420,6 +420,7 @@ export const getVideoJobStatus = createServerFn({ method: "GET" })
             lastError: failed
               ? "Provider reported a failed job."
               : "Job timed out before the provider finished.",
+            errorCategory: failed ? "provider_failure" : "timeout",
             failedAt: new Date().toISOString(),
           }
         : {}),
