@@ -516,47 +516,70 @@ function ChatPage() {
 function AttachmentGrid({
   files,
   onRemove,
+  ocrPending = {},
 }: {
   files: ChatAttachment[];
   onRemove?: (index: number) => void;
+  ocrPending?: Record<string, boolean>;
 }) {
   return (
     <ul className="flex flex-wrap gap-2">
-      {files.map((file, i) => (
-        <li
-          key={`${file.name}-${i}`}
-          className="flex max-w-[260px] items-center gap-2 rounded-lg border border-border bg-background p-2"
-        >
-          {file.kind === "image" ? (
-            <img
-              src={file.dataUrl}
-              alt={file.name}
-              className="size-10 shrink-0 rounded object-cover"
-            />
-          ) : (
-            <span className="flex size-10 shrink-0 items-center justify-center rounded bg-muted">
-              <FileText className="size-4 text-muted-foreground" />
-            </span>
-          )}
-          <span className="min-w-0">
-            <span className="block truncate text-xs">{file.name}</span>
-            <span className="block truncate text-[11px] text-muted-foreground">
-              {file.mimeType}
-              {file.kind === "text" ? ` · ${file.text.length.toLocaleString()} chars` : ""}
-            </span>
-          </span>
-          {onRemove && (
-            <button
-              type="button"
-              aria-label={`Remove ${file.name}`}
-              className="ml-1 shrink-0"
-              onClick={() => onRemove(i)}
-            >
-              <X className="size-3.5 text-muted-foreground" />
-            </button>
-          )}
-        </li>
-      ))}
+      {files.map((file, i) => {
+        const pending = file.kind === "image" && ocrPending[file.dataUrl];
+        const ocr = file.kind === "image" ? file.ocrText?.trim() : "";
+        return (
+          <li
+            key={`${file.name}-${i}`}
+            className="max-w-[300px] rounded-lg border border-border bg-background p-2"
+          >
+            <div className="flex items-center gap-2">
+              {file.kind === "image" ? (
+                <img
+                  src={file.dataUrl}
+                  alt={file.name}
+                  className="size-10 shrink-0 rounded object-cover"
+                />
+              ) : (
+                <span className="flex size-10 shrink-0 items-center justify-center rounded bg-muted">
+                  <FileText className="size-4 text-muted-foreground" />
+                </span>
+              )}
+              <span className="min-w-0">
+                <span className="block truncate text-xs">{file.name}</span>
+                <span className="block truncate text-[11px] text-muted-foreground">
+                  {file.mimeType}
+                  {file.kind === "text" ? ` · ${file.text.length.toLocaleString()} chars` : ""}
+                  {ocr ? ` · OCR ${ocr.length.toLocaleString()} chars` : ""}
+                </span>
+              </span>
+              {onRemove && (
+                <button
+                  type="button"
+                  aria-label={`Remove ${file.name}`}
+                  className="ml-auto shrink-0"
+                  onClick={() => onRemove(i)}
+                >
+                  <X className="size-3.5 text-muted-foreground" />
+                </button>
+              )}
+            </div>
+
+            {pending && (
+              <p className="mt-2 text-[11px] text-muted-foreground">Extracting text (OCR)…</p>
+            )}
+            {ocr && (
+              <details className="mt-2">
+                <summary className="cursor-pointer text-[11px] text-muted-foreground">
+                  Extracted text included in context
+                </summary>
+                <pre className="mt-1 max-h-32 overflow-auto whitespace-pre-wrap rounded bg-muted p-2 text-[11px]">
+                  {ocr}
+                </pre>
+              </details>
+            )}
+          </li>
+        );
+      })}
     </ul>
   );
 }
