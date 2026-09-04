@@ -72,6 +72,9 @@ function AdminPage() {
     (urlTab as "dashboard") ?? "dashboard",
   );
   const [search, setSearch] = useState("");
+  const [inviteEmail, setInviteEmail] = useState("");
+  const [inviteRole, setInviteRole] = useState<RoleOption>("SUPPORT");
+
 
   const overview = useQuery({ queryKey: ["admin", "overview"], queryFn: () => adminOverview() });
 
