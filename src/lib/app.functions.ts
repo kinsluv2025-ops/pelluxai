@@ -340,6 +340,7 @@ async function restartVideoJob(
     const next: VideoMeta = {
       ...meta,
       lastError: friendly(error, reason),
+      errorCategory: categorizeVideoError(friendly(error, reason)),
       failedAt: new Date().toISOString(),
     };
     await supabase
