@@ -17,6 +17,7 @@ import {
   adminSetSuspended,
   adminSetUserRole,
   adminUpdateProvider,
+  adminUsageDashboard,
   type AdminRole,
 } from "@/lib/admin.functions";
 import { IMAGE_MODELS, TEXT_MODELS, VIDEO_MODELS } from "@/lib/ai/types";
@@ -66,7 +67,7 @@ const TABLES = [
   { id: "conversations", label: "Conversations" },
   { id: "projects", label: "Projects" },
   { id: "generations", label: "Generations" },
-  { id: "api_usage", label: "Usage" },
+  { id: "api_usage", label: "Usage rows" },
   { id: "error_logs", label: "Errors" },
   { id: "admin_audit_logs", label: "Audit logs" },
 ] as const;
@@ -75,7 +76,9 @@ function AdminPage() {
   const queryClient = useQueryClient();
   // A shared audit-log link opens straight on the audit tab.
   const urlTab = Route.useSearch().tab;
-  const [tab, setTab] = useState<"dashboard" | "users" | "providers" | (typeof TABLES)[number]["id"]>(
+  const [tab, setTab] = useState<
+    "dashboard" | "users" | "providers" | "usage" | (typeof TABLES)[number]["id"]
+  >(
     (urlTab as "dashboard") ?? "dashboard",
   );
   const [search, setSearch] = useState("");
@@ -161,6 +164,7 @@ function AdminPage() {
           [
             { id: "dashboard", label: "Dashboard" },
             { id: "users", label: "Users" },
+            { id: "usage", label: "Usage" },
             ...TABLES,
             { id: "providers", label: "Providers" },
           ] as Array<{ id: typeof tab; label: string }>
