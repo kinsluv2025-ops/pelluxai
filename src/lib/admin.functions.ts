@@ -16,15 +16,21 @@ async function requireAdmin(
   context: { supabase: any; userId: string },
   allowed: AdminRole[] = READ_ROLES,
 ) {
-  const { data, error } = await context.supabase
-    .from("user_roles")
-    .select("role")
-    .eq("user_id", context.userId);
-  if (error) throw new Error("Not authorized.");
-  const roles: AdminRole[] = (data ?? []).map((r: { role: AdminRole }) => r.role);
+  const roles = await rolesFor(context.userId);
   const role = roles.find((r) => allowed.includes(r));
   if (!role) throw new Error("Not authorized.");
   return { role, roles };
+}
+
+/**
+ * `user_roles` is service-role only (no anon/authenticated grants), so role
+ * reads always go through the privileged client, keyed by the verified userId.
+ */
+async function rolesFor(userId: string): Promise<AdminRole[]> {
+  const db = await admin();
+  const { data, error } = await db.from("user_roles").select("role").eq("user_id", userId);
+  if (error) throw new Error("Not authorized.");
+  return ((data ?? []) as Array<{ role: AdminRole }>).map((r) => r.role);
 }
 
 async function admin() {
