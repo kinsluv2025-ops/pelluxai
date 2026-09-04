@@ -120,6 +120,10 @@ function VideoStudio() {
         title="Video Studio"
         description="Video generation runs as an asynchronous job. Status updates as the provider reports progress."
       />
+      <p className="-mt-2 mb-4 flex items-center gap-2 text-xs text-muted-foreground">
+        <Radio className={"size-3.5 " + (live ? "text-emerald-500" : "text-muted-foreground")} />
+        {live ? "Live updates on — previews appear the moment a job finishes." : "Reconnecting to live updates…"}
+      </p>
 
       {!configured && (
         <div className="mb-6 rounded-xl border border-border bg-card p-4 text-sm">
