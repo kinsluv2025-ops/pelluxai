@@ -26,3 +26,6 @@
 - Assign SUPER_ADMIN role to the owner account after signup
 - Set VIDEO_AI_API_KEY to activate Video Studio
 - Phase 2: isolated sandbox execution + preview gateway (separate service)
+
+- SUPER_ADMIN granted to owner account; admin nav appears for role holders
+- Admin > Users: invite staff by email (no passwords) + grant/revoke roles, audit-logged
