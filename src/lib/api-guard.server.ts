@@ -15,6 +15,7 @@ export const RATE_LIMITS = {
   video: { limit: 6, windowMs: 60_000 },
   videoStatus: { limit: 120, windowMs: 60_000 },
   code: { limit: 20, windowMs: 60_000 },
+  ocr: { limit: 20, windowMs: 60_000 },
   project: { limit: 8, windowMs: 60_000 },
 } as const;
 

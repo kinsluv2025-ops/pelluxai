@@ -12,7 +12,10 @@ import {
   safePathSchema,
   MAX_FILE_BYTES,
   MAX_PROJECT_FILES,
+  MAX_ATTACHMENT_DATA_URL_CHARS,
+  MAX_ATTACHMENT_TEXT_CHARS,
 } from "@/lib/validation";
+import { categorizeVideoError } from "@/lib/video-errors";
 
 /* ---------------------------------------------------------------- helpers */
 
@@ -157,6 +160,51 @@ export const getProviderStatus = createServerFn({ method: "GET" }).handler(async
     video: { ...status.video, ...settings.video, defaultModel: settings.video.default_model ?? status.video.defaultModel },
   };
 });
+
+/** OCR for chat image attachments — extracted text is added to the context. */
+export const extractImageText = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { dataUrl: string; name?: string }) =>
+    z
+      .object({
+        dataUrl: z
+          .string()
+          .max(MAX_ATTACHMENT_DATA_URL_CHARS)
+          .regex(
+            /^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/,
+            "Invalid image data",
+          ),
+        name: z.string().max(120).optional(),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { generateTextOnce } = await import("@/lib/ai/providers.server");
+    const { enforceRateLimit } = await import("@/lib/api-guard.server");
+    enforceRateLimit("ocr", context.userId);
+    try {
+      const text = await generateTextOnce([
+        {
+          role: "system",
+          content:
+            "You are an OCR engine. Transcribe all readable text in the image, preserving line breaks and reading order. Reply with the transcription only. If there is no readable text, reply exactly with NO_TEXT.",
+        },
+        {
+          role: "user",
+          content: [
+            { type: "text", text: "Transcribe the text in this image." },
+            { type: "image_url", image_url: { url: data.dataUrl } },
+          ],
+        },
+      ]);
+      const cleaned = text.trim();
+      if (!cleaned || /^NO_TEXT$/i.test(cleaned)) return { text: "" };
+      return { text: cleaned.slice(0, MAX_ATTACHMENT_TEXT_CHARS) };
+    } catch (error) {
+      // OCR is an enhancement: never block sending the message.
+      return { text: "", error: friendly(error, "Text extraction failed.") };
+    }
+  });
 
 export const generateImage = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -326,6 +374,7 @@ async function restartVideoJob(
       ...meta,
       attempts: attempts + 1,
       lastError: reason,
+      errorCategory: categorizeVideoError(reason),
       lastRetryAt: new Date().toISOString(),
       lastRetryAutomatic: automatic,
     };
@@ -338,6 +387,7 @@ async function restartVideoJob(
     const next: VideoMeta = {
       ...meta,
       lastError: friendly(error, reason),
+      errorCategory: categorizeVideoError(friendly(error, reason)),
       failedAt: new Date().toISOString(),
     };
     await supabase
@@ -381,7 +431,12 @@ export const getVideoJobStatus = createServerFn({ method: "GET" })
       status = await videoProvider.getVideoStatus(row.job_id);
     } catch (pollError) {
       // Transient provider/network problem — surface it without losing the job.
-      const next: VideoMeta = { ...meta, lastPollError: friendly(pollError, "Provider unreachable.") };
+      const pollMessage = friendly(pollError, "Provider unreachable.");
+      const next: VideoMeta = {
+        ...meta,
+        lastPollError: pollMessage,
+        pollErrorCategory: categorizeVideoError(pollMessage),
+      };
       await context.supabase.from("generations").update({ metadata: next as never }).eq("id", row.id);
       return { ...row, metadata: next };
     }
@@ -412,6 +467,7 @@ export const getVideoJobStatus = createServerFn({ method: "GET" })
             lastError: failed
               ? "Provider reported a failed job."
               : "Job timed out before the provider finished.",
+            errorCategory: failed ? "provider_failure" : "timeout",
             failedAt: new Date().toISOString(),
           }
         : {}),

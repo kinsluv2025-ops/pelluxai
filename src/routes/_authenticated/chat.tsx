@@ -18,6 +18,7 @@ import {
   listMessages,
   renameConversation,
   saveMessage,
+  extractImageText,
 } from "@/lib/app.functions";
 import { TEXT_MODELS, DEFAULT_TEXT_MODEL } from "@/lib/ai/types";
 import {
@@ -94,6 +95,8 @@ function ChatPage() {
   const [streaming, setStreaming] = useState("");
   const [busy, setBusy] = useState(false);
   const [attachments, setAttachments] = useState<ChatAttachment[]>([]);
+  // Keyed by image data URL while OCR extraction is in flight.
+  const [ocrPending, setOcrPending] = useState<Record<string, boolean>>({});
   // Session record of what was actually sent with each message, for confirmation.
   const [sentAttachments, setSentAttachments] = useState<Record<string, ChatAttachment[]>>({});
   const abortRef = useRef<AbortController | null>(null);
@@ -135,7 +138,31 @@ function ChatPage() {
         toast.error(error instanceof Error ? error.message : "Could not attach that file.");
       }
     }
-    if (next.length) setAttachments((current) => [...current, ...next]);
+    if (!next.length) return;
+    setAttachments((current) => [...current, ...next]);
+
+    // OCR runs in the background so the composer stays responsive.
+    for (const file of next) {
+      if (file.kind !== "image") continue;
+      setOcrPending((current) => ({ ...current, [file.dataUrl]: true }));
+      void extractImageText({ data: { dataUrl: file.dataUrl, name: file.name } })
+        .then((result) => {
+          if (!result.text) return;
+          setAttachments((current) =>
+            current.map((a) =>
+              a.kind === "image" && a.dataUrl === file.dataUrl ? { ...a, ocrText: result.text } : a,
+            ),
+          );
+        })
+        .catch(() => undefined)
+        .finally(() =>
+          setOcrPending((current) => {
+            const rest = { ...current };
+            delete rest[file.dataUrl];
+            return rest;
+          }),
+        );
+    }
   }
 
   async function streamAnswer(
@@ -438,6 +465,7 @@ function ChatPage() {
             {attachments.length > 0 && (
               <AttachmentGrid
                 files={attachments}
+                ocrPending={ocrPending}
                 onRemove={(i) => setAttachments((c) => c.filter((_, j) => j !== i))}
               />
             )}
@@ -489,47 +517,70 @@ function ChatPage() {
 function AttachmentGrid({
   files,
   onRemove,
+  ocrPending = {},
 }: {
   files: ChatAttachment[];
   onRemove?: (index: number) => void;
+  ocrPending?: Record<string, boolean>;
 }) {
   return (
     <ul className="flex flex-wrap gap-2">
-      {files.map((file, i) => (
-        <li
-          key={`${file.name}-${i}`}
-          className="flex max-w-[260px] items-center gap-2 rounded-lg border border-border bg-background p-2"
-        >
-          {file.kind === "image" ? (
-            <img
-              src={file.dataUrl}
-              alt={file.name}
-              className="size-10 shrink-0 rounded object-cover"
-            />
-          ) : (
-            <span className="flex size-10 shrink-0 items-center justify-center rounded bg-muted">
-              <FileText className="size-4 text-muted-foreground" />
-            </span>
-          )}
-          <span className="min-w-0">
-            <span className="block truncate text-xs">{file.name}</span>
-            <span className="block truncate text-[11px] text-muted-foreground">
-              {file.mimeType}
-              {file.kind === "text" ? ` · ${file.text.length.toLocaleString()} chars` : ""}
-            </span>
-          </span>
-          {onRemove && (
-            <button
-              type="button"
-              aria-label={`Remove ${file.name}`}
-              className="ml-1 shrink-0"
-              onClick={() => onRemove(i)}
-            >
-              <X className="size-3.5 text-muted-foreground" />
-            </button>
-          )}
-        </li>
-      ))}
+      {files.map((file, i) => {
+        const pending = file.kind === "image" && ocrPending[file.dataUrl];
+        const ocr = file.kind === "image" ? file.ocrText?.trim() : "";
+        return (
+          <li
+            key={`${file.name}-${i}`}
+            className="max-w-[300px] rounded-lg border border-border bg-background p-2"
+          >
+            <div className="flex items-center gap-2">
+              {file.kind === "image" ? (
+                <img
+                  src={file.dataUrl}
+                  alt={file.name}
+                  className="size-10 shrink-0 rounded object-cover"
+                />
+              ) : (
+                <span className="flex size-10 shrink-0 items-center justify-center rounded bg-muted">
+                  <FileText className="size-4 text-muted-foreground" />
+                </span>
+              )}
+              <span className="min-w-0">
+                <span className="block truncate text-xs">{file.name}</span>
+                <span className="block truncate text-[11px] text-muted-foreground">
+                  {file.mimeType}
+                  {file.kind === "text" ? ` · ${file.text.length.toLocaleString()} chars` : ""}
+                  {ocr ? ` · OCR ${ocr.length.toLocaleString()} chars` : ""}
+                </span>
+              </span>
+              {onRemove && (
+                <button
+                  type="button"
+                  aria-label={`Remove ${file.name}`}
+                  className="ml-auto shrink-0"
+                  onClick={() => onRemove(i)}
+                >
+                  <X className="size-3.5 text-muted-foreground" />
+                </button>
+              )}
+            </div>
+
+            {pending && (
+              <p className="mt-2 text-[11px] text-muted-foreground">Extracting text (OCR)…</p>
+            )}
+            {ocr && (
+              <details className="mt-2">
+                <summary className="cursor-pointer text-[11px] text-muted-foreground">
+                  Extracted text included in context
+                </summary>
+                <pre className="mt-1 max-h-32 overflow-auto whitespace-pre-wrap rounded bg-muted p-2 text-[11px]">
+                  {ocr}
+                </pre>
+              </details>
+            )}
+          </li>
+        );
+      })}
     </ul>
   );
 }

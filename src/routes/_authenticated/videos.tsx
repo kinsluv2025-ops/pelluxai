@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, Loader2, RotateCcw } from "lucide-react";
+import { AlertTriangle, Loader2, RotateCcw, Radio } from "lucide-react";
 import { toast } from "sonner";
 
+import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -16,6 +17,7 @@ import {
   retryVideoJob,
 } from "@/lib/app.functions";
 import { VIDEO_MODELS, DEFAULT_VIDEO_MODEL } from "@/lib/ai/types";
+import { describeVideoFailure } from "@/lib/video-errors";
 
 const MAX_AUTO_ATTEMPTS = 3;
 
@@ -37,27 +39,58 @@ function VideoStudio() {
   const [aspectRatio, setAspectRatio] = useState("16:9");
   const [model, setModel] = useState<string>(DEFAULT_VIDEO_MODEL);
 
+  const [live, setLive] = useState(false);
+
   const status = useQuery({ queryKey: ["providers"], queryFn: () => getProviderStatus() });
   const jobs = useQuery({
     queryKey: ["generations", "video"],
     queryFn: () => listGenerations({ data: { type: "video" } }),
-    refetchInterval: 15_000,
+    // Realtime pushes the updates; this is only a safety net.
+    refetchInterval: 60_000,
   });
 
-  // Poll the provider for every job that has not settled yet.
+  // Push channel: any row change written by the status poller lands here
+  // instantly, so previews appear the moment the provider finishes.
+  useEffect(() => {
+    const channel = supabase
+      .channel("video-generations")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "generations" },
+        () => {
+          void queryClient.invalidateQueries({ queryKey: ["generations", "video"] });
+        },
+      )
+      .subscribe((state) => setLive(state === "SUBSCRIBED"));
+    return () => {
+      setLive(false);
+      void supabase.removeChannel(channel);
+    };
+  }, [queryClient]);
+
+  // Poll the provider for every job that has not settled yet; each poll writes
+  // the row, which the realtime channel above turns into an immediate refresh.
   const pending = (jobs.data ?? []).filter(
     (job) => job.status !== "completed" && job.status !== "failed",
   );
   useEffect(() => {
     if (!pending.length) return;
-    const timer = setInterval(async () => {
+    let cancelled = false;
+    const tick = async () => {
       await Promise.all(
         pending.map((job) => getVideoJobStatus({ data: { id: job.id } }).catch(() => null)),
       );
-      await queryClient.invalidateQueries({ queryKey: ["generations", "video"] });
-    }, 8_000);
-    return () => clearInterval(timer);
-  }, [pending.map((j) => j.id).join(","), queryClient]);
+      if (!cancelled && !live) {
+        await queryClient.invalidateQueries({ queryKey: ["generations", "video"] });
+      }
+    };
+    void tick();
+    const timer = setInterval(() => void tick(), 5_000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [pending.map((j) => j.id).join(","), queryClient, live]);
 
   const configured = status.data?.video.configured ?? false;
 
@@ -87,6 +120,10 @@ function VideoStudio() {
         title="Video Studio"
         description="Video generation runs as an asynchronous job. Status updates as the provider reports progress."
       />
+      <p className="-mt-2 mb-4 flex items-center gap-2 text-xs text-muted-foreground">
+        <Radio className={"size-3.5 " + (live ? "text-emerald-500" : "text-muted-foreground")} />
+        {live ? "Live updates on — previews appear the moment a job finishes." : "Reconnecting to live updates…"}
+      </p>
 
       {!configured && (
         <div className="mb-6 rounded-xl border border-border bg-card p-4 text-sm">
@@ -175,6 +212,10 @@ function VideoStudio() {
               typeof meta["lastPollError"] === "string" ? meta["lastPollError"] : null;
             const failed = job.status === "failed";
             const retrying = !failed && !job.output_url && attempts > 1;
+            const failure = describeVideoFailure(
+              lastError,
+              typeof meta["errorCategory"] === "string" ? (meta["errorCategory"] as string) : null,
+            );
             return (
               <div key={job.id} className="rounded-xl border border-border bg-card p-4">
                 <div className="flex items-center justify-between gap-3">
@@ -218,20 +259,34 @@ function VideoStudio() {
                   </>
                 ) : (
                   <div className="mt-3 space-y-2">
-                    <p className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/5 p-2 text-xs text-destructive">
-                      <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
-                      <span>
-                        {lastError ?? "The provider could not finish this video."}{" "}
+                    <div className="space-y-1 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-xs">
+                      <p className="flex items-start gap-2 font-medium text-destructive">
+                        <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
+                        {failure.title}
+                      </p>
+                      <p className="text-muted-foreground">
+                        <span className="text-foreground">What happened:</span> {failure.detail}
                         {attempts > 1
-                          ? `Automatic recovery was attempted ${attempts - 1} time(s).`
+                          ? ` Automatic recovery was attempted ${attempts - 1} time(s).`
                           : ""}
-                      </span>
-                    </p>
+                      </p>
+                      <p className="text-muted-foreground">
+                        <span className="text-foreground">What to do:</span> {failure.nextStep}
+                      </p>
+                      <p className="text-muted-foreground">
+                        Provider: {job.provider ?? "unknown"} · Category: {failure.category}
+                        {failure.retryable
+                          ? failure.retryAfterSeconds
+                            ? ` · Retry in ~${failure.retryAfterSeconds}s`
+                            : " · Safe to retry now"
+                          : " · Retrying will not help until this is resolved"}
+                      </p>
+                    </div>
                     <div className="flex flex-wrap gap-2">
                       <Button
                         size="sm"
                         variant="outline"
-                        disabled={retry.isPending || !configured}
+                        disabled={retry.isPending || !configured || !failure.retryable}
                         onClick={() => retry.mutate(job.id)}
                       >
                         <RotateCcw className="size-3.5" /> Try again

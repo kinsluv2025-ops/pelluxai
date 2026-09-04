@@ -18,6 +18,10 @@
 - Chat attachment inline previews + content-type labels
 - Audit log filters, search, CSV/JSON export
 
+- Realtime (push) video job updates + categorized failure reasons and next steps
+- OCR for image chat attachments (text added to context and shown under preview)
+- Saved audit-log presets + shareable filter links
+
 ## Next
 - Assign SUPER_ADMIN role to the owner account after signup
 - Set VIDEO_AI_API_KEY to activate Video Studio

@@ -37,6 +37,8 @@ export const chatAttachmentSchema = z.discriminatedUnion("kind", [
       .string()
       .max(MAX_ATTACHMENT_DATA_URL_CHARS)
       .regex(/^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/, "Invalid image data"),
+    /** Text extracted from the image by OCR, included in the model context. */
+    ocrText: z.string().max(MAX_ATTACHMENT_TEXT_CHARS).optional(),
   }),
   z.object({
     kind: z.literal("text"),

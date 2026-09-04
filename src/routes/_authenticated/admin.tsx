@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
@@ -18,7 +18,33 @@ import {
 } from "@/lib/admin.functions";
 import { IMAGE_MODELS, TEXT_MODELS, VIDEO_MODELS } from "@/lib/ai/types";
 
+/** Audit views are shareable: every filter lives in the URL. */
+type AdminSearch = {
+  tab?: string | undefined;
+  search?: string | undefined;
+  action?: string | undefined;
+  targetType?: string | undefined;
+  adminUserId?: string | undefined;
+  from?: string | undefined;
+  to?: string | undefined;
+  limit?: number | undefined;
+};
+
+function str(value: unknown) {
+  return typeof value === "string" && value ? value : undefined;
+}
+
 export const Route = createFileRoute("/_authenticated/admin")({
+  validateSearch: (search: Record<string, unknown>): AdminSearch => ({
+    tab: str(search["tab"]),
+    search: str(search["search"]),
+    action: str(search["action"]),
+    targetType: str(search["targetType"]),
+    adminUserId: str(search["adminUserId"]),
+    from: str(search["from"]),
+    to: str(search["to"]),
+    limit: Number(search["limit"]) > 0 ? Number(search["limit"]) : undefined,
+  }),
   head: () => ({
     meta: [
       { title: "Admin — Click AI" },
@@ -40,8 +66,10 @@ const TABLES = [
 
 function AdminPage() {
   const queryClient = useQueryClient();
+  // A shared audit-log link opens straight on the audit tab.
+  const urlTab = Route.useSearch().tab;
   const [tab, setTab] = useState<"dashboard" | "users" | "providers" | (typeof TABLES)[number]["id"]>(
-    "dashboard",
+    (urlTab as "dashboard") ?? "dashboard",
   );
   const [search, setSearch] = useState("");
 
@@ -334,11 +362,65 @@ function download(name: string, mime: string, content: string) {
   URL.revokeObjectURL(url);
 }
 
-/** Audit log with advanced filters, free-text search and CSV/JSON export. */
+const PRESET_KEY = "clickai.audit.presets";
+
+type AuditPreset = { name: string; filters: AuditFilters; limit: number };
+
+function readPresets(): AuditPreset[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const parsed = JSON.parse(window.localStorage.getItem(PRESET_KEY) ?? "[]");
+    return Array.isArray(parsed) ? (parsed as AuditPreset[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Audit log with advanced filters, saved presets, shareable links and exports. */
 function AuditLogPanel() {
-  const [draft, setDraft] = useState<AuditFilters>(EMPTY_FILTERS);
-  const [filters, setFilters] = useState<AuditFilters>(EMPTY_FILTERS);
-  const [limit, setLimit] = useState(200);
+  const navigate = useNavigate({ from: "/admin" });
+  const search = Route.useSearch();
+
+  // The URL is the source of truth so any view can be shared with another admin.
+  const filters: AuditFilters = {
+    search: search.search ?? "",
+    action: search.action ?? "",
+    targetType: search.targetType ?? "",
+    adminUserId: search.adminUserId ?? "",
+    from: search.from ?? "",
+    to: search.to ?? "",
+  };
+  const limit = search.limit ?? 200;
+
+  const [draft, setDraft] = useState<AuditFilters>(filters);
+  const [presets, setPresets] = useState<AuditPreset[]>(() => readPresets());
+  const [presetName, setPresetName] = useState("");
+
+  function applyToUrl(next: AuditFilters, nextLimit = limit) {
+    void navigate({
+      search: (prev: AdminSearch) => ({
+        ...prev,
+        tab: "admin_audit_logs",
+        search: next.search || undefined,
+        action: next.action || undefined,
+        targetType: next.targetType || undefined,
+        adminUserId: next.adminUserId || undefined,
+        from: next.from || undefined,
+        to: next.to || undefined,
+        limit: nextLimit === 200 ? undefined : nextLimit,
+      }),
+      replace: true,
+    });
+  }
+
+  function savePresets(next: AuditPreset[]) {
+    setPresets(next);
+    window.localStorage.setItem(PRESET_KEY, JSON.stringify(next));
+  }
+
+  function setLimit(next: number) {
+    applyToUrl(draft, next);
+  }
 
   const facets = useQuery({ queryKey: ["admin", "audit", "facets"], queryFn: () => adminAuditFacets() });
 
@@ -374,7 +456,7 @@ function AuditLogPanel() {
         className="grid gap-3 rounded-xl border border-border bg-card p-4 md:grid-cols-3"
         onSubmit={(e) => {
           e.preventDefault();
-          setFilters(draft);
+          applyToUrl(draft);
         }}
       >
         <div>
@@ -471,10 +553,21 @@ function AuditLogPanel() {
             variant="outline"
             onClick={() => {
               setDraft(EMPTY_FILTERS);
-              setFilters(EMPTY_FILTERS);
+              applyToUrl(EMPTY_FILTERS);
             }}
           >
             Reset
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={async () => {
+              await navigator.clipboard.writeText(window.location.href);
+              toast.success("Shareable link copied");
+            }}
+          >
+            Copy link
           </Button>
           <select
             aria-label="Result limit"
@@ -509,6 +602,64 @@ function AuditLogPanel() {
           </Button>
         </div>
       </form>
+
+      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-card p-3">
+        <span className="text-xs text-muted-foreground">Saved views</span>
+        {presets.length ? (
+          presets.map((preset) => (
+            <span
+              key={preset.name}
+              className="flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-xs"
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  setDraft(preset.filters);
+                  applyToUrl(preset.filters, preset.limit);
+                }}
+              >
+                {preset.name}
+              </button>
+              <button
+                type="button"
+                aria-label={`Delete preset ${preset.name}`}
+                className="text-muted-foreground"
+                onClick={() => savePresets(presets.filter((p) => p.name !== preset.name))}
+              >
+                ×
+              </button>
+            </span>
+          ))
+        ) : (
+          <span className="text-xs text-muted-foreground">None yet</span>
+        )}
+        <div className="ml-auto flex items-center gap-2">
+          <Input
+            aria-label="Preset name"
+            className="h-8 w-40"
+            value={presetName}
+            onChange={(e) => setPresetName(e.target.value)}
+            placeholder="Name this view"
+          />
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={!presetName.trim()}
+            onClick={() => {
+              const name = presetName.trim();
+              savePresets([
+                ...presets.filter((p) => p.name !== name),
+                { name, filters, limit },
+              ]);
+              setPresetName("");
+              toast.success("View saved");
+            }}
+          >
+            Save view
+          </Button>
+        </div>
+      </div>
 
       <div className="overflow-x-auto rounded-xl border border-border bg-card">
         <table className="w-full text-left text-xs">
