@@ -294,6 +294,13 @@ function AdminPage() {
       )}
 
 
+      {tab === "usage" && (
+        <UsagePanel
+          onSwap={(payload) => updateProvider.mutate(payload)}
+          saving={updateProvider.isPending}
+        />
+      )}
+
       {tab === "providers" && (
         <div className="space-y-3">
           {(providers.data ?? []).map((info) => (
@@ -312,6 +319,7 @@ function AdminPage() {
       )}
 
       {tab === "admin_audit_logs" && <AuditLogPanel />}
+
 
       {isTable && tab !== "admin_audit_logs" && (
         <div className="overflow-x-auto rounded-xl border border-border bg-card">
