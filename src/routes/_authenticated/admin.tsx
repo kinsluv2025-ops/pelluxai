@@ -360,11 +360,65 @@ function download(name: string, mime: string, content: string) {
   URL.revokeObjectURL(url);
 }
 
-/** Audit log with advanced filters, free-text search and CSV/JSON export. */
+const PRESET_KEY = "clickai.audit.presets";
+
+type AuditPreset = { name: string; filters: AuditFilters; limit: number };
+
+function readPresets(): AuditPreset[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const parsed = JSON.parse(window.localStorage.getItem(PRESET_KEY) ?? "[]");
+    return Array.isArray(parsed) ? (parsed as AuditPreset[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Audit log with advanced filters, saved presets, shareable links and exports. */
 function AuditLogPanel() {
-  const [draft, setDraft] = useState<AuditFilters>(EMPTY_FILTERS);
-  const [filters, setFilters] = useState<AuditFilters>(EMPTY_FILTERS);
-  const [limit, setLimit] = useState(200);
+  const navigate = useNavigate({ from: "/admin" });
+  const search = Route.useSearch();
+
+  // The URL is the source of truth so any view can be shared with another admin.
+  const filters: AuditFilters = {
+    search: search.search ?? "",
+    action: search.action ?? "",
+    targetType: search.targetType ?? "",
+    adminUserId: search.adminUserId ?? "",
+    from: search.from ?? "",
+    to: search.to ?? "",
+  };
+  const limit = search.limit ?? 200;
+
+  const [draft, setDraft] = useState<AuditFilters>(filters);
+  const [presets, setPresets] = useState<AuditPreset[]>(() => readPresets());
+  const [presetName, setPresetName] = useState("");
+
+  function applyToUrl(next: AuditFilters, nextLimit = limit) {
+    void navigate({
+      search: (prev: AdminSearch) => ({
+        ...prev,
+        tab: "admin_audit_logs",
+        search: next.search || undefined,
+        action: next.action || undefined,
+        targetType: next.targetType || undefined,
+        adminUserId: next.adminUserId || undefined,
+        from: next.from || undefined,
+        to: next.to || undefined,
+        limit: nextLimit === 200 ? undefined : nextLimit,
+      }),
+      replace: true,
+    });
+  }
+
+  function savePresets(next: AuditPreset[]) {
+    setPresets(next);
+    window.localStorage.setItem(PRESET_KEY, JSON.stringify(next));
+  }
+
+  function setLimit(next: number) {
+    applyToUrl(draft, next);
+  }
 
   const facets = useQuery({ queryKey: ["admin", "audit", "facets"], queryFn: () => adminAuditFacets() });
 
