@@ -8,15 +8,22 @@ import { Input } from "@/components/ui/input";
 import { EmptyState, ErrorState, PageHeader } from "@/components/app-shell";
 import {
   adminAuditFacets,
+  adminInviteUser,
   adminListAuditLogs,
   adminListTable,
   adminListUsers,
   adminOverview,
   adminProviders,
   adminSetSuspended,
+  adminSetUserRole,
   adminUpdateProvider,
+  type AdminRole,
 } from "@/lib/admin.functions";
 import { IMAGE_MODELS, TEXT_MODELS, VIDEO_MODELS } from "@/lib/ai/types";
+
+const ROLES: AdminRole[] = ["SUPER_ADMIN", "ADMIN", "SUPPORT", "MODERATOR", "ANALYST"];
+type RoleOption = AdminRole | "NONE";
+
 
 /** Audit views are shareable: every filter lives in the URL. */
 type AdminSearch = {
@@ -72,6 +79,9 @@ function AdminPage() {
     (urlTab as "dashboard") ?? "dashboard",
   );
   const [search, setSearch] = useState("");
+  const [inviteEmail, setInviteEmail] = useState("");
+  const [inviteRole, setInviteRole] = useState<RoleOption>("SUPPORT");
+
 
   const overview = useQuery({ queryKey: ["admin", "overview"], queryFn: () => adminOverview() });
 
@@ -114,6 +124,27 @@ function AdminPage() {
     onError: (error) => toast.error(error instanceof Error ? error.message : "Not permitted."),
   });
 
+  const setRole = useMutation({
+    mutationFn: (input: { userId: string; role: AdminRole; grant: boolean }) =>
+      adminSetUserRole({ data: input }),
+    onSuccess: async () => {
+      toast.success("Role updated");
+      await queryClient.invalidateQueries({ queryKey: ["admin", "users"] });
+    },
+    onError: (error) => toast.error(error instanceof Error ? error.message : "Not permitted."),
+  });
+
+  const invite = useMutation({
+    mutationFn: (input: { email: string; role: RoleOption }) => adminInviteUser({ data: input }),
+    onSuccess: async (result) => {
+      toast.success(result.invited ? "Invite sent" : "Existing user updated");
+      setInviteEmail("");
+      await queryClient.invalidateQueries({ queryKey: ["admin", "users"] });
+    },
+    onError: (error) => toast.error(error instanceof Error ? error.message : "Could not invite."),
+  });
+
+
   if (overview.isError) {
     return <ErrorState message="You do not have access to the admin area." />;
   }
@@ -155,7 +186,44 @@ function AdminPage() {
       )}
 
       {tab === "users" && (
-        <div className="space-y-3">
+        <div className="space-y-4">
+          <form
+            className="flex flex-wrap items-end gap-2 rounded-xl border border-border bg-card p-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!inviteEmail.trim()) return;
+              invite.mutate({ email: inviteEmail.trim(), role: inviteRole });
+            }}
+          >
+            <div className="min-w-[220px] flex-1">
+              <label className="text-xs text-muted-foreground" htmlFor="invite-email">
+                Invite a staff member (they set their own password)
+              </label>
+              <Input
+                id="invite-email"
+                type="email"
+                placeholder="teammate@example.com"
+                value={inviteEmail}
+                onChange={(e) => setInviteEmail(e.target.value)}
+              />
+            </div>
+            <select
+              aria-label="Role for invited user"
+              className="h-9 rounded-md border border-border bg-background px-2 text-sm"
+              value={inviteRole}
+              onChange={(e) => setInviteRole(e.target.value as RoleOption)}
+            >
+              {(["NONE", ...ROLES] as RoleOption[]).map((r) => (
+                <option key={r} value={r}>
+                  {r === "NONE" ? "No admin role" : r}
+                </option>
+              ))}
+            </select>
+            <Button type="submit" size="sm" disabled={invite.isPending}>
+              {invite.isPending ? "Sending…" : "Send invite"}
+            </Button>
+          </form>
+
           <Input
             className="max-w-xs"
             placeholder="Search by display name"
@@ -166,28 +234,65 @@ function AdminPage() {
           {(users.data ?? []).map((user) => (
             <div
               key={user.id}
-              className="flex items-center justify-between gap-4 rounded-xl border border-border bg-card p-3 text-sm"
+              className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border bg-card p-3 text-sm"
             >
               <div className="min-w-0">
                 <p className="truncate">{user.display_name ?? "Unnamed user"}</p>
-                <p className="truncate text-xs text-muted-foreground">{user.id}</p>
+                <p className="truncate text-xs text-muted-foreground">{user.email ?? user.id}</p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {user.roles.length ? user.roles.join(", ") : "No admin role"}
+                </p>
               </div>
-              <Button
-                size="sm"
-                variant={user.suspended ? "default" : "outline"}
-                onClick={() => {
-                  const next = !user.suspended;
-                  if (window.confirm(`${next ? "Suspend" : "Reinstate"} this user?`))
-                    suspend.mutate({ userId: user.id, suspended: next });
-                }}
-              >
-                {user.suspended ? "Reinstate" : "Suspend"}
-              </Button>
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  aria-label={`Add role for ${user.display_name ?? user.id}`}
+                  className="h-9 rounded-md border border-border bg-background px-2 text-sm"
+                  defaultValue=""
+                  onChange={(e) => {
+                    const role = e.target.value as RoleOption;
+                    e.currentTarget.value = "";
+                    if (role && role !== "NONE")
+                      setRole.mutate({ userId: user.id, role, grant: true });
+                  }}
+                >
+                  <option value="">Grant role…</option>
+                  {ROLES.map((r) => (
+                    <option key={r} value={r}>
+                      {r}
+                    </option>
+                  ))}
+                </select>
+                {user.roles.map((r) => (
+                  <Button
+                    key={r}
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      if (window.confirm(`Revoke ${r} from this user?`))
+                        setRole.mutate({ userId: user.id, role: r, grant: false });
+                    }}
+                  >
+                    Revoke {r}
+                  </Button>
+                ))}
+                <Button
+                  size="sm"
+                  variant={user.suspended ? "default" : "outline"}
+                  onClick={() => {
+                    const next = !user.suspended;
+                    if (window.confirm(`${next ? "Suspend" : "Reinstate"} this user?`))
+                      suspend.mutate({ userId: user.id, suspended: next });
+                  }}
+                >
+                  {user.suspended ? "Reinstate" : "Suspend"}
+                </Button>
+              </div>
             </div>
           ))}
           {users.data?.length === 0 && <EmptyState title="No users found" />}
         </div>
       )}
+
 
       {tab === "providers" && (
         <div className="space-y-3">
