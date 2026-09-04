@@ -432,11 +432,14 @@ function ProviderCard({
   );
 }
 
-function Metric({ label, value }: { label: string; value: number }) {
+function Metric({ label, value }: { label: string; value: number | string }) {
   return (
     <div className="rounded-xl border border-border bg-card p-4">
       <p className="text-xs text-muted-foreground">{label}</p>
-      <p className="text-2xl font-semibold">{value.toLocaleString()}</p>
+      <p className="text-2xl font-semibold">
+        {typeof value === "number" ? value.toLocaleString() : value}
+      </p>
+
     </div>
   );
 }
