@@ -400,6 +400,59 @@ export type Database = {
         }
         Relationships: []
       }
+      sandboxes: {
+        Row: {
+          created_at: string
+          error: string | null
+          expires_at: string | null
+          external_id: string | null
+          id: string
+          logs: string
+          preview_url: string | null
+          project_id: string
+          provider: string
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          error?: string | null
+          expires_at?: string | null
+          external_id?: string | null
+          id?: string
+          logs?: string
+          preview_url?: string | null
+          project_id: string
+          provider: string
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          error?: string | null
+          expires_at?: string | null
+          external_id?: string | null
+          id?: string
+          logs?: string
+          preview_url?: string | null
+          project_id?: string
+          provider?: string
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sandboxes_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_roles: {
         Row: {
           created_at: string
