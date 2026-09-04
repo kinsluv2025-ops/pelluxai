@@ -92,8 +92,18 @@ async function countOf(table: string, since?: string) {
 export const getMyAdminRoles = createServerFn({ method: "GET" })
   .middleware([requireActiveUser])
   .handler(async ({ context }) => {
-    return { roles: await rolesFor(context.userId) };
+    const result = await lookupRoles(context.userId);
+    if (!result.ok) {
+      // Surfaced to the UI as "check failed", never as "not an admin".
+      throw new Error(
+        result.reason === "server_config"
+          ? "The admin role check is unavailable: server credentials are not configured."
+          : "The admin role check could not be completed. Please try again.",
+      );
+    }
+    return { roles: result.roles };
   });
+
 
 export const adminOverview = createServerFn({ method: "GET" })
   .middleware([requireActiveUser])
