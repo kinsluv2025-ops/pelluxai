@@ -23,6 +23,38 @@ function videoBaseUrl() {
   );
 }
 
+export type CredentialKind = "text" | "image" | "video" | "sandbox";
+
+interface StoredCredential {
+  api_key: string;
+  base_url: string | null;
+  last_four: string | null;
+  updated_at: string;
+}
+
+/**
+ * Admin-managed keys live in `provider_credentials` (service-role only) and
+ * take precedence over env vars. Values never leave the server.
+ */
+async function storedCredential(kind: CredentialKind): Promise<StoredCredential | null> {
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data } = await supabaseAdmin
+      .from("provider_credentials")
+      .select("api_key, base_url, last_four, updated_at")
+      .eq("kind", kind)
+      .maybeSingle();
+    return (data as StoredCredential | null) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+async function resolveKey(kind: "text" | "image" | "video", envKey: string) {
+  const stored = await storedCredential(kind);
+  return stored?.api_key || envKey;
+}
+
 export class ProviderError extends Error {
   status: number;
   constructor(message: string, status = 502) {
@@ -45,7 +77,7 @@ export const gatewayTextProvider: TextProvider = {
   id: "lovable-ai-gateway",
   isConfigured: () => Boolean(textKey()),
   async generateText({ messages, model, stream }) {
-    const key = textKey();
+    const key = await resolveKey("text", textKey());
     if (!key) throw new ProviderError("Text generation is not configured yet.", 503);
 
     const res = await fetch(GATEWAY_URL, {
@@ -75,7 +107,7 @@ export const gatewayImageProvider: ImageProvider = {
   id: "lovable-ai-gateway",
   isConfigured: () => Boolean(imageKey()),
   async generateImage({ prompt, model, size, negativePrompt }) {
-    const key = imageKey();
+    const key = await resolveKey("image", imageKey());
     if (!key) throw new ProviderError("Image generation is not configured yet.", 503);
 
     const fullPrompt = [
@@ -137,10 +169,12 @@ export const videoProvider: VideoProvider = {
   id: "lovable-ai-gateway-video",
   isConfigured: () => Boolean(videoKey()),
   async createVideo({ prompt, model, durationSeconds, aspectRatio }) {
-    const key = videoKey();
+    const stored = await storedCredential("video");
+    const key = stored?.api_key || videoKey();
+    const base = (stored?.base_url || videoBaseUrl()).replace(/\/$/, "");
     if (!key) throw new ProviderError("Video generation is not configured yet.", 503);
 
-    const res = await fetch(videoBaseUrl(), {
+    const res = await fetch(base, {
       method: "POST",
       headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -159,10 +193,12 @@ export const videoProvider: VideoProvider = {
     return job;
   },
   async getVideoStatus(id) {
-    const key = videoKey();
+    const stored = await storedCredential("video");
+    const key = stored?.api_key || videoKey();
+    const base = (stored?.base_url || videoBaseUrl()).replace(/\/$/, "");
     if (!key) throw new ProviderError("Video generation is not configured yet.", 503);
 
-    const res = await fetch(`${videoBaseUrl()}/${encodeURIComponent(id)}`, {
+    const res = await fetch(`${base}/${encodeURIComponent(id)}`, {
       headers: { Authorization: `Bearer ${key}` },
     });
     if (!res.ok) throw mapUpstreamError(res.status, "Could not read the video job status.");
@@ -170,6 +206,26 @@ export const videoProvider: VideoProvider = {
     return { ...job, id: job.id || id };
   },
 };
+
+/** Configured / not-configured plus where the key comes from. Never returns key material. */
+export async function providerStatusDetailed() {
+  const base = providerStatus();
+  const kinds = ["text", "image", "video"] as const;
+  const stored = await Promise.all(kinds.map((k) => storedCredential(k)));
+  return kinds.map((kind, i) => {
+    const row = stored[i];
+    return {
+      kind,
+      provider: base[kind].provider,
+      defaultModel: base[kind].defaultModel,
+      configured: Boolean(row?.api_key) || base[kind].configured,
+      source: row?.api_key ? ("admin" as const) : base[kind].configured ? ("env" as const) : ("none" as const),
+      lastFour: row?.last_four ?? null,
+      baseUrl: row?.base_url ?? null,
+      updatedAt: row?.updated_at ?? null,
+    };
+  });
+}
 
 export function providerStatus() {
   return {
