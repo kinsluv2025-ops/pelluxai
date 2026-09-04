@@ -16,14 +16,30 @@ export const Route = createFileRoute("/_authenticated")({
 });
 
 function AuthenticatedLayout() {
-  const { data } = useQuery({
+  const { data, isPending, isError, refetch, isFetching } = useQuery({
     queryKey: ["admin-roles"],
     queryFn: () => getMyAdminRoles(),
     staleTime: 60_000,
+    retry: 2,
+    retryDelay: (attempt) => Math.min(1000 * 2 ** attempt, 4000),
   });
 
+  // "check failed" must never be rendered as "you are not an admin".
+  const adminStatus = isPending
+    ? "loading"
+    : isError
+      ? "error"
+      : (data?.roles.length ?? 0) > 0
+        ? "admin"
+        : "none";
+
   return (
-    <AppShell isAdmin={(data?.roles.length ?? 0) > 0}>
+    <AppShell
+      isAdmin={adminStatus === "admin"}
+      adminStatus={adminStatus}
+      onRetryAdmin={() => void refetch()}
+      adminRetrying={isFetching}
+    >
       <Outlet />
     </AppShell>
   );
