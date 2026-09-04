@@ -465,6 +465,7 @@ function ChatPage() {
             {attachments.length > 0 && (
               <AttachmentGrid
                 files={attachments}
+                ocrPending={ocrPending}
                 onRemove={(i) => setAttachments((c) => c.filter((_, j) => j !== i))}
               />
             )}
