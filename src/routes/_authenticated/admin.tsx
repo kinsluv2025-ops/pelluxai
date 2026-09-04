@@ -152,8 +152,28 @@ function AdminPage() {
 
 
   if (overview.isError) {
-    return <ErrorState message="You do not have access to the admin area." />;
+    // Say exactly why access was refused instead of a blanket denial.
+    const reason =
+      overview.error instanceof Error ? overview.error.message : "Unknown error.";
+    const denied = /not authorized/i.test(reason);
+    return (
+      <div className="mx-auto max-w-2xl p-6">
+        <ErrorState
+          message={
+            denied
+              ? "Your account does not have an admin role. Ask a super admin to grant you one."
+              : reason
+          }
+        />
+        {!denied && (
+          <Button className="mt-4" onClick={() => void overview.refetch()}>
+            Try again
+          </Button>
+        )}
+      </div>
+    );
   }
+
 
   return (
     <div className="mx-auto max-w-6xl p-6">
