@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { EmptyState, ErrorState, PageHeader } from "@/components/app-shell";
 import {
+  adminAiDashboard,
   adminAuditFacets,
   adminInviteUser,
   adminListAuditLogs,
@@ -1057,5 +1058,77 @@ function KeyForm({
         )}
       </div>
     </form>
+  );
+}
+
+/** Daily AI usage, estimated cost and a live feed of the newest chat messages. */
+function AiDashboardPanel() {
+  const [days, setDays] = useState(14);
+  const q = useQuery({
+    queryKey: ["admin", "ai-dashboard", days],
+    queryFn: () => adminAiDashboard({ data: { days } }),
+    refetchInterval: 20_000,
+  });
+
+  if (q.isError) return <ErrorState message="Could not load AI usage." />;
+  if (!q.data) return <p className="text-sm text-muted-foreground">Loading AI usage…</p>;
+
+  const { daily, totals, feed } = q.data;
+  const peak = Math.max(1, ...daily.map((d) => d.requests + d.generations));
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 className="text-sm font-semibold">AI activity</h2>
+        {[7, 14, 30].map((d) => (
+          <Button key={d} size="sm" variant={days === d ? "default" : "outline"} onClick={() => setDays(d)}>
+            {d}d
+          </Button>
+        ))}
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-4">
+        <Metric label="AI requests" value={totals.requests} />
+        <Metric label="Generations" value={totals.generations} />
+        <Metric label="Tokens" value={totals.tokens} />
+        <Metric label="Estimated cost" value={`$${totals.cost.toFixed(2)}`} />
+      </div>
+
+      <div className="rounded-xl border border-border bg-card p-4">
+        <p className="mb-3 text-sm font-medium">Daily volume &amp; cost</p>
+        <div className="flex h-40 items-end gap-1">
+          {daily.map((d) => (
+            <div key={d.day} className="flex flex-1 flex-col items-center gap-1">
+              <div
+                className="w-full rounded-t bg-primary/70"
+                style={{ height: `${((d.requests + d.generations) / peak) * 100}%` }}
+                title={`${d.day}: ${d.requests} requests, ${d.generations} generations, $${d.cost.toFixed(4)}`}
+              />
+              <span className="text-[10px] text-muted-foreground">{d.day.slice(5)}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="rounded-xl border border-border bg-card p-4">
+        <p className="mb-3 text-sm font-medium">Live chat feed</p>
+        {feed.length === 0 ? (
+          <EmptyState title="No messages yet" description="Chat activity will stream in here." />
+        ) : (
+          <ul className="max-h-80 space-y-2 overflow-auto text-sm">
+            {feed.map((m) => (
+              <li key={m.id} className="rounded-lg border border-border/60 p-2">
+                <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                  <span className="font-medium text-foreground">{m.email}</span>
+                  <span>{m.role}</span>
+                  <span>{new Date(m.createdAt).toLocaleString()}</span>
+                </div>
+                <p className="mt-1 line-clamp-2 text-muted-foreground">{m.excerpt}</p>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
   );
 }
