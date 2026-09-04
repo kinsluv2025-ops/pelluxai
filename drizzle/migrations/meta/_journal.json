@@ -22,6 +22,13 @@
       "when": 1788508776294,
       "tag": "0002_enable_realtime_generations",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1788509607040,
+      "tag": "0003_security_suspension_and_definer_lockdown",
+      "breakpoints": true
     }
   ]
 }
