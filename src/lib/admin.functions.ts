@@ -432,3 +432,117 @@ export const adminAuditFacets = createServerFn({ method: "GET" })
       targetTypes: Array.from(new Set(list.map((r) => r.target_type).filter(Boolean) as string[])).sort(),
     };
   });
+
+/**
+ * Per-provider spend, usage and health for /admin (Usage tab).
+ * Spend is an estimate derived from token counts and a server-side rate card;
+ * no billing credentials are ever read or exposed.
+ */
+const RATE_CARD: Record<string, { in: number; out: number; unit?: number }> = {
+  // USD per 1M tokens (text) or per call (image/video via `unit`).
+  "google/gemini-2.5-flash": { in: 0.3, out: 2.5 },
+  "google/gemini-2.5-pro": { in: 1.25, out: 10 },
+  "google/gemini-2.5-flash-lite": { in: 0.1, out: 0.4 },
+  "openai/gpt-5": { in: 1.25, out: 10 },
+  "openai/gpt-5-mini": { in: 0.25, out: 2 },
+  default: { in: 0.3, out: 2.5 },
+};
+const UNIT_COST: Record<string, number> = { image: 0.04, video: 0.35 };
+
+export const adminUsageDashboard = createServerFn({ method: "GET" })
+  .middleware([requireActiveUser])
+  .inputValidator((input: { days?: number }) =>
+    z.object({ days: z.number().int().min(1).max(90).default(7) }).parse(input ?? {}),
+  )
+  .handler(async ({ data, context }) => {
+    await requireAdmin(context as never);
+    const db = await admin();
+    const since = new Date(Date.now() - data.days * 86_400_000).toISOString();
+
+    const [{ data: usage }, { data: gens }, { data: errors }, { data: settings }] =
+      await Promise.all([
+        db
+          .from("api_usage")
+          .select("provider, model, operation, input_tokens, output_tokens, created_at")
+          .gte("created_at", since)
+          .limit(20000),
+        db.from("generations").select("type, provider, status, created_at").gte("created_at", since),
+        db.from("error_logs").select("service, created_at").gte("created_at", since),
+        db.from("provider_settings").select("kind, enabled, default_model"),
+      ]);
+
+    type Row = {
+      provider: string;
+      requests: number;
+      inputTokens: number;
+      outputTokens: number;
+      estimatedSpend: number;
+      operations: Record<string, number>;
+    };
+    const byProvider = new Map<string, Row>();
+    const bump = (provider: string): Row => {
+      const key = provider || "unknown";
+      let row = byProvider.get(key);
+      if (!row) {
+        row = { provider: key, requests: 0, inputTokens: 0, outputTokens: 0, estimatedSpend: 0, operations: {} };
+        byProvider.set(key, row);
+      }
+      return row;
+    };
+
+    for (const u of usage ?? []) {
+      const row = bump(u.provider ?? "unknown");
+      row.requests += 1;
+      row.inputTokens += u.input_tokens ?? 0;
+      row.outputTokens += u.output_tokens ?? 0;
+      const op = u.operation ?? "text";
+      row.operations[op] = (row.operations[op] ?? 0) + 1;
+      if (UNIT_COST[op]) {
+        row.estimatedSpend += UNIT_COST[op]!;
+      } else {
+        const rate = RATE_CARD[u.model ?? ""] ?? RATE_CARD["default"]!;
+        row.estimatedSpend +=
+          ((u.input_tokens ?? 0) / 1_000_000) * rate.in + ((u.output_tokens ?? 0) / 1_000_000) * rate.out;
+      }
+    }
+
+    const health = new Map<string, { total: number; failed: number }>();
+    for (const g of gens ?? []) {
+      const key = g.provider ?? "unknown";
+      const h = health.get(key) ?? { total: 0, failed: 0 };
+      h.total += 1;
+      if (g.status === "failed") h.failed += 1;
+      health.set(key, h);
+      bump(key);
+    }
+
+    const providers = [...byProvider.values()]
+      .map((row) => {
+        const h = health.get(row.provider);
+        const failureRate = h && h.total ? h.failed / h.total : 0;
+        return {
+          ...row,
+          estimatedSpend: Math.round(row.estimatedSpend * 100) / 100,
+          jobs: h?.total ?? 0,
+          failedJobs: h?.failed ?? 0,
+          failureRate: Math.round(failureRate * 1000) / 10,
+          health: failureRate > 0.25 ? "degraded" : failureRate > 0.05 ? "watch" : "healthy",
+        };
+      })
+      .sort((a, b) => b.estimatedSpend - a.estimatedSpend);
+
+    return {
+      days: data.days,
+      providers,
+      totals: {
+        requests: providers.reduce((n, p) => n + p.requests, 0),
+        estimatedSpend: Math.round(providers.reduce((n, p) => n + p.estimatedSpend, 0) * 100) / 100,
+        errors: (errors ?? []).length,
+      },
+      settings: (settings ?? []).map((s) => ({
+        kind: s.kind as "text" | "image" | "video",
+        enabled: s.enabled,
+        defaultModel: s.default_model ?? "",
+      })),
+    };
+  });

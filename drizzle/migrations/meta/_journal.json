@@ -29,6 +29,13 @@
       "when": 1788509607040,
       "tag": "0003_security_suspension_and_definer_lockdown",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1788510107172,
+      "tag": "0004_create_sandboxes",
+      "breakpoints": true
     }
   ]
 }

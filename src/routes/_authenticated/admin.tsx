@@ -17,6 +17,7 @@ import {
   adminSetSuspended,
   adminSetUserRole,
   adminUpdateProvider,
+  adminUsageDashboard,
   type AdminRole,
 } from "@/lib/admin.functions";
 import { IMAGE_MODELS, TEXT_MODELS, VIDEO_MODELS } from "@/lib/ai/types";
@@ -66,7 +67,7 @@ const TABLES = [
   { id: "conversations", label: "Conversations" },
   { id: "projects", label: "Projects" },
   { id: "generations", label: "Generations" },
-  { id: "api_usage", label: "Usage" },
+  { id: "api_usage", label: "Usage rows" },
   { id: "error_logs", label: "Errors" },
   { id: "admin_audit_logs", label: "Audit logs" },
 ] as const;
@@ -75,7 +76,9 @@ function AdminPage() {
   const queryClient = useQueryClient();
   // A shared audit-log link opens straight on the audit tab.
   const urlTab = Route.useSearch().tab;
-  const [tab, setTab] = useState<"dashboard" | "users" | "providers" | (typeof TABLES)[number]["id"]>(
+  const [tab, setTab] = useState<
+    "dashboard" | "users" | "providers" | "usage" | (typeof TABLES)[number]["id"]
+  >(
     (urlTab as "dashboard") ?? "dashboard",
   );
   const [search, setSearch] = useState("");
@@ -161,6 +164,7 @@ function AdminPage() {
           [
             { id: "dashboard", label: "Dashboard" },
             { id: "users", label: "Users" },
+            { id: "usage", label: "Usage" },
             ...TABLES,
             { id: "providers", label: "Providers" },
           ] as Array<{ id: typeof tab; label: string }>
@@ -294,6 +298,13 @@ function AdminPage() {
       )}
 
 
+      {tab === "usage" && (
+        <UsagePanel
+          onSwap={(payload) => updateProvider.mutate(payload)}
+          saving={updateProvider.isPending}
+        />
+      )}
+
       {tab === "providers" && (
         <div className="space-y-3">
           {(providers.data ?? []).map((info) => (
@@ -312,6 +323,7 @@ function AdminPage() {
       )}
 
       {tab === "admin_audit_logs" && <AuditLogPanel />}
+
 
       {isTable && tab !== "admin_audit_logs" && (
         <div className="overflow-x-auto rounded-xl border border-border bg-card">
@@ -420,11 +432,14 @@ function ProviderCard({
   );
 }
 
-function Metric({ label, value }: { label: string; value: number }) {
+function Metric({ label, value }: { label: string; value: number | string }) {
   return (
     <div className="rounded-xl border border-border bg-card p-4">
       <p className="text-xs text-muted-foreground">{label}</p>
-      <p className="text-2xl font-semibold">{value.toLocaleString()}</p>
+      <p className="text-2xl font-semibold">
+        {typeof value === "number" ? value.toLocaleString() : value}
+      </p>
+
     </div>
   );
 }
@@ -799,6 +814,123 @@ function AuditLogPanel() {
         {!logs.isLoading && rows.length === 0 && (
           <p className="p-4 text-sm text-muted-foreground">No audit entries match these filters.</p>
         )}
+      </div>
+    </div>
+  );
+}
+
+/** Per-provider spend, usage and health, with a live provider/model swap. */
+function UsagePanel({
+  onSwap,
+  saving,
+}: {
+  onSwap: (payload: { kind: "text" | "image" | "video"; enabled: boolean; defaultModel: string }) => void;
+  saving: boolean;
+}) {
+  const [days, setDays] = useState(7);
+  const usage = useQuery({
+    queryKey: ["admin", "usage", days],
+    queryFn: () => adminUsageDashboard({ data: { days } }),
+  });
+
+  if (usage.isError) return <ErrorState message="Could not load usage." />;
+  const data = usage.data;
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-2">
+        {[1, 7, 30].map((d) => (
+          <Button key={d} size="sm" variant={days === d ? "default" : "outline"} onClick={() => setDays(d)}>
+            Last {d}d
+          </Button>
+        ))}
+      </div>
+
+      {data && (
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Metric label="Requests" value={data.totals.requests} />
+          <Metric label="Estimated spend" value={`$${data.totals.estimatedSpend.toFixed(2)}`} />
+          <Metric label="Errors logged" value={data.totals.errors} />
+        </div>
+      )}
+
+      <div className="overflow-x-auto rounded-xl border border-border bg-card">
+        <table className="w-full text-left text-xs">
+          <thead className="border-b border-border text-muted-foreground">
+            <tr>
+              {["Provider", "Requests", "Input tokens", "Output tokens", "Jobs", "Failures", "Health", "Est. spend"].map(
+                (h) => (
+                  <th key={h} className="px-3 py-2 font-medium">
+                    {h}
+                  </th>
+                ),
+              )}
+            </tr>
+          </thead>
+          <tbody>
+            {(data?.providers ?? []).map((p) => (
+              <tr key={p.provider} className="border-b border-border/50">
+                <td className="px-3 py-2 font-medium">{p.provider}</td>
+                <td className="px-3 py-2">{p.requests}</td>
+                <td className="px-3 py-2">{p.inputTokens.toLocaleString()}</td>
+                <td className="px-3 py-2">{p.outputTokens.toLocaleString()}</td>
+                <td className="px-3 py-2">{p.jobs}</td>
+                <td className="px-3 py-2">
+                  {p.failedJobs} ({p.failureRate}%)
+                </td>
+                <td className="px-3 py-2">
+                  <span
+                    className={
+                      p.health === "healthy"
+                        ? "text-emerald-500"
+                        : p.health === "watch"
+                          ? "text-amber-500"
+                          : "text-destructive"
+                    }
+                  >
+                    {p.health}
+                  </span>
+                </td>
+                <td className="px-3 py-2">${p.estimatedSpend.toFixed(2)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {data?.providers.length === 0 && (
+          <p className="p-4 text-sm text-muted-foreground">No usage recorded in this window.</p>
+        )}
+      </div>
+
+      <div className="space-y-2 rounded-xl border border-border bg-card p-4">
+        <h2 className="text-sm font-semibold">Swap providers live</h2>
+        <p className="text-xs text-muted-foreground">
+          Changing the default model takes effect on the next request. Secrets stay on the server.
+        </p>
+        {(data?.settings ?? []).map((s) => (
+          <div key={s.kind} className="flex flex-wrap items-center gap-2">
+            <span className="w-16 text-xs uppercase text-muted-foreground">{s.kind}</span>
+            <select
+              className="h-9 rounded-md border border-input bg-background px-2 text-sm"
+              defaultValue={s.defaultModel}
+              onChange={(e) => onSwap({ kind: s.kind, enabled: s.enabled, defaultModel: e.target.value })}
+              disabled={saving}
+            >
+              {MODELS_BY_KIND[s.kind].map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.label}
+                </option>
+              ))}
+            </select>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={saving}
+              onClick={() => onSwap({ kind: s.kind, enabled: !s.enabled, defaultModel: s.defaultModel })}
+            >
+              {s.enabled ? "Disable" : "Enable"}
+            </Button>
+          </div>
+        ))}
       </div>
     </div>
   );
