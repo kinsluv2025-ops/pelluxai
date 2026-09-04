@@ -13,6 +13,7 @@ import {
   MAX_FILE_BYTES,
   MAX_PROJECT_FILES,
 } from "@/lib/validation";
+import { categorizeVideoError } from "@/lib/video-errors";
 
 /* ---------------------------------------------------------------- helpers */
 
