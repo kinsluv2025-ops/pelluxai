@@ -4,6 +4,7 @@
 import type { z } from "zod";
 
 import { authenticateRequest } from "@/lib/auth.server";
+import { isSuspended, SUSPENDED_MESSAGE } from "@/lib/active-user.server";
 import { checkRateLimit } from "@/lib/rate-limit.server";
 
 export const MAX_BODY_BYTES = 6_000_000; // covers small inline attachments
@@ -53,6 +54,10 @@ export async function guardApiRequest<T>(
 ) {
   const auth = await authenticateRequest(request).catch(() => null);
   if (!auth) throw new GuardFailure(jsonError("You need to sign in to continue.", 401));
+
+  if (await isSuspended(auth.supabase, auth.userId)) {
+    throw new GuardFailure(jsonError(SUSPENDED_MESSAGE, 403));
+  }
 
   const raw = await request.text();
   if (raw.length > (options.maxBodyBytes ?? MAX_BODY_BYTES)) {
