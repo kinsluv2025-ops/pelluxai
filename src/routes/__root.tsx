@@ -78,10 +78,15 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Click AI" },
+      { title: "Click AI — Multimodal AI Workspace" },
       { name: "description", content: "One secure workspace for AI chat, images, video and code." },
       { property: "og:site_name", content: "Click AI" },
       { property: "og:type", content: "website" },
+      { property: "og:title", content: "Click AI — Multimodal AI Workspace" },
+      {
+        property: "og:description",
+        content: "One secure workspace for AI chat, images, video and code.",
+      },
       { name: "twitter:card", content: "summary_large_image" },
     ],
     links: [
