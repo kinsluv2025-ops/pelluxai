@@ -376,6 +376,33 @@ export type Database = {
         }
         Relationships: []
       }
+      provider_credentials: {
+        Row: {
+          api_key: string
+          base_url: string | null
+          kind: string
+          last_four: string | null
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          api_key: string
+          base_url?: string | null
+          kind: string
+          last_four?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          api_key?: string
+          base_url?: string | null
+          kind?: string
+          last_four?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
       provider_settings: {
         Row: {
           default_model: string | null

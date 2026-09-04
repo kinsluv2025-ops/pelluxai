@@ -14,6 +14,8 @@ import {
   adminListUsers,
   adminOverview,
   adminProviders,
+  adminProviderKeys,
+  adminSetProviderKey,
   adminSetSuspended,
   adminSetUserRole,
   adminUpdateProvider,
@@ -315,10 +317,7 @@ function AdminPage() {
               saving={updateProvider.isPending}
             />
           ))}
-          <p className="text-xs text-muted-foreground">
-            API keys live on the server only — no secret value is ever shown or editable here. Every
-            change is written to the audit log.
-          </p>
+          <ApiKeysPanel />
         </div>
       )}
 
@@ -933,5 +932,126 @@ function UsagePanel({
         ))}
       </div>
     </div>
+  );
+}
+
+
+const KEY_LABELS: Record<string, { title: string; hint: string; withBase?: boolean }> = {
+  text: { title: "Text / chat API key", hint: "Powers Chat, Code Studio and the project builder." },
+  image: { title: "Image API key", hint: "Powers Image Studio." },
+  video: { title: "Video API key", hint: "Powers Video Studio.", withBase: true },
+  sandbox: { title: "Sandbox API key", hint: "E2B / Daytona isolated execution.", withBase: true },
+};
+
+/** Write-only key management: values are stored server-side and never read back. */
+function ApiKeysPanel() {
+  const queryClient = useQueryClient();
+  const keys = useQuery({ queryKey: ["admin", "provider-keys"], queryFn: () => adminProviderKeys() });
+
+  const save = useMutation({
+    mutationFn: (input: { kind: string; apiKey?: string; baseUrl?: string; clear?: boolean }) =>
+      adminSetProviderKey({ data: input }),
+    onSuccess: async () => {
+      toast.success("API key saved");
+      await queryClient.invalidateQueries({ queryKey: ["admin", "provider-keys"] });
+      await queryClient.invalidateQueries({ queryKey: ["admin", "providers"] });
+      await queryClient.invalidateQueries({ queryKey: ["providers"] });
+    },
+    onError: (error) => toast.error(error instanceof Error ? error.message : "Not permitted."),
+  });
+
+  const statusOf = (kind: string) => (keys.data ?? []).find((k) => k.kind === kind);
+
+  return (
+    <section className="space-y-3">
+      <h2 className="text-sm font-semibold">API keys</h2>
+      {(["text", "image", "video", "sandbox"] as const).map((kind) => (
+        <KeyForm
+          key={kind}
+          kind={kind}
+          status={statusOf(kind)}
+          saving={save.isPending}
+          onSave={(payload) => save.mutate(payload)}
+        />
+      ))}
+      <p className="text-xs text-muted-foreground">
+        Keys are stored server-side and are never sent back to the browser — only the last four
+        characters are shown. Every change is written to the audit log.
+      </p>
+    </section>
+  );
+}
+
+function KeyForm({
+  kind,
+  status,
+  saving,
+  onSave,
+}: {
+  kind: "text" | "image" | "video" | "sandbox";
+  status:
+    | { configured: boolean; source: string; lastFour: string | null; baseUrl: string | null; updatedAt: string | null }
+    | undefined;
+  saving: boolean;
+  onSave: (input: { kind: string; apiKey?: string; baseUrl?: string; clear?: boolean }) => void;
+}) {
+  const meta = KEY_LABELS[kind]!;
+  const [value, setValue] = useState("");
+  const [baseUrl, setBaseUrl] = useState(status?.baseUrl ?? "");
+
+  return (
+    <form
+      className="grid gap-3 rounded-xl border border-border bg-card p-4 sm:grid-cols-[1fr_auto] sm:items-end"
+      onSubmit={(e) => {
+        e.preventDefault();
+        onSave({ kind, apiKey: value, ...(meta.withBase && baseUrl ? { baseUrl } : {}) });
+        setValue("");
+      }}
+    >
+      <div className="space-y-2">
+        <div>
+          <p className="text-sm font-medium">{meta.title}</p>
+          <p className="text-xs text-muted-foreground">
+            {meta.hint}{" "}
+            {status?.configured
+              ? `Configured (${status.source === "admin" ? `••••${status.lastFour ?? ""}` : "from server environment"})`
+              : "Not configured"}
+          </p>
+        </div>
+        <Input
+          type="password"
+          autoComplete="off"
+          placeholder={status?.configured ? "Enter a new key to replace" : "Paste API key"}
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          aria-label={meta.title}
+        />
+        {meta.withBase && (
+          <Input
+            type="url"
+            placeholder="Base URL (optional)"
+            value={baseUrl}
+            onChange={(e) => setBaseUrl(e.target.value)}
+            aria-label={`${meta.title} base URL`}
+          />
+        )}
+      </div>
+      <div className="flex gap-2">
+        <Button type="submit" size="sm" disabled={value.trim().length < 8 || saving}>
+          Save key
+        </Button>
+        {status?.source === "admin" && (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={saving}
+            onClick={() => onSave({ kind, clear: true })}
+          >
+            Clear
+          </Button>
+        )}
+      </div>
+    </form>
   );
 }
