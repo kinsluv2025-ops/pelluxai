@@ -12,6 +12,8 @@ import {
   safePathSchema,
   MAX_FILE_BYTES,
   MAX_PROJECT_FILES,
+  MAX_ATTACHMENT_DATA_URL_CHARS,
+  MAX_ATTACHMENT_TEXT_CHARS,
 } from "@/lib/validation";
 import { categorizeVideoError } from "@/lib/video-errors";
 
