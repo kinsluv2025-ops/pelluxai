@@ -13,9 +13,18 @@ function withAttachments(
   const lastUserIndex = messages.map((m) => m.role).lastIndexOf("user");
   if (lastUserIndex === -1) return messages;
 
-  const textNotes = attachments
-    .filter((a): a is Extract<ChatAttachment, { kind: "text" }> => a.kind === "text")
-    .map((a) => `Attached file "${a.name}":\n\n${a.text}`);
+  const textNotes = [
+    ...attachments
+      .filter((a): a is Extract<ChatAttachment, { kind: "text" }> => a.kind === "text")
+      .map((a) => `Attached file "${a.name}":\n\n${a.text}`),
+    // OCR transcriptions travel with the image so text-only models still see them.
+    ...attachments
+      .filter(
+        (a): a is Extract<ChatAttachment, { kind: "image" }> =>
+          a.kind === "image" && Boolean(a.ocrText?.trim()),
+      )
+      .map((a) => `Text extracted from image "${a.name}" (OCR):\n\n${a.ocrText}`),
+  ];
 
   const parts: ChatContentPart[] = [
     { type: "text", text: [messages[lastUserIndex]!.content, ...textNotes].join("\n\n") },
