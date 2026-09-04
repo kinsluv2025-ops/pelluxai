@@ -454,7 +454,7 @@ function AuditLogPanel() {
         className="grid gap-3 rounded-xl border border-border bg-card p-4 md:grid-cols-3"
         onSubmit={(e) => {
           e.preventDefault();
-          setFilters(draft);
+          applyToUrl(draft);
         }}
       >
         <div>
