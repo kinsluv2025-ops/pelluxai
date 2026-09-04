@@ -551,10 +551,21 @@ function AuditLogPanel() {
             variant="outline"
             onClick={() => {
               setDraft(EMPTY_FILTERS);
-              setFilters(EMPTY_FILTERS);
+              applyToUrl(EMPTY_FILTERS);
             }}
           >
             Reset
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={async () => {
+              await navigator.clipboard.writeText(window.location.href);
+              toast.success("Shareable link copied");
+            }}
+          >
+            Copy link
           </Button>
           <select
             aria-label="Result limit"
