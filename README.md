@@ -1,29 +1,82 @@
-# Welcome to your Lovable project
+# Click AI
 
-This project was built with [Lovable](https://lovable.dev).
+A multimodal AI workspace: chat, image studio, video studio, code studio, project
+builder with sandbox-ready execution, admin console, and usage tracking.
 
-## Build with Lovable
+## Architecture
 
-Open your project in the [Lovable editor](https://lovable.dev) and keep building.
+```
+CLICK AI
+├── Web app (TanStack Start + React + TypeScript + Tailwind)
+├── Backend (Lovable Cloud / Postgres + Auth + RLS)
+├── AI layer (provider-independent text / image / video adapters)
+├── Code workspace (Monaco editor, file tree, AI assist)
+├── Project builder (structured file generation + change review + versions)
+├── Admin console (RBAC, users, providers, usage, audit logs)
+└── Sandbox manager (E2B / Daytona adapters -> isolated execution -> live preview)
+```
 
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: connect the project to GitHub and every change made in Lovable is committed straight to your repository.
-- **Full ownership**: this code is yours. Push to your repository and your changes sync back into Lovable, ready for your next prompt.
+Request flow (secrets never reach the browser):
+
+```
+User -> Click AI UI -> authenticated server function / API route -> Provider API -> response
+```
+
+## Routes
+
+| Route | Purpose |
+| --- | --- |
+| `/` | Public landing page |
+| `/auth` | Sign in / sign up (email + password) |
+| `/chat` | Streaming AI chat with attachments + OCR |
+| `/images` | Image generation studio |
+| `/videos` | Async video jobs with realtime status + retries |
+| `/code` | Monaco code studio with AI actions |
+| `/projects`, `/projects/$id` | Project builder, files, versions, sandbox panel |
+| `/history` | Unified conversation / generation / project history |
+| `/settings` | Account, AI defaults, usage, password change |
+| `/admin` | Dashboard, Users, Usage, Data, Providers, Audit logs |
+| `POST /api/chat` | Authenticated streaming chat endpoint |
+
+Everything except chat streaming uses typed server functions
+(`src/lib/*.functions.ts`), all guarded by auth, zod validation and rate limits.
+
+## Database
+
+`profiles`, `conversations`, `messages`, `projects`, `project_files`,
+`project_versions`, `project_version_files`, `generations`, `api_usage`,
+`sandboxes`, `provider_settings`, `user_roles`, `admin_audit_logs`, `error_logs`.
+
+RLS is enabled on every table, policies are scoped to `auth.uid()`, roles live in
+`user_roles` (`SUPER_ADMIN`, `ADMIN`, `SUPPORT`, `MODERATOR`, `ANALYST`) and are
+checked with security-definer helpers. Suspended users are blocked by restrictive
+policies. SQL lives in `drizzle/migrations/`.
+
+## Environment variables
+
+Server-side only — see `.env.example`. Add real values as project secrets, never
+in frontend code.
+
+| Variable | Purpose |
+| --- | --- |
+| `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SERVICE_ROLE_KEY` | Backend access |
+| `TEXT_AI_API_KEY` / `LOVABLE_API_KEY` | Chat, code, project generation |
+| `IMAGE_AI_API_KEY` / `LOVABLE_API_KEY` | Image studio |
+| `VIDEO_AI_API_KEY`, `VIDEO_API_BASE_URL` | Video studio (async REST vendor) |
+| `SANDBOX_PROVIDER`, `E2B_API_KEY`, `E2B_TEMPLATE_ID` | Isolated execution (E2B) |
+| `DAYTONA_API_KEY`, `DAYTONA_API_URL`, `DAYTONA_SNAPSHOT` | Isolated execution (Daytona) |
+
+## Security rules
+
+- No secret keys in the browser and no secret values shown in the admin UI.
+- No arbitrary shell execution: sandboxes accept only approved runtime profiles
+  (`static`, `node`, `vite`) and validated file paths.
+- Per-user rate limits and body-size caps on every AI endpoint.
+- Sensitive admin actions are written to `admin_audit_logs`.
 
 ## Development
 
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
-
 ```sh
-git clone <this-repository-url>
-cd <repository-name>
 npm i
 npm run dev
 ```
-
-## Built with
-
-- TanStack Start
-- TypeScript
-- React
-- Tailwind CSS
