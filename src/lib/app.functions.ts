@@ -384,7 +384,12 @@ export const getVideoJobStatus = createServerFn({ method: "GET" })
       status = await videoProvider.getVideoStatus(row.job_id);
     } catch (pollError) {
       // Transient provider/network problem — surface it without losing the job.
-      const next: VideoMeta = { ...meta, lastPollError: friendly(pollError, "Provider unreachable.") };
+      const pollMessage = friendly(pollError, "Provider unreachable.");
+      const next: VideoMeta = {
+        ...meta,
+        lastPollError: pollMessage,
+        pollErrorCategory: categorizeVideoError(pollMessage),
+      };
       await context.supabase.from("generations").update({ metadata: next as never }).eq("id", row.id);
       return { ...row, metadata: next };
     }
