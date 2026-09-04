@@ -41,7 +41,21 @@ export function ClickLogo({ className }: { className?: string }) {
   );
 }
 
-export function AppShell({ children, isAdmin }: { children: ReactNode; isAdmin?: boolean }) {
+export type AdminStatus = "loading" | "admin" | "none" | "error";
+
+export function AppShell({
+  children,
+  isAdmin,
+  adminStatus = isAdmin ? "admin" : "none",
+  onRetryAdmin,
+  adminRetrying,
+}: {
+  children: ReactNode;
+  isAdmin?: boolean;
+  adminStatus?: AdminStatus;
+  onRetryAdmin?: () => void;
+  adminRetrying?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const [email, setEmail] = useState<string | null>(null);
   const navigate = useNavigate();
@@ -116,6 +130,17 @@ export function AppShell({ children, isAdmin }: { children: ReactNode; isAdmin?:
               Admin
             </Link>
           )}
+          {adminStatus === "error" && (
+            <button
+              type="button"
+              onClick={onRetryAdmin}
+              disabled={adminRetrying}
+              className="flex items-center gap-2 rounded-lg border border-destructive/40 px-3 py-2 text-left text-xs text-destructive"
+            >
+              <Shield className="size-4 shrink-0" aria-hidden />
+              {adminRetrying ? "Rechecking admin access…" : "Admin check failed — retry"}
+            </button>
+          )}
         </nav>
 
         <div className="border-t border-border p-3">
@@ -148,6 +173,17 @@ export function AppShell({ children, isAdmin }: { children: ReactNode; isAdmin?:
               <Shield className="size-4" aria-hidden />
               Admin
             </Link>
+          )}
+          {adminStatus === "error" && (
+            <button
+              type="button"
+              onClick={onRetryAdmin}
+              disabled={adminRetrying}
+              className="ml-auto flex items-center gap-1.5 rounded-lg border border-destructive/40 px-2.5 py-1.5 text-xs text-destructive"
+            >
+              <Shield className="size-4" aria-hidden />
+              {adminRetrying ? "Checking…" : "Retry admin"}
+            </button>
           )}
         </header>
 
