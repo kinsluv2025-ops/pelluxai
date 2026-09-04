@@ -913,8 +913,8 @@ function UsagePanel({
               disabled={saving}
             >
               {MODELS_BY_KIND[s.kind].map((m) => (
-                <option key={m} value={m}>
-                  {m}
+                <option key={m.id} value={m.id}>
+                  {m.label}
                 </option>
               ))}
             </select>
