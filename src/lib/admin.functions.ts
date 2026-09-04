@@ -121,8 +121,108 @@ export const adminListUsers = createServerFn({ method: "GET" })
     if (data.search) q = q.ilike("display_name", `%${data.search}%`);
     const { data: rows, error } = await q;
     if (error) throw new Error(error.message);
-    return rows ?? [];
+    const profiles = rows ?? [];
+
+    const { data: roleRows } = await db.from("user_roles").select("user_id, role");
+    const rolesByUser = new Map<string, AdminRole[]>();
+    for (const r of (roleRows ?? []) as Array<{ user_id: string; role: AdminRole }>) {
+      rolesByUser.set(r.user_id, [...(rolesByUser.get(r.user_id) ?? []), r.role]);
+    }
+
+    const { data: authList } = await db.auth.admin.listUsers({ page: 1, perPage: 200 });
+    const emailById = new Map<string, string>();
+    for (const u of authList?.users ?? []) emailById.set(u.id, u.email ?? "");
+
+    return profiles.map((p) => ({
+      ...p,
+      email: emailById.get(p.id) ?? null,
+      roles: rolesByUser.get(p.id) ?? [],
+    }));
   });
+
+const ROLE_VALUES = ["SUPER_ADMIN", "ADMIN", "SUPPORT", "MODERATOR", "ANALYST"] as const;
+
+/** Grant or revoke an admin role. SUPER_ADMIN only. */
+export const adminSetUserRole = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { userId: string; role: AdminRole; grant: boolean }) =>
+    z
+      .object({
+        userId: z.string().uuid(),
+        role: z.enum(ROLE_VALUES),
+        grant: z.boolean(),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    await requireAdmin(context as never, ["SUPER_ADMIN"]);
+    if (data.userId === context.userId && data.role === "SUPER_ADMIN" && !data.grant) {
+      throw new Error("You cannot remove your own SUPER_ADMIN role.");
+    }
+    const db = await admin();
+    if (data.grant) {
+      const { error } = await db
+        .from("user_roles")
+        .insert({ user_id: data.userId, role: data.role, created_by: context.userId });
+      if (error && !error.message.includes("duplicate")) throw new Error(error.message);
+    } else {
+      const { error } = await db
+        .from("user_roles")
+        .delete()
+        .eq("user_id", data.userId)
+        .eq("role", data.role);
+      if (error) throw new Error(error.message);
+    }
+    await audit(context.userId, data.grant ? "ROLE_GRANTED" : "ROLE_REVOKED", "user", data.userId, {
+      role: data.role,
+    });
+    return { ok: true };
+  });
+
+/**
+ * Invite a new staff member by email. No password is ever set here — the user
+ * receives an invite link and chooses their own password.
+ */
+export const adminInviteUser = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { email: string; role?: AdminRole | "NONE" }) =>
+    z
+      .object({
+        email: z.string().email().max(200),
+        role: z.enum([...ROLE_VALUES, "NONE"]).default("NONE"),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    await requireAdmin(context as never, ["SUPER_ADMIN"]);
+    const db = await admin();
+    const email = data.email.trim().toLowerCase();
+
+    const { data: existing } = await db.auth.admin.listUsers({ page: 1, perPage: 200 });
+    let userId = existing?.users.find((u) => u.email?.toLowerCase() === email)?.id ?? null;
+    let invited = false;
+
+    if (!userId) {
+      const { data: created, error } = await db.auth.admin.inviteUserByEmail(email);
+      if (error || !created?.user) throw new Error(error?.message ?? "Could not invite user.");
+      userId = created.user.id;
+      invited = true;
+    }
+
+    if (data.role !== "NONE") {
+      const { error } = await db
+        .from("user_roles")
+        .insert({ user_id: userId, role: data.role, created_by: context.userId });
+      if (error && !error.message.includes("duplicate")) throw new Error(error.message);
+    }
+
+    await audit(context.userId, invited ? "USER_INVITED" : "ROLE_GRANTED", "user", userId, {
+      email,
+      role: data.role,
+    });
+    return { ok: true, userId, invited };
+  });
+
 
 export const adminSetSuspended = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
