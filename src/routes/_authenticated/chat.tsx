@@ -18,6 +18,7 @@ import {
   listMessages,
   renameConversation,
   saveMessage,
+  extractImageText,
 } from "@/lib/app.functions";
 import { TEXT_MODELS, DEFAULT_TEXT_MODEL } from "@/lib/ai/types";
 import {
