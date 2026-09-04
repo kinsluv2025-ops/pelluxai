@@ -342,6 +342,58 @@ export const adminUpdateProvider = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/** Key status for the admin panel. Never returns key material — only a masked hint. */
+export const adminProviderKeys = createServerFn({ method: "GET" })
+  .middleware([requireActiveUser])
+  .handler(async ({ context }) => {
+    await requireAdmin(context as never);
+    const { providerStatusDetailed } = await import("@/lib/ai/providers.server");
+    return providerStatusDetailed();
+  });
+
+/** Store or clear an API key for a provider. Value is write-only and audited. */
+export const adminSetProviderKey = createServerFn({ method: "POST" })
+  .middleware([requireActiveUser])
+  .inputValidator((input: { kind: string; apiKey?: string; baseUrl?: string; clear?: boolean }) =>
+    z
+      .object({
+        kind: z.enum(["text", "image", "video", "sandbox"]),
+        apiKey: z.string().min(8).max(400).optional(),
+        baseUrl: z.string().url().max(300).optional().or(z.literal("")),
+        clear: z.boolean().default(false),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    await requireAdmin(context as never, ["SUPER_ADMIN"]);
+    const db = await admin();
+
+    if (data.clear) {
+      const { error } = await db.from("provider_credentials").delete().eq("kind", data.kind);
+      if (error) throw new Error(error.message);
+      await audit(context.userId, "PROVIDER_KEY_CLEARED", "provider", data.kind, {});
+      return { ok: true, configured: false };
+    }
+
+    const key = data.apiKey?.trim();
+    if (!key) throw new Error("Enter an API key.");
+    const { error } = await db.from("provider_credentials").upsert({
+      kind: data.kind,
+      api_key: key,
+      base_url: data.baseUrl ? data.baseUrl : null,
+      last_four: key.slice(-4),
+      updated_at: new Date().toISOString(),
+      updated_by: context.userId,
+    });
+    if (error) throw new Error(error.message);
+    // SECURITY: only the masked hint is recorded, never the key itself.
+    await audit(context.userId, "PROVIDER_KEY_UPDATED", "provider", data.kind, {
+      last_four: key.slice(-4),
+      base_url: data.baseUrl || null,
+    });
+    return { ok: true, configured: true };
+  });
+
 /**
  * Phase 2 sandbox controls. Real execution runs in a separate isolated
  * service; the admin action is always recorded here so it stays traceable.
