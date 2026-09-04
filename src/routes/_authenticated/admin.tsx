@@ -601,6 +601,64 @@ function AuditLogPanel() {
         </div>
       </form>
 
+      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-card p-3">
+        <span className="text-xs text-muted-foreground">Saved views</span>
+        {presets.length ? (
+          presets.map((preset) => (
+            <span
+              key={preset.name}
+              className="flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-xs"
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  setDraft(preset.filters);
+                  applyToUrl(preset.filters, preset.limit);
+                }}
+              >
+                {preset.name}
+              </button>
+              <button
+                type="button"
+                aria-label={`Delete preset ${preset.name}`}
+                className="text-muted-foreground"
+                onClick={() => savePresets(presets.filter((p) => p.name !== preset.name))}
+              >
+                ×
+              </button>
+            </span>
+          ))
+        ) : (
+          <span className="text-xs text-muted-foreground">None yet</span>
+        )}
+        <div className="ml-auto flex items-center gap-2">
+          <Input
+            aria-label="Preset name"
+            className="h-8 w-40"
+            value={presetName}
+            onChange={(e) => setPresetName(e.target.value)}
+            placeholder="Name this view"
+          />
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={!presetName.trim()}
+            onClick={() => {
+              const name = presetName.trim();
+              savePresets([
+                ...presets.filter((p) => p.name !== name),
+                { name, filters, limit },
+              ]);
+              setPresetName("");
+              toast.success("View saved");
+            }}
+          >
+            Save view
+          </Button>
+        </div>
+      </div>
+
       <div className="overflow-x-auto rounded-xl border border-border bg-card">
         <table className="w-full text-left text-xs">
           <thead className="border-b border-border text-muted-foreground">
