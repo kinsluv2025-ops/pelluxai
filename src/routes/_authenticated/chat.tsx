@@ -94,6 +94,8 @@ function ChatPage() {
   const [streaming, setStreaming] = useState("");
   const [busy, setBusy] = useState(false);
   const [attachments, setAttachments] = useState<ChatAttachment[]>([]);
+  // Keyed by image data URL while OCR extraction is in flight.
+  const [ocrPending, setOcrPending] = useState<Record<string, boolean>>({});
   // Session record of what was actually sent with each message, for confirmation.
   const [sentAttachments, setSentAttachments] = useState<Record<string, ChatAttachment[]>>({});
   const abortRef = useRef<AbortController | null>(null);
