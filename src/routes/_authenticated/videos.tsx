@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, Loader2, RotateCcw } from "lucide-react";
+import { AlertTriangle, Loader2, RotateCcw, Radio } from "lucide-react";
 import { toast } from "sonner";
 
+import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -16,6 +17,7 @@ import {
   retryVideoJob,
 } from "@/lib/app.functions";
 import { VIDEO_MODELS, DEFAULT_VIDEO_MODEL } from "@/lib/ai/types";
+import { describeVideoFailure } from "@/lib/video-errors";
 
 const MAX_AUTO_ATTEMPTS = 3;
 
