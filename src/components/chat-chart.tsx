@@ -63,7 +63,7 @@ export function ChatChart({ spec }: { spec: ChartSpec }) {
   const config: ChartConfig = Object.fromEntries(
     spec.series.map((s, i) => [
       s.key,
-      { label: s.label ?? s.key, color: s.color ?? PALETTE[i % PALETTE.length] },
+      { label: s.label ?? s.key, color: s.color ?? PALETTE[i % PALETTE.length] ?? PALETTE[0]! },
     ]),
   );
 
