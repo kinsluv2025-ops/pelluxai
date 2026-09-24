@@ -2,7 +2,22 @@
 // bundles). Provider secrets are read from process.env at call time and never
 // returned to the browser.
 import type { ImageProvider, TextProvider, VideoProvider, ChatMessage } from "./types";
-import { DEFAULT_IMAGE_MODEL, DEFAULT_TEXT_MODEL, DEFAULT_VIDEO_MODEL } from "./types";
+import {
+  DEFAULT_IMAGE_MODEL,
+  DEFAULT_TEXT_MODEL,
+  DEFAULT_VIDEO_MODEL,
+  IMAGE_MODELS,
+  TEXT_MODELS,
+  VIDEO_MODELS,
+} from "./types";
+
+/** Ignores admin defaults that point at models no longer offered. */
+function knownModel(kind: "text" | "image" | "video", model: string | null): string | null {
+  if (!model) return null;
+  const list =
+    kind === "text" ? TEXT_MODELS : kind === "image" ? IMAGE_MODELS : VIDEO_MODELS;
+  return list.some((m) => m.id === model) ? model : null;
+}
 
 const GATEWAY_URL = "https://ai.gateway.lovable.dev/v1/chat/completions";
 
@@ -103,6 +118,20 @@ export async function generateTextOnce(messages: ChatMessage[], model?: string):
   return json.choices?.[0]?.message?.content ?? "";
 }
 
+const IMAGES_URL = "https://ai.gateway.lovable.dev/v1/images/generations";
+
+/** OpenAI image models accept a fixed set of sizes; map the UI presets onto them. */
+function openAiSize(size?: string) {
+  if (!size) return undefined;
+  const [w = "0", h = "0"] = size.split("x");
+  const width = Number(w);
+  const height = Number(h);
+  if (!width || !height) return undefined;
+  if (width > height) return "1536x1024";
+  if (height > width) return "1024x1536";
+  return "1024x1024";
+}
+
 export const gatewayImageProvider: ImageProvider = {
   id: "lovable-ai-gateway",
   isConfigured: () => Boolean(imageKey()),
@@ -110,20 +139,55 @@ export const gatewayImageProvider: ImageProvider = {
     const key = await resolveKey("image", imageKey());
     if (!key) throw new ProviderError("Image generation is not configured yet.", 503);
 
-    const fullPrompt = [
-      prompt,
-      size ? `Target aspect/size: ${size}.` : "",
-      negativePrompt ? `Avoid: ${negativePrompt}.` : "",
-    ]
+    const selected = model || DEFAULT_IMAGE_MODEL;
+    const fullPrompt = [prompt, negativePrompt ? `Avoid: ${negativePrompt}.` : ""]
       .filter(Boolean)
       .join(" ");
+
+    // OpenAI image models use the images endpoint; Gemini image models use the
+    // chat endpoint with image modalities.
+    if (selected.startsWith("openai/")) {
+      const requestedSize = openAiSize(size);
+      const res = await fetch(IMAGES_URL, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model: selected,
+          prompt: fullPrompt,
+          ...(requestedSize ? { size: requestedSize } : {}),
+        }),
+      });
+
+      if (!res.ok)
+        throw mapUpstreamError(res.status, "The image provider could not complete this request.");
+
+      const json = (await res.json()) as {
+        data?: Array<{ b64_json?: string; url?: string }>;
+        output_format?: string;
+      };
+      const first = json.data?.[0];
+      const url = first?.url
+        ? first.url
+        : first?.b64_json
+          ? `data:image/${json.output_format || "png"};base64,${first.b64_json}`
+          : undefined;
+      if (!url) throw new ProviderError("The image provider returned no image.", 502);
+      return { url };
+    }
 
     const res = await fetch(GATEWAY_URL, {
       method: "POST",
       headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
       body: JSON.stringify({
-        model: model || DEFAULT_IMAGE_MODEL,
-        messages: [{ role: "user", content: fullPrompt }],
+        model: selected,
+        messages: [
+          {
+            role: "user",
+            content: [fullPrompt, size ? `Target aspect/size: ${size}.` : ""]
+              .filter(Boolean)
+              .join(" "),
+          },
+        ],
         modalities: ["image", "text"],
       }),
     });
@@ -269,7 +333,12 @@ export async function readProviderSettings(): Promise<Record<ProviderKind, Provi
       .select("kind, enabled, default_model");
     for (const row of data ?? []) {
       const kind = row.kind as ProviderKind;
-      if (fallback[kind]) fallback[kind] = { kind, enabled: row.enabled, default_model: row.default_model };
+      if (fallback[kind])
+        fallback[kind] = {
+          kind,
+          enabled: row.enabled,
+          default_model: knownModel(kind, row.default_model) ?? fallback[kind].default_model,
+        };
     }
   } catch {
     /* settings are an override layer; env config still applies */

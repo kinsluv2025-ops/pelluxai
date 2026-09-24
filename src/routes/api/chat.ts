@@ -4,6 +4,13 @@ import { GuardFailure, guardApiRequest, jsonError } from "@/lib/api-guard.server
 import { chatRequestSchema, type ChatAttachment } from "@/lib/validation";
 import type { ChatContentPart, ChatMessage } from "@/lib/ai/types";
 
+/** Lets the assistant answer data questions with a real, interactive chart. */
+const CHART_SYSTEM_PROMPT = `You are Click AI, a helpful multimodal assistant.
+When an answer involves comparisons, trends, breakdowns, distributions or any numeric data worth visualising, include exactly one fenced code block tagged "chart" containing only JSON in this shape:
+{"type":"bar|line|area|pie","title":"Short title","xKey":"label","series":[{"key":"value","label":"Value"}],"data":[{"label":"Jan","value":12}]}
+Rules for the chart block: valid JSON only (no comments or trailing commas), every series key present in every data row, at most 6 series and 200 rows, numeric values as numbers. Briefly explain the chart in normal prose around it. Never invent data the user did not provide unless they explicitly ask for an example.`;
+
+
 /** Folds uploaded context into the final user turn as multimodal content. */
 function withAttachments(
   messages: Array<{ role: "system" | "user" | "assistant"; content: string }>,
@@ -56,8 +63,11 @@ export const Route = createFileRoute("/api/chat")({
 
         try {
           const { model } = await resolveProvider("text", data.model);
+          const conversation = withAttachments(data.messages, data.attachments);
           const upstream = await gatewayTextProvider.generateText({
-            messages: withAttachments(data.messages, data.attachments),
+            messages: conversation.some((m) => m.role === "system")
+              ? conversation
+              : [{ role: "system", content: CHART_SYSTEM_PROMPT }, ...conversation],
             ...(model ? { model } : {}),
             stream: true,
           });

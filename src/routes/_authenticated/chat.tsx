@@ -26,7 +26,30 @@ import {
   MAX_ATTACHMENT_TEXT_CHARS,
   type ChatAttachment,
 } from "@/lib/validation";
+import { ChatChart, parseChartSpec } from "@/components/chat-chart";
 import { cn } from "@/lib/utils";
+
+/** Renders assistant markdown, turning ```chart blocks into interactive charts. */
+function MessageBody({ content }: { content: string }) {
+  const parts = content.split(/```chart\s*\n([\s\S]*?)(?:```|$)/g);
+  return (
+    <div className="prose prose-invert max-w-none prose-pre:bg-muted prose-pre:text-foreground">
+      {parts.map((part, index) => {
+        if (index % 2 === 1) {
+          const spec = parseChartSpec(part);
+          if (spec) return <ChatChart key={index} spec={spec} />;
+          return null; // still streaming or malformed JSON
+        }
+        if (!part.trim()) return null;
+        return (
+          <Markdown key={index} remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeHighlight]}>
+            {part}
+          </Markdown>
+        );
+      })}
+    </div>
+  );
+}
 
 type ChatSearch = { c?: string | undefined };
 
@@ -424,11 +447,7 @@ function ChatPage() {
                     )}
                   </div>
                 </div>
-                <div className="prose prose-invert max-w-none prose-pre:bg-muted prose-pre:text-foreground">
-                  <Markdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeHighlight]}>
-                    {message.content}
-                  </Markdown>
-                </div>
+                <MessageBody content={message.content} />
                 {sentAttachments[message.id]?.length ? (
                   <div className="mt-3 border-t border-border/60 pt-3">
                     <p className="mb-2 text-xs text-muted-foreground">
@@ -443,11 +462,7 @@ function ChatPage() {
             {streaming && (
               <article className="rounded-xl border border-border bg-card/50 p-4">
                 <p className="mb-2 text-xs text-muted-foreground">Click AI</p>
-                <div className="prose prose-invert max-w-none">
-                  <Markdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeHighlight]}>
-                    {streaming}
-                  </Markdown>
-                </div>
+                <MessageBody content={streaming} />
               </article>
             )}
             <div ref={bottomRef} />
