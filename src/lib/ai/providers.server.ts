@@ -333,7 +333,12 @@ export async function readProviderSettings(): Promise<Record<ProviderKind, Provi
       .select("kind, enabled, default_model");
     for (const row of data ?? []) {
       const kind = row.kind as ProviderKind;
-      if (fallback[kind]) fallback[kind] = { kind, enabled: row.enabled, default_model: row.default_model };
+      if (fallback[kind])
+        fallback[kind] = {
+          kind,
+          enabled: row.enabled,
+          default_model: knownModel(kind, row.default_model) ?? fallback[kind].default_model,
+        };
     }
   } catch {
     /* settings are an override layer; env config still applies */
