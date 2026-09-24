@@ -424,11 +424,7 @@ function ChatPage() {
                     )}
                   </div>
                 </div>
-                <div className="prose prose-invert max-w-none prose-pre:bg-muted prose-pre:text-foreground">
-                  <Markdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeHighlight]}>
-                    {message.content}
-                  </Markdown>
-                </div>
+                <MessageBody content={message.content} />
                 {sentAttachments[message.id]?.length ? (
                   <div className="mt-3 border-t border-border/60 pt-3">
                     <p className="mb-2 text-xs text-muted-foreground">
@@ -443,11 +439,7 @@ function ChatPage() {
             {streaming && (
               <article className="rounded-xl border border-border bg-card/50 p-4">
                 <p className="mb-2 text-xs text-muted-foreground">Click AI</p>
-                <div className="prose prose-invert max-w-none">
-                  <Markdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeHighlight]}>
-                    {streaming}
-                  </Markdown>
-                </div>
+                <MessageBody content={streaming} />
               </article>
             )}
             <div ref={bottomRef} />
