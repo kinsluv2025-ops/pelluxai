@@ -26,7 +26,30 @@ import {
   MAX_ATTACHMENT_TEXT_CHARS,
   type ChatAttachment,
 } from "@/lib/validation";
+import { ChatChart, parseChartSpec } from "@/components/chat-chart";
 import { cn } from "@/lib/utils";
+
+/** Renders assistant markdown, turning ```chart blocks into interactive charts. */
+function MessageBody({ content }: { content: string }) {
+  const parts = content.split(/```chart\s*\n([\s\S]*?)(?:```|$)/g);
+  return (
+    <div className="prose prose-invert max-w-none prose-pre:bg-muted prose-pre:text-foreground">
+      {parts.map((part, index) => {
+        if (index % 2 === 1) {
+          const spec = parseChartSpec(part);
+          if (spec) return <ChatChart key={index} spec={spec} />;
+          return null; // still streaming or malformed JSON
+        }
+        if (!part.trim()) return null;
+        return (
+          <Markdown key={index} remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeHighlight]}>
+            {part}
+          </Markdown>
+        );
+      })}
+    </div>
+  );
+}
 
 type ChatSearch = { c?: string | undefined };
 
