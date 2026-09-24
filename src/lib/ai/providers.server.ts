@@ -2,7 +2,22 @@
 // bundles). Provider secrets are read from process.env at call time and never
 // returned to the browser.
 import type { ImageProvider, TextProvider, VideoProvider, ChatMessage } from "./types";
-import { DEFAULT_IMAGE_MODEL, DEFAULT_TEXT_MODEL, DEFAULT_VIDEO_MODEL } from "./types";
+import {
+  DEFAULT_IMAGE_MODEL,
+  DEFAULT_TEXT_MODEL,
+  DEFAULT_VIDEO_MODEL,
+  IMAGE_MODELS,
+  TEXT_MODELS,
+  VIDEO_MODELS,
+} from "./types";
+
+/** Ignores admin defaults that point at models no longer offered. */
+function knownModel(kind: "text" | "image" | "video", model: string | null): string | null {
+  if (!model) return null;
+  const list =
+    kind === "text" ? TEXT_MODELS : kind === "image" ? IMAGE_MODELS : VIDEO_MODELS;
+  return list.some((m) => m.id === model) ? model : null;
+}
 
 const GATEWAY_URL = "https://ai.gateway.lovable.dev/v1/chat/completions";
 
