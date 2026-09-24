@@ -64,11 +64,11 @@ function ClickLogo({ className }: { className?: string }) {
 }
 
 const PILLARS = [
-  { icon: MessageSquare, title: "Chat", body: "Ask anything" },
-  { icon: ImageIcon, title: "Image", body: "Create anything" },
-  { icon: PlaySquare, title: "Video", body: "Imagine in motion" },
-  { icon: LayoutGrid, title: "More", body: "All in one place" },
-];
+  { icon: MessageSquare, title: "Chat", body: "Ask anything", to: "/chat" },
+  { icon: ImageIcon, title: "Image", body: "Create anything", to: "/images" },
+  { icon: PlaySquare, title: "Video", body: "Imagine in motion", to: "/videos" },
+  { icon: LayoutGrid, title: "More", body: "All in one place", to: "/ai-code-assistant" },
+] as const;
 
 const MODELS = ["GPT-5", "Claude 4.5", "Gemini 2.5", "Runway", "Flux", "and more"];
 
@@ -114,11 +114,13 @@ function Landing() {
           <ul className="mt-8 grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-4">
             {PILLARS.map((p) => (
               <li key={p.title}>
-                <span className="grid size-9 place-items-center rounded-xl border border-border bg-card/70">
-                  <p.icon className="size-4 text-brand-cyan" aria-hidden />
-                </span>
-                <p className="mt-2.5 text-sm font-semibold">{p.title}</p>
-                <p className="text-xs text-muted-foreground">{p.body}</p>
+                <Link to={p.to} className="group block rounded-xl transition-opacity hover:opacity-90">
+                  <span className="grid size-9 place-items-center rounded-xl border border-border bg-card/70 transition-colors group-hover:border-brand-cyan">
+                    <p.icon className="size-4 text-brand-cyan" aria-hidden />
+                  </span>
+                  <p className="mt-2.5 text-sm font-semibold">{p.title}</p>
+                  <p className="text-xs text-muted-foreground">{p.body}</p>
+                </Link>
               </li>
             ))}
           </ul>
@@ -249,22 +251,28 @@ function WorkspacePreview() {
   );
 }
 
+const MOCK_ROUTES = { Chat: "/chat", Image: "/images", Video: "/videos" } as const;
+
 function MockCard({
   icon: Icon,
   title,
   children,
 }: {
   icon: typeof MessageSquare;
-  title: string;
+  title: keyof typeof MOCK_ROUTES;
   children: React.ReactNode;
 }) {
   return (
-    <div className="rounded-2xl border border-border bg-card/70 p-2.5">
+    <Link
+      to={MOCK_ROUTES[title]}
+      tabIndex={-1}
+      className="block rounded-2xl border border-border bg-card/70 p-2.5 transition-colors hover:border-brand-violet"
+    >
       <p className="mb-2 flex items-center gap-1.5 text-[11px] font-medium">
         <Icon className="size-3.5 text-brand-violet" aria-hidden />
         {title}
       </p>
       {children}
-    </div>
+    </Link>
   );
 }
