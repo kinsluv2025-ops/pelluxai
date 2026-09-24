@@ -63,8 +63,11 @@ export const Route = createFileRoute("/api/chat")({
 
         try {
           const { model } = await resolveProvider("text", data.model);
+          const conversation = withAttachments(data.messages, data.attachments);
           const upstream = await gatewayTextProvider.generateText({
-            messages: withAttachments(data.messages, data.attachments),
+            messages: conversation.some((m) => m.role === "system")
+              ? conversation
+              : [{ role: "system", content: CHART_SYSTEM_PROMPT }, ...conversation],
             ...(model ? { model } : {}),
             stream: true,
           });
