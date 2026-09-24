@@ -60,12 +60,11 @@ export function parseChartSpec(raw: string): ChartSpec | null {
 }
 
 export function ChatChart({ spec }: { spec: ChartSpec }) {
-  const config: ChartConfig = Object.fromEntries(
-    spec.series.map((s, i) => [
-      s.key,
-      { label: s.label ?? s.key, color: s.color ?? PALETTE[i % PALETTE.length] ?? PALETTE[0]! },
-    ]),
-  );
+  const config: ChartConfig = {};
+  spec.series.forEach((s, i) => {
+    const color: string = s.color ?? PALETTE[i % PALETTE.length] ?? "var(--color-chart-1)";
+    config[s.key] = { label: s.label ?? s.key, color };
+  });
 
   const axes = (
     <>
