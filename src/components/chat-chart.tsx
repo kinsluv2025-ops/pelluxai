@@ -66,16 +66,6 @@ export function ChatChart({ spec }: { spec: ChartSpec }) {
     config[s.key] = { label: s.label ?? s.key, color };
   });
 
-  const axes = (
-    <>
-      <CartesianGrid vertical={false} strokeDasharray="3 3" />
-      <XAxis dataKey={spec.xKey} tickLine={false} axisLine={false} tickMargin={8} />
-      <YAxis tickLine={false} axisLine={false} width={40} />
-      <ChartTooltip content={<ChartTooltipContent />} />
-      <ChartLegend content={<ChartLegendContent />} />
-    </>
-  );
-
   return (
     <figure className="my-4 rounded-xl border border-border bg-background p-4">
       {spec.title && (
@@ -84,14 +74,34 @@ export function ChatChart({ spec }: { spec: ChartSpec }) {
       <ChartContainer config={config} className="h-[280px] w-full">
         {spec.type === "bar" ? (
           <BarChart data={spec.data}>
-            {axes}
+            <CartesianGrid vertical={false} strokeDasharray="3 3" />
+            <XAxis
+              dataKey={spec.xKey}
+              tickLine={false}
+              axisLine={false}
+              tickMargin={8}
+              className="fill-muted-foreground text-xs"
+            />
+            <YAxis tickLine={false} axisLine={false} width={40} className="fill-muted-foreground text-xs" />
+            <ChartTooltip content={<ChartTooltipContent />} />
+            <ChartLegend content={<ChartLegendContent />} />
             {spec.series.map((s) => (
               <Bar key={s.key} dataKey={s.key} fill={`var(--color-${s.key})`} radius={4} />
             ))}
           </BarChart>
         ) : spec.type === "line" ? (
           <LineChart data={spec.data}>
-            {axes}
+            <CartesianGrid vertical={false} strokeDasharray="3 3" />
+            <XAxis
+              dataKey={spec.xKey}
+              tickLine={false}
+              axisLine={false}
+              tickMargin={8}
+              className="fill-muted-foreground text-xs"
+            />
+            <YAxis tickLine={false} axisLine={false} width={40} className="fill-muted-foreground text-xs" />
+            <ChartTooltip content={<ChartTooltipContent />} />
+            <ChartLegend content={<ChartLegendContent />} />
             {spec.series.map((s) => (
               <Line
                 key={s.key}
@@ -105,7 +115,17 @@ export function ChatChart({ spec }: { spec: ChartSpec }) {
           </LineChart>
         ) : spec.type === "area" ? (
           <AreaChart data={spec.data}>
-            {axes}
+            <CartesianGrid vertical={false} strokeDasharray="3 3" />
+            <XAxis
+              dataKey={spec.xKey}
+              tickLine={false}
+              axisLine={false}
+              tickMargin={8}
+              className="fill-muted-foreground text-xs"
+            />
+            <YAxis tickLine={false} axisLine={false} width={40} className="fill-muted-foreground text-xs" />
+            <ChartTooltip content={<ChartTooltipContent />} />
+            <ChartLegend content={<ChartLegendContent />} />
             {spec.series.map((s) => (
               <Area
                 key={s.key}
