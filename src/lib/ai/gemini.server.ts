@@ -30,9 +30,11 @@ function callModel(model: string, body: string, key: string) {
 }
 
 export async function geminiChat(messages: ChatMessage[], systemInstruction: string) {
-  const key = process.env["GEMINI_API_KEY"];
+  // An admin-saved Gemini key (Admin → Providers) wins over the stored secret.
+  const { resolveStoredKey } = await import("@/lib/ai/providers.server");
+  const key = await resolveStoredKey("gemini", process.env["GEMINI_API_KEY"]);
   if (!key) {
-    throw new GeminiError("Chat isn't set up yet: add your GEMINI_API_KEY in Secrets.", 503);
+    throw new GeminiError("Chat isn't set up yet: add a Google Gemini key in Admin → Providers.", 503);
   }
   const extraSystem = messages
     .filter((m) => m.role === "system")
