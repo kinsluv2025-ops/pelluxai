@@ -84,7 +84,7 @@ function Playground() {
   const signUp = useMutation({
     mutationFn: () => claimFreeApiKey({ data: { email } }),
     onSuccess: (r) => {
-      if (!r.ok) return toast.error(r.error);
+      if (!r.ok) { toast.error(r.error); return; }
       setApiKey(r.key);
       toast.success("Your API key is ready — copy it now, it won't be shown again.");
     },
