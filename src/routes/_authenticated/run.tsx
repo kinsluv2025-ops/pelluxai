@@ -268,7 +268,7 @@ function RunPage() {
     },
     onError: (error) => toast.error(error instanceof Error ? error.message : "Could not start the video."),
   });
-  const videoRef = useRef<(d: { prompt?: string; frame?: string | null; durationSeconds?: number; aspectRatio?: string }) => void>();
+  const videoRef = useRef<(d: { prompt?: string; frame?: string | null; durationSeconds?: number; aspectRatio?: string }) => void>(undefined);
   videoRef.current = (d) => makeVideo.mutate(d);
 
   const save = useMutation({
