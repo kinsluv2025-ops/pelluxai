@@ -216,6 +216,8 @@ function ChatPage() {
         }),
       });
 
+      // 499 = the request was cancelled by us (Stop / navigation), not an error.
+      if (res.status === 499 || controller.signal.aborted) return;
       if (!res.ok || !res.body) {
         const payload = (await res.json().catch(() => ({}))) as { error?: string };
         throw new Error(payload.error ?? "The AI service is unavailable right now.");

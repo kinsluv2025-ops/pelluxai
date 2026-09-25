@@ -38,11 +38,17 @@ export async function geminiChat(messages: ChatMessage[], systemInstruction: str
   });
 
   for (const model of MODELS) {
-    const res = await fetch(`${BASE}/${model}:generateContent`, {
-      method: "POST",
-      headers: { "content-type": "application/json", "x-goog-api-key": key },
-      body,
-    });
+    // One retry: a dropped connection to Google should not surface as a hard failure.
+    let res: Response;
+    try {
+      res = await callModel(model, body, key);
+    } catch {
+      try {
+        res = await callModel(model, body, key);
+      } catch {
+        throw new GeminiError("Could not reach Gemini. Please try again.", 502);
+      }
+    }
     if (res.status === 429) throw new GeminiError("Gemini free limit reached. Try again later.", 429);
     if (res.status === 404 && model !== MODELS[MODELS.length - 1]) continue;
     const json = (await res.json().catch(() => null)) as {
