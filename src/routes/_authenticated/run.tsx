@@ -117,10 +117,10 @@ function RunPage() {
 
   useEffect(() => {
     const file = files.find((f) => f.path === path);
-    if (file) {
-      setCode(file.content);
-      setPreviewHtml(file.content);
-    }
+    // An empty saved file keeps the starter example so the editor is never blank.
+    const next = file?.content?.trim() ? file.content : STARTER;
+    setCode(next);
+    setPreviewHtml(next);
   }, [files, path]);
 
   useEffect(() => {
