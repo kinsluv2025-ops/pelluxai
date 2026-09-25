@@ -81,7 +81,7 @@ export const startProjectSandbox = createServerFn({ method: "POST" })
       .eq("project_id", data.projectId)
       .eq("user_id", context.userId);
     if (error) throw new Error("Could not read the project files.");
-    if (!files?.length) throw new Error("This project has no files to run.");
+    if (!files?.length) return { ok: false as const, error: "This project has no files to run." };
 
     const { activeSandboxProvider, RUNTIME_PROFILES, SandboxError } = await import(
       "@/lib/sandbox/providers.server"

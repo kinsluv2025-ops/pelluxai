@@ -216,7 +216,7 @@ function ProjectWorkspace() {
             </div>
           )}
 
-          <SandboxPanel projectId={id} />
+          <SandboxPanel projectId={id} fileCount={files.length} />
         </section>
 
 
@@ -304,7 +304,7 @@ function ProjectWorkspace() {
  * Runs the generated project in an isolated container provided by an external
  * sandbox service. Nothing is executed on Click AI's own servers.
  */
-function SandboxPanel({ projectId }: { projectId: string }) {
+function SandboxPanel({ projectId, fileCount }: { projectId: string; fileCount: number }) {
   const queryClient = useQueryClient();
   const [profile, setProfile] = useState<"static" | "node" | "vite">("static");
 
@@ -317,7 +317,11 @@ function SandboxPanel({ projectId }: { projectId: string }) {
 
   const start = useMutation({
     mutationFn: () => startProjectSandbox({ data: { projectId, profile } }),
-    onSuccess: async () => {
+    onSuccess: async (result) => {
+      if (result && typeof result === "object" && "ok" in result && result.ok === false) {
+        toast.error(result.error);
+        return;
+      }
       toast.success("Sandbox started");
       await queryClient.invalidateQueries({ queryKey: ["sandbox", projectId] });
     },
@@ -358,7 +362,7 @@ function SandboxPanel({ projectId }: { projectId: string }) {
               </option>
             ))}
           </select>
-          <Button size="sm" disabled={!configured || start.isPending} onClick={() => start.mutate()}>
+          <Button size="sm" disabled={!configured || fileCount === 0 || start.isPending} onClick={() => start.mutate()}>
             {start.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Play className="size-3.5" />}
             Run sandbox
           </Button>
@@ -369,6 +373,12 @@ function SandboxPanel({ projectId }: { projectId: string }) {
           )}
         </div>
       </div>
+
+      {configured && fileCount === 0 && (
+        <p className="text-xs text-muted-foreground">
+          Add at least one file (for example index.html) before running the sandbox.
+        </p>
+      )}
 
       {!configured && (
         <p className="text-xs text-amber-500">
