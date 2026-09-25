@@ -59,8 +59,8 @@ export const Route = createFileRoute("/_authenticated/chat")({
   }),
   head: () => ({
     meta: [
-      { title: "Chat — Click AI" },
-      { name: "description", content: "Streaming AI conversations saved to your Click AI account." },
+      { title: "Chat — One Click AI" },
+      { name: "description", content: "Streaming AI conversations saved to your One Click AI account." },
       { name: "robots", content: "noindex" },
     ],
   }),
@@ -431,7 +431,7 @@ function ChatPage() {
                 )}
               >
                 <div className="mb-2 flex items-center justify-between text-xs text-muted-foreground">
-                  <span>{message.role === "user" ? "You" : "Click AI"}</span>
+                  <span>{message.role === "user" ? "You" : "One Click AI"}</span>
                   <div className="flex gap-2 opacity-0 transition-opacity group-hover:opacity-100">
                     <button
                       aria-label="Copy message"
@@ -463,7 +463,7 @@ function ChatPage() {
 
             {streaming && (
               <article className="rounded-xl border border-border bg-card/50 p-4">
-                <p className="mb-2 text-xs text-muted-foreground">Click AI</p>
+                <p className="mb-2 text-xs text-muted-foreground">One Click AI</p>
                 <MessageBody content={streaming} />
               </article>
             )}
@@ -509,7 +509,7 @@ function ChatPage() {
             <Textarea
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Message Click AI…"
+              placeholder="Message One Click AI…"
               rows={2}
               aria-label="Message"
               onKeyDown={(e) => {

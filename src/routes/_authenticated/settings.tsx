@@ -15,8 +15,8 @@ import { DEFAULT_IMAGE_MODEL, DEFAULT_TEXT_MODEL, IMAGE_MODELS, TEXT_MODELS } fr
 export const Route = createFileRoute("/_authenticated/settings")({
   head: () => ({
     meta: [
-      { title: "Settings — Click AI" },
-      { name: "description", content: "Manage your Click AI profile, defaults, security and usage." },
+      { title: "Settings — One Click AI" },
+      { name: "description", content: "Manage your One Click AI profile, defaults, security and usage." },
       { name: "robots", content: "noindex" },
     ],
   }),

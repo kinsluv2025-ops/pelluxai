@@ -10,8 +10,8 @@ import { Button } from "@/components/ui/button";
 export const Route = createFileRoute("/_authenticated/history")({
   head: () => ({
     meta: [
-      { title: "History — Click AI" },
-      { name: "description", content: "Browse your Click AI conversations, generations and projects." },
+      { title: "History — One Click AI" },
+      { name: "description", content: "Browse your One Click AI conversations, generations and projects." },
       { name: "robots", content: "noindex" },
     ],
   }),

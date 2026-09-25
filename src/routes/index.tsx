@@ -23,9 +23,9 @@ import brandMark from "@/assets/click-ai-mark.png";
 
 const SITE_URL = "https://intelligent-build-platform.lovable.app";
 const OG_IMAGE = `${SITE_URL}/og-click-ai.jpg`;
-const TITLE = "Click AI — One workspace for every AI task";
+const TITLE = "One Click AI — One workspace for every AI task";
 const DESCRIPTION =
-  "Click AI is one dark, multimodal workspace for AI chat, image generation, video generation and code. Multi-model, multimodal, limitless.";
+  "One Click AI is one dark, multimodal workspace for AI chat, image generation, video generation and code. Multi-model, multimodal, limitless.";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -36,11 +36,11 @@ export const Route = createFileRoute("/")({
       { property: "og:description", content: DESCRIPTION },
       { property: "og:type", content: "website" },
       { property: "og:url", content: SITE_URL },
-      { property: "og:site_name", content: "Click AI" },
+      { property: "og:site_name", content: "One Click AI" },
       { property: "og:image", content: OG_IMAGE },
       { property: "og:image:width", content: "1200" },
       { property: "og:image:height", content: "630" },
-      { property: "og:image:alt", content: "Click AI multimodal AI workspace" },
+      { property: "og:image:alt", content: "One Click AI multimodal AI workspace" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:title", content: TITLE },
       { name: "twitter:description", content: DESCRIPTION },
@@ -56,13 +56,13 @@ function ClickLogo({ className }: { className?: string }) {
     <span className={cn("flex items-center gap-2.5", className)}>
       <img
         src={brandMark}
-        alt="Click AI"
+        alt="One Click AI"
         width={40}
         height={40}
         className="size-9 rounded-xl"
       />
       <span className="text-xl font-semibold tracking-tight">
-        Click <span className="text-gradient-brand">AI</span>
+        One Click <span className="text-gradient-brand">AI</span>
       </span>
     </span>
   );
@@ -175,7 +175,7 @@ function Landing() {
       <main className="relative mx-auto grid max-w-6xl items-center gap-12 px-5 pb-16 pt-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:gap-10 lg:pt-12">
         <section>
           <h1 className="text-[clamp(3rem,14vw,6.5rem)] font-semibold leading-[0.92] tracking-tight">
-            <span className="text-foreground">Click </span>
+            <span className="text-foreground">One Click </span>
             <span className="text-gradient-brand">AI</span>
           </h1>
           <p className="mt-3 text-[clamp(1.05rem,4.4vw,1.75rem)] text-muted-foreground">
@@ -226,7 +226,7 @@ function Landing() {
 
       <footer className="relative border-t border-border">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-5 py-6 text-sm text-muted-foreground">
-          <span>© {new Date().getFullYear()} Click AI</span>
+          <span>© {new Date().getFullYear()} One Click AI</span>
           <Link to="/auth" search={{ mode: "signin" }} className="hover:text-foreground">
             Sign in
           </Link>
@@ -236,7 +236,7 @@ function Landing() {
   );
 }
 
-/** Decorative product mock of the Click AI workspace. */
+/** Decorative product mock of the One Click AI workspace. */
 function WorkspacePreview() {
   return (
     <div
@@ -270,7 +270,7 @@ function WorkspacePreview() {
               powerful parallel processing…
             </p>
             <div className="mt-3 flex items-center justify-between rounded-xl border border-border px-2.5 py-2 text-[10px] text-muted-foreground">
-              Message Click AI…
+              Message One Click AI…
               <Send className="size-3 text-brand-violet" aria-hidden />
             </div>
           </MockCard>
