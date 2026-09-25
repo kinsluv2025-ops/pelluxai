@@ -133,6 +133,14 @@ function ApiDocs() {
 const { reply, error } = await res.json();`}</Code>
       </section>
 
+      <section className="rounded-xl border border-border bg-card p-4 text-sm">
+        No key yet? Try the same models free in the{" "}
+        <Link to="/playground" className="underline">
+          public playground
+        </Link>{" "}
+        — no account required.
+      </section>
+
       <section className="space-y-3">
         <h2 className="text-lg font-medium">Errors</h2>
         <p className="text-sm text-muted-foreground">
