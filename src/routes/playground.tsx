@@ -1,15 +1,16 @@
 import { useState } from "react";
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation } from "@tanstack/react-query";
 import { Image as ImageIcon, Loader2, MessageSquare, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 
-import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { playgroundChat, playgroundImage } from "@/lib/playground.functions";
+import { claimFreeApiKey } from "@/lib/playground-keys.functions";
+import { API_BASE } from "@/lib/site";
 
 export const Route = createFileRoute("/playground")({
   head: () => ({
@@ -32,8 +33,18 @@ export const Route = createFileRoute("/playground")({
   component: Playground,
 });
 
+async function callApi<T>(path: string, key: string, body: unknown): Promise<T> {
+  const res = await fetch(`/api/public/v1/${path}`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const json = (await res.json().catch(() => ({}))) as T & { error?: string };
+  if (!res.ok) throw new Error(json.error ?? `Request failed (${res.status})`);
+  return json;
+}
+
 function Playground() {
-  const navigate = useNavigate();
   const [tab, setTab] = useState<"chat" | "image">("chat");
 
   const [chatPrompt, setChatPrompt] = useState("");
@@ -42,41 +53,42 @@ function Playground() {
   const [imageUrl, setImageUrl] = useState<string | null>(null);
 
   const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const [apiKey, setApiKey] = useState<string | null>(null);
 
   const chat = useMutation({
-    mutationFn: () => playgroundChat({ data: { prompt: chatPrompt } }),
+    mutationFn: async () =>
+      apiKey
+        ? { ok: true as const, ...(await callApi<{ reply: string }>("chat", apiKey, {
+            messages: [{ role: "user", content: chatPrompt }],
+          })) }
+        : playgroundChat({ data: { prompt: chatPrompt } }),
     onSuccess: (result) => {
       if (result.ok) setReply(result.reply);
       else toast.error(result.error);
     },
-    onError: () => toast.error("The demo could not answer right now."),
+    onError: (e) => toast.error(e instanceof Error ? e.message : "Could not answer right now."),
   });
 
   const image = useMutation({
-    mutationFn: () => playgroundImage({ data: { prompt: imagePrompt } }),
+    mutationFn: async () =>
+      apiKey
+        ? { ok: true as const, ...(await callApi<{ url: string }>("images", apiKey, { prompt: imagePrompt })) }
+        : playgroundImage({ data: { prompt: imagePrompt } }),
     onSuccess: (result) => {
       if (result.ok) setImageUrl(result.url);
       else toast.error(result.error);
     },
-    onError: () => toast.error("The image demo failed. Try again."),
+    onError: (e) => toast.error(e instanceof Error ? e.message : "Image failed. Try again."),
   });
 
   const signUp = useMutation({
-    mutationFn: async () => {
-      const { error } = await supabase.auth.signUp({
-        email: email.trim(),
-        password,
-        options: { emailRedirectTo: `${window.location.origin}/chat` },
-      });
-      if (error) throw error;
+    mutationFn: () => claimFreeApiKey({ data: { email } }),
+    onSuccess: (r) => {
+      if (!r.ok) return toast.error(r.error);
+      setApiKey(r.key);
+      toast.success("Your API key is ready — copy it now, it won't be shown again.");
     },
-    onSuccess: () => {
-      toast.success("Account created — check your email to confirm, then sign in.");
-      void navigate({ to: "/auth", search: { mode: "signin" } });
-    },
-    onError: (error) =>
-      toast.error(error instanceof Error ? error.message : "Sign up did not work."),
+    onError: () => toast.error("Sign up did not work."),
   });
 
   return (
@@ -171,44 +183,55 @@ function Playground() {
       )}
 
       <section className="mt-10 rounded-xl border border-border bg-card p-5">
-        <h2 className="text-lg font-medium">Create a free account</h2>
+        <h2 className="text-lg font-medium">Get a free API key</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Unlock higher limits, saved history and your own developer API key for the{" "}
+          Just your email — no workspace needed. Your key works here and with the{" "}
           <Link to="/docs/api" className="underline">
             public chat and image endpoints
-          </Link>
-          .
+          </Link>{" "}
+          at <code className="text-xs">{API_BASE}</code>.
         </p>
-        <form
-          className="mt-4 grid gap-3 sm:grid-cols-[1fr_1fr_auto]"
-          onSubmit={(e) => {
-            e.preventDefault();
-            signUp.mutate();
-          }}
-        >
-          <Input
-            type="email"
-            required
-            placeholder="you@example.com"
-            aria-label="Email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
-          <Input
-            type="password"
-            required
-            minLength={8}
-            placeholder="Password (8+ characters)"
-            aria-label="Password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
-          <Button type="submit" disabled={signUp.isPending}>
-            {signUp.isPending ? <Loader2 className="size-4 animate-spin" /> : null} Sign up
-          </Button>
-        </form>
+        {apiKey ? (
+          <div className="mt-4 space-y-2">
+            <div className="flex gap-2">
+              <Input readOnly value={apiKey} aria-label="Your API key" className="font-mono text-xs" />
+              <Button
+                variant="outline"
+                onClick={() => {
+                  void navigator.clipboard.writeText(apiKey);
+                  toast.success("Copied");
+                }}
+              >
+                Copy
+              </Button>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              The chat and image boxes above now use your key. Save it — it won't be shown again.
+            </p>
+          </div>
+        ) : (
+          <form
+            className="mt-4 grid gap-3 sm:grid-cols-[1fr_auto]"
+            onSubmit={(e) => {
+              e.preventDefault();
+              signUp.mutate();
+            }}
+          >
+            <Input
+              type="email"
+              required
+              placeholder="you@example.com"
+              aria-label="Email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+            <Button type="submit" disabled={signUp.isPending}>
+              {signUp.isPending ? <Loader2 className="size-4 animate-spin" /> : null} Get my key
+            </Button>
+          </form>
+        )}
         <p className="mt-3 text-xs text-muted-foreground">
-          Already have an account?{" "}
+          Want the full workspace?{" "}
           <Link to="/auth" search={{ mode: "signin" }} className="underline">
             Sign in
           </Link>

@@ -46,7 +46,7 @@ export const claimFreeApiKey = createServerFn({ method: "POST" })
       user_id: created.user.id,
       name: "Public dashboard key",
       key_hash: await hashApiKey(key),
-      key_prefix: key.slice(0, 12),
+      key_prefix: "clk_live_",
       last_four: key.slice(-4),
     });
     if (keyError) {
