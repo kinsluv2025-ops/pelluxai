@@ -1,3 +1,4 @@
+import { API_BASE } from "@/lib/site";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -37,7 +38,7 @@ export function DeveloperKeysPanel() {
     onError: (error) => toast.error(error instanceof Error ? error.message : "Could not revoke."),
   });
 
-  const base = "https://intelligent-build-platform.lovable.app/api/public/v1";
+  const base = API_BASE;
   const endpoint = `${base}/chat`;
 
   const active = (keys.data ?? []).filter((k) => !k.revoked_at);

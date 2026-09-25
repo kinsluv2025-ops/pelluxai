@@ -3,18 +3,20 @@ import listProjects from "./tools/list-projects";
 import listConversations from "./tools/list-conversations";
 import listGenerations from "./tools/list-generations";
 import createProject from "./tools/create-project";
+import chat from "./tools/chat";
+import generateImage from "./tools/generate-image";
 
 const projectRef = import.meta.env["VITE_SUPABASE_PROJECT_ID"] ?? "project-ref-unset";
 
 export default defineMcp({
   name: "click-ai-studio",
-  title: "Click AI Studio",
-  version: "0.1.0",
+  title: "One Click AI",
+  version: "0.2.0",
   instructions:
-    "Tools for One Click AI. Read the signed-in user's projects, chats and generated images/videos, and create projects.",
+    "Tools for One Click AI. Chat with the assistant, generate images, read the signed-in user's projects, chats and creations, and create projects.",
   auth: auth.oauth.issuer({
     issuer: `https://${projectRef}.supabase.co/auth/v1`,
     acceptedAudiences: "authenticated",
   }),
-  tools: [listProjects, listConversations, listGenerations, createProject],
+  tools: [chat, generateImage, listProjects, listConversations, listGenerations, createProject],
 });

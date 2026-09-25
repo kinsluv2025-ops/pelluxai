@@ -21,7 +21,8 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import brandMark from "@/assets/click-ai-mark.png";
 
-const SITE_URL = "https://intelligent-build-platform.lovable.app";
+import { SITE_URL as __SITE } from "@/lib/site";
+const SITE_URL = __SITE;
 const OG_IMAGE = `${SITE_URL}/og-click-ai.jpg`;
 const TITLE = "One Click AI — One workspace for every AI task";
 const DESCRIPTION =

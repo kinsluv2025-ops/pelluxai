@@ -1,7 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import type {} from "@tanstack/react-start";
 
-const BASE_URL = "https://intelligent-build-platform.lovable.app";
+import { SITE_URL as __SITE } from "@/lib/site";
+const BASE_URL = __SITE;
 
 export const Route = createFileRoute("/sitemap.xml")({
   server: {

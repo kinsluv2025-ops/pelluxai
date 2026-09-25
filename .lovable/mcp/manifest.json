@@ -12,10 +12,72 @@
   "mcp": {
     "server": {
       "name": "click-ai-studio",
-      "version": "0.1.0",
-      "title": "Click AI Studio"
+      "version": "0.2.0",
+      "title": "One Click AI"
     },
     "tools": [
+      {
+        "name": "chat",
+        "title": "Ask One Click AI",
+        "description": "Send a message to the One Click AI assistant and get its reply.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "openWorldHint": true
+        },
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "message": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 16000,
+              "description": "What to ask."
+            }
+          },
+          "required": [
+            "message"
+          ],
+          "additionalProperties": false
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "generate_image",
+        "title": "Generate image",
+        "description": "Create an image with One Click AI from a text prompt. Saved to the user's gallery.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "openWorldHint": true
+        },
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "prompt": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4000,
+              "description": "Image description."
+            },
+            "size": {
+              "type": "string",
+              "enum": [
+                "1024x1024",
+                "1536x1024",
+                "1024x1536"
+              ]
+            }
+          },
+          "required": [
+            "prompt"
+          ],
+          "additionalProperties": false
+        },
+        "outputSchema": null
+      },
       {
         "name": "list_projects",
         "title": "List projects",

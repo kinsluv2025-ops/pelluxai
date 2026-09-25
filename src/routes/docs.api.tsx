@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 
-const BASE = "https://intelligent-build-platform.lovable.app/api/public/v1";
+import { API_BASE } from "@/lib/site";
+const BASE = API_BASE;
 
 export const Route = createFileRoute("/docs/api")({
   head: () => ({
