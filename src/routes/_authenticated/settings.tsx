@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Copy, KeyRound, Loader2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { supabase } from "@/integrations/supabase/client";
@@ -10,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PageHeader } from "@/components/app-shell";
 import { getProfile, getProviderStatus, getUsage, updateProfile } from "@/lib/app.functions";
-import { createApiKey, listApiKeys, revokeApiKey } from "@/lib/api-keys.functions";
+import { DeveloperKeysPanel } from "@/components/developer-keys";
 import { DEFAULT_IMAGE_MODEL, DEFAULT_TEXT_MODEL, IMAGE_MODELS, TEXT_MODELS } from "@/lib/ai/types";
 
 export const Route = createFileRoute("/_authenticated/settings")({
@@ -196,132 +195,3 @@ function Stat({ label, value }: { label: string; value: number }) {
   );
 }
 
-/** Personal keys that let your own software call Click AI from outside the app. */
-function DeveloperKeysPanel() {
-  const queryClient = useQueryClient();
-  const [name, setName] = useState("");
-  const [fresh, setFresh] = useState<string | null>(null);
-
-  const keys = useQuery({ queryKey: ["api-keys"], queryFn: () => listApiKeys() });
-
-  const create = useMutation({
-    mutationFn: () => createApiKey({ data: name.trim() ? { name: name.trim() } : {} }),
-    onSuccess: async (row) => {
-      setFresh(row.key);
-      setName("");
-      toast.success("API key created — copy it now.");
-      await queryClient.invalidateQueries({ queryKey: ["api-keys"] });
-    },
-    onError: (error) =>
-      toast.error(error instanceof Error ? error.message : "Could not create the key."),
-  });
-
-  const revoke = useMutation({
-    mutationFn: (id: string) => revokeApiKey({ data: { id } }),
-    onSuccess: async () => {
-      toast.success("Key revoked");
-      await queryClient.invalidateQueries({ queryKey: ["api-keys"] });
-    },
-    onError: (error) => toast.error(error instanceof Error ? error.message : "Could not revoke."),
-  });
-
-  const endpoint =
-    typeof window === "undefined" ? "/api/public/v1/chat" : `${window.location.origin}/api/public/v1/chat`;
-
-  const active = (keys.data ?? []).filter((k) => !k.revoked_at);
-
-  return (
-    <section className="space-y-3 rounded-xl border border-border bg-card p-4">
-      <div>
-        <h2 className="text-sm font-medium">Developer API keys</h2>
-        <p className="text-xs text-muted-foreground">
-          Use a key to call Click AI from your own software. Treat it like a password.
-        </p>
-      </div>
-
-      <form
-        className="flex flex-wrap gap-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          create.mutate();
-        }}
-      >
-        <Input
-          className="max-w-xs"
-          placeholder="Key name (optional)"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          aria-label="API key name"
-        />
-        <Button type="submit" disabled={create.isPending}>
-          {create.isPending ? <Loader2 className="size-4 animate-spin" /> : <KeyRound className="size-4" />}
-          Create API key
-        </Button>
-      </form>
-
-      {fresh && (
-        <div className="space-y-2 rounded-lg border border-primary/40 bg-primary/5 p-3">
-          <p className="text-xs font-medium">
-            Copy this key now — it is shown only once.
-          </p>
-          <div className="flex flex-wrap items-center gap-2">
-            <code className="break-all rounded bg-background px-2 py-1 font-mono text-xs">{fresh}</code>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => {
-                void navigator.clipboard.writeText(fresh);
-                toast.success("Copied");
-              }}
-            >
-              <Copy className="size-3.5" /> Copy
-            </Button>
-            <Button size="sm" variant="ghost" onClick={() => setFresh(null)}>
-              Done
-            </Button>
-          </div>
-        </div>
-      )}
-
-      <ul className="space-y-2">
-        {active.length === 0 ? (
-          <li className="text-xs text-muted-foreground">No keys yet.</li>
-        ) : (
-          active.map((k) => (
-            <li
-              key={k.id}
-              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border p-3 text-sm"
-            >
-              <div>
-                <p className="font-medium">{k.name}</p>
-                <p className="text-xs text-muted-foreground">
-                  {k.key_prefix}••••{k.last_four} · created{" "}
-                  {new Date(k.created_at).toLocaleDateString()} ·{" "}
-                  {k.last_used_at ? `last used ${new Date(k.last_used_at).toLocaleString()}` : "never used"}
-                </p>
-              </div>
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={revoke.isPending}
-                onClick={() => revoke.mutate(k.id)}
-              >
-                <Trash2 className="size-3.5" /> Revoke
-              </Button>
-            </li>
-          ))
-        )}
-      </ul>
-
-      <div className="rounded-lg border border-border bg-background p-3">
-        <p className="mb-1 text-xs font-medium">How to use it</p>
-        <pre className="overflow-auto text-[11px] leading-relaxed text-muted-foreground">
-{`curl -X POST ${endpoint} \\
-  -H "Authorization: Bearer YOUR_KEY" \\
-  -H "Content-Type: application/json" \\
-  -d '{"messages":[{"role":"user","content":"Hello"}]}'`}
-        </pre>
-      </div>
-    </section>
-  );
-}

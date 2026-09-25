@@ -10,6 +10,7 @@ import {
   History,
   Play,
   Gauge,
+  KeyRound,
   Settings,
   Shield,
   LogOut,
@@ -30,6 +31,7 @@ const NAV = [
   { to: "/run", label: "Run", icon: Play },
   { to: "/projects", label: "Projects", icon: FolderKanban },
   { to: "/usage", label: "AI usage", icon: Gauge },
+  { to: "/developer", label: "Developer API key", icon: KeyRound },
   { to: "/history", label: "History", icon: History },
   { to: "/settings", label: "Settings", icon: Settings },
 ] as const;
