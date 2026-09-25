@@ -55,13 +55,31 @@ function isErrorLike(value: unknown): value is Error {
 const ABORT_CODES = new Set(["ABORT_ERR", "ECONNRESET", "ECONNABORTED", "ERR_STREAM_PREMATURE_CLOSE"]);
 
 export function isConnectionAbort(value: unknown): boolean {
-  if (!(value instanceof Error)) return false;
-  const code = (value as { code?: unknown }).code;
-  if (typeof code === "string" && ABORT_CODES.has(code)) return true;
-  if (value.name === "AbortError") return true;
-  const message = value.message.toLowerCase();
-  if (message === "aborted" || message.includes("request aborted")) return true;
-  return (value.stack ?? "").includes("abortIncoming");
+  let current: unknown = value;
+  const seen = new Set<unknown>();
+
+  for (let depth = 0; depth < CAUSE_DEPTH_LIMIT && current != null; depth++) {
+    if ((typeof current !== "object" && typeof current !== "function") || seen.has(current)) {
+      return false;
+    }
+    seen.add(current);
+
+    const candidate = current as {
+      name?: unknown;
+      message?: unknown;
+      stack?: unknown;
+      code?: unknown;
+      cause?: unknown;
+    };
+    if (typeof candidate.code === "string" && ABORT_CODES.has(candidate.code)) return true;
+    if (candidate.name === "AbortError") return true;
+    const message = typeof candidate.message === "string" ? candidate.message.toLowerCase() : "";
+    if (message === "aborted" || message.includes("request aborted")) return true;
+    if (typeof candidate.stack === "string" && candidate.stack.includes("abortIncoming")) return true;
+    current = candidate.cause;
+  }
+
+  return false;
 }
 
 // Wrap console.error so errors logged by any layer — including h3's internal
