@@ -374,6 +374,16 @@ function VideoStudio() {
                           <Download className="size-3.5" /> Download
                         </a>
                       </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={(e) => {
+                          const v = (e.currentTarget.closest("div.space-y-2") as HTMLElement | null)?.querySelector("video");
+                          void v?.requestFullscreen?.();
+                        }}
+                      >
+                        Watch full screen
+                      </Button>
                       <Button size="sm" variant="ghost" asChild>
                         <a href={job.output_url} target="_blank" rel="noreferrer">
                           Open in a tab
@@ -387,6 +397,7 @@ function VideoStudio() {
                     status={job.status}
                     retrying={retrying}
                     pollError={pollError}
+                    reported={typeof meta["progress"] === "number" ? (meta["progress"] as number) : null}
                   />
                 ) : (
                   <div className="mt-3 space-y-2">
@@ -452,11 +463,13 @@ function VideoProgress({
   status,
   retrying,
   pollError,
+  reported,
 }: {
   createdAt: string;
   status: string;
   retrying: boolean;
   pollError: string | null;
+  reported?: number | null;
 }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -466,7 +479,9 @@ function VideoProgress({
 
   const elapsed = Math.max(0, Math.round((now - new Date(createdAt).getTime()) / 1000));
   // Asymptotic progress: it keeps moving but never claims to be finished.
-  const percent = Math.min(95, Math.round(95 * (1 - Math.exp(-elapsed / 55))));
+  const estimate = Math.min(95, Math.round(95 * (1 - Math.exp(-elapsed / 55))));
+  const real = reported == null ? null : Math.round(reported <= 1 ? reported * 100 : reported);
+  const percent = real == null ? estimate : Math.max(0, Math.min(99, real));
   const stage = STAGES.find((s) => elapsed < s.until) ?? STAGES[STAGES.length - 1]!;
   const mins = Math.floor(elapsed / 60);
   const secs = String(elapsed % 60).padStart(2, "0");
