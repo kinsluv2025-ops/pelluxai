@@ -36,10 +36,8 @@ export function DeveloperKeysPanel() {
     onError: (error) => toast.error(error instanceof Error ? error.message : "Could not revoke."),
   });
 
-  const endpoint =
-    typeof window === "undefined"
-      ? "/api/public/v1/chat"
-      : `${window.location.origin}/api/public/v1/chat`;
+  const base = "https://intelligent-build-platform.lovable.app/api/public/v1";
+  const endpoint = `${base}/chat`;
 
   const active = (keys.data ?? []).filter((k) => !k.revoked_at);
 
@@ -135,10 +133,17 @@ export function DeveloperKeysPanel() {
       <div className="rounded-lg border border-border bg-background p-3">
         <p className="mb-1 text-xs font-medium">How to use it</p>
         <pre className="overflow-auto text-[11px] leading-relaxed text-muted-foreground">
-          {`curl -X POST ${endpoint} \\
+          {`# Chat
+curl -X POST ${endpoint} \\
   -H "Authorization: Bearer YOUR_KEY" \\
   -H "Content-Type: application/json" \\
-  -d '{"messages":[{"role":"user","content":"Hello"}]}'`}
+  -d '{"messages":[{"role":"user","content":"Hello"}]}'
+
+# Images
+curl -X POST ${base}/images \\
+  -H "Authorization: Bearer YOUR_KEY" \\
+  -H "Content-Type: application/json" \\
+  -d '{"prompt":"A neon city at night","size":"1024x1024"}'`}
         </pre>
       </div>
     </section>
