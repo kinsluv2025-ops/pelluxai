@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Editor from "@monaco-editor/react";
-import { ExternalLink, FilePlus, Loader2, Play, RefreshCw, Save, Trash2 } from "lucide-react";
+import { Clapperboard, ExternalLink, FilePlus, Loader2, Play, RefreshCw, Save, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -13,6 +13,7 @@ import {
   getProject,
   listProjects,
   saveProjectFile,
+  createVideoJob,
 } from "@/lib/app.functions";
 import {
   getProjectSandbox,
@@ -76,6 +77,24 @@ const CONSOLE_BRIDGE = `<script>
   });
   window.addEventListener("error", function (e) { send("error", [e.message]); });
   window.addEventListener("unhandledrejection", function (e) { send("error", [String(e.reason)]); });
+  function frame() {
+    var c = document.querySelector("canvas");
+    try { return c ? c.toDataURL("image/png") : null; } catch (e) { return null; }
+  }
+  // Saved code can call clickAI.video("prompt") to render a clip in Video Studio.
+  window.clickAI = {
+    video: function (prompt, options) {
+      options = options || {};
+      parent.postMessage({ __clickAiVideo: true, prompt: String(prompt || ""),
+        frame: options.frame === false ? null : (options.frameUrl || frame()),
+        durationSeconds: options.durationSeconds, aspectRatio: options.aspectRatio }, "*");
+    }
+  };
+  window.addEventListener("message", function (e) {
+    if (e.data && e.data.__clickAiCapture) {
+      parent.postMessage({ __clickAiVideo: true, prompt: e.data.prompt, frame: frame() }, "*");
+    }
+  });
 })();
 </script>`;
 
@@ -172,7 +191,20 @@ function RunPage() {
 
   useEffect(() => {
     function onMessage(event: MessageEvent) {
-      const data = event.data as { __clickAiLog?: boolean; level?: string; text?: string };
+      const data = event.data as {
+        __clickAiLog?: boolean;
+        __clickAiVideo?: boolean;
+        level?: string;
+        text?: string;
+        prompt?: string;
+        frame?: string | null;
+        durationSeconds?: number;
+        aspectRatio?: string;
+      };
+      if (data?.__clickAiVideo) {
+        videoRef.current?.(data);
+        return;
+      }
       if (!data?.__clickAiLog) return;
       setLogs((prev) =>
         [
@@ -202,6 +234,42 @@ function RunPage() {
     onError: (error) =>
       toast.error(error instanceof Error ? error.message : "Could not create the project."),
   });
+
+  const [videoPrompt, setVideoPrompt] = useState("");
+  const previewFrame = useRef<HTMLIFrameElement>(null);
+  const makeVideo = useMutation({
+    mutationFn: async (input: {
+      prompt?: string;
+      frame?: string | null;
+      durationSeconds?: number;
+      aspectRatio?: string;
+    }) => {
+      const prompt = (input.prompt ?? "").trim();
+      if (!prompt) throw new Error("Describe the video you want first.");
+      const frame = input.frame && /^data:image\//.test(input.frame) && input.frame.length < 6_000_000 ? input.frame : undefined;
+      return createVideoJob({
+        data: {
+          prompt: prompt.slice(0, 2000),
+          durationSeconds: input.durationSeconds ? Math.min(10, Math.max(1, Math.round(input.durationSeconds))) : undefined,
+          aspectRatio: input.aspectRatio,
+          ...(frame ? { sourceUrl: frame, sourceKind: "image" as const } : {}),
+        },
+      });
+    },
+    onSuccess: (result) => {
+      if ("ok" in result && result.ok === false) {
+        toast.error(result.error);
+        setLogs((prev) => [...prev, { level: "error", text: `Video: ${result.error}`, at: new Date().toLocaleTimeString() }]);
+        return;
+      }
+      toast.success("Video started — open Video Studio to watch it render.");
+      setLogs((prev) => [...prev, { level: "info", text: "Video job started in Video Studio.", at: new Date().toLocaleTimeString() }]);
+      void queryClient.invalidateQueries({ queryKey: ["generations"] });
+    },
+    onError: (error) => toast.error(error instanceof Error ? error.message : "Could not start the video."),
+  });
+  const videoRef = useRef<(d: { prompt?: string; frame?: string | null; durationSeconds?: number; aspectRatio?: string }) => void>();
+  videoRef.current = (d) => makeVideo.mutate(d);
 
   const save = useMutation({
     mutationFn: async () => {
@@ -384,6 +452,7 @@ function RunPage() {
 
         <div className="space-y-3">
           <iframe
+            ref={previewFrame}
             key={`${runCount}-${previewHtml.length}`}
             title="Live preview"
             sandbox="allow-scripts allow-modals"
@@ -398,6 +467,36 @@ function RunPage() {
             )}
             className="h-[440px] w-full rounded-xl border border-border bg-white"
           />
+          <div className="space-y-2 rounded-xl border border-border bg-card p-3">
+            <p className="text-xs font-medium uppercase text-muted-foreground">Make a video from this code</p>
+            <p className="text-xs text-muted-foreground">
+              If your page has a canvas, its current picture becomes the first frame. Your code can
+              also call <code>clickAI.video("prompt")</code>.
+            </p>
+            <div className="flex gap-2">
+              <input
+                className="h-9 flex-1 rounded-md border border-input bg-background px-2 text-sm"
+                placeholder="e.g. The shapes slowly spin and glow"
+                value={videoPrompt}
+                onChange={(e) => setVideoPrompt(e.target.value)}
+                aria-label="Video description"
+              />
+              <Button
+                size="sm"
+                disabled={makeVideo.isPending || !videoPrompt.trim()}
+                onClick={() =>
+                  previewFrame.current?.contentWindow?.postMessage(
+                    { __clickAiCapture: true, prompt: videoPrompt },
+                    "*",
+                  )
+                }
+              >
+                {makeVideo.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Clapperboard className="size-3.5" />}
+                Generate video
+              </Button>
+            </div>
+            <Link to="/videos" className="text-xs text-primary underline">Open Video Studio</Link>
+          </div>
           <div className="rounded-xl border border-border bg-card p-3">
             <p className="mb-2 text-xs font-medium uppercase text-muted-foreground">Output</p>
             <div className="max-h-40 space-y-1 overflow-auto font-mono text-[11px]">
