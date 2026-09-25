@@ -134,8 +134,9 @@ function VideoStudio() {
           ...(source ? { sourceUrl: source.url, sourceKind: source.kind } : {}),
         },
       }),
-    onSuccess: async () => {
-      toast.success("Video job created");
+    onSuccess: async (result) => {
+      if (result.ok === false) toast.error(result.error);
+      else toast.success("Video job created");
       await queryClient.invalidateQueries({ queryKey: ["generations", "video"] });
     },
     onError: (error) =>

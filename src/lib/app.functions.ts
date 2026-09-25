@@ -347,7 +347,7 @@ export const createVideoJob = createServerFn({ method: "POST" })
       .select("id, status, job_id")
       .single();
     fail(error);
-    return row!;
+    return { ok: true as const, job: row! };
   });
 
 /** A job is considered stuck (and retried) if it never settles in this window. */
