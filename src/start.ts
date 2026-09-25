@@ -1,5 +1,6 @@
 import { createStart, createCsrfMiddleware, createMiddleware } from "@tanstack/react-start";
 
+import { isConnectionAbort } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
 import { attachSupabaseAuth } from "./lib/supabase-auth-attacher";
 
@@ -8,7 +9,7 @@ const errorMiddleware = createMiddleware().server(async ({ next, request }) => {
     return await next();
   } catch (error) {
     // The browser went away (reload, navigation, Stop) — not a server failure.
-    if (request?.signal?.aborted || (error as Error | null)?.name === "AbortError") {
+    if (request?.signal?.aborted || isConnectionAbort(error)) {
       return new Response(null, { status: 499 });
     }
     if (error != null && typeof error === "object" && "statusCode" in error) {
