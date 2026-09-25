@@ -105,7 +105,14 @@ function ProjectWorkspace() {
 
   const propose = useMutation({
     mutationFn: () => proposeProjectChanges({ data: { projectId: id, instruction } }),
-    onSuccess: (data) => setProposal(data as { summary: string; operations: Operation[] }),
+    onSuccess: (data) => {
+      if (!data.ok) {
+        toast.error(data.error);
+        return;
+      }
+      if (!data.operations.length) toast.info("No file changes were proposed.");
+      setProposal(data as { summary: string; operations: Operation[] });
+    },
     onError: (error) =>
       toast.error(error instanceof Error ? error.message : "Could not propose changes."),
   });

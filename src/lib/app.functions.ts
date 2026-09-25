@@ -764,14 +764,24 @@ export const proposeProjectChanges = createServerFn({ method: "POST" })
       .map((f) => `--- ${f.path}\n${f.content.slice(0, 6_000)}`)
       .join("\n\n");
 
-    const raw = await generateTextOnce([
+    let raw: string;
+    try {
+      raw = await generateTextOnce([
       {
         role: "system",
         content:
           'You modify an existing project. Respond with JSON only: {"summary":"...","operations":[{"type":"CREATE_FILE|UPDATE_FILE|DELETE_FILE|RENAME_FILE","path":"...","content":"...","newPath":"..."}]}. Change only what is needed. Never emit shell commands or absolute paths.',
       },
       { role: "user", content: `Project files:\n${context_}\n\nRequest: ${data.instruction}` },
-    ]);
+      ]);
+    } catch (error) {
+      return {
+        ok: false as const,
+        error: error instanceof Error ? error.message : "The AI provider could not complete this request.",
+        summary: "",
+        operations: [],
+      };
+    }
 
     let parsed: { summary: string; operations: unknown[] };
     try {
@@ -779,11 +789,14 @@ export const proposeProjectChanges = createServerFn({ method: "POST" })
         .object({ summary: z.string().max(600).default(""), operations: z.array(z.unknown()).max(40) })
         .parse(extractJson(raw)) as { summary: string; operations: unknown[] };
     } catch {
-      throw new Error("Click AI returned changes in an unexpected format. Try again.");
+      return { ok: false as const, error: "Click AI returned changes in an unexpected format. Try again.", summary: "", operations: [] };
     }
 
-    const operations = parsed.operations.map((op) => fileOperationSchema.parse(op));
-    return { summary: parsed.summary, operations };
+    const operations = parsed.operations.flatMap((op) => {
+      const r = fileOperationSchema.safeParse(op);
+      return r.success ? [r.data] : [];
+    });
+    return { ok: true as const, error: null, summary: parsed.summary, operations };
   });
 
 export const applyProjectChanges = createServerFn({ method: "POST" })

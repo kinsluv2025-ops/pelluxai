@@ -105,13 +105,26 @@ export const gatewayTextProvider: TextProvider = {
       }),
     });
 
+    if (!res.ok) {
+      console.error("[ai] gateway text error", res.status, (await res.clone().text()).slice(0, 500));
+    }
     if (!res.ok) throw mapUpstreamError(res.status, "The AI provider could not complete this request.");
     return res;
   },
 };
 
 export async function generateTextOnce(messages: ChatMessage[], model?: string): Promise<string> {
-  const res = await gatewayTextProvider.generateText({ messages, model, stream: false });
+  let res: Response | undefined;
+  for (let attempt = 0; ; attempt++) {
+    try {
+      res = await gatewayTextProvider.generateText({ messages, model, stream: false });
+      break;
+    } catch (error) {
+      const retryable = error instanceof ProviderError && (error.status === 429 || error.status >= 500);
+      if (!retryable || attempt >= 2) throw error;
+      await new Promise((r) => setTimeout(r, 1500 * 2 ** attempt + Math.random() * 500));
+    }
+  }
   const json = (await res.json()) as {
     choices?: Array<{ message?: { content?: string } }>;
   };
