@@ -6,11 +6,16 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-type AuthSearch = { mode: "signin" | "signup" };
+type AuthSearch = { mode: "signin" | "signup"; next?: string | undefined };
+
+function safeNext(v: unknown): string | undefined {
+  return typeof v === "string" && v.startsWith("/") && !v.startsWith("//") ? v : undefined;
+}
 
 export const Route = createFileRoute("/auth")({
   validateSearch: (search: Record<string, unknown>): AuthSearch => ({
     mode: search["mode"] === "signup" ? "signup" : "signin",
+    next: safeNext(search["next"]),
   }),
   head: () => ({
     meta: [
@@ -34,7 +39,7 @@ export const Route = createFileRoute("/auth")({
 });
 
 function AuthPage() {
-  const { mode } = Route.useSearch();
+  const { mode, next } = Route.useSearch();
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -50,7 +55,7 @@ function AuthPage() {
         const { error } = await supabase.auth.signUp({
           email,
           password,
-          options: { emailRedirectTo: `${window.location.origin}/` },
+          options: { emailRedirectTo: `${window.location.origin}${next ?? "/"}` },
         });
         if (error) throw error;
         toast.success("Account created. Check your email if confirmation is required.");
@@ -58,7 +63,8 @@ function AuthPage() {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
         toast.success("Welcome back.");
-        void navigate({ to: "/chat", search: { c: undefined }, replace: true });
+        if (next) window.location.assign(next);
+        else void navigate({ to: "/chat", search: { c: undefined }, replace: true });
       }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Authentication failed.");
