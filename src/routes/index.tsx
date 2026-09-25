@@ -1,4 +1,9 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import { getMyAdminRoles } from "@/lib/admin.functions";
 import {
   MessageSquare,
   ImageIcon,
@@ -72,6 +77,83 @@ const PILLARS = [
 
 const MODELS = ["GPT-5", "Claude 4.5", "Gemini 2.5", "Runway", "Flux", "and more"];
 
+/** Header actions that follow the visitor's sign-in state. */
+function AuthNav() {
+  const [state, setState] = useState<"loading" | "out" | "in">("loading");
+  const [isAdmin, setIsAdmin] = useState(false);
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+
+  useEffect(() => {
+    let active = true;
+    void supabase.auth.getUser().then(async ({ data }) => {
+      if (!active) return;
+      if (!data.user) {
+        setState("out");
+        return;
+      }
+      setState("in");
+      try {
+        const res = await getMyAdminRoles();
+        if (active) setIsAdmin((res?.roles.length ?? 0) > 0);
+      } catch {
+        if (active) setIsAdmin(false);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function signOut() {
+    await queryClient.cancelQueries();
+    queryClient.clear();
+    await supabase.auth.signOut();
+    setState("out");
+    setIsAdmin(false);
+    toast.success("Signed out.");
+    void navigate({ to: "/auth", search: { mode: "signin" }, replace: true });
+  }
+
+  if (state === "in") {
+    return (
+      <div className="flex items-center gap-2">
+        {isAdmin && (
+          <Button asChild variant="outline" size="sm" className="gap-1.5">
+            <Link to="/admin">
+              <ShieldCheck className="size-4" aria-hidden />
+              Admin
+            </Link>
+          </Button>
+        )}
+        <Button asChild size="sm">
+          <Link to="/chat" search={{ c: undefined }}>
+            Open workspace
+          </Link>
+        </Button>
+        <Button variant="ghost" size="sm" onClick={signOut}>
+          Sign out
+        </Button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex items-center gap-2">
+      <Button asChild variant="ghost" size="sm">
+        <Link to="/auth" search={{ mode: "signin" }}>
+          Sign in
+        </Link>
+      </Button>
+      <Button asChild size="sm">
+        <Link to="/auth" search={{ mode: "signup" }}>
+          Start creating
+        </Link>
+      </Button>
+    </div>
+  );
+}
+
 function Landing() {
   return (
     <div className="relative min-h-screen overflow-hidden bg-background">
@@ -87,18 +169,7 @@ function Landing() {
 
       <header className="relative mx-auto flex max-w-6xl items-center justify-between px-5 py-6">
         <ClickLogo />
-        <div className="flex items-center gap-2">
-          <Button asChild variant="ghost" size="sm">
-            <Link to="/auth" search={{ mode: "signin" }}>
-              Sign in
-            </Link>
-          </Button>
-          <Button asChild size="sm">
-            <Link to="/auth" search={{ mode: "signup" }}>
-              Start creating
-            </Link>
-          </Button>
-        </div>
+        <AuthNav />
       </header>
 
       <main className="relative mx-auto grid max-w-6xl items-center gap-12 px-5 pb-16 pt-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:gap-10 lg:pt-12">

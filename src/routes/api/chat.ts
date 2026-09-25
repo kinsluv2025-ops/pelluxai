@@ -84,7 +84,12 @@ export const Route = createFileRoute("/api/chat")({
           });
         } catch (error) {
           if (error instanceof GeminiError) return jsonError(error.message, error.status);
-          return jsonError("The AI service is unavailable right now.", 502);
+          // The browser closed the request (navigation, reload, Stop): not a failure.
+          if (request.signal.aborted || (error as Error)?.name === "AbortError") {
+            return new Response(null, { status: 499 });
+          }
+          console.error("[api/chat] unexpected failure", error);
+          return jsonError("The AI service is unavailable right now. Please try again.", 502);
         }
       },
     },

@@ -1,7 +1,7 @@
 import type { ChatMessage } from "@/lib/ai/types";
 
 /** Chat on the user's own Google Gemini key (GEMINI_API_KEY, server-side only). */
-const MODELS = ["gemini-3.8-flash"] as const;
+const MODELS = ["gemini-3.8-flash", "gemini-3.5-flash", "gemini-2.5-flash"] as const;
 const BASE = "https://generativelanguage.googleapis.com/v1beta/models";
 
 export class GeminiError extends Error {
@@ -18,6 +18,14 @@ function toParts(content: ChatMessage["content"]): Part[] {
     if (p.type === "text") return [{ text: p.text }];
     const m = /^data:([^;]+);base64,(.+)$/.exec(p.image_url.url);
     return m ? [{ inline_data: { mime_type: m[1]!, data: m[2]! } }] : [];
+  });
+}
+
+function callModel(model: string, body: string, key: string) {
+  return fetch(`${BASE}/${model}:generateContent`, {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-goog-api-key": key },
+    body,
   });
 }
 
@@ -38,13 +46,21 @@ export async function geminiChat(messages: ChatMessage[], systemInstruction: str
   });
 
   for (const model of MODELS) {
-    const res = await fetch(`${BASE}/${model}:generateContent`, {
-      method: "POST",
-      headers: { "content-type": "application/json", "x-goog-api-key": key },
-      body,
-    });
+    // One retry: a dropped connection to Google should not surface as a hard failure.
+    let res: Response;
+    try {
+      res = await callModel(model, body, key);
+    } catch {
+      try {
+        res = await callModel(model, body, key);
+      } catch {
+        throw new GeminiError("Could not reach Gemini. Please try again.", 502);
+      }
+    }
+    const isLast = model === MODELS[MODELS.length - 1];
+    // Missing model, overloaded model or a Google-side hiccup: fall through to the next model.
+    if (!isLast && (res.status === 404 || res.status === 429 || res.status >= 500)) continue;
     if (res.status === 429) throw new GeminiError("Gemini free limit reached. Try again later.", 429);
-    if (res.status === 404 && model !== MODELS[MODELS.length - 1]) continue;
     const json = (await res.json().catch(() => null)) as {
       candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
       error?: { message?: string };
