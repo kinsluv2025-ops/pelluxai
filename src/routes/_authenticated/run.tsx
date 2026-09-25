@@ -87,6 +87,7 @@ function RunPage() {
   const [path, setPath] = useState("index.html");
   const [code, setCode] = useState(STARTER);
   const [previewHtml, setPreviewHtml] = useState(STARTER);
+  const [runCount, setRunCount] = useState(0);
   const [logs, setLogs] = useState<LogLine[]>([]);
   const [profile, setProfile] = useState<"static" | "node" | "vite">("static");
   const logEnd = useRef<HTMLDivElement>(null);
@@ -199,6 +200,7 @@ function RunPage() {
   function runLocally() {
     setLogs([]);
     setPreviewHtml(code);
+    setRunCount((n) => n + 1);
   }
 
   function openInTab() {
@@ -283,7 +285,7 @@ function RunPage() {
 
         <div className="space-y-3">
           <iframe
-            key={previewHtml.length + previewHtml.slice(0, 40)}
+            key={`${runCount}-${previewHtml.length}`}
             title="Live preview"
             sandbox="allow-scripts allow-modals"
             srcDoc={withBridge(previewHtml)}
