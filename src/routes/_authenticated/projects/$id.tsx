@@ -334,6 +334,7 @@ function SandboxPanel({ projectId, fileCount }: { projectId: string; fileCount: 
     onSuccess: async (result) => {
       if (result && typeof result === "object" && "ok" in result && result.ok === false) {
         toast.error(result.error);
+        await queryClient.invalidateQueries({ queryKey: ["sandbox", projectId] });
         return;
       }
       toast.success("Sandbox started");

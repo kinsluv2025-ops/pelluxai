@@ -100,7 +100,7 @@ export const startProjectSandbox = createServerFn({ method: "POST" })
       })
       .select("id")
       .single();
-    if (insertError || !created) throw new Error("Could not start a sandbox.");
+    if (insertError || !created) return { ok: false as const, error: "Could not start a sandbox." };
 
     try {
       const handle = await provider.create({
@@ -127,7 +127,7 @@ export const startProjectSandbox = createServerFn({ method: "POST" })
         .from("sandboxes")
         .update({ status: "failed", error: message, updated_at: new Date().toISOString() })
         .eq("id", created.id);
-      throw new Error(message);
+      return { ok: false as const, error: message };
     }
   });
 
