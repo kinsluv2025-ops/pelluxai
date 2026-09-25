@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AiCodeAssistantRouteImport } from './routes/ai-code-assistant'
 import { Route as AuthRouteImport } from './routes/auth'
+import { Route as PlaygroundRouteImport } from './routes/playground'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as AuthenticatedChatRouteImport } from './routes/_authenticated/chat'
@@ -48,6 +49,11 @@ const AiCodeAssistantRoute = AiCodeAssistantRouteImport.update({
 const AuthRoute = AuthRouteImport.update({
   id: '/auth',
   path: '/auth',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PlaygroundRoute = PlaygroundRouteImport.update({
+  id: '/playground',
+  path: '/playground',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
@@ -141,6 +147,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/ai-code-assistant': typeof AiCodeAssistantRoute
   '/auth': typeof AuthRoute
+  '/playground': typeof PlaygroundRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/chat': typeof AuthenticatedChatRoute
@@ -163,6 +170,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/ai-code-assistant': typeof AiCodeAssistantRoute
   '/auth': typeof AuthRoute
+  '/playground': typeof PlaygroundRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/chat': typeof AuthenticatedChatRoute
@@ -187,6 +195,7 @@ export interface FileRoutesById {
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/ai-code-assistant': typeof AiCodeAssistantRoute
   '/auth': typeof AuthRoute
+  '/playground': typeof PlaygroundRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRoute
   '/_authenticated/chat': typeof AuthenticatedChatRoute
@@ -211,6 +220,7 @@ export interface FileRouteTypes {
     | '/'
     | '/ai-code-assistant'
     | '/auth'
+    | '/playground'
     | '/sitemap.xml'
     | '/admin'
     | '/chat'
@@ -233,6 +243,7 @@ export interface FileRouteTypes {
     | '/'
     | '/ai-code-assistant'
     | '/auth'
+    | '/playground'
     | '/sitemap.xml'
     | '/admin'
     | '/chat'
@@ -256,6 +267,7 @@ export interface FileRouteTypes {
     | '/_authenticated'
     | '/ai-code-assistant'
     | '/auth'
+    | '/playground'
     | '/sitemap.xml'
     | '/_authenticated/admin'
     | '/_authenticated/chat'
@@ -280,6 +292,7 @@ export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AiCodeAssistantRoute: typeof AiCodeAssistantRoute
   AuthRoute: typeof AuthRoute
+  PlaygroundRoute: typeof PlaygroundRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   ApiChatRoute: typeof ApiChatRoute
   DocsApiRoute: typeof DocsApiRoute
@@ -315,6 +328,13 @@ declare module '@tanstack/react-router' {
       path: '/auth'
       fullPath: '/auth'
       preLoaderRoute: typeof AuthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/playground': {
+      id: '/playground'
+      path: '/playground'
+      fullPath: '/playground'
+      preLoaderRoute: typeof PlaygroundRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/sitemap.xml': {
@@ -477,6 +497,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AiCodeAssistantRoute: AiCodeAssistantRoute,
   AuthRoute: AuthRoute,
+  PlaygroundRoute: PlaygroundRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   ApiChatRoute: ApiChatRoute,
   DocsApiRoute: DocsApiRoute,

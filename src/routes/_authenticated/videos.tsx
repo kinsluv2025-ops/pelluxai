@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, Loader2, RotateCcw, Radio, Upload, Wand2, X } from "lucide-react";
+import { AlertTriangle, Download, Loader2, RotateCcw, Radio, Upload, Wand2, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { supabase } from "@/integrations/supabase/client";
@@ -360,21 +360,34 @@ function VideoStudio() {
                 )}
 
                 {job.output_url ? (
-                  <video controls src={job.output_url} className="mt-3 w-full rounded-lg" />
+                  <div className="mt-3 space-y-2">
+                    <video
+                      controls
+                      playsInline
+                      preload="metadata"
+                      src={job.output_url}
+                      className="w-full rounded-lg border border-border bg-black"
+                    />
+                    <div className="flex flex-wrap gap-2">
+                      <Button size="sm" variant="outline" asChild>
+                        <a href={job.output_url} download target="_blank" rel="noreferrer">
+                          <Download className="size-3.5" /> Download
+                        </a>
+                      </Button>
+                      <Button size="sm" variant="ghost" asChild>
+                        <a href={job.output_url} target="_blank" rel="noreferrer">
+                          Open in a tab
+                        </a>
+                      </Button>
+                    </div>
+                  </div>
                 ) : !failed ? (
-                  <>
-                    <p className="mt-3 flex items-center gap-2 text-xs text-muted-foreground">
-                      <Loader2 className="size-3.5 animate-spin" />
-                      {retrying
-                        ? "Recovering after a provider failure — a new job is running."
-                        : "Rendering — this page updates automatically when the provider finishes."}
-                    </p>
-                    {pollError && (
-                      <p className="mt-2 flex items-center gap-2 text-xs text-amber-500">
-                        <AlertTriangle className="size-3.5" /> Status check problem: {pollError}
-                      </p>
-                    )}
-                  </>
+                  <VideoProgress
+                    createdAt={job.created_at}
+                    status={job.status}
+                    retrying={retrying}
+                    pollError={pollError}
+                  />
                 ) : (
                   <div className="mt-3 space-y-2">
                     <div className="space-y-1 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-xs">
@@ -422,6 +435,68 @@ function VideoStudio() {
           <EmptyState title="No video jobs yet" description="Created jobs will be listed here." />
         )}
       </div>
+    </div>
+  );
+}
+
+/** Rendering stages shown while the provider works, with rough timings. */
+const STAGES = [
+  { label: "Queued with the provider", until: 10 },
+  { label: "Generating frames", until: 60 },
+  { label: "Encoding the video", until: 110 },
+  { label: "Finishing up", until: Infinity },
+];
+
+function VideoProgress({
+  createdAt,
+  status,
+  retrying,
+  pollError,
+}: {
+  createdAt: string;
+  status: string;
+  retrying: boolean;
+  pollError: string | null;
+}) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const elapsed = Math.max(0, Math.round((now - new Date(createdAt).getTime()) / 1000));
+  // Asymptotic progress: it keeps moving but never claims to be finished.
+  const percent = Math.min(95, Math.round(95 * (1 - Math.exp(-elapsed / 55))));
+  const stage = STAGES.find((s) => elapsed < s.until) ?? STAGES[STAGES.length - 1]!;
+  const mins = Math.floor(elapsed / 60);
+  const secs = String(elapsed % 60).padStart(2, "0");
+
+  return (
+    <div className="mt-3 space-y-2">
+      <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
+        <span className="flex items-center gap-2">
+          <Loader2 className="size-3.5 animate-spin" />
+          {retrying ? "Recovering after a provider failure — a new job is running." : stage.label}
+        </span>
+        <span className="tabular-nums">
+          {percent}% · {mins}:{secs}
+        </span>
+      </div>
+      <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+        <div
+          className="h-full rounded-full bg-primary transition-all duration-1000 ease-out"
+          style={{ width: `${percent}%` }}
+        />
+      </div>
+      <p className="text-xs text-muted-foreground">
+        Status: {status}. The finished video appears here automatically — you can leave this page
+        open.
+      </p>
+      {pollError && (
+        <p className="flex items-center gap-2 text-xs text-amber-500">
+          <AlertTriangle className="size-3.5" /> Status check problem: {pollError}
+        </p>
+      )}
     </div>
   );
 }
