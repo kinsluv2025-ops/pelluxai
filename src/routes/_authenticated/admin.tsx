@@ -1027,7 +1027,7 @@ function KeyForm({
   saving,
   onSave,
 }: {
-  kind: "text" | "image" | "video" | "sandbox";
+  kind: (typeof KEY_ORDER)[number];
   status:
     | { configured: boolean; source: string; lastFour: string | null; baseUrl: string | null; updatedAt: string | null }
     | undefined;
