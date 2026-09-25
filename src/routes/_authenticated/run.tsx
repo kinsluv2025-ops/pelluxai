@@ -7,7 +7,13 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/app-shell";
-import { createProject, getProject, listProjects, saveProjectFile } from "@/lib/app.functions";
+import {
+  createProject,
+  deleteProjectFile,
+  getProject,
+  listProjects,
+  saveProjectFile,
+} from "@/lib/app.functions";
 import {
   getProjectSandbox,
   getSandboxStatus,
@@ -227,6 +233,38 @@ function RunPage() {
     },
     onError: (error) =>
       toast.error(error instanceof Error ? error.message : "Could not start the sandbox."),
+  });
+
+  const addFile = useMutation({
+    mutationFn: async (raw: string) => {
+      if (!projectId) throw new Error("Choose or create a project first.");
+      const clean = normalizeProjectPath(raw);
+      if (!clean) throw new Error("Enter a file name like index.html");
+      await saveProjectFile({ data: { projectId, path: clean, content: "" } });
+      return clean;
+    },
+    onSuccess: async (clean) => {
+      await queryClient.invalidateQueries({ queryKey: ["project", projectId] });
+      loadedKey.current = "";
+      setPath(clean);
+      toast.success(`Created ${clean}`);
+    },
+    onError: (error) =>
+      toast.error(error instanceof Error ? error.message : "Could not create the file."),
+  });
+
+  const removeFile = useMutation({
+    mutationFn: async (target: string) => {
+      if (!projectId) throw new Error("Choose a project first.");
+      return deleteProjectFile({ data: { projectId, path: target } });
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["project", projectId] });
+      loadedKey.current = "";
+      setPath("index.html");
+      toast.success("File deleted");
+    },
+    onError: (error) => toast.error(error instanceof Error ? error.message : "Could not delete."),
   });
 
   const stop = useMutation({
