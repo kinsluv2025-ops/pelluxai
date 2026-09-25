@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, Loader2, RotateCcw, Radio } from "lucide-react";
+import { AlertTriangle, Loader2, RotateCcw, Radio, Upload, Wand2, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { EmptyState, PageHeader } from "@/components/app-shell";
@@ -20,6 +21,8 @@ import { VIDEO_MODELS, DEFAULT_VIDEO_MODEL } from "@/lib/ai/types";
 import { describeVideoFailure } from "@/lib/video-errors";
 
 const MAX_AUTO_ATTEMPTS = 3;
+const MAX_UPLOAD_BYTES = 4 * 1024 * 1024;
+const ACCEPTED_MEDIA = ".mp4,.webm,.jpg,.jpeg,.png,.webp,video/mp4,video/webm,image/*";
 
 export const Route = createFileRoute("/_authenticated/videos")({
   head: () => ({
@@ -40,6 +43,23 @@ function VideoStudio() {
   const [model, setModel] = useState<string>(DEFAULT_VIDEO_MODEL);
 
   const [live, setLive] = useState(false);
+  // Starting image or clip for image-to-video / video-to-video.
+  const [source, setSource] = useState<{ url: string; kind: "image" | "video"; label: string } | null>(
+    null,
+  );
+  const [sourceLink, setSourceLink] = useState("");
+
+  const readFile = (file: File) => {
+    if (file.size > MAX_UPLOAD_BYTES) {
+      toast.error("That file is larger than 4 MB. Use a smaller file or paste a link.");
+      return;
+    }
+    const kind = file.type.startsWith("video/") ? "video" : "image";
+    const reader = new FileReader();
+    reader.onload = () => setSource({ url: String(reader.result), kind, label: file.name });
+    reader.onerror = () => toast.error("That file could not be read.");
+    reader.readAsDataURL(file);
+  };
 
   const status = useQuery({ queryKey: ["providers"], queryFn: () => getProviderStatus() });
   const jobs = useQuery({
@@ -105,7 +125,15 @@ function VideoStudio() {
 
   const create = useMutation({
     mutationFn: () =>
-      createVideoJob({ data: { prompt, model, durationSeconds: duration, aspectRatio } }),
+      createVideoJob({
+        data: {
+          prompt,
+          model,
+          durationSeconds: duration,
+          aspectRatio,
+          ...(source ? { sourceUrl: source.url, sourceKind: source.kind } : {}),
+        },
+      }),
     onSuccess: async () => {
       toast.success("Video job created");
       await queryClient.invalidateQueries({ queryKey: ["generations", "video"] });
@@ -199,6 +227,66 @@ function VideoStudio() {
             {create.isPending ? <Loader2 className="size-4 animate-spin" /> : null}
             Generate video
           </Button>
+        </div>
+
+        <div className="space-y-2 md:col-span-3">
+          <Label>Start from a photo or clip (optional)</Label>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button type="button" variant="outline" size="sm" asChild>
+              <label className="cursor-pointer">
+                <Upload className="size-3.5" /> Import / upload media
+                <input
+                  type="file"
+                  accept={ACCEPTED_MEDIA}
+                  className="sr-only"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) readFile(file);
+                    e.target.value = "";
+                  }}
+                />
+              </label>
+            </Button>
+            <Input
+              className="max-w-xs"
+              placeholder="or paste an https:// link"
+              value={sourceLink}
+              onChange={(e) => setSourceLink(e.target.value)}
+              aria-label="Media link"
+            />
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                const url = sourceLink.trim();
+                if (!/^https:\/\//i.test(url)) {
+                  toast.error("Paste a link that starts with https://");
+                  return;
+                }
+                const kind = /\.(mp4|webm|mov)(\?|$)/i.test(url) ? "video" : "image";
+                setSource({ url, kind, label: url });
+                setSourceLink("");
+              }}
+            >
+              Use link
+            </Button>
+          </div>
+          {source && (
+            <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border p-2">
+              {source.kind === "video" ? (
+                <video src={source.url} className="h-16 rounded" muted />
+              ) : (
+                <img src={source.url} alt="" className="h-16 rounded object-cover" />
+              )}
+              <span className="max-w-xs truncate text-xs text-muted-foreground">
+                {source.kind === "video" ? "Video" : "Image"} · {source.label}
+              </span>
+              <Button type="button" size="sm" variant="ghost" onClick={() => setSource(null)}>
+                <X className="size-3.5" /> Remove
+              </Button>
+            </div>
+          )}
         </div>
       </form>
 
