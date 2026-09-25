@@ -38,7 +38,7 @@ function videoBaseUrl() {
   );
 }
 
-export type CredentialKind = "text" | "image" | "video" | "sandbox";
+export type CredentialKind = "text" | "image" | "video" | "sandbox" | "openai" | "gemini";
 
 interface StoredCredential {
   api_key: string;
