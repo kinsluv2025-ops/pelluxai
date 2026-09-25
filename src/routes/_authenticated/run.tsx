@@ -1,0 +1,382 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { createFileRoute } from "@tanstack/react-router";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import Editor from "@monaco-editor/react";
+import { ExternalLink, Loader2, Play, RefreshCw, Save, Trash2 } from "lucide-react";
+import { toast } from "sonner";
+
+import { Button } from "@/components/ui/button";
+import { PageHeader } from "@/components/app-shell";
+import { createProject, getProject, listProjects, saveProjectFile } from "@/lib/app.functions";
+import {
+  getProjectSandbox,
+  getSandboxStatus,
+  RUNTIME_PROFILE_OPTIONS,
+  startProjectSandbox,
+  stopProjectSandbox,
+} from "@/lib/sandbox.functions";
+import { normalizeProjectPath } from "@/lib/validation";
+
+export const Route = createFileRoute("/_authenticated/run")({
+  head: () => ({
+    meta: [
+      { title: "Run — Click AI" },
+      {
+        name: "description",
+        content: "Write code, save it and run it live with output and an isolated sandbox.",
+      },
+      { name: "robots", content: "noindex" },
+    ],
+  }),
+  component: RunPage,
+});
+
+const SCRATCHPAD = "Run scratchpad";
+
+const STARTER = `<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>My page</title>
+    <style>
+      body { font-family: system-ui, sans-serif; padding: 2rem; }
+    </style>
+  </head>
+  <body>
+    <h1>Hello from Click AI</h1>
+    <button onclick="console.log('Button clicked at', new Date().toLocaleTimeString())">
+      Click me
+    </button>
+    <script>
+      console.log('Page loaded');
+    </script>
+  </body>
+</html>
+`;
+
+/** Injected into the preview so console output and errors show up in the log. */
+const CONSOLE_BRIDGE = `<script>
+(function () {
+  function send(level, args) {
+    try {
+      parent.postMessage({ __clickAiLog: true, level: level, text: Array.from(args).map(function (a) {
+        try { return typeof a === "string" ? a : JSON.stringify(a); } catch (e) { return String(a); }
+      }).join(" ") }, "*");
+    } catch (e) {}
+  }
+  ["log", "info", "warn", "error"].forEach(function (level) {
+    var original = console[level];
+    console[level] = function () { send(level, arguments); original.apply(console, arguments); };
+  });
+  window.addEventListener("error", function (e) { send("error", [e.message]); });
+  window.addEventListener("unhandledrejection", function (e) { send("error", [String(e.reason)]); });
+})();
+</script>`;
+
+function withBridge(html: string) {
+  return html.includes("<head")
+    ? html.replace(/<head([^>]*)>/i, `<head$1>${CONSOLE_BRIDGE}`)
+    : CONSOLE_BRIDGE + html;
+}
+
+type LogLine = { level: string; text: string; at: string };
+
+function RunPage() {
+  const queryClient = useQueryClient();
+  const [projectId, setProjectId] = useState<string | null>(null);
+  const [path, setPath] = useState("index.html");
+  const [code, setCode] = useState(STARTER);
+  const [previewHtml, setPreviewHtml] = useState(STARTER);
+  const [logs, setLogs] = useState<LogLine[]>([]);
+  const [profile, setProfile] = useState<"static" | "node" | "vite">("static");
+  const logEnd = useRef<HTMLDivElement>(null);
+
+  const projects = useQuery({ queryKey: ["projects"], queryFn: () => listProjects() });
+  const project = useQuery({
+    queryKey: ["project", projectId],
+    queryFn: () => getProject({ data: { id: projectId! } }),
+    enabled: Boolean(projectId),
+  });
+  const service = useQuery({ queryKey: ["sandbox-service"], queryFn: () => getSandboxStatus() });
+  const sandbox = useQuery({
+    queryKey: ["sandbox", projectId],
+    queryFn: () => getProjectSandbox({ data: { projectId: projectId! } }),
+    enabled: Boolean(projectId),
+    refetchInterval: (query) =>
+      (query.state.data as { status?: string } | null)?.status === "starting" ? 4000 : false,
+  });
+
+  // Pick the scratchpad project (or the newest one) the first time the page opens.
+  useEffect(() => {
+    if (projectId || !projects.data) return;
+    const preferred = projects.data.find((p) => p.name === SCRATCHPAD) ?? projects.data[0];
+    if (preferred) setProjectId(preferred.id);
+  }, [projects.data, projectId]);
+
+  const files = useMemo(() => project.data?.files ?? [], [project.data]);
+
+  useEffect(() => {
+    const file = files.find((f) => f.path === path);
+    if (file) {
+      setCode(file.content);
+      setPreviewHtml(file.content);
+    }
+  }, [files, path]);
+
+  useEffect(() => {
+    function onMessage(event: MessageEvent) {
+      const data = event.data as { __clickAiLog?: boolean; level?: string; text?: string };
+      if (!data?.__clickAiLog) return;
+      setLogs((prev) =>
+        [
+          ...prev,
+          {
+            level: data.level ?? "log",
+            text: data.text ?? "",
+            at: new Date().toLocaleTimeString(),
+          },
+        ].slice(-200),
+      );
+    }
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, []);
+
+  useEffect(() => {
+    logEnd.current?.scrollIntoView({ block: "end" });
+  }, [logs]);
+
+  const ensureProject = useMutation({
+    mutationFn: () => createProject({ data: { name: SCRATCHPAD, description: "Code I run live." } }),
+    onSuccess: async (row) => {
+      setProjectId(row.id);
+      await queryClient.invalidateQueries({ queryKey: ["projects"] });
+    },
+    onError: (error) =>
+      toast.error(error instanceof Error ? error.message : "Could not create the project."),
+  });
+
+  const save = useMutation({
+    mutationFn: async () => {
+      if (!projectId) throw new Error("Choose or create a project first.");
+      return saveProjectFile({
+        data: { projectId, path: normalizeProjectPath(path) || "index.html", content: code },
+      });
+    },
+    onSuccess: async () => {
+      toast.success("Saved");
+      await queryClient.invalidateQueries({ queryKey: ["project", projectId] });
+    },
+    onError: (error) => toast.error(error instanceof Error ? error.message : "Could not save."),
+  });
+
+  const start = useMutation({
+    mutationFn: async () => {
+      if (!projectId) throw new Error("Choose or create a project first.");
+      await save.mutateAsync();
+      return startProjectSandbox({ data: { projectId, profile } });
+    },
+    onSuccess: async (result) => {
+      if ("ok" in result && result.ok === false) {
+        toast.error(result.error);
+      } else {
+        toast.success("Sandbox starting");
+      }
+      await queryClient.invalidateQueries({ queryKey: ["sandbox", projectId] });
+    },
+    onError: (error) =>
+      toast.error(error instanceof Error ? error.message : "Could not start the sandbox."),
+  });
+
+  const stop = useMutation({
+    mutationFn: (sandboxId: string) => stopProjectSandbox({ data: { sandboxId } }),
+    onSuccess: async () => {
+      toast.success("Sandbox stopped");
+      await queryClient.invalidateQueries({ queryKey: ["sandbox", projectId] });
+    },
+  });
+
+  function runLocally() {
+    setLogs([]);
+    setPreviewHtml(code);
+  }
+
+  function openInTab() {
+    const blob = new Blob([code], { type: "text/html" });
+    const url = URL.createObjectURL(blob);
+    window.open(url, "_blank", "noopener");
+    setTimeout(() => URL.revokeObjectURL(url), 30_000);
+  }
+
+  const current = sandbox.data as
+    | { id: string; status: string; preview_url: string | null; logs: string | null; error: string | null }
+    | null
+    | undefined;
+
+  return (
+    <div className="mx-auto max-w-7xl p-6">
+      <PageHeader
+        title="Run"
+        description="Write code, save it, and see the result live — plus a real container run."
+      />
+
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <select
+          className="h-9 rounded-md border border-input bg-background px-2 text-sm"
+          value={projectId ?? ""}
+          onChange={(e) => setProjectId(e.target.value || null)}
+          aria-label="Project"
+        >
+          <option value="">Choose a project…</option>
+          {(projects.data ?? []).map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}
+            </option>
+          ))}
+        </select>
+        <Button size="sm" variant="outline" onClick={() => ensureProject.mutate()} disabled={ensureProject.isPending}>
+          New scratchpad
+        </Button>
+        <select
+          className="h-9 rounded-md border border-input bg-background px-2 text-sm"
+          value={path}
+          onChange={(e) => setPath(e.target.value)}
+          aria-label="File"
+        >
+          {(files.length ? files.map((f) => f.path) : ["index.html"]).map((p) => (
+            <option key={p} value={p}>
+              {p}
+            </option>
+          ))}
+          {!files.some((f) => f.path === "index.html") && <option value="index.html">index.html</option>}
+        </select>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <div className="space-y-3">
+          <div className="overflow-hidden rounded-xl border border-border">
+            <Editor
+              height="440px"
+              theme="vs-dark"
+              language={path.endsWith(".js") ? "javascript" : path.endsWith(".css") ? "css" : "html"}
+              value={code}
+              onChange={(value) => setCode(value ?? "")}
+              options={{ minimap: { enabled: false }, fontSize: 13 }}
+            />
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" onClick={runLocally}>
+              <Play className="size-3.5" /> Run
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => save.mutate()} disabled={save.isPending}>
+              {save.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Save className="size-3.5" />}
+              Save
+            </Button>
+            <Button size="sm" variant="outline" onClick={openInTab}>
+              <ExternalLink className="size-3.5" /> Open in a tab
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setLogs([])}>
+              <Trash2 className="size-3.5" /> Clear output
+            </Button>
+          </div>
+        </div>
+
+        <div className="space-y-3">
+          <iframe
+            key={previewHtml.length + previewHtml.slice(0, 40)}
+            title="Live preview"
+            sandbox="allow-scripts allow-modals"
+            srcDoc={withBridge(previewHtml)}
+            className="h-[440px] w-full rounded-xl border border-border bg-white"
+          />
+          <div className="rounded-xl border border-border bg-card p-3">
+            <p className="mb-2 text-xs font-medium uppercase text-muted-foreground">Output</p>
+            <div className="max-h-40 space-y-1 overflow-auto font-mono text-[11px]">
+              {logs.length === 0 ? (
+                <p className="text-muted-foreground">Anything your code prints shows up here.</p>
+              ) : (
+                logs.map((line, i) => (
+                  <p
+                    key={i}
+                    className={line.level === "error" ? "text-destructive" : line.level === "warn" ? "text-amber-500" : ""}
+                  >
+                    <span className="text-muted-foreground">{line.at} </span>
+                    {line.text}
+                  </p>
+                ))
+              )}
+              <div ref={logEnd} />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="mt-4 space-y-3 rounded-xl border border-border bg-card p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-medium">Run in a real container</h2>
+            <p className="text-xs text-muted-foreground">
+              Saves the file first, then starts an isolated sandbox
+              {service.data ? ` via ${service.data.provider}` : ""}.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              className="h-9 rounded-md border border-input bg-background px-2 text-sm"
+              value={profile}
+              onChange={(e) => setProfile(e.target.value as typeof profile)}
+              aria-label="Runtime"
+            >
+              {RUNTIME_PROFILE_OPTIONS.map((option) => (
+                <option key={option.id} value={option.id}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+            <Button
+              size="sm"
+              disabled={!projectId || !service.data?.configured || start.isPending}
+              onClick={() => start.mutate()}
+            >
+              {start.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Play className="size-3.5" />}
+              Run sandbox
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => void sandbox.refetch()}>
+              <RefreshCw className="size-3.5" />
+            </Button>
+            {current?.status === "running" && (
+              <Button size="sm" variant="outline" onClick={() => stop.mutate(current.id)}>
+                Stop
+              </Button>
+            )}
+          </div>
+        </div>
+
+        {!service.data?.configured && (
+          <p className="text-xs text-amber-500">
+            Container runs need an E2B key. An administrator can add it in Admin → Providers.
+          </p>
+        )}
+
+        {current && (
+          <div className="space-y-2">
+            <p className="text-xs text-muted-foreground">
+              Status: <span className="font-medium text-foreground">{current.status}</span>
+              {current.error ? ` — ${current.error}` : ""}
+            </p>
+            {current.preview_url && current.status === "running" && (
+              <a className="text-xs underline" href={current.preview_url} target="_blank" rel="noreferrer noopener">
+                Open the sandbox preview in a new tab
+              </a>
+            )}
+            {current.logs && (
+              <pre className="max-h-40 overflow-auto rounded-lg bg-muted p-3 text-[11px] leading-relaxed">
+                {current.logs}
+              </pre>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
