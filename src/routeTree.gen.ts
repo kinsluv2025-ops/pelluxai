@@ -28,6 +28,7 @@ import { Route as ApiChatRouteImport } from './routes/api/chat'
 import { Route as AuthenticatedProjectsIndexRouteImport } from './routes/_authenticated/projects/index'
 import { Route as AuthenticatedProjectsIdRouteImport } from './routes/_authenticated/projects/$id'
 import { Route as ApiPublicV1ChatRouteImport } from './routes/api/public/v1/chat'
+import { Route as ApiPublicV1ImagesRouteImport } from './routes/api/public/v1/images'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -124,6 +125,11 @@ const ApiPublicV1ChatRoute = ApiPublicV1ChatRouteImport.update({
   path: '/api/public/v1/chat',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicV1ImagesRoute = ApiPublicV1ImagesRouteImport.update({
+  id: '/api/public/v1/images',
+  path: '/api/public/v1/images',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -144,6 +150,7 @@ export interface FileRoutesByFullPath {
   '/projects/$id': typeof AuthenticatedProjectsIdRoute
   '/projects/': typeof AuthenticatedProjectsIndexRoute
   '/api/public/v1/chat': typeof ApiPublicV1ChatRoute
+  '/api/public/v1/images': typeof ApiPublicV1ImagesRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -164,6 +171,7 @@ export interface FileRoutesByTo {
   '/projects/$id': typeof AuthenticatedProjectsIdRoute
   '/projects': typeof AuthenticatedProjectsIndexRoute
   '/api/public/v1/chat': typeof ApiPublicV1ChatRoute
+  '/api/public/v1/images': typeof ApiPublicV1ImagesRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -186,6 +194,7 @@ export interface FileRoutesById {
   '/_authenticated/projects/$id': typeof AuthenticatedProjectsIdRoute
   '/_authenticated/projects/': typeof AuthenticatedProjectsIndexRoute
   '/api/public/v1/chat': typeof ApiPublicV1ChatRoute
+  '/api/public/v1/images': typeof ApiPublicV1ImagesRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -208,6 +217,7 @@ export interface FileRouteTypes {
     | '/projects/$id'
     | '/projects/'
     | '/api/public/v1/chat'
+    | '/api/public/v1/images'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -228,6 +238,7 @@ export interface FileRouteTypes {
     | '/projects/$id'
     | '/projects'
     | '/api/public/v1/chat'
+    | '/api/public/v1/images'
   id:
     | '__root__'
     | '/'
@@ -249,6 +260,7 @@ export interface FileRouteTypes {
     | '/_authenticated/projects/$id'
     | '/_authenticated/projects/'
     | '/api/public/v1/chat'
+    | '/api/public/v1/images'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -259,6 +271,7 @@ export interface RootRouteChildren {
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   ApiChatRoute: typeof ApiChatRoute
   ApiPublicV1ChatRoute: typeof ApiPublicV1ChatRoute
+  ApiPublicV1ImagesRoute: typeof ApiPublicV1ImagesRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -396,6 +409,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicV1ChatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/v1/images': {
+      id: '/api/public/v1/images'
+      path: '/api/public/v1/images'
+      fullPath: '/api/public/v1/images'
+      preLoaderRoute: typeof ApiPublicV1ImagesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -440,6 +460,7 @@ const rootRouteChildren: RootRouteChildren = {
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   ApiChatRoute: ApiChatRoute,
   ApiPublicV1ChatRoute: ApiPublicV1ChatRoute,
+  ApiPublicV1ImagesRoute: ApiPublicV1ImagesRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
