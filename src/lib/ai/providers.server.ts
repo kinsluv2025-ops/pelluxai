@@ -285,18 +285,40 @@ export const videoProvider: VideoProvider = {
 };
 
 /** Configured / not-configured plus where the key comes from. Never returns key material. */
+/** Extra credential slots that are stored but not part of providerStatus(). */
+const EXTRA_KINDS = {
+  sandbox: { provider: "e2b", envVar: "E2B_API_KEY" },
+  openai: { provider: "openai", envVar: "OPENAI_API_KEY" },
+  gemini: { provider: "google-gemini", envVar: "GEMINI_API_KEY" },
+} as const;
+
+export type StoredCredentialKind = "text" | "image" | "video" | keyof typeof EXTRA_KINDS;
+
+/** Admin-stored key first, environment variable second. */
+export async function resolveStoredKey(kind: StoredCredentialKind, envKey?: string) {
+  const stored = await storedCredential(kind as CredentialKind);
+  if (stored?.api_key) return stored.api_key;
+  if (envKey) return envKey;
+  const envVar = (EXTRA_KINDS as Record<string, { envVar: string }>)[kind]?.envVar;
+  return envVar ? (process.env[envVar] ?? "") : "";
+}
+
 export async function providerStatusDetailed() {
   const base = providerStatus();
-  const kinds = ["text", "image", "video"] as const;
-  const stored = await Promise.all(kinds.map((k) => storedCredential(k)));
+  const kinds = ["text", "image", "video", "sandbox", "openai", "gemini"] as const;
+  const stored = await Promise.all(kinds.map((k) => storedCredential(k as CredentialKind)));
   return kinds.map((kind, i) => {
     const row = stored[i];
+    const extra = (EXTRA_KINDS as Record<string, { provider: string; envVar: string }>)[kind];
+    const envConfigured = extra
+      ? Boolean(process.env[extra.envVar])
+      : base[kind as "text"].configured;
     return {
       kind,
-      provider: base[kind].provider,
-      defaultModel: base[kind].defaultModel,
-      configured: Boolean(row?.api_key) || base[kind].configured,
-      source: row?.api_key ? ("admin" as const) : base[kind].configured ? ("env" as const) : ("none" as const),
+      provider: extra ? extra.provider : base[kind as "text"].provider,
+      defaultModel: extra ? null : base[kind as "text"].defaultModel,
+      configured: Boolean(row?.api_key) || envConfigured,
+      source: row?.api_key ? ("admin" as const) : envConfigured ? ("env" as const) : ("none" as const),
       lastFour: row?.last_four ?? null,
       baseUrl: row?.base_url ?? null,
       updatedAt: row?.updated_at ?? null,
