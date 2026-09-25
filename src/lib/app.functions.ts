@@ -9,6 +9,8 @@ import {
   imageRequestSchema,
   videoRequestSchema,
   assertProjectSize,
+  isSafePath,
+  normalizeProjectPath,
   safePathSchema,
   MAX_FILE_BYTES,
   MAX_PROJECT_FILES,
@@ -857,7 +859,11 @@ export const saveProjectFile = createServerFn({ method: "POST" })
     z
       .object({
         projectId: z.string().uuid(),
-        path: safePathSchema,
+        // Accept anything typed by a person, then clean it into a valid path.
+        path: z
+          .string()
+          .transform(normalizeProjectPath)
+          .refine(isSafePath, "Enter a file name like index.html"),
         content: z.string().max(MAX_FILE_BYTES),
       })
       .parse(input),
