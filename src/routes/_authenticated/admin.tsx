@@ -1004,7 +1004,7 @@ function ApiKeysPanel() {
   return (
     <section className="space-y-3">
       <h2 className="text-sm font-semibold">API keys</h2>
-      {(["text", "image", "video", "sandbox"] as const).map((kind) => (
+      {KEY_ORDER.map((kind) => (
         <KeyForm
           key={kind}
           kind={kind}
