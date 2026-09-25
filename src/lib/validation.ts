@@ -20,6 +20,29 @@ export function isSafePath(path: string): boolean {
 
 export const safePathSchema = z.string().refine(isSafePath, "Invalid file path");
 
+/**
+ * Turns anything a person types into a usable project path:
+ * trims, drops leading "./" or "/", collapses slashes and replaces
+ * unsupported characters (spaces included) with a dash.
+ */
+export function normalizeProjectPath(raw: string): string {
+  const cleaned = (raw ?? "")
+    .trim()
+    .replace(/\\/g, "/")
+    .replace(/^\.?\/+/, "")
+    .replace(/\/{2,}/g, "/")
+    .split("/")
+    .filter((segment) => segment && segment !== "." && !FORBIDDEN_SEGMENTS.includes(segment))
+    .map((segment) =>
+      segment
+        .replace(/\s+/g, "-")
+        .replace(/[^a-zA-Z0-9._-]/g, "-")
+        .replace(/-{2,}/g, "-"),
+    )
+    .join("/");
+  return cleaned.slice(0, 200);
+}
+
 export const MAX_ATTACHMENTS = 4;
 export const MAX_ATTACHMENT_TEXT_CHARS = 20_000;
 export const MAX_ATTACHMENT_DATA_URL_CHARS = 2_800_000; // ~2 MB base64 image

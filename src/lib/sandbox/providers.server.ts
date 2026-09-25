@@ -59,8 +59,21 @@ export function assertSafeFiles(files: SandboxFile[]) {
 
 const E2B_API = "https://api.e2b.dev";
 
+/** Key saved by an admin in Admin → Providers, loaded before each sandbox call. */
+let adminSandboxKey = "";
+
+/** Loads the admin-saved sandbox key so isConfigured()/create() can see it. */
+export async function primeSandboxCredentials() {
+  try {
+    const { resolveStoredKey } = await import("@/lib/ai/providers.server");
+    adminSandboxKey = await resolveStoredKey("sandbox", process.env["E2B_API_KEY"]);
+  } catch {
+    adminSandboxKey = "";
+  }
+}
+
 function e2bKey() {
-  return process.env["E2B_API_KEY"] ?? "";
+  return adminSandboxKey || process.env["E2B_API_KEY"] || "";
 }
 
 function e2bHost(sandboxId: string, port: number) {

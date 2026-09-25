@@ -19,7 +19,9 @@ import { Route as AuthenticatedChatRouteImport } from './routes/_authenticated/c
 import { Route as AuthenticatedCodeRouteImport } from './routes/_authenticated/code'
 import { Route as AuthenticatedHistoryRouteImport } from './routes/_authenticated/history'
 import { Route as AuthenticatedImagesRouteImport } from './routes/_authenticated/images'
+import { Route as AuthenticatedRunRouteImport } from './routes/_authenticated/run'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
+import { Route as AuthenticatedUsageRouteImport } from './routes/_authenticated/usage'
 import { Route as AuthenticatedVideosRouteImport } from './routes/_authenticated/videos'
 import { Route as ApiChatRouteImport } from './routes/api/chat'
 import { Route as AuthenticatedProjectsIndexRouteImport } from './routes/_authenticated/projects/index'
@@ -74,9 +76,19 @@ const AuthenticatedImagesRoute = AuthenticatedImagesRouteImport.update({
   path: '/images',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedRunRoute = AuthenticatedRunRouteImport.update({
+  id: '/run',
+  path: '/run',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedSettingsRoute = AuthenticatedSettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedUsageRoute = AuthenticatedUsageRouteImport.update({
+  id: '/usage',
+  path: '/usage',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedVideosRoute = AuthenticatedVideosRouteImport.update({
@@ -111,7 +123,9 @@ export interface FileRoutesByFullPath {
   '/code': typeof AuthenticatedCodeRoute
   '/history': typeof AuthenticatedHistoryRoute
   '/images': typeof AuthenticatedImagesRoute
+  '/run': typeof AuthenticatedRunRoute
   '/settings': typeof AuthenticatedSettingsRoute
+  '/usage': typeof AuthenticatedUsageRoute
   '/videos': typeof AuthenticatedVideosRoute
   '/api/chat': typeof ApiChatRoute
   '/projects/$id': typeof AuthenticatedProjectsIdRoute
@@ -127,7 +141,9 @@ export interface FileRoutesByTo {
   '/code': typeof AuthenticatedCodeRoute
   '/history': typeof AuthenticatedHistoryRoute
   '/images': typeof AuthenticatedImagesRoute
+  '/run': typeof AuthenticatedRunRoute
   '/settings': typeof AuthenticatedSettingsRoute
+  '/usage': typeof AuthenticatedUsageRoute
   '/videos': typeof AuthenticatedVideosRoute
   '/api/chat': typeof ApiChatRoute
   '/projects/$id': typeof AuthenticatedProjectsIdRoute
@@ -145,7 +161,9 @@ export interface FileRoutesById {
   '/_authenticated/code': typeof AuthenticatedCodeRoute
   '/_authenticated/history': typeof AuthenticatedHistoryRoute
   '/_authenticated/images': typeof AuthenticatedImagesRoute
+  '/_authenticated/run': typeof AuthenticatedRunRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
+  '/_authenticated/usage': typeof AuthenticatedUsageRoute
   '/_authenticated/videos': typeof AuthenticatedVideosRoute
   '/api/chat': typeof ApiChatRoute
   '/_authenticated/projects/$id': typeof AuthenticatedProjectsIdRoute
@@ -163,7 +181,9 @@ export interface FileRouteTypes {
     | '/code'
     | '/history'
     | '/images'
+    | '/run'
     | '/settings'
+    | '/usage'
     | '/videos'
     | '/api/chat'
     | '/projects/$id'
@@ -179,7 +199,9 @@ export interface FileRouteTypes {
     | '/code'
     | '/history'
     | '/images'
+    | '/run'
     | '/settings'
+    | '/usage'
     | '/videos'
     | '/api/chat'
     | '/projects/$id'
@@ -196,7 +218,9 @@ export interface FileRouteTypes {
     | '/_authenticated/code'
     | '/_authenticated/history'
     | '/_authenticated/images'
+    | '/_authenticated/run'
     | '/_authenticated/settings'
+    | '/_authenticated/usage'
     | '/_authenticated/videos'
     | '/api/chat'
     | '/_authenticated/projects/$id'
@@ -284,11 +308,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedImagesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/run': {
+      id: '/_authenticated/run'
+      path: '/run'
+      fullPath: '/run'
+      preLoaderRoute: typeof AuthenticatedRunRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/settings': {
       id: '/_authenticated/settings'
       path: '/settings'
       fullPath: '/settings'
       preLoaderRoute: typeof AuthenticatedSettingsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/usage': {
+      id: '/_authenticated/usage'
+      path: '/usage'
+      fullPath: '/usage'
+      preLoaderRoute: typeof AuthenticatedUsageRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/videos': {
@@ -328,7 +366,9 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedCodeRoute: typeof AuthenticatedCodeRoute
   AuthenticatedHistoryRoute: typeof AuthenticatedHistoryRoute
   AuthenticatedImagesRoute: typeof AuthenticatedImagesRoute
+  AuthenticatedRunRoute: typeof AuthenticatedRunRoute
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
+  AuthenticatedUsageRoute: typeof AuthenticatedUsageRoute
   AuthenticatedVideosRoute: typeof AuthenticatedVideosRoute
   AuthenticatedProjectsIdRoute: typeof AuthenticatedProjectsIdRoute
   AuthenticatedProjectsIndexRoute: typeof AuthenticatedProjectsIndexRoute
@@ -340,7 +380,9 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedCodeRoute: AuthenticatedCodeRoute,
   AuthenticatedHistoryRoute: AuthenticatedHistoryRoute,
   AuthenticatedImagesRoute: AuthenticatedImagesRoute,
+  AuthenticatedRunRoute: AuthenticatedRunRoute,
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
+  AuthenticatedUsageRoute: AuthenticatedUsageRoute,
   AuthenticatedVideosRoute: AuthenticatedVideosRoute,
   AuthenticatedProjectsIdRoute: AuthenticatedProjectsIdRoute,
   AuthenticatedProjectsIndexRoute: AuthenticatedProjectsIndexRoute,

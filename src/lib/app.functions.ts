@@ -9,6 +9,8 @@ import {
   imageRequestSchema,
   videoRequestSchema,
   assertProjectSize,
+  isSafePath,
+  normalizeProjectPath,
   safePathSchema,
   MAX_FILE_BYTES,
   MAX_PROJECT_FILES,
@@ -857,7 +859,11 @@ export const saveProjectFile = createServerFn({ method: "POST" })
     z
       .object({
         projectId: z.string().uuid(),
-        path: safePathSchema,
+        // Accept anything typed by a person, then clean it into a valid path.
+        path: z
+          .string()
+          .transform(normalizeProjectPath)
+          .refine(isSafePath, "Enter a file name like index.html"),
         content: z.string().max(MAX_FILE_BYTES),
       })
       .parse(input),
@@ -1003,6 +1009,12 @@ export const getUsage = createServerFn({ method: "GET" })
       .order("created_at", { ascending: false })
       .limit(1000);
     fail(error);
+    const { data: gens } = await context.supabase
+      .from("generations")
+      .select("id, type, provider, model, status, prompt, created_at")
+      .gte("created_at", since)
+      .order("created_at", { ascending: false })
+      .limit(200);
     const usage = rows ?? [];
     return {
       days,
@@ -1014,6 +1026,15 @@ export const getUsage = createServerFn({ method: "GET" })
         acc[key] = (acc[key] ?? 0) + 1;
         return acc;
       }, {}),
-      recent: usage.slice(0, 25),
+      recent: usage.slice(0, 200),
+      generations: (gens ?? []).map((g) => ({
+        id: g.id,
+        type: g.type,
+        provider: g.provider,
+        model: g.model,
+        status: g.status,
+        prompt: (g.prompt ?? "").slice(0, 140),
+        created_at: g.created_at,
+      })),
     };
   });

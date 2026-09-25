@@ -18,7 +18,10 @@ export const RUNTIME_PROFILE_OPTIONS = [
 export const getSandboxStatus = createServerFn({ method: "GET" })
   .middleware([requireActiveUser])
   .handler(async () => {
-    const { sandboxStatusSummary } = await import("@/lib/sandbox/providers.server");
+    const { sandboxStatusSummary, primeSandboxCredentials } = await import(
+      "@/lib/sandbox/providers.server"
+    );
+    await primeSandboxCredentials();
     return sandboxStatusSummary();
   });
 
@@ -41,7 +44,10 @@ export const getProjectSandbox = createServerFn({ method: "GET" })
 
     if (row.status === "running" && row.external_id) {
       try {
-        const { activeSandboxProvider } = await import("@/lib/sandbox/providers.server");
+        const { activeSandboxProvider, primeSandboxCredentials } = await import(
+          "@/lib/sandbox/providers.server"
+        );
+        await primeSandboxCredentials();
         const live = await activeSandboxProvider().status(row.external_id);
         if (live.status !== row.status) {
           const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -83,9 +89,9 @@ export const startProjectSandbox = createServerFn({ method: "POST" })
     if (error) throw new Error("Could not read the project files.");
     if (!files?.length) return { ok: false as const, error: "This project has no files to run." };
 
-    const { activeSandboxProvider, RUNTIME_PROFILES, SandboxError } = await import(
-      "@/lib/sandbox/providers.server"
-    );
+    const { activeSandboxProvider, RUNTIME_PROFILES, SandboxError, primeSandboxCredentials } =
+      await import("@/lib/sandbox/providers.server");
+    await primeSandboxCredentials();
     const provider = activeSandboxProvider();
     const profile = RUNTIME_PROFILES[data.profile];
 
@@ -146,7 +152,10 @@ export const stopProjectSandbox = createServerFn({ method: "POST" })
     if (!row) throw new Error("Sandbox not found.");
 
     if (row.external_id) {
-      const { activeSandboxProvider } = await import("@/lib/sandbox/providers.server");
+      const { activeSandboxProvider, primeSandboxCredentials } = await import(
+        "@/lib/sandbox/providers.server"
+      );
+      await primeSandboxCredentials();
       await activeSandboxProvider().stop(row.external_id);
     }
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");

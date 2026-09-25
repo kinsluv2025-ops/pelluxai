@@ -25,7 +25,7 @@ import {
   stopProjectSandbox,
 } from "@/lib/sandbox.functions";
 import { cn } from "@/lib/utils";
-import { isSafePath } from "@/lib/validation";
+import { isSafePath, normalizeProjectPath } from "@/lib/validation";
 
 export const Route = createFileRoute("/_authenticated/projects/$id")({
   head: () => ({
@@ -155,15 +155,15 @@ function ProjectWorkspace() {
             <button
               aria-label="New file"
               onClick={async () => {
-                const raw = window.prompt("New file path", "src/new-file.ts");
+                const raw = window.prompt("New file path", "index.html");
                 if (raw === null) return;
-                const path = raw.trim().replace(/^\.?\/+/, "");
+                // Spaces and stray slashes are cleaned up instead of rejected.
+                const path = normalizeProjectPath(raw);
                 if (!isSafePath(path)) {
-                  toast.error(
-                    "Invalid file name. Use letters, numbers, dots, dashes, underscores and / only — e.g. index.html or src/app.js.",
-                  );
+                  toast.error("Enter a file name like index.html or src/app.js.");
                   return;
                 }
+                if (path !== raw.trim()) toast.message(`Saved as ${path}`);
                 try {
                   await saveProjectFile({ data: { projectId: id, path, content: "" } });
                   await queryClient.invalidateQueries({ queryKey: ["project", id] });

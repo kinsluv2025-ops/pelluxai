@@ -962,11 +962,25 @@ function UsagePanel({
 
 
 const KEY_LABELS: Record<string, { title: string; hint: string; withBase?: boolean }> = {
-  text: { title: "Text / chat API key", hint: "Powers Chat, Code Studio and the project builder." },
+  gemini: {
+    title: "Google Gemini key",
+    hint: "Powers Chat. Get it at aistudio.google.com (starts with AIza).",
+  },
+  openai: {
+    title: "OpenAI key",
+    hint: "Optional alternative provider. Get it at platform.openai.com (starts with sk-).",
+  },
+  sandbox: {
+    title: "E2B sandbox key",
+    hint: "Runs your project code in a real container. Get it at e2b.dev (starts with e2b_).",
+    withBase: true,
+  },
+  text: { title: "Text / chat API key", hint: "Powers Code Studio and the project builder." },
   image: { title: "Image API key", hint: "Powers Image Studio." },
   video: { title: "Video API key", hint: "Powers Video Studio.", withBase: true },
-  sandbox: { title: "Sandbox API key", hint: "E2B / Daytona isolated execution.", withBase: true },
 };
+
+const KEY_ORDER = ["gemini", "openai", "sandbox", "text", "image", "video"] as const;
 
 /** Write-only key management: values are stored server-side and never read back. */
 function ApiKeysPanel() {
@@ -990,7 +1004,7 @@ function ApiKeysPanel() {
   return (
     <section className="space-y-3">
       <h2 className="text-sm font-semibold">API keys</h2>
-      {(["text", "image", "video", "sandbox"] as const).map((kind) => (
+      {KEY_ORDER.map((kind) => (
         <KeyForm
           key={kind}
           kind={kind}
@@ -1013,7 +1027,7 @@ function KeyForm({
   saving,
   onSave,
 }: {
-  kind: "text" | "image" | "video" | "sandbox";
+  kind: (typeof KEY_ORDER)[number];
   status:
     | { configured: boolean; source: string; lastFour: string | null; baseUrl: string | null; updatedAt: string | null }
     | undefined;
