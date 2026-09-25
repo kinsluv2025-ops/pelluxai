@@ -197,7 +197,12 @@ export function AppShell({
         <main className="min-w-0 flex-1 pb-20 md:pb-0">{children}</main>
 
         {/* Mobile bottom bar — Admin panel always within thumb reach */}
-        <nav className="fixed inset-x-0 bottom-0 z-40 flex items-stretch border-t border-border bg-card/95 backdrop-blur md:hidden">
+        <nav
+          className={cn(
+            "fixed inset-x-0 bottom-0 z-20 flex items-stretch border-t border-border bg-card/95 backdrop-blur md:hidden",
+            open && "hidden",
+          )}
+        >
           {BOTTOM_NAV.map((item) => (
             <Link
               key={item.to}
