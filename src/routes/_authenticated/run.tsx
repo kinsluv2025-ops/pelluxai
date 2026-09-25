@@ -139,13 +139,30 @@ function RunPage() {
 
   const files = useMemo(() => project.data?.files ?? [], [project.data]);
 
+  // Load a file into the editor only when the selection actually changes, so a
+  // background refresh never wipes what is being typed.
+  const loadedKey = useRef<string>("");
   useEffect(() => {
+    if (!projectId || project.isLoading) return;
+    const key = `${projectId}:${path}`;
+    if (loadedKey.current === key) return;
     const file = files.find((f) => f.path === path);
-    // An empty saved file keeps the starter example so the editor is never blank.
+    if (!file && files.length) return;
+    loadedKey.current = key;
     const next = file?.content?.trim() ? file.content : STARTER;
     setCode(next);
     setPreviewHtml(next);
-  }, [files, path]);
+  }, [files, path, projectId, project.isLoading]);
+
+  // A brand-new project starts with a real index.html row so sandbox runs work.
+  const seeded = useRef<string>("");
+  useEffect(() => {
+    if (!projectId || project.isLoading || files.length || seeded.current === projectId) return;
+    seeded.current = projectId;
+    void saveProjectFile({ data: { projectId, path: "index.html", content: STARTER } })
+      .then(() => queryClient.invalidateQueries({ queryKey: ["project", projectId] }))
+      .catch(() => undefined);
+  }, [projectId, project.isLoading, files.length, queryClient]);
 
   useEffect(() => {
     function onMessage(event: MessageEvent) {
