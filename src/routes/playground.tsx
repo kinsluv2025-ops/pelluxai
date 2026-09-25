@@ -73,7 +73,7 @@ function Playground() {
     },
     onSuccess: () => {
       toast.success("Account created — check your email to confirm, then sign in.");
-      void navigate({ to: "/auth" });
+      void navigate({ to: "/auth", search: { mode: "signin" } });
     },
     onError: (error) =>
       toast.error(error instanceof Error ? error.message : "Sign up did not work."),
@@ -209,7 +209,7 @@ function Playground() {
         </form>
         <p className="mt-3 text-xs text-muted-foreground">
           Already have an account?{" "}
-          <Link to="/auth" className="underline">
+          <Link to="/auth" search={{ mode: "signin" }} className="underline">
             Sign in
           </Link>
         </p>
