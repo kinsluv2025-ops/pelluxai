@@ -49,11 +49,30 @@ function isErrorLike(value: unknown): value is Error {
   return value instanceof Error;
 }
 
+// A closed browser connection (reload, navigation, Stop) surfaces as an
+// "aborted" error from Node's HTTP server or as ECONNRESET/premature close.
+// It is not an application failure, so it must never be reported as a crash.
+const ABORT_CODES = new Set(["ABORT_ERR", "ECONNRESET", "ECONNABORTED", "ERR_STREAM_PREMATURE_CLOSE"]);
+
+export function isConnectionAbort(value: unknown): boolean {
+  if (!(value instanceof Error)) return false;
+  const code = (value as { code?: unknown }).code;
+  if (typeof code === "string" && ABORT_CODES.has(code)) return true;
+  if (value.name === "AbortError") return true;
+  const message = value.message.toLowerCase();
+  if (message === "aborted" || message.includes("request aborted")) return true;
+  return (value.stack ?? "").includes("abortIncoming");
+}
+
 // Wrap console.error so errors logged by any layer — including h3's internal
 // unhandled-error logging, which this file cannot hook directly — are both
 // recorded for consumeLastCapturedError and expanded before serialization.
 const originalConsoleError = console.error.bind(console);
 console.error = (...args: unknown[]) => {
+  if (args.some(isConnectionAbort)) {
+    originalConsoleError("[connection closed by the browser]");
+    return;
+  }
   const expanded = args.map((arg) => {
     if (!isErrorLike(arg)) return arg;
     record(arg);
