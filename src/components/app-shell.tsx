@@ -8,6 +8,8 @@ import {
   Code2,
   FolderKanban,
   History,
+  Play,
+  Gauge,
   Settings,
   Shield,
   LogOut,
@@ -25,7 +27,9 @@ const NAV = [
   { to: "/images", label: "Image Studio", icon: ImageIcon },
   { to: "/videos", label: "Video Studio", icon: Video },
   { to: "/code", label: "Code", icon: Code2 },
+  { to: "/run", label: "Run", icon: Play },
   { to: "/projects", label: "Projects", icon: FolderKanban },
+  { to: "/usage", label: "AI usage", icon: Gauge },
   { to: "/history", label: "History", icon: History },
   { to: "/settings", label: "Settings", icon: Settings },
 ] as const;
@@ -33,7 +37,7 @@ const NAV = [
 const BOTTOM_NAV = [
   { to: "/chat", label: "Chat", icon: MessageSquare },
   { to: "/images", label: "Image", icon: ImageIcon },
-  { to: "/videos", label: "Video", icon: Video },
+  { to: "/run", label: "Run", icon: Play },
   { to: "/projects", label: "Projects", icon: FolderKanban },
 ] as const;
 
