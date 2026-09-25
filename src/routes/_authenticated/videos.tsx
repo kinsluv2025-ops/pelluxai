@@ -438,3 +438,65 @@ function VideoStudio() {
     </div>
   );
 }
+
+/** Rendering stages shown while the provider works, with rough timings. */
+const STAGES = [
+  { label: "Queued with the provider", until: 10 },
+  { label: "Generating frames", until: 60 },
+  { label: "Encoding the video", until: 110 },
+  { label: "Finishing up", until: Infinity },
+];
+
+function VideoProgress({
+  createdAt,
+  status,
+  retrying,
+  pollError,
+}: {
+  createdAt: string;
+  status: string;
+  retrying: boolean;
+  pollError: string | null;
+}) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const elapsed = Math.max(0, Math.round((now - new Date(createdAt).getTime()) / 1000));
+  // Asymptotic progress: it keeps moving but never claims to be finished.
+  const percent = Math.min(95, Math.round(95 * (1 - Math.exp(-elapsed / 55))));
+  const stage = STAGES.find((s) => elapsed < s.until) ?? STAGES[STAGES.length - 1]!;
+  const mins = Math.floor(elapsed / 60);
+  const secs = String(elapsed % 60).padStart(2, "0");
+
+  return (
+    <div className="mt-3 space-y-2">
+      <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
+        <span className="flex items-center gap-2">
+          <Loader2 className="size-3.5 animate-spin" />
+          {retrying ? "Recovering after a provider failure — a new job is running." : stage.label}
+        </span>
+        <span className="tabular-nums">
+          {percent}% · {mins}:{secs}
+        </span>
+      </div>
+      <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+        <div
+          className="h-full rounded-full bg-primary transition-all duration-1000 ease-out"
+          style={{ width: `${percent}%` }}
+        />
+      </div>
+      <p className="text-xs text-muted-foreground">
+        Status: {status}. The finished video appears here automatically — you can leave this page
+        open.
+      </p>
+      {pollError && (
+        <p className="flex items-center gap-2 text-xs text-amber-500">
+          <AlertTriangle className="size-3.5" /> Status check problem: {pollError}
+        </p>
+      )}
+    </div>
+  );
+}
