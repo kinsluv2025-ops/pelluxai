@@ -360,21 +360,34 @@ function VideoStudio() {
                 )}
 
                 {job.output_url ? (
-                  <video controls src={job.output_url} className="mt-3 w-full rounded-lg" />
+                  <div className="mt-3 space-y-2">
+                    <video
+                      controls
+                      playsInline
+                      preload="metadata"
+                      src={job.output_url}
+                      className="w-full rounded-lg border border-border bg-black"
+                    />
+                    <div className="flex flex-wrap gap-2">
+                      <Button size="sm" variant="outline" asChild>
+                        <a href={job.output_url} download target="_blank" rel="noreferrer">
+                          <Download className="size-3.5" /> Download
+                        </a>
+                      </Button>
+                      <Button size="sm" variant="ghost" asChild>
+                        <a href={job.output_url} target="_blank" rel="noreferrer">
+                          Open in a tab
+                        </a>
+                      </Button>
+                    </div>
+                  </div>
                 ) : !failed ? (
-                  <>
-                    <p className="mt-3 flex items-center gap-2 text-xs text-muted-foreground">
-                      <Loader2 className="size-3.5 animate-spin" />
-                      {retrying
-                        ? "Recovering after a provider failure — a new job is running."
-                        : "Rendering — this page updates automatically when the provider finishes."}
-                    </p>
-                    {pollError && (
-                      <p className="mt-2 flex items-center gap-2 text-xs text-amber-500">
-                        <AlertTriangle className="size-3.5" /> Status check problem: {pollError}
-                      </p>
-                    )}
-                  </>
+                  <VideoProgress
+                    createdAt={job.created_at}
+                    status={job.status}
+                    retrying={retrying}
+                    pollError={pollError}
+                  />
                 ) : (
                   <div className="mt-3 space-y-2">
                     <div className="space-y-1 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-xs">
