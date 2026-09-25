@@ -18,7 +18,10 @@ export const RUNTIME_PROFILE_OPTIONS = [
 export const getSandboxStatus = createServerFn({ method: "GET" })
   .middleware([requireActiveUser])
   .handler(async () => {
-    const { sandboxStatusSummary } = await import("@/lib/sandbox/providers.server");
+    const { sandboxStatusSummary, primeSandboxCredentials } = await import(
+      "@/lib/sandbox/providers.server"
+    );
+    await primeSandboxCredentials();
     return sandboxStatusSummary();
   });
 
@@ -83,9 +86,9 @@ export const startProjectSandbox = createServerFn({ method: "POST" })
     if (error) throw new Error("Could not read the project files.");
     if (!files?.length) return { ok: false as const, error: "This project has no files to run." };
 
-    const { activeSandboxProvider, RUNTIME_PROFILES, SandboxError } = await import(
-      "@/lib/sandbox/providers.server"
-    );
+    const { activeSandboxProvider, RUNTIME_PROFILES, SandboxError, primeSandboxCredentials } =
+      await import("@/lib/sandbox/providers.server");
+    await primeSandboxCredentials();
     const provider = activeSandboxProvider();
     const profile = RUNTIME_PROFILES[data.profile];
 
