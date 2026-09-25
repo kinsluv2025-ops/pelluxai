@@ -15,8 +15,8 @@ import { IMAGE_MODELS, DEFAULT_IMAGE_MODEL } from "@/lib/ai/types";
 export const Route = createFileRoute("/_authenticated/images")({
   head: () => ({
     meta: [
-      { title: "Image Studio — Click AI" },
-      { name: "description", content: "Generate images with Click AI and manage your gallery." },
+      { title: "Image Studio — One Click AI" },
+      { name: "description", content: "Generate images with One Click AI and manage your gallery." },
       { name: "robots", content: "noindex" },
     ],
   }),

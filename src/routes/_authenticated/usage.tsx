@@ -10,7 +10,7 @@ import { getUsage } from "@/lib/app.functions";
 export const Route = createFileRoute("/_authenticated/usage")({
   head: () => ({
     meta: [
-      { title: "AI usage — Click AI" },
+      { title: "AI usage — One Click AI" },
       {
         name: "description",
         content: "See every chat message and image you generated, with models and token counts.",

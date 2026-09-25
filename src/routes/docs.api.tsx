@@ -5,15 +5,15 @@ const BASE = "https://intelligent-build-platform.lovable.app/api/public/v1";
 export const Route = createFileRoute("/docs/api")({
   head: () => ({
     meta: [
-      { title: "Developer API docs — Click AI" },
+      { title: "Developer API docs — One Click AI" },
       {
         name: "description",
-        content: "Use Click AI chat and image generation from your own apps with a personal Developer API key.",
+        content: "Use One Click AI chat and image generation from your own apps with a personal Developer API key.",
       },
-      { property: "og:title", content: "Developer API docs — Click AI" },
+      { property: "og:title", content: "Developer API docs — One Click AI" },
       {
         property: "og:description",
-        content: "Endpoints, headers, request bodies and error codes for the Click AI Developer API.",
+        content: "Endpoints, headers, request bodies and error codes for the One Click AI Developer API.",
       },
       { property: "og:type", content: "article" },
       { name: "twitter:card", content: "summary" },
@@ -26,7 +26,7 @@ const ENDPOINTS = [
   {
     method: "POST",
     path: "/chat",
-    summary: "Send a conversation and get Click AI's reply.",
+    summary: "Send a conversation and get One Click AI's reply.",
     body: `{
   "messages": [
     { "role": "system", "content": "You are concise." },
@@ -71,10 +71,10 @@ function ApiDocs() {
   return (
     <main className="mx-auto max-w-3xl space-y-8 px-4 py-10">
       <header className="space-y-2">
-        <Link to="/" className="text-xs text-muted-foreground hover:text-foreground">← Click AI</Link>
+        <Link to="/" className="text-xs text-muted-foreground hover:text-foreground">← One Click AI</Link>
         <h1 className="text-3xl font-semibold tracking-tight">Developer API</h1>
         <p className="text-sm text-muted-foreground">
-          Call Click AI from your own apps, scripts or servers. Create a key on the{" "}
+          Call One Click AI from your own apps, scripts or servers. Create a key on the{" "}
           <Link to="/developer" className="text-primary underline">Developer API key</Link> page — it
           is shown only once, so store it safely and never put it in public website code.
         </p>

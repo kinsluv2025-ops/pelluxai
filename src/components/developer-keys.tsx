@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { createApiKey, listApiKeys, revokeApiKey } from "@/lib/api-keys.functions";
 
-/** Personal keys that let your own software call Click AI from outside the app. */
+/** Personal keys that let your own software call One Click AI from outside the app. */
 export function DeveloperKeysPanel() {
   const queryClient = useQueryClient();
   const [name, setName] = useState("");
@@ -47,7 +47,7 @@ export function DeveloperKeysPanel() {
       <div>
         <h2 className="text-sm font-medium">Developer API keys</h2>
         <p className="text-xs text-muted-foreground">
-          Use a key to call Click AI from your own software. Treat it like a password.
+          Use a key to call One Click AI from your own software. Treat it like a password.
         </p>
       </div>
 

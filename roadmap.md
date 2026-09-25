@@ -1,4 +1,4 @@
-# Click AI roadmap
+# One Click AI roadmap
 
 ## Done
 - Security findings + dependency updates + homepage SEO/metadata, sitemap, robots

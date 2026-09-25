@@ -27,7 +27,7 @@ import { normalizeProjectPath } from "@/lib/validation";
 export const Route = createFileRoute("/_authenticated/run")({
   head: () => ({
     meta: [
-      { title: "Run — Click AI" },
+      { title: "Run — One Click AI" },
       {
         name: "description",
         content: "Write code, save it and run it live with output and an isolated sandbox.",
@@ -50,7 +50,7 @@ const STARTER = `<!doctype html>
     </style>
   </head>
   <body>
-    <h1>Hello from Click AI</h1>
+    <h1>Hello from One Click AI</h1>
     <button onclick="console.log('Button clicked at', new Date().toLocaleTimeString())">
       Click me
     </button>

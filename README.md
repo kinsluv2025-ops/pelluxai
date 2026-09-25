@@ -1,4 +1,4 @@
-# Click AI
+# One Click AI
 
 A multimodal AI workspace: chat, image studio, video studio, code studio, project
 builder with sandbox-ready execution, admin console, and usage tracking.
@@ -6,7 +6,7 @@ builder with sandbox-ready execution, admin console, and usage tracking.
 ## Architecture
 
 ```
-CLICK AI
+ONE CLICK AI
 ├── Web app (TanStack Start + React + TypeScript + Tailwind)
 ├── Backend (Lovable Cloud / Postgres + Auth + RLS)
 ├── AI layer (provider-independent text / image / video adapters)
@@ -19,7 +19,7 @@ CLICK AI
 Request flow (secrets never reach the browser):
 
 ```
-User -> Click AI UI -> authenticated server function / API route -> Provider API -> response
+User -> One Click AI UI -> authenticated server function / API route -> Provider API -> response
 ```
 
 ## Routes

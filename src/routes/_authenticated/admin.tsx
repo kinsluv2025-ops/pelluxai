@@ -58,8 +58,8 @@ export const Route = createFileRoute("/_authenticated/admin")({
   }),
   head: () => ({
     meta: [
-      { title: "Admin — Click AI" },
-      { name: "description", content: "Operational dashboard for Click AI administrators." },
+      { title: "Admin — One Click AI" },
+      { name: "description", content: "Operational dashboard for One Click AI administrators." },
       { name: "robots", content: "noindex" },
     ],
   }),

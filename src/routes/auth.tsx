@@ -14,16 +14,16 @@ export const Route = createFileRoute("/auth")({
   }),
   head: () => ({
     meta: [
-      { title: "Sign in to Click AI — Your AI workspace" },
+      { title: "Sign in to One Click AI — Your AI workspace" },
       {
         name: "description",
         content:
-          "Sign in or create a Click AI account to use AI chat, image generation, video generation and code tools in one workspace.",
+          "Sign in or create a One Click AI account to use AI chat, image generation, video generation and code tools in one workspace.",
       },
-      { property: "og:title", content: "Sign in to Click AI" },
+      { property: "og:title", content: "Sign in to One Click AI" },
       {
         property: "og:description",
-        content: "Access your Click AI workspace for chat, images, video and code.",
+        content: "Access your One Click AI workspace for chat, images, video and code.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -71,7 +71,7 @@ function AuthPage() {
     <main className="grid min-h-screen place-items-center bg-background px-5 py-12">
       <div className="w-full max-w-sm rounded-xl border border-border bg-card p-6">
         <h1 className="text-2xl font-semibold">
-          {isSignup ? "Create your Click AI account" : "Sign in to Click AI"}
+          {isSignup ? "Create your One Click AI account" : "Sign in to One Click AI"}
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
           {isSignup
@@ -109,7 +109,7 @@ function AuthPage() {
         </form>
 
         <p className="mt-4 text-sm text-muted-foreground">
-          {isSignup ? "Already have an account? " : "New to Click AI? "}
+          {isSignup ? "Already have an account? " : "New to One Click AI? "}
           <Link
             to="/auth"
             search={{ mode: isSignup ? "signin" : "signup" }}

@@ -49,7 +49,7 @@ export function ClickLogo({ className }: { className?: string }) {
       <span className="grid size-7 place-items-center rounded-lg bg-primary text-primary-foreground">
         <Sparkles className="size-4" aria-hidden />
       </span>
-      Click AI
+      One Click AI
     </span>
   );
 }

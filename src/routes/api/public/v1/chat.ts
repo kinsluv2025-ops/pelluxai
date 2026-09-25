@@ -60,7 +60,7 @@ export const Route = createFileRoute("/api/public/v1/chat")({
         try {
           const { reply, model } = await geminiChat(
             parsed.data.messages,
-            "You are Click AI, a helpful workspace assistant.",
+            "You are One Click AI, a helpful workspace assistant.",
           );
 
           const { supabaseAdmin } = await import("@/integrations/supabase/client.server");

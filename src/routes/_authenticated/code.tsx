@@ -18,8 +18,8 @@ import { codeAssist } from "@/lib/app.functions";
 export const Route = createFileRoute("/_authenticated/code")({
   head: () => ({
     meta: [
-      { title: "Code Studio — Click AI" },
-      { name: "description", content: "Generate, explain, debug and refactor code with Click AI." },
+      { title: "Code Studio — One Click AI" },
+      { name: "description", content: "Generate, explain, debug and refactor code with One Click AI." },
       { name: "robots", content: "noindex" },
     ],
   }),
@@ -62,7 +62,7 @@ function CodeStudio() {
 
   return (
     <div className="mx-auto max-w-7xl p-6">
-      <PageHeader title="Code Studio" description="Ask Click AI to write, explain, or improve code." />
+      <PageHeader title="Code Studio" description="Ask One Click AI to write, explain, or improve code." />
 
       <div className="mb-4 flex flex-wrap gap-2">
         {ACTIONS.map((a) => (
