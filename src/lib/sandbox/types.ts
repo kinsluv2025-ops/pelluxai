@@ -1,4 +1,4 @@
-// Provider-independent sandbox contracts. Click AI never runs generated code
+// Provider-independent sandbox contracts. One Click AI never runs generated code
 // locally: it delegates to an external isolated-container service (E2B,
 // Daytona, or any adapter implementing this interface).
 
