@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Editor from "@monaco-editor/react";
-import { ExternalLink, Loader2, Play, RefreshCw, Save, Trash2 } from "lucide-react";
+import { ExternalLink, FilePlus, Loader2, Play, RefreshCw, Save, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -330,6 +330,27 @@ function RunPage() {
           ))}
           {!files.some((f) => f.path === "index.html") && <option value="index.html">index.html</option>}
         </select>
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={!projectId || addFile.isPending}
+          onClick={() => {
+            const raw = window.prompt("New file name", "style.css");
+            if (raw) addFile.mutate(raw);
+          }}
+        >
+          <FilePlus className="size-3.5" /> New file
+        </Button>
+        <Button
+          size="sm"
+          variant="ghost"
+          disabled={!projectId || removeFile.isPending || !files.some((f) => f.path === path)}
+          onClick={() => {
+            if (window.confirm(`Delete ${path}?`)) removeFile.mutate(path);
+          }}
+        >
+          <Trash2 className="size-3.5" /> Delete file
+        </Button>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
@@ -366,7 +387,15 @@ function RunPage() {
             key={`${runCount}-${previewHtml.length}`}
             title="Live preview"
             sandbox="allow-scripts allow-modals"
-            srcDoc={withBridge(previewHtml)}
+            srcDoc={withBridge(
+              bundlePreview(
+                previewHtml,
+                files.map((f) => ({
+                  path: f.path,
+                  content: f.path === path ? code : f.content,
+                })),
+              ),
+            )}
             className="h-[440px] w-full rounded-xl border border-border bg-white"
           />
           <div className="rounded-xl border border-border bg-card p-3">
