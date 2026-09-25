@@ -41,6 +41,8 @@ export interface VideoProvider {
     model?: string | undefined;
     durationSeconds?: number | undefined;
     aspectRatio?: string | undefined;
+    sourceUrl?: string | undefined;
+    sourceKind?: "image" | "video" | undefined;
   }): Promise<{ id: string; status: string }>;
   getVideoStatus(id: string): Promise<{ id: string; status: string; url?: string | undefined }>;
 }
