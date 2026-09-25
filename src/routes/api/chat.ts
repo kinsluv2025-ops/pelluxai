@@ -57,44 +57,34 @@ export const Route = createFileRoute("/api/chat")({
           return jsonError("Invalid request.", 400);
         }
 
-        const { gatewayTextProvider, ProviderError, resolveProvider } = await import(
-          "@/lib/ai/providers.server"
-        );
+        const { geminiChat, GeminiError } = await import("@/lib/ai/gemini.server");
 
         try {
-          const { model } = await resolveProvider("text", data.model);
           const conversation = withAttachments(data.messages, data.attachments);
-          const upstream = await gatewayTextProvider.generateText({
-            messages: conversation.some((m) => m.role === "system")
-              ? conversation
-              : [{ role: "system", content: CHART_SYSTEM_PROMPT }, ...conversation],
-            ...(model ? { model } : {}),
-            stream: true,
-          });
+          const { reply, model } = await geminiChat(
+            conversation,
+            `You are Click AI, a helpful workspace assistant.\n\n${CHART_SYSTEM_PROMPT}`,
+          );
 
           // Best-effort usage accounting (never blocks the response).
           void auth.supabase.from("api_usage").insert({
             user_id: auth.userId,
-            provider: gatewayTextProvider.id,
-            model: model ?? null,
+            provider: "gemini",
+            model,
             operation: "chat",
           });
 
-          return new Response(upstream.body, {
+          // Same event-stream shape the Chat screen already reads.
+          const sse =
+            `data: ${JSON.stringify({ choices: [{ delta: { content: reply } }] })}\n\n` +
+            "data: [DONE]\n\n";
+          return new Response(sse, {
             status: 200,
-            headers: {
-              "content-type": "text/event-stream",
-              "cache-control": "no-store",
-              connection: "keep-alive",
-            },
+            headers: { "content-type": "text/event-stream", "cache-control": "no-store" },
           });
         } catch (error) {
-          const status = error instanceof ProviderError ? error.status : 502;
-          const message =
-            error instanceof ProviderError
-              ? error.message
-              : "The AI service is unavailable right now.";
-          return jsonError(message, status);
+          if (error instanceof GeminiError) return jsonError(error.message, error.status);
+          return jsonError("The AI service is unavailable right now.", 502);
         }
       },
     },
