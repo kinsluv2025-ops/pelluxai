@@ -319,7 +319,7 @@ function ChatPage() {
   }
 
   return (
-    <div className="flex h-[calc(100vh-3.25rem)] md:h-screen">
+    <div className="flex h-[calc(100vh-3.25rem-4rem)] md:h-screen">
       <div className="hidden w-64 shrink-0 flex-col border-r border-border lg:flex">
         <div className="flex items-center justify-between px-4 py-3">
           <h2 className="text-sm font-medium">Conversations</h2>
