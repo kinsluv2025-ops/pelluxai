@@ -30,6 +30,13 @@ const NAV = [
   { to: "/settings", label: "Settings", icon: Settings },
 ] as const;
 
+const BOTTOM_NAV = [
+  { to: "/chat", label: "Chat", icon: MessageSquare },
+  { to: "/images", label: "Image", icon: ImageIcon },
+  { to: "/videos", label: "Video", icon: Video },
+  { to: "/projects", label: "Projects", icon: FolderKanban },
+] as const;
+
 export function ClickLogo({ className }: { className?: string }) {
   return (
     <span className={cn("inline-flex items-center gap-2 font-semibold tracking-tight", className)}>
@@ -187,7 +194,47 @@ export function AppShell({
           )}
         </header>
 
-        <main className="min-w-0 flex-1">{children}</main>
+        <main className="min-w-0 flex-1 pb-20 md:pb-0">{children}</main>
+
+        {/* Mobile bottom bar — Admin panel always within thumb reach */}
+        <nav className="fixed inset-x-0 bottom-0 z-40 flex items-stretch border-t border-border bg-card/95 backdrop-blur md:hidden">
+          {BOTTOM_NAV.map((item) => (
+            <Link
+              key={item.to}
+              to={item.to}
+              className={cn(
+                "flex flex-1 flex-col items-center gap-1 py-2 text-[10px] text-muted-foreground",
+                pathname.startsWith(item.to) && "text-foreground",
+              )}
+            >
+              <item.icon className="size-5" aria-hidden />
+              {item.label}
+            </Link>
+          ))}
+          {isAdmin && (
+            <Link
+              to="/admin"
+              className={cn(
+                "flex flex-1 flex-col items-center gap-1 py-2 text-[10px] text-muted-foreground",
+                pathname.startsWith("/admin") && "text-foreground",
+              )}
+            >
+              <Shield className="size-5" aria-hidden />
+              Admin
+            </Link>
+          )}
+          {adminStatus === "error" && (
+            <button
+              type="button"
+              onClick={onRetryAdmin}
+              disabled={adminRetrying}
+              className="flex flex-1 flex-col items-center gap-1 py-2 text-[10px] text-destructive"
+            >
+              <Shield className="size-5" aria-hidden />
+              {adminRetrying ? "Checking…" : "Retry"}
+            </button>
+          )}
+        </nav>
       </div>
     </div>
   );
