@@ -230,9 +230,17 @@ function Landing() {
       <footer className="relative border-t border-border">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-5 py-6 text-sm text-muted-foreground">
           <span>© {new Date().getFullYear()} One Click AI</span>
-          <Link to="/auth" search={{ mode: "signin" }} className="hover:text-foreground">
-            Sign in
-          </Link>
+          <span className="flex gap-4">
+            <Link to="/playground" className="hover:text-foreground">
+              Playground
+            </Link>
+            <Link to="/docs/api" className="hover:text-foreground">
+              API docs
+            </Link>
+            <Link to="/auth" search={{ mode: "signin" }} className="hover:text-foreground">
+              Sign in
+            </Link>
+          </span>
         </div>
       </footer>
     </div>
