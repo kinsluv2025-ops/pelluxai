@@ -79,6 +79,29 @@ function withBridge(html: string) {
     : CONSOLE_BRIDGE + html;
 }
 
+type ProjectFile = { path: string; content: string };
+
+/** Inline the project's own CSS and JS files so the preview behaves like a real site. */
+function bundlePreview(html: string, files: ProjectFile[]) {
+  let out = html;
+  for (const file of files) {
+    const name = file.path.replace(/^\.?\//, "");
+    const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    if (name.endsWith(".css")) {
+      out = out.replace(
+        new RegExp(`<link[^>]+href=["'][^"']*${escaped}["'][^>]*>`, "gi"),
+        `<style>\n${file.content}\n</style>`,
+      );
+    } else if (name.endsWith(".js")) {
+      out = out.replace(
+        new RegExp(`<script[^>]+src=["'][^"']*${escaped}["'][^>]*>\\s*</script>`, "gi"),
+        `<script>\n${file.content}\n</script>`,
+      );
+    }
+  }
+  return out;
+}
+
 type LogLine = { level: string; text: string; at: string };
 
 function RunPage() {
