@@ -21,6 +21,14 @@ function toParts(content: ChatMessage["content"]): Part[] {
   });
 }
 
+function callModel(model: string, body: string, key: string) {
+  return fetch(`${BASE}/${model}:generateContent`, {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-goog-api-key": key },
+    body,
+  });
+}
+
 export async function geminiChat(messages: ChatMessage[], systemInstruction: string) {
   const key = process.env["GEMINI_API_KEY"];
   if (!key) {
