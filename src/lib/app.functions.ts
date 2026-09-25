@@ -335,6 +335,9 @@ export const createVideoJob = createServerFn({ method: "POST" })
           durationSeconds: data.durationSeconds,
           aspectRatio: data.aspectRatio,
           attempts: 1,
+          // Only remember links; uploaded files are too large to store here.
+          sourceKind: data.sourceUrl ? (data.sourceKind ?? "image") : null,
+          sourceUrl: data.sourceUrl?.startsWith("https://") ? data.sourceUrl : null,
         },
       })
       .select("id, status, job_id")
