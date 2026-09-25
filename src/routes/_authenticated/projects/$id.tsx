@@ -25,6 +25,7 @@ import {
   stopProjectSandbox,
 } from "@/lib/sandbox.functions";
 import { cn } from "@/lib/utils";
+import { isSafePath } from "@/lib/validation";
 
 export const Route = createFileRoute("/_authenticated/projects/$id")({
   head: () => ({
@@ -83,8 +84,10 @@ function ProjectWorkspace() {
   }, [activePath, files]);
 
   const save = useMutation({
-    mutationFn: () =>
-      saveProjectFile({ data: { projectId: id, path: activePath!, content: draft } }),
+    mutationFn: async () => {
+      if (!activePath) throw new Error("Select or create a file first.");
+      return saveProjectFile({ data: { projectId: id, path: activePath, content: draft } });
+    },
     onSuccess: async () => {
       toast.success("Saved");
       await queryClient.invalidateQueries({ queryKey: ["project", id] });
@@ -145,11 +148,22 @@ function ProjectWorkspace() {
             <button
               aria-label="New file"
               onClick={async () => {
-                const path = window.prompt("New file path", "src/new-file.ts");
-                if (!path) return;
-                await saveProjectFile({ data: { projectId: id, path, content: "" } });
-                await queryClient.invalidateQueries({ queryKey: ["project", id] });
-                setActivePath(path);
+                const raw = window.prompt("New file path", "src/new-file.ts");
+                if (raw === null) return;
+                const path = raw.trim().replace(/^\.?\/+/, "");
+                if (!isSafePath(path)) {
+                  toast.error(
+                    "Invalid file name. Use letters, numbers, dots, dashes, underscores and / only — e.g. index.html or src/app.js.",
+                  );
+                  return;
+                }
+                try {
+                  await saveProjectFile({ data: { projectId: id, path, content: "" } });
+                  await queryClient.invalidateQueries({ queryKey: ["project", id] });
+                  setActivePath(path);
+                } catch (error) {
+                  toast.error(error instanceof Error ? error.message : "Could not create the file.");
+                }
               }}
             >
               <FilePlus className="size-4" />
@@ -320,6 +334,7 @@ function SandboxPanel({ projectId, fileCount }: { projectId: string; fileCount: 
     onSuccess: async (result) => {
       if (result && typeof result === "object" && "ok" in result && result.ok === false) {
         toast.error(result.error);
+        await queryClient.invalidateQueries({ queryKey: ["sandbox", projectId] });
         return;
       }
       toast.success("Sandbox started");
