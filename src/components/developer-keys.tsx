@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Copy, KeyRound, Loader2, Trash2 } from "lucide-react";
@@ -131,7 +132,7 @@ export function DeveloperKeysPanel() {
       </ul>
 
       <div className="rounded-lg border border-border bg-background p-3">
-        <p className="mb-1 text-xs font-medium">How to use it</p>
+        <p className="mb-1 text-xs font-medium">How to use it · <Link to="/docs/api" className="text-primary underline">Full API docs</Link></p>
         <pre className="overflow-auto text-[11px] leading-relaxed text-muted-foreground">
           {`# Chat
 curl -X POST ${endpoint} \\
