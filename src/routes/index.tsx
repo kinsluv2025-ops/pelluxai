@@ -141,6 +141,9 @@ function AuthNav() {
   return (
     <div className="flex items-center gap-2">
       <Button asChild variant="ghost" size="sm">
+        <Link to="/playground">Free playground</Link>
+      </Button>
+      <Button asChild variant="ghost" size="sm">
         <Link to="/auth" search={{ mode: "signin" }}>
           Sign in
         </Link>
