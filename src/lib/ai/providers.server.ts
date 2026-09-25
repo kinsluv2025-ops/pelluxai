@@ -105,6 +105,9 @@ export const gatewayTextProvider: TextProvider = {
       }),
     });
 
+    if (!res.ok) {
+      console.error("[ai] gateway text error", res.status, (await res.clone().text()).slice(0, 500));
+    }
     if (!res.ok) throw mapUpstreamError(res.status, "The AI provider could not complete this request.");
     return res;
   },
