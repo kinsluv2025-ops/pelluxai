@@ -25,7 +25,7 @@ import {
   stopProjectSandbox,
 } from "@/lib/sandbox.functions";
 import { cn } from "@/lib/utils";
-import { isSafePath } from "@/lib/validation";
+import { isSafePath, normalizeProjectPath } from "@/lib/validation";
 
 export const Route = createFileRoute("/_authenticated/projects/$id")({
   head: () => ({
