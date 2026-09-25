@@ -57,8 +57,10 @@ export async function geminiChat(messages: ChatMessage[], systemInstruction: str
         throw new GeminiError("Could not reach Gemini. Please try again.", 502);
       }
     }
+    const isLast = model === MODELS[MODELS.length - 1];
+    // Missing model, overloaded model or a Google-side hiccup: fall through to the next model.
+    if (!isLast && (res.status === 404 || res.status === 429 || res.status >= 500)) continue;
     if (res.status === 429) throw new GeminiError("Gemini free limit reached. Try again later.", 429);
-    if (res.status === 404 && model !== MODELS[MODELS.length - 1]) continue;
     const json = (await res.json().catch(() => null)) as {
       candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
       error?: { message?: string };
