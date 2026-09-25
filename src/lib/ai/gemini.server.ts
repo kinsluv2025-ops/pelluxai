@@ -1,7 +1,7 @@
 import type { ChatMessage } from "@/lib/ai/types";
 
 /** Chat on the user's own Google Gemini key (GEMINI_API_KEY, server-side only). */
-const MODELS = ["gemini-2.5-flash", "gemini-2.0-flash"] as const;
+const MODELS = ["gemini-3.8-flash"] as const;
 const BASE = "https://generativelanguage.googleapis.com/v1beta/models";
 
 export class GeminiError extends Error {
