@@ -322,6 +322,35 @@ function VideoStudio() {
                   </span>
                 </div>
 
+                <div className="mt-2">
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => {
+                      setPrompt(job.prompt);
+                      if (typeof meta["durationSeconds"] === "number")
+                        setDuration(meta["durationSeconds"] as number);
+                      if (typeof meta["aspectRatio"] === "string")
+                        setAspectRatio(meta["aspectRatio"] as string);
+                      if (job.model) setModel(job.model);
+                      const src = typeof meta["sourceUrl"] === "string" ? meta["sourceUrl"] : null;
+                      setSource(
+                        src
+                          ? {
+                              url: src,
+                              kind: meta["sourceKind"] === "video" ? "video" : "image",
+                              label: src,
+                            }
+                          : null,
+                      );
+                      window.scrollTo({ top: 0, behavior: "smooth" });
+                      toast.message("Loaded into the editor — change it and generate again.");
+                    }}
+                  >
+                    <Wand2 className="size-3.5" /> Edit & remix
+                  </Button>
+                </div>
+
                 {attempts > 1 && (
                   <p className="mt-2 text-xs text-muted-foreground">
                     Attempt {attempts} of {MAX_AUTO_ATTEMPTS}
