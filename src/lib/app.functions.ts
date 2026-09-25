@@ -685,9 +685,7 @@ export const generateProject = createServerFn({ method: "POST" })
     const { enforceRateLimit } = await import("@/lib/api-guard.server");
     enforceRateLimit("project", context.userId);
 
-    let raw: string;
-    try {
-      raw = await generateTextOnce([
+    const raw = await generateTextOnce([
       {
         role: "system",
         content:
@@ -766,7 +764,9 @@ export const proposeProjectChanges = createServerFn({ method: "POST" })
       .map((f) => `--- ${f.path}\n${f.content.slice(0, 6_000)}`)
       .join("\n\n");
 
-    const raw = await generateTextOnce([
+    let raw: string;
+    try {
+      raw = await generateTextOnce([
       {
         role: "system",
         content:
