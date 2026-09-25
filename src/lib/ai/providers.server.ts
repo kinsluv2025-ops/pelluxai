@@ -245,7 +245,7 @@ function readJob(json: Record<string, unknown>): { id: string; status: string; u
 export const videoProvider: VideoProvider = {
   id: "lovable-ai-gateway-video",
   isConfigured: () => Boolean(videoKey()),
-  async createVideo({ prompt, model, durationSeconds, aspectRatio }) {
+  async createVideo({ prompt, model, durationSeconds, aspectRatio, sourceUrl, sourceKind }) {
     const stored = await storedCredential("video");
     const key = stored?.api_key || videoKey();
     const base = (stored?.base_url || videoBaseUrl()).replace(/\/$/, "");
@@ -259,6 +259,11 @@ export const videoProvider: VideoProvider = {
         prompt,
         ...(durationSeconds ? { duration_seconds: durationSeconds } : {}),
         ...(aspectRatio ? { aspect_ratio: aspectRatio } : {}),
+        ...(sourceUrl
+          ? sourceKind === "video"
+            ? { video_url: sourceUrl }
+            : { image_url: sourceUrl }
+          : {}),
       }),
     });
 

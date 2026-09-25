@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PageHeader } from "@/components/app-shell";
 import { getProfile, getProviderStatus, getUsage, updateProfile } from "@/lib/app.functions";
+import { DeveloperKeysPanel } from "@/components/developer-keys";
 import { DEFAULT_IMAGE_MODEL, DEFAULT_TEXT_MODEL, IMAGE_MODELS, TEXT_MODELS } from "@/lib/ai/types";
 
 export const Route = createFileRoute("/_authenticated/settings")({
@@ -155,6 +156,8 @@ function SettingsPage() {
         </form>
       </section>
 
+      <DeveloperKeysPanel />
+
       <section className="space-y-2 rounded-xl border border-border bg-card p-4">
         <h2 className="text-sm font-medium">Usage (last 30 days)</h2>
         <div className="grid grid-cols-3 gap-3 text-sm">
@@ -191,3 +194,4 @@ function Stat({ label, value }: { label: string; value: number }) {
     </div>
   );
 }
+

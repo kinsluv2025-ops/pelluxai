@@ -2,12 +2,18 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Editor from "@monaco-editor/react";
-import { ExternalLink, Loader2, Play, RefreshCw, Save, Trash2 } from "lucide-react";
+import { ExternalLink, FilePlus, Loader2, Play, RefreshCw, Save, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/app-shell";
-import { createProject, getProject, listProjects, saveProjectFile } from "@/lib/app.functions";
+import {
+  createProject,
+  deleteProjectFile,
+  getProject,
+  listProjects,
+  saveProjectFile,
+} from "@/lib/app.functions";
 import {
   getProjectSandbox,
   getSandboxStatus,
@@ -79,6 +85,29 @@ function withBridge(html: string) {
     : CONSOLE_BRIDGE + html;
 }
 
+type ProjectFile = { path: string; content: string };
+
+/** Inline the project's own CSS and JS files so the preview behaves like a real site. */
+function bundlePreview(html: string, files: ProjectFile[]) {
+  let out = html;
+  for (const file of files) {
+    const name = file.path.replace(/^\.?\//, "");
+    const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    if (name.endsWith(".css")) {
+      out = out.replace(
+        new RegExp(`<link[^>]+href=["'][^"']*${escaped}["'][^>]*>`, "gi"),
+        `<style>\n${file.content}\n</style>`,
+      );
+    } else if (name.endsWith(".js")) {
+      out = out.replace(
+        new RegExp(`<script[^>]+src=["'][^"']*${escaped}["'][^>]*>\\s*</script>`, "gi"),
+        `<script>\n${file.content}\n</script>`,
+      );
+    }
+  }
+  return out;
+}
+
 type LogLine = { level: string; text: string; at: string };
 
 function RunPage() {
@@ -116,13 +145,30 @@ function RunPage() {
 
   const files = useMemo(() => project.data?.files ?? [], [project.data]);
 
+  // Load a file into the editor only when the selection actually changes, so a
+  // background refresh never wipes what is being typed.
+  const loadedKey = useRef<string>("");
   useEffect(() => {
+    if (!projectId || project.isLoading) return;
+    const key = `${projectId}:${path}`;
+    if (loadedKey.current === key) return;
     const file = files.find((f) => f.path === path);
-    // An empty saved file keeps the starter example so the editor is never blank.
+    if (!file && files.length) return;
+    loadedKey.current = key;
     const next = file?.content?.trim() ? file.content : STARTER;
     setCode(next);
     setPreviewHtml(next);
-  }, [files, path]);
+  }, [files, path, projectId, project.isLoading]);
+
+  // A brand-new project starts with a real index.html row so sandbox runs work.
+  const seeded = useRef<string>("");
+  useEffect(() => {
+    if (!projectId || project.isLoading || files.length || seeded.current === projectId) return;
+    seeded.current = projectId;
+    void saveProjectFile({ data: { projectId, path: "index.html", content: STARTER } })
+      .then(() => queryClient.invalidateQueries({ queryKey: ["project", projectId] }))
+      .catch(() => undefined);
+  }, [projectId, project.isLoading, files.length, queryClient]);
 
   useEffect(() => {
     function onMessage(event: MessageEvent) {
@@ -189,6 +235,38 @@ function RunPage() {
       toast.error(error instanceof Error ? error.message : "Could not start the sandbox."),
   });
 
+  const addFile = useMutation({
+    mutationFn: async (raw: string) => {
+      if (!projectId) throw new Error("Choose or create a project first.");
+      const clean = normalizeProjectPath(raw);
+      if (!clean) throw new Error("Enter a file name like index.html");
+      await saveProjectFile({ data: { projectId, path: clean, content: "" } });
+      return clean;
+    },
+    onSuccess: async (clean) => {
+      await queryClient.invalidateQueries({ queryKey: ["project", projectId] });
+      loadedKey.current = "";
+      setPath(clean);
+      toast.success(`Created ${clean}`);
+    },
+    onError: (error) =>
+      toast.error(error instanceof Error ? error.message : "Could not create the file."),
+  });
+
+  const removeFile = useMutation({
+    mutationFn: async (target: string) => {
+      if (!projectId) throw new Error("Choose a project first.");
+      return deleteProjectFile({ data: { projectId, path: target } });
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["project", projectId] });
+      loadedKey.current = "";
+      setPath("index.html");
+      toast.success("File deleted");
+    },
+    onError: (error) => toast.error(error instanceof Error ? error.message : "Could not delete."),
+  });
+
   const stop = useMutation({
     mutationFn: (sandboxId: string) => stopProjectSandbox({ data: { sandboxId } }),
     onSuccess: async () => {
@@ -252,6 +330,27 @@ function RunPage() {
           ))}
           {!files.some((f) => f.path === "index.html") && <option value="index.html">index.html</option>}
         </select>
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={!projectId || addFile.isPending}
+          onClick={() => {
+            const raw = window.prompt("New file name", "style.css");
+            if (raw) addFile.mutate(raw);
+          }}
+        >
+          <FilePlus className="size-3.5" /> New file
+        </Button>
+        <Button
+          size="sm"
+          variant="ghost"
+          disabled={!projectId || removeFile.isPending || !files.some((f) => f.path === path)}
+          onClick={() => {
+            if (window.confirm(`Delete ${path}?`)) removeFile.mutate(path);
+          }}
+        >
+          <Trash2 className="size-3.5" /> Delete file
+        </Button>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
@@ -288,7 +387,15 @@ function RunPage() {
             key={`${runCount}-${previewHtml.length}`}
             title="Live preview"
             sandbox="allow-scripts allow-modals"
-            srcDoc={withBridge(previewHtml)}
+            srcDoc={withBridge(
+              bundlePreview(
+                previewHtml,
+                files.map((f) => ({
+                  path: f.path,
+                  content: f.path === path ? code : f.content,
+                })),
+              ),
+            )}
             className="h-[440px] w-full rounded-xl border border-border bg-white"
           />
           <div className="rounded-xl border border-border bg-card p-3">

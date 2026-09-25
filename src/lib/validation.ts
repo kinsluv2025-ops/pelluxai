@@ -99,6 +99,16 @@ export const videoRequestSchema = z.object({
   model: z.string().max(80).optional(),
   durationSeconds: z.number().int().min(1).max(30).optional(),
   aspectRatio: z.string().max(12).optional(),
+  // Optional starting image or video: a public https URL or an uploaded data URL.
+  sourceUrl: z
+    .string()
+    .max(8_000_000)
+    .refine(
+      (value) => /^https:\/\//i.test(value) || /^data:(image|video)\//i.test(value),
+      "Use a link starting with https:// or upload a file.",
+    )
+    .optional(),
+  sourceKind: z.enum(["image", "video"]).optional(),
 });
 
 export const fileOperationSchema = z.discriminatedUnion("type", [

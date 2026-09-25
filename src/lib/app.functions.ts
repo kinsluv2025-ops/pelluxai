@@ -299,21 +299,25 @@ export const createVideoJob = createServerFn({ method: "POST" })
     const { enforceRateLimit } = await import("@/lib/api-guard.server");
     enforceRateLimit("video", context.userId);
     if (!videoProvider.isConfigured()) {
-      // Honest configuration state — no fabricated success.
-      throw new Error("Video generation is not configured yet.");
+      // Honest configuration state — reported, never thrown, so the page stays up.
+      return {
+        ok: false as const,
+        error: "Video generation is not set up yet. Add a video provider key in Admin → Providers.",
+      };
     }
     const resolvedVideo = await resolveProvider("video", data.model);
     let job: { id: string; status: string };
     try {
       job = await videoProvider.createVideo({ ...data, model: resolvedVideo.model });
     } catch (error) {
+      const message = friendly(error, "Video job could not be created.");
       await context.supabase.from("error_logs").insert({
         user_id: context.userId,
         service: "video",
         severity: "error",
-        message: friendly(error, "Video job could not be created."),
+        message,
       });
-      throw new Error(friendly(error, "Video job could not be created."));
+      return { ok: false as const, error: message };
     }
     void context.supabase.from("api_usage").insert({
       user_id: context.userId,
@@ -335,12 +339,15 @@ export const createVideoJob = createServerFn({ method: "POST" })
           durationSeconds: data.durationSeconds,
           aspectRatio: data.aspectRatio,
           attempts: 1,
+          // Only remember links; uploaded files are too large to store here.
+          sourceKind: data.sourceUrl ? (data.sourceKind ?? "image") : null,
+          sourceUrl: data.sourceUrl?.startsWith("https://") ? data.sourceUrl : null,
         },
       })
       .select("id, status, job_id")
       .single();
     fail(error);
-    return row!;
+    return { ok: true as const, job: row! };
   });
 
 /** A job is considered stuck (and retried) if it never settles in this window. */
