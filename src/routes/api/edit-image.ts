@@ -30,7 +30,13 @@ export const Route = createFileRoute("/api/edit-image")({
         } catch {
           return jsonError("The uploaded file could not be read.", 400);
         }
-        const media = form.get("media");
+        const allMedia = form.getAll("media");
+        const media = allMedia[0];
+        const extras = allMedia.slice(1);
+        if (allMedia.length > 5) return jsonError("Upload up to 5 pictures at a time.", 400);
+        if (extras.some((f) => !(f instanceof File) || !IMAGE_TYPES.has(f.type) || f.size === 0 || f.size > MAX_UPLOAD_BYTES)) {
+          return jsonError("Extra files must be JPG, PNG, WebP, or GIF pictures under 20 MB.", 400);
+        }
         const prompt = form.get("prompt");
         const size = form.get("size");
         const quality = form.get("quality");
@@ -46,6 +52,7 @@ export const Route = createFileRoute("/api/edit-image")({
           : VIDEO_TYPES.has(media.type)
             ? "video"
             : null;
+        if (kind === "video" && extras.length) return jsonError("Videos can only be edited one at a time.", 400);
         if (!kind) return jsonError("Use a JPG, PNG, WebP, GIF, MP4, or WebM file.", 400);
         if (typeof size === "string" && size && !SIZES.has(size)) return jsonError("Invalid image size.", 400);
         if (typeof quality === "string" && quality && !QUALITIES.has(quality)) return jsonError("Invalid quality.", 400);
@@ -53,6 +60,7 @@ export const Route = createFileRoute("/api/edit-image")({
         try {
           const editInput = {
             file: media,
+            extraFiles: extras as File[],
             kind,
             prompt: prompt.trim().slice(0, 4_000),
             stream,

@@ -68,32 +68,45 @@ function ImageStudio() {
   const [count, setCount] = useState(1);
   const [model, setModel] = useState<string>(DEFAULT_IMAGE_MODEL);
   const [quality, setQuality] = useState("high");
-  const [source, setSource] = useState<{ file: File; url: string; kind: "image" | "video" } | null>(null);
+  const [sources, setSources] = useState<Array<{ file: File; url: string; kind: "image" | "video" }>>([]);
+  const source = sources[0] ?? null;
   const [result, setResult] = useState<{ url: string; final: boolean } | null>(null);
   const [editError, setEditError] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
+  const sourcesRef = useRef(sources);
+  sourcesRef.current = sources;
 
-  useEffect(() => () => {
-    if (source) URL.revokeObjectURL(source.url);
-  }, [source]);
+  useEffect(() => () => sourcesRef.current.forEach((s) => URL.revokeObjectURL(s.url)), []);
 
-  const chooseFile = (file: File) => {
-    const isImage = ["image/jpeg", "image/png", "image/webp", "image/gif"].includes(file.type);
-    const isVideo = file.type === "video/mp4" || file.type === "video/webm";
-    if (!isImage && !isVideo) {
-      setEditError("Use a JPG, PNG, WebP, GIF, MP4, or WebM file.");
-      return;
+  const chooseFiles = (files: File[]) => {
+    if (!files.length) return;
+    const next = [...sources];
+    for (const file of files) {
+      const isImage = ["image/jpeg", "image/png", "image/webp", "image/gif"].includes(file.type);
+      const isVideo = file.type === "video/mp4" || file.type === "video/webm";
+      if (!isImage && !isVideo) { setEditError("Use a JPG, PNG, WebP, GIF, MP4, or WebM file."); continue; }
+      if (file.size > MAX_UPLOAD_BYTES) { setEditError("That file is larger than 20 MB. Choose a smaller image or video."); continue; }
+      if (isVideo) {
+        next.forEach((s) => URL.revokeObjectURL(s.url));
+        next.length = 0;
+        next.push({ file, url: URL.createObjectURL(file), kind: "video" });
+        break;
+      }
+      if (next[0]?.kind === "video") { URL.revokeObjectURL(next[0].url); next.length = 0; }
+      if (next.length >= 5) { toast.error("You can upload up to 5 pictures."); break; }
+      next.push({ file, url: URL.createObjectURL(file), kind: "image" });
     }
-    if (file.size > MAX_UPLOAD_BYTES) {
-      setEditError("That file is larger than 20 MB. Choose a smaller image or video.");
-      return;
-    }
-    setSource((current) => {
-      if (current) URL.revokeObjectURL(current.url);
-      return { file, url: URL.createObjectURL(file), kind: isVideo ? "video" : "image" };
+    setSources(next);
+    setResult(null);
+  };
+
+  const removeSource = (index: number) => {
+    setSources((current) => {
+      const item = current[index];
+      if (item) URL.revokeObjectURL(item.url);
+      return current.filter((_, i) => i !== index);
     });
     setResult(null);
-    setEditError(null);
   };
 
   const status = useQuery({ queryKey: ["providers"], queryFn: () => getProviderStatus() });
@@ -127,7 +140,7 @@ function ImageStudio() {
       const token = data.session?.access_token;
       if (!token) throw new Error("Your session expired. Sign in again to continue.");
       const form = new FormData();
-      form.set("media", source.file);
+      for (const item of sources) form.append("media", item.file);
       form.set("prompt", prompt);
       form.set("size", size === "1344x768" ? "1536x1024" : size === "768x1344" ? "1024x1536" : size);
       form.set("quality", quality);
@@ -148,7 +161,7 @@ function ImageStudio() {
           prompt,
           outputUrl: finalUrl,
           sourceKind: source.kind,
-          sourceName: source.file.name,
+          sourceName: (sources.length > 1 ? `${source.file.name} +${sources.length - 1}` : source.file.name).slice(0, 160),
           size,
           quality,
           model: usedModel,
@@ -212,37 +225,49 @@ function ImageStudio() {
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <Label>Source media</Label>
-                <span className="text-xs text-muted-foreground">Up to 20 MB</span>
+                <span className="text-xs text-muted-foreground">1–5 pictures or 1 video · 20 MB each</span>
               </div>
               <input
                 ref={fileInputRef}
                 type="file"
                 accept={ACCEPTED_MEDIA}
+                multiple
                 className="sr-only"
                 onChange={(event) => {
-                  const file = event.target.files?.[0];
-                  if (file) chooseFile(file);
+                  chooseFiles(Array.from(event.target.files ?? []));
                   event.target.value = "";
                 }}
               />
               {source ? (
-                <div className="relative overflow-hidden rounded-lg border border-border bg-background">
+                <div className="space-y-2">
                   {source.kind === "video" ? (
-                    <video src={source.url} controls className="aspect-video w-full object-contain" />
+                    <div className="overflow-hidden rounded-lg border border-border bg-background">
+                      <video src={source.url} controls className="aspect-video w-full object-contain" />
+                      <div className="flex items-center gap-2 border-t border-border p-2">
+                        <Video className="size-4" />
+                        <span className="min-w-0 flex-1 truncate text-xs">{source.file.name}</span>
+                        <Button type="button" size="icon" variant="ghost" aria-label="Remove source" onClick={() => removeSource(0)}>
+                          <X className="size-4" />
+                        </Button>
+                      </div>
+                    </div>
                   ) : (
-                    <img src={source.url} alt="Selected source" className="max-h-72 w-full object-contain" />
+                    <div className="grid grid-cols-3 gap-2">
+                      {sources.map((item, index) => (
+                        <div key={item.url} className="relative aspect-square overflow-hidden rounded-lg border border-border bg-background">
+                          <img src={item.url} alt={`Picture ${index + 1}`} className="size-full object-cover" />
+                          <Button type="button" size="icon" variant="secondary" className="absolute right-1 top-1 size-7" aria-label={`Remove picture ${index + 1}`} onClick={() => removeSource(index)}>
+                            <X className="size-3.5" />
+                          </Button>
+                        </div>
+                      ))}
+                      {sources.length < 5 && (
+                        <button type="button" onClick={() => fileInputRef.current?.click()} className="flex aspect-square flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-border text-xs text-muted-foreground hover:border-primary/60">
+                          <Upload className="size-4" /> Add ({sources.length}/5)
+                        </button>
+                      )}
+                    </div>
                   )}
-                  <div className="flex items-center gap-2 border-t border-border p-2">
-                    {source.kind === "video" ? <Video className="size-4" /> : <ImageIcon className="size-4" />}
-                    <span className="min-w-0 flex-1 truncate text-xs">{source.file.name}</span>
-                    <Button type="button" size="icon" variant="ghost" aria-label="Remove source" title="Remove source" onClick={() => {
-                      URL.revokeObjectURL(source.url);
-                      setSource(null);
-                      setResult(null);
-                    }}>
-                      <X className="size-4" />
-                    </Button>
-                  </div>
                 </div>
               ) : (
                 <div
@@ -258,13 +283,12 @@ function ImageStudio() {
                   onDrop={(event) => {
                     event.preventDefault();
                     setIsDragging(false);
-                    const file = event.dataTransfer.files[0];
-                    if (file) chooseFile(file);
+                    chooseFiles(Array.from(event.dataTransfer.files));
                   }}
                 >
                   <span className="grid size-11 place-items-center rounded-full bg-primary/15 text-primary"><Upload className="size-5" /></span>
                   <div>
-                    <p className="text-sm font-medium">Drop a photo or video here</p>
+                    <p className="text-sm font-medium">Drop 1–5 photos or a video here</p>
                     <p className="mt-1 text-xs text-muted-foreground">JPG, PNG, WebP, GIF, MP4, or WebM</p>
                   </div>
                 </div>

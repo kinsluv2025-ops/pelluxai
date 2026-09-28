@@ -39,6 +39,7 @@ async function fileDataUrl(file: File) {
 
 export async function editUploadedMedia(input: {
   file: File;
+  extraFiles?: File[];
   kind: MediaKind;
   prompt: string;
   size?: string;
@@ -53,6 +54,7 @@ export async function editUploadedMedia(input: {
   if (input.kind === "image") {
     const body = new FormData();
     body.append("image", input.file, input.file.name);
+    for (const extra of input.extraFiles ?? []) body.append("image", extra, extra.name);
     body.set("model", IMAGE_EDIT_MODEL);
     body.set("prompt", input.prompt);
     if (input.size) body.set("size", input.size);
