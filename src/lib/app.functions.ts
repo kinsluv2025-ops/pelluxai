@@ -265,6 +265,52 @@ export const generateImage = createServerFn({ method: "POST" })
     return results;
   });
 
+export const saveEditedImage = createServerFn({ method: "POST" })
+  .middleware([requireActiveUser])
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        prompt: z.string().min(1).max(4_000),
+        outputUrl: z.string().min(1).max(14_000_000),
+        sourceKind: z.enum(["image", "video"]),
+        sourceName: z.string().min(1).max(160),
+        size: z.string().max(20).optional(),
+        quality: z.string().max(20).optional(),
+        model: z.string().max(80),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { data: row, error } = await context.supabase
+      .from("generations")
+      .insert({
+        user_id: context.userId,
+        type: "image",
+        provider: "lovable-ai-gateway",
+        model: data.model,
+        prompt: data.prompt,
+        status: "completed",
+        output_url: data.outputUrl,
+        metadata: {
+          source: "studio-edit",
+          sourceKind: data.sourceKind,
+          sourceName: data.sourceName,
+          size: data.size ?? null,
+          quality: data.quality ?? null,
+        },
+      })
+      .select("id, output_url")
+      .single();
+    fail(error);
+    void context.supabase.from("api_usage").insert({
+      user_id: context.userId,
+      provider: "lovable-ai-gateway",
+      model: data.model,
+      operation: "image-edit",
+    });
+    return row;
+  });
+
 export const listGenerations = createServerFn({ method: "GET" })
   .middleware([requireActiveUser])
   .inputValidator((input: { type?: "image" | "video" }) =>

@@ -1,0 +1,73 @@
+import { createFileRoute } from "@tanstack/react-router";
+
+import { authenticateRequest } from "@/lib/auth.server";
+import { isSuspended, SUSPENDED_MESSAGE } from "@/lib/active-user.server";
+import { enforceRateLimit, jsonError } from "@/lib/api-guard.server";
+import { editUploadedMedia } from "@/lib/image-gateway.server";
+
+const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
+const IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
+const VIDEO_TYPES = new Set(["video/mp4", "video/webm"]);
+const SIZES = new Set(["1024x1024", "1536x1024", "1024x1536"]);
+const QUALITIES = new Set(["low", "medium", "high", "xhigh", "max", "auto"]);
+
+export const Route = createFileRoute("/api/edit-image")({
+  server: {
+    handlers: {
+      POST: async ({ request }) => {
+        const auth = await authenticateRequest(request).catch(() => null);
+        if (!auth) return jsonError("You need to sign in to continue.", 401);
+        if (await isSuspended(auth.supabase, auth.userId)) return jsonError(SUSPENDED_MESSAGE, 403);
+        try {
+          enforceRateLimit("image", auth.userId);
+        } catch (error) {
+          return jsonError(error instanceof Error ? error.message : "Rate limit reached.", 429);
+        }
+
+        let form: FormData;
+        try {
+          form = await request.formData();
+        } catch {
+          return jsonError("The uploaded file could not be read.", 400);
+        }
+        const media = form.get("media");
+        const prompt = form.get("prompt");
+        const size = form.get("size");
+        const quality = form.get("quality");
+        const stream = form.get("stream") !== "false";
+        if (!(media instanceof File) || typeof prompt !== "string" || !prompt.trim()) {
+          return jsonError("Choose an image or video and describe the edit.", 400);
+        }
+        if (media.size === 0 || media.size > MAX_UPLOAD_BYTES) {
+          return jsonError("Choose a file smaller than 20 MB.", 413);
+        }
+        const kind = IMAGE_TYPES.has(media.type) ? "image" : VIDEO_TYPES.has(media.type) ? "video" : null;
+        if (!kind) return jsonError("Use a JPG, PNG, WebP, GIF, MP4, or WebM file.", 400);
+        if (typeof size === "string" && size && !SIZES.has(size)) return jsonError("Invalid image size.", 400);
+        if (typeof quality === "string" && quality && !QUALITIES.has(quality)) return jsonError("Invalid quality.", 400);
+
+        try {
+          const upstream = await editUploadedMedia({
+            file: media,
+            kind,
+            prompt: prompt.trim().slice(0, 4_000),
+            size: kind === "image" && typeof size === "string" ? size : undefined,
+            quality: kind === "image" && typeof quality === "string" ? quality : undefined,
+            stream,
+          });
+          return new Response(upstream.body, {
+            status: upstream.status,
+            headers: {
+              "content-type": upstream.headers.get("content-type") ?? "application/json",
+              "cache-control": "no-store",
+            },
+          });
+        } catch (error) {
+          const status = typeof error === "object" && error && "status" in error ? Number(error.status) : 502;
+          const message = error instanceof Error ? error.message : "Image editing failed.";
+          return jsonError(message, status);
+        }
+      },
+    },
+  },
+});

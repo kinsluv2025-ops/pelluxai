@@ -1,6 +1,7 @@
 # One Click AI roadmap
 
 ## Done
+- Image Studio media editing: upload/drag-and-drop images or videos, streamed previews, edit presets, error recovery, and gallery saving
 - Security findings + dependency updates + homepage SEO/metadata, sitemap, robots
 - Landing page, /auth (email + password)
 - Provider-independent AI contracts + server adapters (text, image; video pending key)

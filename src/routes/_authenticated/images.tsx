@@ -1,22 +1,57 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Download, Copy, Trash2, Loader2 } from "lucide-react";
+import {
+  AlertCircle,
+  Check,
+  Copy,
+  Download,
+  ImageIcon,
+  Loader2,
+  Sparkles,
+  Trash2,
+  Upload,
+  Video,
+  WandSparkles,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
 
+import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { EmptyState, PageHeader } from "@/components/app-shell";
-import { deleteGeneration, generateImage, listGenerations, getProviderStatus } from "@/lib/app.functions";
+import {
+  deleteGeneration,
+  generateImage,
+  getProviderStatus,
+  listGenerations,
+  saveEditedImage,
+} from "@/lib/app.functions";
 import { IMAGE_MODELS, DEFAULT_IMAGE_MODEL } from "@/lib/ai/types";
+import { streamImage } from "@/lib/stream-image";
+
+const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
+const ACCEPTED_MEDIA = "image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm";
+const EDIT_PRESETS = [
+  { label: "Enhance quality", prompt: "Enhance the overall image quality, clarity, lighting, color balance, and composition while keeping the main subject recognizable and natural." },
+  { label: "Fix lighting", prompt: "Correct uneven lighting and exposure, recover highlight and shadow detail, and keep the scene natural." },
+  { label: "Remove distractions", prompt: "Remove distracting background objects and visual clutter while preserving the main subject and composition." },
+  { label: "Restore detail", prompt: "Restore lost detail, reduce blur and noise, and improve sharpness without making the result look artificial." },
+  { label: "Clean background", prompt: "Create a clean, polished background that suits the subject while preserving the subject exactly." },
+] as const;
 
 export const Route = createFileRoute("/_authenticated/images")({
   head: () => ({
     meta: [
       { title: "Image Studio — One Click AI" },
-      { name: "description", content: "Generate images with One Click AI and manage your gallery." },
+      { name: "description", content: "Create images or upload a photo or video to edit and improve with One Click AI." },
+      { property: "og:title", content: "Image Studio — One Click AI" },
+      { property: "og:description", content: "Create images or upload media to edit and improve with One Click AI." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
       { name: "robots", content: "noindex" },
     ],
   }),
@@ -25,11 +60,41 @@ export const Route = createFileRoute("/_authenticated/images")({
 
 function ImageStudio() {
   const queryClient = useQueryClient();
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [mode, setMode] = useState<"create" | "edit">("create");
   const [prompt, setPrompt] = useState("");
   const [negativePrompt, setNegativePrompt] = useState("");
   const [size, setSize] = useState("1024x1024");
   const [count, setCount] = useState(1);
   const [model, setModel] = useState<string>(DEFAULT_IMAGE_MODEL);
+  const [quality, setQuality] = useState("high");
+  const [source, setSource] = useState<{ file: File; url: string; kind: "image" | "video" } | null>(null);
+  const [result, setResult] = useState<{ url: string; final: boolean } | null>(null);
+  const [editError, setEditError] = useState<string | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
+
+  useEffect(() => () => {
+    if (source) URL.revokeObjectURL(source.url);
+  }, [source]);
+
+  const chooseFile = (file: File) => {
+    const isImage = file.type.startsWith("image/");
+    const isVideo = file.type === "video/mp4" || file.type === "video/webm";
+    if (!isImage && !isVideo) {
+      setEditError("Use a JPG, PNG, WebP, GIF, MP4, or WebM file.");
+      return;
+    }
+    if (file.size > MAX_UPLOAD_BYTES) {
+      setEditError("That file is larger than 20 MB. Choose a smaller image or video.");
+      return;
+    }
+    setSource((current) => {
+      if (current) URL.revokeObjectURL(current.url);
+      return { file, url: URL.createObjectURL(file), kind: isVideo ? "video" : "image" };
+    });
+    setResult(null);
+    setEditError(null);
+  };
 
   const status = useQuery({ queryKey: ["providers"], queryFn: () => getProviderStatus() });
   const gallery = useQuery({
@@ -55,6 +120,56 @@ function ImageStudio() {
     onError: (error) => toast.error(error instanceof Error ? error.message : "Generation failed."),
   });
 
+  const edit = useMutation({
+    mutationFn: async () => {
+      if (!source) throw new Error("Choose an image or video first.");
+      const { data } = await supabase.auth.getSession();
+      const token = data.session?.access_token;
+      if (!token) throw new Error("Your session expired. Sign in again to continue.");
+      const form = new FormData();
+      form.set("media", source.file);
+      form.set("prompt", prompt);
+      form.set("size", size === "1344x768" ? "1536x1024" : size === "768x1344" ? "1024x1536" : size);
+      form.set("quality", quality);
+      let finalUrl = "";
+      await streamImage(
+        "/api/edit-image",
+        form,
+        (url, final) => {
+          setResult({ url, final });
+          if (final) finalUrl = url;
+        },
+        { Authorization: `Bearer ${token}` },
+      );
+      if (!finalUrl) throw new Error("The image provider returned no finished image.");
+      const usedModel = source.kind === "video" ? "google/gemini-3.1-flash-image" : "openai/gpt-image-2.5-sunburst";
+      await saveEditedImage({
+        data: {
+          prompt,
+          outputUrl: finalUrl,
+          sourceKind: source.kind,
+          sourceName: source.file.name,
+          size,
+          quality,
+          model: usedModel,
+        },
+      });
+    },
+    onMutate: () => {
+      setEditError(null);
+      setResult(null);
+    },
+    onSuccess: async () => {
+      toast.success("Edit finished and saved");
+      await queryClient.invalidateQueries({ queryKey: ["generations", "image"] });
+    },
+    onError: (error) => {
+      const message = error instanceof Error ? error.message : "Image editing failed.";
+      setEditError(message);
+      toast.error(message);
+    },
+  });
+
   const remove = useMutation({
     mutationFn: (id: string) => deleteGeneration({ data: { id } }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["generations", "image"] }),
@@ -63,10 +178,10 @@ function ImageStudio() {
   const configured = status.data?.image.configured ?? true;
 
   return (
-    <div className="mx-auto max-w-6xl p-6">
+    <div className="mx-auto max-w-7xl p-4 sm:p-6">
       <PageHeader
         title="Image Studio"
-        description="Describe an image, choose your options, and generate."
+        description="Create something new, or upload an image or video and make it better."
       />
 
       {!configured && (
@@ -75,26 +190,106 @@ function ImageStudio() {
         </div>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-[360px_1fr]">
+      <div className="mb-5 inline-flex rounded-lg border border-border bg-muted p-1" aria-label="Image Studio mode">
+        <Button type="button" size="sm" variant={mode === "create" ? "default" : "ghost"} onClick={() => setMode("create")}>
+          <Sparkles className="size-4" /> Create
+        </Button>
+        <Button type="button" size="sm" variant={mode === "edit" ? "default" : "ghost"} onClick={() => setMode("edit")}>
+          <WandSparkles className="size-4" /> Edit media
+        </Button>
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-[380px_minmax(0,1fr)]">
         <form
-          className="space-y-4 rounded-xl border border-border bg-card p-4"
+          className="space-y-4 rounded-lg border border-border bg-card p-4 sm:p-5"
           onSubmit={(e) => {
             e.preventDefault();
-            generate.mutate();
+            if (mode === "edit") edit.mutate();
+            else generate.mutate();
           }}
         >
+          {mode === "edit" && (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <Label>Source media</Label>
+                <span className="text-xs text-muted-foreground">Up to 20 MB</span>
+              </div>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept={ACCEPTED_MEDIA}
+                className="sr-only"
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  if (file) chooseFile(file);
+                  event.target.value = "";
+                }}
+              />
+              {source ? (
+                <div className="relative overflow-hidden rounded-lg border border-border bg-background">
+                  {source.kind === "video" ? (
+                    <video src={source.url} controls className="aspect-video w-full object-contain" />
+                  ) : (
+                    <img src={source.url} alt="Selected source" className="max-h-72 w-full object-contain" />
+                  )}
+                  <div className="flex items-center gap-2 border-t border-border p-2">
+                    {source.kind === "video" ? <Video className="size-4" /> : <ImageIcon className="size-4" />}
+                    <span className="min-w-0 flex-1 truncate text-xs">{source.file.name}</span>
+                    <Button type="button" size="icon" variant="ghost" aria-label="Remove source" title="Remove source" onClick={() => {
+                      URL.revokeObjectURL(source.url);
+                      setSource(null);
+                      setResult(null);
+                    }}>
+                      <X className="size-4" />
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <div
+                  className={"flex min-h-44 cursor-pointer flex-col items-center justify-center gap-3 rounded-lg border border-dashed px-5 text-center transition-colors " + (isDragging ? "border-primary bg-primary/10" : "border-border bg-background hover:border-primary/60")}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => fileInputRef.current?.click()}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" || event.key === " ") fileInputRef.current?.click();
+                  }}
+                  onDragOver={(event) => { event.preventDefault(); setIsDragging(true); }}
+                  onDragLeave={() => setIsDragging(false)}
+                  onDrop={(event) => {
+                    event.preventDefault();
+                    setIsDragging(false);
+                    const file = event.dataTransfer.files[0];
+                    if (file) chooseFile(file);
+                  }}
+                >
+                  <span className="grid size-11 place-items-center rounded-full bg-primary/15 text-primary"><Upload className="size-5" /></span>
+                  <div>
+                    <p className="text-sm font-medium">Drop a photo or video here</p>
+                    <p className="mt-1 text-xs text-muted-foreground">JPG, PNG, WebP, GIF, MP4, or WebM</p>
+                  </div>
+                </div>
+              )}
+              <div className="flex flex-wrap gap-2">
+                {EDIT_PRESETS.map((preset) => (
+                  <Button key={preset.label} type="button" size="sm" variant="outline" onClick={() => setPrompt(preset.prompt)}>
+                    {preset.label}
+                  </Button>
+                ))}
+              </div>
+            </div>
+          )}
           <div className="space-y-1.5">
-            <Label htmlFor="prompt">Prompt</Label>
+            <Label htmlFor="prompt">{mode === "edit" ? "What should change?" : "Prompt"}</Label>
             <Textarea
               id="prompt"
               rows={4}
               required
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
-              placeholder="A neon-lit Tokyo alley in the rain, cinematic"
+              placeholder={mode === "edit" ? "Fix the lighting and remove the background clutter. Keep the person unchanged." : "A neon-lit Tokyo alley in the rain, cinematic"}
             />
           </div>
-          <div className="space-y-1.5">
+          {mode === "create" && <div className="space-y-1.5">
             <Label htmlFor="negative">Negative prompt</Label>
             <Input
               id="negative"
@@ -102,9 +297,9 @@ function ImageStudio() {
               onChange={(e) => setNegativePrompt(e.target.value)}
               placeholder="blurry, text, watermark"
             />
-          </div>
+          </div>}
           <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1.5">
+            {mode === "create" ? <div className="space-y-1.5">
               <Label htmlFor="size">Size</Label>
               <select
                 id="size"
@@ -131,9 +326,16 @@ function ImageStudio() {
                   </option>
                 ))}
               </select>
-            </div>
+            </div> : <div className="space-y-1.5">
+              <Label htmlFor="quality">Quality</Label>
+              <select id="quality" className="w-full rounded-md border border-input bg-background px-2 py-2 text-sm" value={quality} onChange={(e) => setQuality(e.target.value)} disabled={source?.kind === "video"}>
+                <option value="medium">Balanced</option>
+                <option value="high">High</option>
+                <option value="max">Maximum</option>
+              </select>
+            </div>}
           </div>
-          <div className="space-y-1.5">
+          {mode === "create" && <div className="space-y-1.5">
             <Label htmlFor="model">Model</Label>
             <select
               id="model"
@@ -147,18 +349,39 @@ function ImageStudio() {
                 </option>
               ))}
             </select>
-          </div>
-          <Button type="submit" className="w-full" disabled={generate.isPending || !configured}>
-            {generate.isPending ? <Loader2 className="size-4 animate-spin" /> : null}
-            {generate.isPending ? "Generating…" : "Generate image"}
+          </div>}
+          {mode === "edit" && source?.kind === "video" && (
+            <p className="text-xs text-muted-foreground">The AI will inspect the clip and create a polished still image from it.</p>
+          )}
+          <Button type="submit" className="w-full" disabled={(mode === "edit" ? edit.isPending || !source : generate.isPending) || !configured}>
+            {(generate.isPending || edit.isPending) ? <Loader2 className="size-4 animate-spin" /> : mode === "edit" ? <WandSparkles className="size-4" /> : <Sparkles className="size-4" />}
+            {mode === "edit" ? (edit.isPending ? "Editing…" : "Apply edit") : generate.isPending ? "Generating…" : "Generate image"}
           </Button>
         </form>
 
-        <div>
+        <div className="min-w-0">
+          {mode === "edit" && (result || edit.isPending || editError) && (
+            <section className="mb-6 overflow-hidden rounded-lg border border-border bg-card" aria-live="polite">
+              <div className="flex items-center justify-between border-b border-border px-4 py-3">
+                <div>
+                  <h2 className="text-sm font-semibold">Edited result</h2>
+                  <p className="text-xs text-muted-foreground">{edit.isPending ? "Creating your improved version…" : result?.final ? "Finished and saved to your gallery" : "Preparing preview"}</p>
+                </div>
+                {result?.final && <span className="flex items-center gap-1 text-xs text-primary"><Check className="size-3.5" /> Ready</span>}
+              </div>
+              <div className="relative grid min-h-72 place-items-center bg-background p-3">
+                {result ? <img src={result.url} alt="Edited result" className={"max-h-[580px] w-full object-contain transition-[filter] duration-500 " + (result.final ? "blur-0" : "blur-xl")} /> : editError ? (
+                  <div className="max-w-md px-6 py-12 text-center"><AlertCircle className="mx-auto mb-3 size-8 text-destructive" /><p className="text-sm font-medium">The edit could not be completed</p><p className="mt-1 text-sm text-muted-foreground">{editError}</p></div>
+                ) : <div className="flex flex-col items-center gap-3 text-sm text-muted-foreground"><Loader2 className="size-7 animate-spin text-primary" />Working on your edit…</div>}
+              </div>
+              {result?.final && <div className="flex gap-2 border-t border-border p-3"><Button size="sm" variant="outline" asChild><a href={result.url} download="one-click-ai-edit.png"><Download className="size-4" /> Download</a></Button></div>}
+            </section>
+          )}
+          <h2 className="mb-3 text-sm font-semibold">Your gallery</h2>
           {gallery.data?.length ? (
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
               {gallery.data.map((item) => (
-                <figure key={item.id} className="overflow-hidden rounded-xl border border-border bg-card">
+                <figure key={item.id} className="overflow-hidden rounded-lg border border-border bg-card">
                   {item.output_url && (
                     <img
                       src={item.output_url}
@@ -185,7 +408,7 @@ function ImageStudio() {
                           <Download className="size-3.5" />
                         </a>
                       </Button>
-                      <Button size="sm" variant="ghost" onClick={() => remove.mutate(item.id)}>
+                      <Button size="sm" variant="ghost" aria-label="Delete image" title="Delete image" onClick={() => remove.mutate(item.id)}>
                         <Trash2 className="size-3.5" />
                       </Button>
                     </div>
