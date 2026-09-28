@@ -65,10 +65,20 @@ export async function streamImage(
   });
 
   const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
-  while (true) {
-    const chunk = await reader.read();
-    if (chunk.done) break;
-    parser.feed(chunk.value);
+  try {
+    while (true) {
+      let chunk: ReadableStreamReadResult<string>;
+      try {
+        chunk = await reader.read();
+      } catch (error) {
+        if (sawEvent || (error instanceof Error && error.name === "AbortError")) throw error;
+        break;
+      }
+      if (chunk.done) break;
+      parser.feed(chunk.value);
+    }
+  } finally {
+    await reader.cancel().catch(() => undefined);
   }
   if (terminalError) throw new Error(terminalError);
   if (completed) return;

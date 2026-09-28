@@ -41,7 +41,11 @@ export const Route = createFileRoute("/api/edit-image")({
         if (media.size === 0 || media.size > MAX_UPLOAD_BYTES) {
           return jsonError("Choose a file smaller than 20 MB.", 413);
         }
-        const kind = IMAGE_TYPES.has(media.type) ? "image" : VIDEO_TYPES.has(media.type) ? "video" : null;
+        const kind: "image" | "video" | null = IMAGE_TYPES.has(media.type)
+          ? "image"
+          : VIDEO_TYPES.has(media.type)
+            ? "video"
+            : null;
         if (!kind) return jsonError("Use a JPG, PNG, WebP, GIF, MP4, or WebM file.", 400);
         if (typeof size === "string" && size && !SIZES.has(size)) return jsonError("Invalid image size.", 400);
         if (typeof quality === "string" && quality && !QUALITIES.has(quality)) return jsonError("Invalid quality.", 400);
