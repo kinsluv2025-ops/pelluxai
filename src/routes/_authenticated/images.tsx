@@ -78,7 +78,7 @@ function ImageStudio() {
   }, [source]);
 
   const chooseFile = (file: File) => {
-    const isImage = file.type.startsWith("image/");
+    const isImage = ["image/jpeg", "image/png", "image/webp", "image/gif"].includes(file.type);
     const isVideo = file.type === "video/mp4" || file.type === "video/webm";
     if (!isImage && !isVideo) {
       setEditError("Use a JPG, PNG, WebP, GIF, MP4, or WebM file.");
@@ -299,34 +299,34 @@ function ImageStudio() {
             />
           </div>}
           <div className="grid grid-cols-2 gap-3">
-            {mode === "create" ? <div className="space-y-1.5">
-              <Label htmlFor="size">Size</Label>
-              <select
-                id="size"
-                className="w-full rounded-md border border-input bg-background px-2 py-2 text-sm"
-                value={size}
-                onChange={(e) => setSize(e.target.value)}
-              >
-                <option value="1024x1024">Square 1:1</option>
-                <option value="1344x768">Landscape 16:9</option>
-                <option value="768x1344">Portrait 9:16</option>
-              </select>
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="count">Images</Label>
-              <select
-                id="count"
-                className="w-full rounded-md border border-input bg-background px-2 py-2 text-sm"
-                value={count}
-                onChange={(e) => setCount(Number(e.target.value))}
-              >
-                {[1, 2, 3, 4].map((n) => (
-                  <option key={n} value={n}>
-                    {n}
-                  </option>
-                ))}
-              </select>
-            </div> : <div className="space-y-1.5">
+            {mode === "create" ? <>
+              <div className="space-y-1.5">
+                <Label htmlFor="size">Size</Label>
+                <select
+                  id="size"
+                  className="w-full rounded-md border border-input bg-background px-2 py-2 text-sm"
+                  value={size}
+                  onChange={(e) => setSize(e.target.value)}
+                >
+                  <option value="1024x1024">Square 1:1</option>
+                  <option value="1344x768">Landscape 16:9</option>
+                  <option value="768x1344">Portrait 9:16</option>
+                </select>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="count">Images</Label>
+                <select
+                  id="count"
+                  className="w-full rounded-md border border-input bg-background px-2 py-2 text-sm"
+                  value={count}
+                  onChange={(e) => setCount(Number(e.target.value))}
+                >
+                  {[1, 2, 3, 4].map((n) => (
+                    <option key={n} value={n}>{n}</option>
+                  ))}
+                </select>
+              </div>
+            </> : <div className="space-y-1.5">
               <Label htmlFor="quality">Quality</Label>
               <select id="quality" className="w-full rounded-md border border-input bg-background px-2 py-2 text-sm" value={quality} onChange={(e) => setQuality(e.target.value)} disabled={source?.kind === "video"}>
                 <option value="medium">Balanced</option>
