@@ -47,14 +47,15 @@ export const Route = createFileRoute("/api/edit-image")({
         if (typeof quality === "string" && quality && !QUALITIES.has(quality)) return jsonError("Invalid quality.", 400);
 
         try {
-          const upstream = await editUploadedMedia({
+          const editInput = {
             file: media,
             kind,
             prompt: prompt.trim().slice(0, 4_000),
-            size: kind === "image" && typeof size === "string" ? size : undefined,
-            quality: kind === "image" && typeof quality === "string" ? quality : undefined,
             stream,
-          });
+            ...(kind === "image" && typeof size === "string" && size ? { size } : {}),
+            ...(kind === "image" && typeof quality === "string" && quality ? { quality } : {}),
+          };
+          const upstream = await editUploadedMedia(editInput);
           return new Response(upstream.body, {
             status: upstream.status,
             headers: {
