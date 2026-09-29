@@ -57,6 +57,16 @@ export const Route = createFileRoute("/api/edit-image")({
         if (typeof size === "string" && size && !SIZES.has(size)) return jsonError("Invalid image size.", 400);
         if (typeof quality === "string" && quality && !QUALITIES.has(quality)) return jsonError("Invalid quality.", 400);
 
+        const { spendCredits, refundCredits, InsufficientCreditsError } = await import(
+          "@/lib/credits.server"
+        );
+        try {
+          await spendCredits(auth.userId, "image");
+        } catch (error) {
+          if (error instanceof InsufficientCreditsError) return jsonError(error.message, 402);
+          return jsonError("Could not check your credits. Please try again.", 502);
+        }
+
         try {
           const editInput = {
             file: media,
@@ -68,6 +78,7 @@ export const Route = createFileRoute("/api/edit-image")({
             ...(kind === "image" && typeof quality === "string" && quality ? { quality } : {}),
           };
           const upstream = await editUploadedMedia(editInput);
+          if (!upstream.ok) await refundCredits(auth.userId, "image");
           return new Response(upstream.body, {
             status: upstream.status,
             headers: {
@@ -76,6 +87,7 @@ export const Route = createFileRoute("/api/edit-image")({
             },
           });
         } catch (error) {
+          await refundCredits(auth.userId, "image");
           const status = typeof error === "object" && error && "status" in error ? Number(error.status) : 502;
           const message = error instanceof Error ? error.message : "Image editing failed.";
           return jsonError(message, status);
