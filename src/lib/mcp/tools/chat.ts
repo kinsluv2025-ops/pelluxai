@@ -4,8 +4,8 @@ import { z } from "zod";
 /** Same backend as POST /api/public/v1/chat, authorized by the connector sign-in. */
 export default defineTool({
   name: "chat",
-  title: "Ask One Click AI",
-  description: "Send a message to the One Click AI assistant and get its reply.",
+  title: "Ask Pellux AI",
+  description: "Send a message to the Pellux AI assistant and get its reply.",
   inputSchema: {
     message: z.string().trim().min(1).max(16000).describe("What to ask."),
   },
@@ -23,7 +23,7 @@ export default defineTool({
       const { geminiChat } = await import("@/lib/ai/gemini.server");
       const { reply, model } = await geminiChat(
         [{ role: "user", content: message }],
-        "You are One Click AI, a helpful workspace assistant.",
+        "You are Pellux AI, a helpful workspace assistant.",
       );
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       void supabaseAdmin

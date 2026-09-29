@@ -5,7 +5,7 @@ import { supabaseForUser } from "../supabase";
 export default defineTool({
   name: "create_project",
   title: "Create project",
-  description: "Create a new empty One Click AI project for the signed-in user.",
+  description: "Create a new empty Pellux AI project for the signed-in user.",
   inputSchema: {
     name: z.string().trim().min(1).max(120).describe("Project name."),
     description: z.string().trim().max(1000).optional().describe("Optional description."),

@@ -2,7 +2,7 @@ import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 
 /**
- * Starts a video render on the One Click AI backend and returns the job id.
+ * Starts a video render on the Pellux AI backend and returns the job id.
  * Rendering is far longer than an MCP call may block, so this tool only
  * queues the job; `list_generations` reports the finished video.
  */
@@ -10,7 +10,7 @@ export default defineTool({
   name: "generate_video",
   title: "Generate video",
   description:
-    "Queue a video render with One Click AI. Returns a job id; poll list_generations for the finished video.",
+    "Queue a video render with Pellux AI. Returns a job id; poll list_generations for the finished video.",
   inputSchema: {
     prompt: z.string().trim().min(1).max(4000).describe("What the video should show."),
     durationSeconds: z.number().int().min(1).max(30).optional().describe("Clip length (default 5)."),

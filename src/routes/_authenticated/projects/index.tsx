@@ -14,7 +14,7 @@ import { createProject, deleteProject, generateProject, listProjects } from "@/l
 export const Route = createFileRoute("/_authenticated/projects/")({
   head: () => ({
     meta: [
-      { title: "Projects — One Click AI" },
+      { title: "Projects — Pellux AI" },
       { name: "description", content: "Create and manage AI-generated software projects." },
       { name: "robots", content: "noindex" },
     ],
@@ -58,7 +58,7 @@ function ProjectsPage() {
     <div className="mx-auto max-w-6xl p-6">
       <PageHeader
         title="Projects"
-        description="Describe an app and One Click AI generates structured files you can review and edit."
+        description="Describe an app and Pellux AI generates structured files you can review and edit."
       />
 
       <div className="grid gap-4 md:grid-cols-2">

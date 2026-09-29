@@ -1,4 +1,4 @@
-# One Click AI
+# Pellux AI
 
 A multimodal AI workspace: chat, image studio, video studio, code studio, project
 builder with sandbox-ready execution, admin console, and usage tracking.
@@ -19,7 +19,7 @@ ONE CLICK AI
 Request flow (secrets never reach the browser):
 
 ```
-User -> One Click AI UI -> authenticated server function / API route -> Provider API -> response
+User -> Pellux AI UI -> authenticated server function / API route -> Provider API -> response
 ```
 
 ## Routes

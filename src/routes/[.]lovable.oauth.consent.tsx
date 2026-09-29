@@ -17,7 +17,7 @@ export const Route = createFileRoute("/.lovable/oauth/consent")({
   validateSearch: (s: Record<string, unknown>) => ({
     authorization_id: typeof s["authorization_id"] === "string" ? s["authorization_id"] : "",
   }),
-  head: () => ({ meta: [{ title: "Connect an app — One Click AI" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Connect an app — Pellux AI" }, { name: "robots", content: "noindex" }] }),
   beforeLoad: async ({ search, location }) => {
     if (!search.authorization_id) throw new Error("Missing authorization_id");
     const { data } = await supabase.auth.getSession();
@@ -61,7 +61,7 @@ function Consent() {
   return (
     <main className="grid min-h-screen place-items-center bg-background px-5">
       <div className="w-full max-w-sm rounded-xl border border-border bg-card p-6">
-        <h1 className="text-xl font-semibold">Connect {name} to One Click AI</h1>
+        <h1 className="text-xl font-semibold">Connect {name} to Pellux AI</h1>
         <p className="mt-2 text-sm text-muted-foreground">
           {name} will be able to see your projects, chats and creations, and create projects as you.
         </p>

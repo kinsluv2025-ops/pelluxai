@@ -78,11 +78,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "One Click AI — Multimodal AI Workspace" },
+      { title: "Pellux AI — Multimodal AI Workspace" },
       { name: "description", content: "One secure workspace for AI chat, images, video and code." },
-      { property: "og:site_name", content: "One Click AI" },
+      { property: "og:site_name", content: "Pellux AI" },
       { property: "og:type", content: "website" },
-      { property: "og:title", content: "One Click AI — Multimodal AI Workspace" },
+      { property: "og:title", content: "Pellux AI — Multimodal AI Workspace" },
       {
         property: "og:description",
         content: "One secure workspace for AI chat, images, video and code.",
