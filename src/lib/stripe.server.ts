@@ -7,11 +7,11 @@ import { resolveStoredKey } from "@/lib/ai/providers.server";
 const STRIPE_API = "https://api.stripe.com/v1";
 
 export async function stripeSecretKey(): Promise<string> {
-  return resolveStoredKey("stripe" as never, process.env["STRIPE_SECRET_KEY"] ?? "");
+  return resolveStoredKey("stripe", process.env["STRIPE_SECRET_KEY"] ?? "");
 }
 
 export async function stripeWebhookSecret(): Promise<string> {
-  return resolveStoredKey("stripe_webhook" as never, process.env["STRIPE_WEBHOOK_SECRET"] ?? "");
+  return resolveStoredKey("stripe_webhook", process.env["STRIPE_WEBHOOK_SECRET"] ?? "");
 }
 
 export class StripeNotConfiguredError extends Error {
