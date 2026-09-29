@@ -24,6 +24,7 @@ import {
   type AdminRole,
 } from "@/lib/admin.functions";
 import { IMAGE_MODELS, TEXT_MODELS, VIDEO_MODELS } from "@/lib/ai/types";
+import { SITE_URL } from "@/lib/site";
 
 const ROLES: AdminRole[] = ["SUPER_ADMIN", "ADMIN", "SUPPORT", "MODERATOR", "ANALYST"];
 type RoleOption = AdminRole | "NONE";
