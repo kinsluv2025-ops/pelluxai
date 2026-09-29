@@ -23,7 +23,8 @@ const FREE_ALLOWED: Record<CreditAction, boolean> = {
 };
 
 export const CREDIT_PACKS = [
-  { id: "starter", name: "Starter Pack", credits: 1000, amountCents: 999 },
+  { id: "micro", name: "Micro Pack", credits: 500, amountCents: 299 },
+  { id: "starter", name: "Starter Pack", credits: 1500, amountCents: 599 },
   { id: "pro", name: "Pro Creator", credits: 3000, amountCents: 2499 },
   { id: "developer", name: "Developer Pack", credits: 7500, amountCents: 4999 },
 ] as const;
