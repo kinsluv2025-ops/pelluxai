@@ -71,6 +71,13 @@
       "when": 1790712132173,
       "tag": "0009_credits_and_stripe",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1790712989508,
+      "tag": "0010_add_payment_button_credential_kind",
+      "breakpoints": true
     }
   ]
 }
