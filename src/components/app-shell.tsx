@@ -45,7 +45,7 @@ const BOTTOM_NAV = [
 ] as const;
 
 export function ClickLogo({ className }: { className?: string }) {
-  return <BrandLogo className={className} imageClassName="h-9 max-w-32" />;
+  return <BrandLogo {...(className ? { className } : {})} imageClassName="h-9 max-w-32" />;
 }
 
 export type AdminStatus = "loading" | "admin" | "none" | "error";
