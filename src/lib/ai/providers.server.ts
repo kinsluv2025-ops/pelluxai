@@ -38,7 +38,16 @@ function videoBaseUrl() {
   );
 }
 
-export type CredentialKind = "text" | "image" | "video" | "sandbox" | "openai" | "gemini";
+export type CredentialKind =
+  | "text"
+  | "image"
+  | "video"
+  | "sandbox"
+  | "openai"
+  | "gemini"
+  | "stripe"
+  | "stripe_webhook"
+  | "stripe_publishable";
 
 interface StoredCredential {
   api_key: string;
@@ -295,6 +304,9 @@ const EXTRA_KINDS = {
   sandbox: { provider: "e2b", envVar: "E2B_API_KEY" },
   openai: { provider: "openai", envVar: "OPENAI_API_KEY" },
   gemini: { provider: "google-gemini", envVar: "GEMINI_API_KEY" },
+  stripe: { provider: "stripe", envVar: "STRIPE_SECRET_KEY" },
+  stripe_webhook: { provider: "stripe", envVar: "STRIPE_WEBHOOK_SECRET" },
+  stripe_publishable: { provider: "stripe", envVar: "STRIPE_PUBLISHABLE_KEY" },
 } as const;
 
 export type StoredCredentialKind = "text" | "image" | "video" | keyof typeof EXTRA_KINDS;
