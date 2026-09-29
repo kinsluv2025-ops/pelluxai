@@ -56,6 +56,14 @@ export const Route = createFileRoute("/api/public/v1/chat")({
           return jsonError(error instanceof Error ? error.message : "Rate limit reached.", 429);
         }
 
+        const { spendCredits, InsufficientCreditsError } = await import("@/lib/credits.server");
+        try {
+          await spendCredits(userId, "chat");
+        } catch (error) {
+          if (error instanceof InsufficientCreditsError) return jsonError(error.message, 402);
+          return jsonError("Could not check your credits. Please try again.", 502);
+        }
+
         const { geminiChat, GeminiError } = await import("@/lib/ai/gemini.server");
         try {
           const { reply, model } = await geminiChat(
