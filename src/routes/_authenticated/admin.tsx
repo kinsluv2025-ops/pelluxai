@@ -1035,6 +1035,18 @@ function ApiKeysPanel() {
           onSave={(payload) => save.mutate(payload)}
         />
       ))}
+      <div className="rounded-xl border border-border bg-card p-4 text-xs text-muted-foreground">
+        <p className="mb-1 font-medium text-foreground">Stripe payment address</p>
+        <p>
+          In your Stripe dashboard add a webhook for the event{" "}
+          <code className="text-foreground">checkout.session.completed</code> pointing at:
+        </p>
+        <code className="mt-1 block break-all text-foreground">{`${SITE_URL}/api/public/stripe-webhook`}</code>
+        <p className="mt-2">
+          Then paste the signing secret it gives you into the box above. Credits are added to the
+          buyer automatically once a payment succeeds.
+        </p>
+      </div>
       <p className="text-xs text-muted-foreground">
         Keys are stored server-side and are never sent back to the browser — only the last four
         characters are shown. Every change is written to the audit log.
