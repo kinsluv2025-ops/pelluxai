@@ -93,6 +93,8 @@ export const Route = createFileRoute("/api/chat")({
             headers: { "content-type": "text/event-stream", "cache-control": "no-store" },
           });
         } catch (error) {
+          // The answer never arrived, so the credit goes back.
+          await refundCredits(auth.userId, "chat");
           if (error instanceof GeminiError) return jsonError(error.message, error.status);
           // The browser closed the request (navigation, reload, Stop): not a failure.
           if (request.signal.aborted || (error as Error)?.name === "AbortError") {
