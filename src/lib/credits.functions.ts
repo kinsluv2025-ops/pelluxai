@@ -83,7 +83,7 @@ export const startCheckout = createServerFn({ method: "POST" })
         stripe_session_id: session.id,
       });
 
-      if (!session.url) return { ok: false as const, error: "Stripe did not return a payment page." };
+      if (!session.url) return { ok: false as const, error: "The payment service did not return a payment page." };
       return { ok: true as const, url: session.url };
     } catch (error) {
       if (error instanceof StripeNotConfiguredError) {

@@ -17,7 +17,7 @@ export async function stripeWebhookSecret(): Promise<string> {
 export class StripeNotConfiguredError extends Error {
   status = 503;
   constructor() {
-    super("Payments are not set up yet. Add a Stripe key in the admin panel.");
+    super("Payments are not set up yet. Add your payment details in the admin panel.");
   }
 }
 
@@ -46,7 +46,7 @@ export async function stripeRequest<T>(
   const json = (await res.json()) as T & { error?: { message?: string } };
   if (!res.ok) {
     console.error("[stripe] request failed", path, res.status, json?.error?.message);
-    throw new Error(json?.error?.message || "Stripe could not complete this request.");
+    throw new Error(json?.error?.message || "The payment service could not complete this request.");
   }
   return json;
 }

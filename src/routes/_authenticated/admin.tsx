@@ -395,6 +395,14 @@ const MODELS_BY_KIND = {
   video: VIDEO_MODELS,
 } as const;
 
+function pelluxDisplayName(value: string) {
+  const lower = value.toLowerCase();
+  if (lower.includes("image")) return "Pellux Image";
+  if (lower.includes("video") || lower.includes("veo")) return "Pellux Video";
+  if (lower.includes("gemini") || lower.includes("openai") || lower.includes("gpt")) return "Pellux AI";
+  return value;
+}
+
 function ProviderCard({
   info,
   onSave,
@@ -895,7 +903,7 @@ function UsagePanel({
           <tbody>
             {(data?.providers ?? []).map((p) => (
               <tr key={p.provider} className="border-b border-border/50">
-                <td className="px-3 py-2 font-medium">{p.provider}</td>
+                <td className="px-3 py-2 font-medium">{pelluxDisplayName(p.provider)}</td>
                 <td className="px-3 py-2">{p.requests}</td>
                 <td className="px-3 py-2">{p.inputTokens.toLocaleString()}</td>
                 <td className="px-3 py-2">{p.outputTokens.toLocaleString()}</td>
@@ -964,12 +972,12 @@ function UsagePanel({
 
 const KEY_LABELS: Record<string, { title: string; hint: string; withBase?: boolean }> = {
   gemini: {
-    title: "Google Gemini key",
-    hint: "Powers Chat. Get it at aistudio.google.com (starts with AIza).",
+    title: "Pellux Chat key",
+    hint: "Powers Pellux AI Chat.",
   },
   openai: {
-    title: "OpenAI key",
-    hint: "Optional alternative provider. Get it at platform.openai.com (starts with sk-).",
+    title: "Pellux Image key",
+    hint: "Optional key for Pellux AI image generation and editing.",
   },
   sandbox: {
     title: "E2B sandbox key",
@@ -980,16 +988,20 @@ const KEY_LABELS: Record<string, { title: string; hint: string; withBase?: boole
   image: { title: "Image API key", hint: "Powers Image Studio." },
   video: { title: "Video API key", hint: "Powers Video Studio.", withBase: true },
   stripe: {
-    title: "Stripe secret key",
-    hint: "Takes payments for credit packs. Get it at dashboard.stripe.com (starts with sk_).",
+    title: "Private payment key",
+    hint: "Takes payments for Pellux AI credit packs.",
   },
   stripe_webhook: {
-    title: "Stripe webhook signing secret",
+    title: "Payment confirmation secret",
     hint: "Confirms payments and adds credits automatically (starts with whsec_).",
   },
   stripe_publishable: {
-    title: "Stripe publishable key",
-    hint: "Optional. Public key for Stripe's own widgets (starts with pk_).",
+    title: "Public payment key (shared)",
+    hint: "The shared public key used by your payment button.",
+  },
+  payment_button_id: {
+    title: "Payment button ID",
+    hint: "The ID assigned to your payment button.",
   },
 };
 
@@ -1003,6 +1015,7 @@ const KEY_ORDER = [
   "stripe",
   "stripe_webhook",
   "stripe_publishable",
+  "payment_button_id",
 ] as const;
 
 /** Write-only key management: values are stored server-side and never read back. */
@@ -1037,9 +1050,9 @@ function ApiKeysPanel() {
         />
       ))}
       <div className="rounded-xl border border-border bg-card p-4 text-xs text-muted-foreground">
-        <p className="mb-1 font-medium text-foreground">Stripe payment address</p>
+        <p className="mb-1 font-medium text-foreground">Payment confirmation address</p>
         <p>
-          In your Stripe dashboard add a webhook for the event{" "}
+          In your payment dashboard add a webhook for the event{" "}
           <code className="text-foreground">checkout.session.completed</code> pointing at:
         </p>
         <code className="mt-1 block break-all text-foreground">{`${SITE_URL}/api/public/stripe-webhook`}</code>

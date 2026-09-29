@@ -47,7 +47,8 @@ export type CredentialKind =
   | "gemini"
   | "stripe"
   | "stripe_webhook"
-  | "stripe_publishable";
+  | "stripe_publishable"
+  | "payment_button_id";
 
 interface StoredCredential {
   api_key: string;
@@ -307,6 +308,7 @@ const EXTRA_KINDS = {
   stripe: { provider: "stripe", envVar: "STRIPE_SECRET_KEY" },
   stripe_webhook: { provider: "stripe", envVar: "STRIPE_WEBHOOK_SECRET" },
   stripe_publishable: { provider: "stripe", envVar: "STRIPE_PUBLISHABLE_KEY" },
+  payment_button_id: { provider: "payment", envVar: "PAYMENT_BUTTON_ID" },
 } as const;
 
 export type StoredCredentialKind = "text" | "image" | "video" | keyof typeof EXTRA_KINDS;
@@ -332,6 +334,7 @@ export async function providerStatusDetailed() {
     "stripe",
     "stripe_webhook",
     "stripe_publishable",
+    "payment_button_id",
   ] as const;
   const stored = await Promise.all(kinds.map((k) => storedCredential(k as CredentialKind)));
   return kinds.map((kind, i) => {

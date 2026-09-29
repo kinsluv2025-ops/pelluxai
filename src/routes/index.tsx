@@ -76,7 +76,7 @@ const PILLARS = [
   { icon: LayoutGrid, title: "More", body: "All in one place", to: "/ai-code-assistant" },
 ] as const;
 
-const MODELS = ["GPT-5", "Claude 4.5", "Gemini 2.5", "Runway", "Flux", "and more"];
+const MODELS = ["Pellux Chat", "Pellux Image", "Pellux Video", "Pellux Code", "Pellux Edit", "and more"];
 
 /** Header actions that follow the visitor's sign-in state. */
 function AuthNav() {
