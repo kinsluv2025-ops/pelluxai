@@ -1,0 +1,107 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+
+import { requireActiveUser } from "@/lib/active-user.server";
+
+/** Packs mirrored for the browser (safe, no secrets). */
+export const PACKS = [
+  {
+    id: "starter",
+    name: "Starter Pack",
+    credits: 1000,
+    price: "$9.99",
+    blurb: "About 400 chats, 40 pictures or a few videos.",
+  },
+  {
+    id: "pro",
+    name: "Pro Creator",
+    credits: 3000,
+    price: "$24.99",
+    blurb: "About 1,000 chats, 120 pictures and 15 videos.",
+  },
+  {
+    id: "developer",
+    name: "Developer Pack",
+    credits: 7500,
+    price: "$49.99",
+    blurb: "Heavy daily use plus developer key access.",
+  },
+] as const;
+
+/** Current balance for the signed-in user, after the daily reset. */
+export const getMyCredits = createServerFn({ method: "GET" })
+  .middleware([requireActiveUser])
+  .handler(async ({ context }) => {
+    const { readBalance, CREDIT_COSTS } = await import("@/lib/credits.server");
+    const balance = await readBalance(context.userId);
+    return { ...balance, costs: CREDIT_COSTS };
+  });
+
+/** Starts a Stripe Checkout session for a credit pack and returns its URL. */
+export const startCheckout = createServerFn({ method: "POST" })
+  .middleware([requireActiveUser])
+  .inputValidator((input: { packId: string; returnUrl?: string }) =>
+    z
+      .object({
+        packId: z.enum(["starter", "pro", "developer"]),
+        returnUrl: z.string().url().max(400).optional(),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { findPack } = await import("@/lib/credits.server");
+    const { stripeRequest, StripeNotConfiguredError } = await import("@/lib/stripe.server");
+    const { SITE_URL } = await import("@/lib/site");
+
+    const pack = findPack(data.packId);
+    if (!pack) return { ok: false as const, error: "Unknown credit pack." };
+
+    const base = data.returnUrl?.replace(/\/$/, "") || SITE_URL;
+
+    try {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+      const session = await stripeRequest<{ id: string; url?: string }>("/checkout/sessions", {
+        mode: "payment",
+        "line_items[0][quantity]": "1",
+        "line_items[0][price_data][currency]": "usd",
+        "line_items[0][price_data][unit_amount]": String(pack.amountCents),
+        "line_items[0][price_data][product_data][name]": `${pack.name} — ${pack.credits} Pellux AI credits`,
+        success_url: `${base}/chat?credits=success`,
+        cancel_url: `${base}/chat?credits=cancelled`,
+        "metadata[user_id]": context.userId,
+        "metadata[pack_id]": pack.id,
+        "metadata[credits]": String(pack.credits),
+      });
+
+      await supabaseAdmin.from("credit_purchases").insert({
+        user_id: context.userId,
+        pack_id: pack.id,
+        credits: pack.credits,
+        amount_cents: pack.amountCents,
+        status: "pending",
+        stripe_session_id: session.id,
+      });
+
+      if (!session.url) return { ok: false as const, error: "Stripe did not return a payment page." };
+      return { ok: true as const, url: session.url };
+    } catch (error) {
+      if (error instanceof StripeNotConfiguredError) {
+        return { ok: false as const, error: error.message };
+      }
+      console.error("[credits] checkout failed", error);
+      return { ok: false as const, error: "Could not start the payment. Please try again." };
+    }
+  });
+
+/** Purchase history for the signed-in user. */
+export const listMyPurchases = createServerFn({ method: "GET" })
+  .middleware([requireActiveUser])
+  .handler(async ({ context }) => {
+    const { data } = await context.supabase
+      .from("credit_purchases")
+      .select("id, pack_id, credits, amount_cents, status, created_at")
+      .order("created_at", { ascending: false })
+      .limit(25);
+    return data ?? [];
+  });

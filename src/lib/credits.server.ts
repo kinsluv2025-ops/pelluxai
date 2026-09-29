@@ -1,0 +1,105 @@
+// Credit accounting. Free users get a daily allowance that resets every day;
+// anything beyond that spends purchased credits. All maths happens inside the
+// `spend_credits` database function so concurrent requests cannot double-spend.
+
+export const DAILY_FREE_CREDITS = 15;
+
+/** Credits charged per action. */
+export const CREDIT_COSTS = {
+  chat: 1,
+  image: 8,
+  video: 60,
+  sandbox: 3,
+} as const;
+
+export type CreditAction = keyof typeof CREDIT_COSTS;
+
+/** Video is paid-only: the daily free allowance can never cover it. */
+const FREE_ALLOWED: Record<CreditAction, boolean> = {
+  chat: true,
+  image: true,
+  video: false,
+  sandbox: true,
+};
+
+export const CREDIT_PACKS = [
+  { id: "starter", name: "Starter Pack", credits: 1000, amountCents: 999 },
+  { id: "pro", name: "Pro Creator", credits: 3000, amountCents: 2499 },
+  { id: "developer", name: "Developer Pack", credits: 7500, amountCents: 4999 },
+] as const;
+
+export type CreditPackId = (typeof CREDIT_PACKS)[number]["id"];
+
+export function findPack(id: string) {
+  return CREDIT_PACKS.find((p) => p.id === id) ?? null;
+}
+
+export class InsufficientCreditsError extends Error {
+  status = 402;
+  constructor(message = "You have run out of credits. Top up to keep creating.") {
+    super(message);
+  }
+}
+
+async function db() {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  return supabaseAdmin;
+}
+
+export interface CreditBalance {
+  daily: number;
+  purchased: number;
+  total: number;
+  dailyAllowance: number;
+}
+
+/** Reads the balance, applying the daily reset first (spend of 0 credits). */
+export async function readBalance(userId: string): Promise<CreditBalance> {
+  const client = await db();
+  const { data } = await client.rpc("spend_credits", {
+    _user_id: userId,
+    _amount: 0,
+    _allow_free: true,
+  });
+  const row = Array.isArray(data) ? data[0] : null;
+  const daily = row?.daily_credits ?? 0;
+  const purchased = row?.purchased_credits ?? 0;
+  return { daily, purchased, total: daily + purchased, dailyAllowance: DAILY_FREE_CREDITS };
+}
+
+/**
+ * Charges the user for an action. Throws InsufficientCreditsError when the
+ * balance cannot cover it, so callers can return a clean 402.
+ */
+export async function spendCredits(userId: string, action: CreditAction): Promise<CreditBalance> {
+  const amount = CREDIT_COSTS[action];
+  const client = await db();
+  const { data, error } = await client.rpc("spend_credits", {
+    _user_id: userId,
+    _amount: amount,
+    _allow_free: FREE_ALLOWED[action],
+  });
+  if (error) throw new Error("Could not check your credit balance. Please try again.");
+
+  const row = Array.isArray(data) ? data[0] : null;
+  if (!row?.ok) {
+    throw new InsufficientCreditsError(
+      action === "video"
+        ? "Video generation needs purchased credits. Daily free credits do not cover video."
+        : `You need ${amount} credits for this. Top up to keep creating.`,
+    );
+  }
+  const daily = row.daily_credits ?? 0;
+  const purchased = row.purchased_credits ?? 0;
+  return { daily, purchased, total: daily + purchased, dailyAllowance: DAILY_FREE_CREDITS };
+}
+
+/** Refunds credits after a failed job (goes back to the purchased bucket). */
+export async function refundCredits(userId: string, action: CreditAction) {
+  try {
+    const client = await db();
+    await client.rpc("grant_credits", { _user_id: userId, _amount: CREDIT_COSTS[action] });
+  } catch {
+    /* refunds are best effort */
+  }
+}

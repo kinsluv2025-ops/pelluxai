@@ -38,7 +38,16 @@ function videoBaseUrl() {
   );
 }
 
-export type CredentialKind = "text" | "image" | "video" | "sandbox" | "openai" | "gemini";
+export type CredentialKind =
+  | "text"
+  | "image"
+  | "video"
+  | "sandbox"
+  | "openai"
+  | "gemini"
+  | "stripe"
+  | "stripe_webhook"
+  | "stripe_publishable";
 
 interface StoredCredential {
   api_key: string;
@@ -295,6 +304,9 @@ const EXTRA_KINDS = {
   sandbox: { provider: "e2b", envVar: "E2B_API_KEY" },
   openai: { provider: "openai", envVar: "OPENAI_API_KEY" },
   gemini: { provider: "google-gemini", envVar: "GEMINI_API_KEY" },
+  stripe: { provider: "stripe", envVar: "STRIPE_SECRET_KEY" },
+  stripe_webhook: { provider: "stripe", envVar: "STRIPE_WEBHOOK_SECRET" },
+  stripe_publishable: { provider: "stripe", envVar: "STRIPE_PUBLISHABLE_KEY" },
 } as const;
 
 export type StoredCredentialKind = "text" | "image" | "video" | keyof typeof EXTRA_KINDS;
@@ -310,7 +322,17 @@ export async function resolveStoredKey(kind: StoredCredentialKind, envKey?: stri
 
 export async function providerStatusDetailed() {
   const base = providerStatus();
-  const kinds = ["text", "image", "video", "sandbox", "openai", "gemini"] as const;
+  const kinds = [
+    "text",
+    "image",
+    "video",
+    "sandbox",
+    "openai",
+    "gemini",
+    "stripe",
+    "stripe_webhook",
+    "stripe_publishable",
+  ] as const;
   const stored = await Promise.all(kinds.map((k) => storedCredential(k as CredentialKind)));
   return kinds.map((kind, i) => {
     const row = stored[i];

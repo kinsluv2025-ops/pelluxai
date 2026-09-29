@@ -33,6 +33,7 @@ import { Route as DocsApiRouteImport } from './routes/docs.api'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
 import { Route as AuthenticatedProjectsIndexRouteImport } from './routes/_authenticated/projects/index'
 import { Route as AuthenticatedProjectsIdRouteImport } from './routes/_authenticated/projects/$id'
+import { Route as ApiPublicStripeWebhookRouteImport } from './routes/api/public/stripe-webhook'
 import { Route as ApiPublicV1ChatRouteImport } from './routes/api/public/v1/chat'
 import { Route as ApiPublicV1ImagesRouteImport } from './routes/api/public/v1/images'
 
@@ -157,6 +158,11 @@ const AuthenticatedProjectsIdRoute = AuthenticatedProjectsIdRouteImport.update({
   path: '/projects/$id',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const ApiPublicStripeWebhookRoute = ApiPublicStripeWebhookRouteImport.update({
+  id: '/api/public/stripe-webhook',
+  path: '/api/public/stripe-webhook',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicV1ChatRoute = ApiPublicV1ChatRouteImport.update({
   id: '/api/public/v1/chat',
   path: '/api/public/v1/chat',
@@ -191,6 +197,7 @@ export interface FileRoutesByFullPath {
   '/docs/api': typeof DocsApiRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/projects/$id': typeof AuthenticatedProjectsIdRoute
+  '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
   '/projects/': typeof AuthenticatedProjectsIndexRoute
   '/api/public/v1/chat': typeof ApiPublicV1ChatRoute
   '/api/public/v1/images': typeof ApiPublicV1ImagesRoute
@@ -218,6 +225,7 @@ export interface FileRoutesByTo {
   '/docs/api': typeof DocsApiRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/projects/$id': typeof AuthenticatedProjectsIdRoute
+  '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
   '/projects': typeof AuthenticatedProjectsIndexRoute
   '/api/public/v1/chat': typeof ApiPublicV1ChatRoute
   '/api/public/v1/images': typeof ApiPublicV1ImagesRoute
@@ -247,6 +255,7 @@ export interface FileRoutesById {
   '/docs/api': typeof DocsApiRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/_authenticated/projects/$id': typeof AuthenticatedProjectsIdRoute
+  '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
   '/_authenticated/projects/': typeof AuthenticatedProjectsIndexRoute
   '/api/public/v1/chat': typeof ApiPublicV1ChatRoute
   '/api/public/v1/images': typeof ApiPublicV1ImagesRoute
@@ -276,6 +285,7 @@ export interface FileRouteTypes {
     | '/docs/api'
     | '/.lovable/oauth/consent'
     | '/projects/$id'
+    | '/api/public/stripe-webhook'
     | '/projects/'
     | '/api/public/v1/chat'
     | '/api/public/v1/images'
@@ -303,6 +313,7 @@ export interface FileRouteTypes {
     | '/docs/api'
     | '/.lovable/oauth/consent'
     | '/projects/$id'
+    | '/api/public/stripe-webhook'
     | '/projects'
     | '/api/public/v1/chat'
     | '/api/public/v1/images'
@@ -331,6 +342,7 @@ export interface FileRouteTypes {
     | '/docs/api'
     | '/.lovable/oauth/consent'
     | '/_authenticated/projects/$id'
+    | '/api/public/stripe-webhook'
     | '/_authenticated/projects/'
     | '/api/public/v1/chat'
     | '/api/public/v1/images'
@@ -349,6 +361,7 @@ export interface RootRouteChildren {
   ApiEditImageRoute: typeof ApiEditImageRoute
   DocsApiRoute: typeof DocsApiRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
+  ApiPublicStripeWebhookRoute: typeof ApiPublicStripeWebhookRoute
   ApiPublicV1ChatRoute: typeof ApiPublicV1ChatRoute
   ApiPublicV1ImagesRoute: typeof ApiPublicV1ImagesRoute
 }
@@ -523,6 +536,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedProjectsIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/api/public/stripe-webhook': {
+      id: '/api/public/stripe-webhook'
+      path: '/api/public/stripe-webhook'
+      fullPath: '/api/public/stripe-webhook'
+      preLoaderRoute: typeof ApiPublicStripeWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/v1/chat': {
       id: '/api/public/v1/chat'
       path: '/api/public/v1/chat'
@@ -587,6 +607,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiEditImageRoute: ApiEditImageRoute,
   DocsApiRoute: DocsApiRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
+  ApiPublicStripeWebhookRoute: ApiPublicStripeWebhookRoute,
   ApiPublicV1ChatRoute: ApiPublicV1ChatRoute,
   ApiPublicV1ImagesRoute: ApiPublicV1ImagesRoute,
 }

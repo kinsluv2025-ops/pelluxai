@@ -24,6 +24,7 @@ import {
   type AdminRole,
 } from "@/lib/admin.functions";
 import { IMAGE_MODELS, TEXT_MODELS, VIDEO_MODELS } from "@/lib/ai/types";
+import { SITE_URL } from "@/lib/site";
 
 const ROLES: AdminRole[] = ["SUPER_ADMIN", "ADMIN", "SUPPORT", "MODERATOR", "ANALYST"];
 type RoleOption = AdminRole | "NONE";
@@ -978,9 +979,31 @@ const KEY_LABELS: Record<string, { title: string; hint: string; withBase?: boole
   text: { title: "Text / chat API key", hint: "Powers Code Studio and the project builder." },
   image: { title: "Image API key", hint: "Powers Image Studio." },
   video: { title: "Video API key", hint: "Powers Video Studio.", withBase: true },
+  stripe: {
+    title: "Stripe secret key",
+    hint: "Takes payments for credit packs. Get it at dashboard.stripe.com (starts with sk_).",
+  },
+  stripe_webhook: {
+    title: "Stripe webhook signing secret",
+    hint: "Confirms payments and adds credits automatically (starts with whsec_).",
+  },
+  stripe_publishable: {
+    title: "Stripe publishable key",
+    hint: "Optional. Public key for Stripe's own widgets (starts with pk_).",
+  },
 };
 
-const KEY_ORDER = ["gemini", "openai", "sandbox", "text", "image", "video"] as const;
+const KEY_ORDER = [
+  "gemini",
+  "openai",
+  "sandbox",
+  "text",
+  "image",
+  "video",
+  "stripe",
+  "stripe_webhook",
+  "stripe_publishable",
+] as const;
 
 /** Write-only key management: values are stored server-side and never read back. */
 function ApiKeysPanel() {
@@ -1013,6 +1036,18 @@ function ApiKeysPanel() {
           onSave={(payload) => save.mutate(payload)}
         />
       ))}
+      <div className="rounded-xl border border-border bg-card p-4 text-xs text-muted-foreground">
+        <p className="mb-1 font-medium text-foreground">Stripe payment address</p>
+        <p>
+          In your Stripe dashboard add a webhook for the event{" "}
+          <code className="text-foreground">checkout.session.completed</code> pointing at:
+        </p>
+        <code className="mt-1 block break-all text-foreground">{`${SITE_URL}/api/public/stripe-webhook`}</code>
+        <p className="mt-2">
+          Then paste the signing secret it gives you into the box above. Credits are added to the
+          buyer automatically once a payment succeeds.
+        </p>
+      </div>
       <p className="text-xs text-muted-foreground">
         Keys are stored server-side and are never sent back to the browser — only the last four
         characters are shown. Every change is written to the audit log.

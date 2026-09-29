@@ -104,6 +104,45 @@ export type Database = {
         }
         Relationships: []
       }
+      credit_purchases: {
+        Row: {
+          amount_cents: number
+          completed_at: string | null
+          created_at: string
+          credits: number
+          currency: string
+          id: string
+          pack_id: string
+          status: string
+          stripe_session_id: string | null
+          user_id: string
+        }
+        Insert: {
+          amount_cents: number
+          completed_at?: string | null
+          created_at?: string
+          credits: number
+          currency?: string
+          id?: string
+          pack_id: string
+          status?: string
+          stripe_session_id?: string | null
+          user_id: string
+        }
+        Update: {
+          amount_cents?: number
+          completed_at?: string | null
+          created_at?: string
+          credits?: number
+          currency?: string
+          id?: string
+          pack_id?: string
+          status?: string
+          stripe_session_id?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       error_logs: {
         Row: {
           created_at: string
@@ -215,31 +254,40 @@ export type Database = {
         Row: {
           avatar_url: string | null
           created_at: string
+          daily_credits: number
+          daily_credits_reset_on: string
           default_image_model: string | null
           default_text_model: string | null
           default_video_model: string | null
           display_name: string | null
           id: string
+          purchased_credits: number
           suspended: boolean
         }
         Insert: {
           avatar_url?: string | null
           created_at?: string
+          daily_credits?: number
+          daily_credits_reset_on?: string
           default_image_model?: string | null
           default_text_model?: string | null
           default_video_model?: string | null
           display_name?: string | null
           id: string
+          purchased_credits?: number
           suspended?: boolean
         }
         Update: {
           avatar_url?: string | null
           created_at?: string
+          daily_credits?: number
+          daily_credits_reset_on?: string
           default_image_model?: string | null
           default_text_model?: string | null
           default_video_model?: string | null
           display_name?: string | null
           id?: string
+          purchased_credits?: number
           suspended?: boolean
         }
         Relationships: []
@@ -545,7 +593,18 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      grant_credits: {
+        Args: { _amount: number; _user_id: string }
+        Returns: number
+      }
+      spend_credits: {
+        Args: { _allow_free?: boolean; _amount: number; _user_id: string }
+        Returns: {
+          daily_credits: number
+          ok: boolean
+          purchased_credits: number
+        }[]
+      }
     }
     Enums: {
       app_role: "SUPER_ADMIN" | "ADMIN" | "SUPPORT" | "MODERATOR" | "ANALYST"

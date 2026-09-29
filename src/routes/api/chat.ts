@@ -58,6 +58,16 @@ export const Route = createFileRoute("/api/chat")({
         }
 
         const { geminiChat, GeminiError } = await import("@/lib/ai/gemini.server");
+        const { spendCredits, refundCredits, InsufficientCreditsError } = await import(
+          "@/lib/credits.server"
+        );
+
+        try {
+          await spendCredits(auth.userId, "chat");
+        } catch (error) {
+          if (error instanceof InsufficientCreditsError) return jsonError(error.message, 402);
+          return jsonError("Could not check your credits. Please try again.", 502);
+        }
 
         try {
           const conversation = withAttachments(data.messages, data.attachments);
@@ -83,6 +93,8 @@ export const Route = createFileRoute("/api/chat")({
             headers: { "content-type": "text/event-stream", "cache-control": "no-store" },
           });
         } catch (error) {
+          // The answer never arrived, so the credit goes back.
+          await refundCredits(auth.userId, "chat");
           if (error instanceof GeminiError) return jsonError(error.message, error.status);
           // The browser closed the request (navigation, reload, Stop): not a failure.
           if (request.signal.aborted || (error as Error)?.name === "AbortError") {

@@ -64,6 +64,13 @@
       "when": 1790705291195,
       "tag": "0008_provider_credentials_kinds_and_settings_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1790712132173,
+      "tag": "0009_credits_and_stripe",
+      "breakpoints": true
     }
   ]
 }

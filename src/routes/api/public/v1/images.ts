@@ -44,6 +44,16 @@ export const Route = createFileRoute("/api/public/v1/images")({
           return jsonError(error instanceof Error ? error.message : "Rate limit reached.", 429);
         }
 
+        const { spendCredits, refundCredits, InsufficientCreditsError } = await import(
+          "@/lib/credits.server"
+        );
+        try {
+          await spendCredits(userId, "image");
+        } catch (error) {
+          if (error instanceof InsufficientCreditsError) return jsonError(error.message, 402);
+          return jsonError("Could not check your credits. Please try again.", 502);
+        }
+
         const { gatewayImageProvider, resolveProvider } = await import("@/lib/ai/providers.server");
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
         try {
@@ -83,6 +93,7 @@ export const Route = createFileRoute("/api/public/v1/images")({
             { status: 200, headers: { "content-type": "application/json", "cache-control": "no-store" } },
           );
         } catch (error) {
+          await refundCredits(userId, "image");
           if (request.signal.aborted) return new Response(null, { status: 499 });
           console.error("[api/public/v1/images] failure", error);
           const status = (error as { status?: number })?.status;
