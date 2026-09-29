@@ -393,7 +393,17 @@ export const adminSetProviderKey = createServerFn({ method: "POST" })
   .inputValidator((input: { kind: string; apiKey?: string; baseUrl?: string; clear?: boolean }) =>
     z
       .object({
-        kind: z.enum(["text", "image", "video", "sandbox", "openai", "gemini"]),
+        kind: z.enum([
+          "text",
+          "image",
+          "video",
+          "sandbox",
+          "openai",
+          "gemini",
+          "stripe",
+          "stripe_webhook",
+          "stripe_publishable",
+        ]),
         apiKey: z.string().min(8).max(400).optional(),
         baseUrl: z.string().url().max(300).optional().or(z.literal("")),
         clear: z.boolean().default(false),

@@ -978,9 +978,31 @@ const KEY_LABELS: Record<string, { title: string; hint: string; withBase?: boole
   text: { title: "Text / chat API key", hint: "Powers Code Studio and the project builder." },
   image: { title: "Image API key", hint: "Powers Image Studio." },
   video: { title: "Video API key", hint: "Powers Video Studio.", withBase: true },
+  stripe: {
+    title: "Stripe secret key",
+    hint: "Takes payments for credit packs. Get it at dashboard.stripe.com (starts with sk_).",
+  },
+  stripe_webhook: {
+    title: "Stripe webhook signing secret",
+    hint: "Confirms payments and adds credits automatically (starts with whsec_).",
+  },
+  stripe_publishable: {
+    title: "Stripe publishable key",
+    hint: "Optional. Public key for Stripe's own widgets (starts with pk_).",
+  },
 };
 
-const KEY_ORDER = ["gemini", "openai", "sandbox", "text", "image", "video"] as const;
+const KEY_ORDER = [
+  "gemini",
+  "openai",
+  "sandbox",
+  "text",
+  "image",
+  "video",
+  "stripe",
+  "stripe_webhook",
+  "stripe_publishable",
+] as const;
 
 /** Write-only key management: values are stored server-side and never read back. */
 function ApiKeysPanel() {
