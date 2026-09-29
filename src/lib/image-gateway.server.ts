@@ -37,6 +37,70 @@ async function fileDataUrl(file: File) {
   return `data:${file.type};base64,${data}`;
 }
 
+const GEMINI_IMAGE_MODELS = ["gemini-3.1-flash-image", "gemini-2.5-flash-image"] as const;
+
+async function geminiEdit(
+  key: string,
+  input: { file: File; extraFiles?: File[]; kind: MediaKind; prompt: string; size?: string; stream: boolean },
+) {
+  const files = [input.file, ...(input.extraFiles ?? [])];
+  const parts: unknown[] = [
+    {
+      text:
+        input.kind === "video"
+          ? `Create one polished still image from this video. ${input.prompt}`
+          : input.prompt + (input.size ? ` Output aspect/size: ${input.size}.` : ""),
+    },
+  ];
+  for (const f of files) {
+    parts.push({
+      inline_data: { mime_type: f.type, data: Buffer.from(await f.arrayBuffer()).toString("base64") },
+    });
+  }
+  const body = JSON.stringify({
+    contents: [{ role: "user", parts }],
+    generationConfig: { responseModalities: ["IMAGE", "TEXT"] },
+  });
+
+  let lastStatus = 502;
+  let lastMessage = "Gemini could not complete this edit.";
+  for (const model of GEMINI_IMAGE_MODELS) {
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+      { method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": key }, body },
+    );
+    const json = (await res.json().catch(() => null)) as {
+      candidates?: Array<{ content?: { parts?: Array<{ inlineData?: { data?: string; mimeType?: string } }> } }>;
+      error?: { message?: string };
+    } | null;
+    if (!res.ok) {
+      lastStatus = res.status;
+      lastMessage = json?.error?.message
+        ? `Gemini: ${json.error.message}`
+        : lastMessage;
+      if (res.status === 404 || res.status === 429 || res.status >= 500) continue;
+      break;
+    }
+    const img = json?.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data)?.inlineData;
+    if (!img?.data) {
+      lastMessage = "Gemini returned no image. Try rewording the edit.";
+      continue;
+    }
+    const headers = { "cache-control": "no-store" };
+    if (input.stream) {
+      const event = `event: image_edit.completed\ndata: ${JSON.stringify({ type: "image_edit.completed", b64_json: img.data })}\n\n`;
+      return new Response(event, { headers: { ...headers, "content-type": "text/event-stream" } });
+    }
+    return new Response(JSON.stringify({ data: [{ b64_json: img.data }] }), {
+      headers: { ...headers, "content-type": "application/json" },
+    });
+  }
+  return new Response(JSON.stringify({ error: lastMessage }), {
+    status: lastStatus >= 500 ? 502 : lastStatus,
+    headers: { "content-type": "application/json", "cache-control": "no-store" },
+  });
+}
+
 export async function editUploadedMedia(input: {
   file: File;
   extraFiles?: File[];
@@ -48,8 +112,14 @@ export async function editUploadedMedia(input: {
 }) {
   const settings = await readProviderSettings();
   if (!settings.image.enabled) throw new ProviderError("Image editing is currently disabled.", 503);
+
+  // The owner's own Gemini key (Admin → Providers) handles edits directly, so no workspace credits are used.
+  const geminiKey = await resolveStoredKey("gemini");
+  if (geminiKey) return geminiEdit(geminiKey, input);
+
   const apiKey = await resolveStoredKey("image", process.env["LOVABLE_API_KEY"] ?? "");
   if (!apiKey) throw new ProviderError("Image editing is not configured yet.", 503);
+
 
   if (input.kind === "image") {
     const body = new FormData();
