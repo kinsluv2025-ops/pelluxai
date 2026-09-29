@@ -2,6 +2,7 @@ import { createFileRoute, redirect } from "@tanstack/react-router";
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
+import { BrandLogo } from "@/components/brand-logo";
 
 type OAuthResult = { data: any; error: { message: string } | null };
 const oauth = (supabase.auth as unknown as {
@@ -61,6 +62,9 @@ function Consent() {
   return (
     <main className="grid min-h-screen place-items-center bg-background px-5">
       <div className="w-full max-w-sm rounded-xl border border-border bg-card p-6">
+        <div className="mb-6 flex justify-center">
+          <BrandLogo imageClassName="h-16 max-w-48" />
+        </div>
         <h1 className="text-xl font-semibold">Connect {name} to Pellux AI</h1>
         <p className="mt-2 text-sm text-muted-foreground">
           {name} will be able to see your projects, chats and creations, and create projects as you.

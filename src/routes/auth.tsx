@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { BrandLogo } from "@/components/brand-logo";
 
 type AuthSearch = { mode: "signin" | "signup"; next?: string | undefined };
 
@@ -76,6 +77,9 @@ function AuthPage() {
   return (
     <main className="grid min-h-screen place-items-center bg-background px-5 py-12">
       <div className="w-full max-w-sm rounded-xl border border-border bg-card p-6">
+        <Link to="/" aria-label="Pellux AI home" className="mb-6 flex justify-center">
+          <BrandLogo imageClassName="h-20 max-w-56" />
+        </Link>
         <h1 className="text-2xl font-semibold">
           {isSignup ? "Create your Pellux AI account" : "Sign in to Pellux AI"}
         </h1>

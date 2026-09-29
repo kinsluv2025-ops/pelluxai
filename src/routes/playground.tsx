@@ -11,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { playgroundChat, playgroundImage } from "@/lib/playground.functions";
 import { claimFreeApiKey } from "@/lib/playground-keys.functions";
 import { API_BASE } from "@/lib/site";
+import { BrandLogo } from "@/components/brand-logo";
 
 export const Route = createFileRoute("/playground")({
   head: () => ({
@@ -94,6 +95,9 @@ function Playground() {
   return (
     <div className="mx-auto max-w-3xl px-5 py-12">
       <header className="text-center">
+        <Link to="/" aria-label="Pellux AI home" className="mb-6 flex justify-center">
+          <BrandLogo imageClassName="h-16 max-w-48" />
+        </Link>
         <span className="inline-flex items-center gap-2 rounded-full border border-border px-3 py-1 text-xs text-muted-foreground">
           <Sparkles className="size-3.5" /> Free · no account needed
         </span>

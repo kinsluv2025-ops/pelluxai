@@ -1,6 +1,7 @@
 # Pellux AI roadmap
 
 ## Done
+- Pellux AI logo applied to public pages, account entry, workspace navigation, social sharing, and browser icon
 - Image Studio media editing: upload/drag-and-drop images or videos, streamed previews, edit presets, error recovery, and gallery saving
 - Security findings + dependency updates + homepage SEO/metadata, sitemap, robots
 - Landing page, /auth (email + password)

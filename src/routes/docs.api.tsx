@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 
 import { API_BASE } from "@/lib/site";
+import { BrandLogo } from "@/components/brand-logo";
 const BASE = API_BASE;
 
 export const Route = createFileRoute("/docs/api")({
@@ -72,7 +73,9 @@ function ApiDocs() {
   return (
     <main className="mx-auto max-w-3xl space-y-8 px-4 py-10">
       <header className="space-y-2">
-        <Link to="/" className="text-xs text-muted-foreground hover:text-foreground">← Pellux AI</Link>
+        <Link to="/" aria-label="Pellux AI home" className="mb-5 inline-flex">
+          <BrandLogo imageClassName="h-12 max-w-40" />
+        </Link>
         <h1 className="text-3xl font-semibold tracking-tight">Developer API</h1>
         <p className="text-sm text-muted-foreground">
           Call Pellux AI from your own apps, scripts or servers. Create a key on the{" "}

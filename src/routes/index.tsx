@@ -18,12 +18,12 @@ import {
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
-import brandMark from "@/assets/click-ai-mark.png";
+import { BrandLogo } from "@/components/brand-logo";
+import markAsset from "@/assets/pellux-ai-mark.png.asset.json";
 
 import { SITE_URL as __SITE } from "@/lib/site";
 const SITE_URL = __SITE;
-const OG_IMAGE = `${SITE_URL}/og-click-ai.jpg`;
+const OG_IMAGE = `${SITE_URL}/og-pellux-ai.jpg`;
 const TITLE = "Pellux AI — One workspace for every AI task";
 const DESCRIPTION =
   "Pellux AI is one dark, multimodal workspace for AI chat, image generation, video generation and code. Multi-model, multimodal, limitless.";
@@ -51,23 +51,6 @@ export const Route = createFileRoute("/")({
   }),
   component: Landing,
 });
-
-function ClickLogo({ className }: { className?: string }) {
-  return (
-    <span className={cn("flex items-center gap-2.5", className)}>
-      <img
-        src={brandMark}
-        alt="Pellux AI"
-        width={40}
-        height={40}
-        className="size-9 rounded-xl"
-      />
-      <span className="text-xl font-semibold tracking-tight">
-        Pellux <span className="text-gradient-brand">AI</span>
-      </span>
-    </span>
-  );
-}
 
 const PILLARS = [
   { icon: MessageSquare, title: "Chat", body: "Ask anything", to: "/chat" },
@@ -172,7 +155,7 @@ function Landing() {
       />
 
       <header className="relative mx-auto flex max-w-6xl items-center justify-between px-5 py-6">
-        <ClickLogo />
+        <BrandLogo imageClassName="h-12 max-w-40 sm:h-14 sm:max-w-48" />
         <AuthNav />
       </header>
 
@@ -266,7 +249,7 @@ function WorkspacePreview() {
 
       <div className="mt-3 flex gap-3">
         <nav className="hidden shrink-0 flex-col items-center gap-3 rounded-2xl border border-border/70 bg-background/50 p-2 sm:flex">
-          <img src={brandMark} alt="" width={28} height={28} className="size-6 rounded-md" />
+          <img src={markAsset.url} alt="" width={28} height={28} className="size-6 object-contain" />
           {[MessageSquare, ImageIcon, PlaySquare, LayoutGrid, Settings].map((Icon, i) => (
             <Icon key={i} className="size-4 text-muted-foreground" aria-hidden />
           ))}
