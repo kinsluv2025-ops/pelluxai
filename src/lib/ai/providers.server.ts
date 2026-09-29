@@ -322,7 +322,17 @@ export async function resolveStoredKey(kind: StoredCredentialKind, envKey?: stri
 
 export async function providerStatusDetailed() {
   const base = providerStatus();
-  const kinds = ["text", "image", "video", "sandbox", "openai", "gemini"] as const;
+  const kinds = [
+    "text",
+    "image",
+    "video",
+    "sandbox",
+    "openai",
+    "gemini",
+    "stripe",
+    "stripe_webhook",
+    "stripe_publishable",
+  ] as const;
   const stored = await Promise.all(kinds.map((k) => storedCredential(k as CredentialKind)));
   return kinds.map((kind, i) => {
     const row = stored[i];
