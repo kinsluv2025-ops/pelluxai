@@ -32,6 +32,15 @@ type Entry = {
   detail: string;
 };
 
+function pelluxLabel(value: string | null) {
+  if (!value) return "—";
+  const lower = value.toLowerCase();
+  if (lower.includes("image")) return "Pellux Image";
+  if (lower.includes("video") || lower.includes("veo")) return "Pellux Video";
+  if (lower.includes("gemini") || lower.includes("openai") || lower.includes("gpt")) return "Pellux AI";
+  return value;
+}
+
 function UsagePage() {
   const [days, setDays] = useState<number>(30);
   const usage = useQuery({
@@ -45,16 +54,16 @@ function UsagePage() {
       key: `u-${i}-${row.created_at}`,
       at: row.created_at,
       label: row.operation ?? "request",
-      model: row.model ?? "—",
-      provider: row.provider ?? "—",
+      model: pelluxLabel(row.model),
+      provider: pelluxLabel(row.provider),
       detail: `${row.input_tokens ?? 0} in / ${row.output_tokens ?? 0} out tokens`,
     })),
     ...(data?.generations ?? []).map((row) => ({
       key: `g-${row.id}`,
       at: row.created_at,
       label: row.type === "video" ? "video" : "image",
-      model: row.model ?? "—",
-      provider: row.provider ?? "—",
+      model: pelluxLabel(row.model),
+      provider: pelluxLabel(row.provider),
       detail: `${row.status}${row.prompt ? ` — ${row.prompt}` : ""}`,
     })),
   ].sort((a, b) => (a.at < b.at ? 1 : -1));
@@ -63,7 +72,7 @@ function UsagePage() {
     <div className="mx-auto max-w-5xl p-6">
       <PageHeader
         title="AI usage"
-        description="Every chat message and image generation, so you can keep an eye on your Gemini allowance."
+        description="Every chat message and image generation, so you can keep an eye on your Pellux AI allowance."
       />
 
       <div className="mb-4 flex gap-2">

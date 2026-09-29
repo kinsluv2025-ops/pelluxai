@@ -34,7 +34,7 @@ export async function geminiChat(messages: ChatMessage[], systemInstruction: str
   const { resolveStoredKey } = await import("@/lib/ai/providers.server");
   const key = await resolveStoredKey("gemini", process.env["GEMINI_API_KEY"]);
   if (!key) {
-    throw new GeminiError("Chat isn't set up yet: add a Google Gemini key in Admin → Providers.", 503);
+    throw new GeminiError("Chat isn't set up yet: add a Pellux Chat key in Admin → Providers.", 503);
   }
   const extraSystem = messages
     .filter((m) => m.role === "system")
@@ -56,27 +56,27 @@ export async function geminiChat(messages: ChatMessage[], systemInstruction: str
       try {
         res = await callModel(model, body, key);
       } catch {
-        throw new GeminiError("Could not reach Gemini. Please try again.", 502);
+        throw new GeminiError("Could not reach Pellux AI. Please try again.", 502);
       }
     }
     const isLast = model === MODELS[MODELS.length - 1];
     // Missing model, overloaded model or a Google-side hiccup: fall through to the next model.
     if (!isLast && (res.status === 404 || res.status === 429 || res.status >= 500)) continue;
-    if (res.status === 429) throw new GeminiError("Gemini free limit reached. Try again later.", 429);
+    if (res.status === 429) throw new GeminiError("Pellux AI limit reached. Try again later.", 429);
     const json = (await res.json().catch(() => null)) as {
       candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
       error?: { message?: string };
     } | null;
     if (!res.ok) {
-      const reason = json?.error?.message ?? "Gemini request failed.";
+      const reason = json?.error?.message ?? "Pellux AI request failed.";
       throw new GeminiError(
-        res.status === 400 || res.status === 403 ? `Gemini rejected the request: ${reason}` : reason,
+        res.status === 400 || res.status === 403 ? `Pellux AI rejected the request: ${reason}` : reason,
         res.status >= 500 ? 502 : res.status,
       );
     }
     const reply = (json?.candidates?.[0]?.content?.parts ?? []).map((p) => p.text ?? "").join("");
-    if (!reply.trim()) throw new GeminiError("Gemini returned an empty reply.", 502);
+    if (!reply.trim()) throw new GeminiError("Pellux AI returned an empty reply.", 502);
     return { reply, model };
   }
-  throw new GeminiError("No Gemini model is available for this key.", 502);
+  throw new GeminiError("No Pellux AI model is available for this key.", 502);
 }

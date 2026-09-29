@@ -403,6 +403,7 @@ export const adminSetProviderKey = createServerFn({ method: "POST" })
           "stripe",
           "stripe_webhook",
           "stripe_publishable",
+          "payment_button_id",
         ]),
         apiKey: z.string().min(8).max(400).optional(),
         baseUrl: z.string().url().max(300).optional().or(z.literal("")),

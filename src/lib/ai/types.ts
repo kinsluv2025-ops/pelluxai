@@ -48,22 +48,22 @@ export interface VideoProvider {
 }
 
 export const TEXT_MODELS = [
-  { id: "google/gemini-3.8-flash", label: "Gemini 3.8 Flash (fast, default)" },
-  { id: "google/gemini-3.1-flash-lite", label: "Gemini 3.1 Flash Lite (cheapest)" },
-  { id: "google/gemini-3.1-pro-preview", label: "Gemini 3.1 Pro (deep reasoning)" },
+  { id: "google/gemini-3.8-flash", label: "Pellux Chat Fast (default)" },
+  { id: "google/gemini-3.1-flash-lite", label: "Pellux Chat Lite (cheapest)" },
+  { id: "google/gemini-3.1-pro-preview", label: "Pellux Chat Pro (deep reasoning)" },
 ] as const;
 
 export const IMAGE_MODELS = [
-  { id: "openai/gpt-image-2.5-sunburst", label: "GPT Image 2.5 (best quality)" },
-  { id: "openai/gpt-image-2.5-flare", label: "GPT Image 2.5 Flare (fastest)" },
-  { id: "google/gemini-3.1-flash-image", label: "Gemini 3.1 Flash Image" },
+  { id: "openai/gpt-image-2.5-sunburst", label: "Pellux Image Pro (best quality)" },
+  { id: "openai/gpt-image-2.5-flare", label: "Pellux Image Fast (fastest)" },
+  { id: "google/gemini-3.1-flash-image", label: "Pellux Image Edit" },
 ] as const;
 
 export const VIDEO_MODELS = [
-  { id: "google/gemini-omni-1.1-flash", label: "Gemini Omni 1.1 Flash (fast, default)" },
-  { id: "google/veo-3.1-fast", label: "Veo 3.1 Fast (balanced)" },
-  { id: "google/veo-3.1-lite", label: "Veo 3.1 Lite (cheapest)" },
-  { id: "google/veo-3.1", label: "Veo 3.1 (highest quality)" },
+  { id: "google/gemini-omni-1.1-flash", label: "Pellux Video Fast (default)" },
+  { id: "google/veo-3.1-fast", label: "Pellux Video Balanced" },
+  { id: "google/veo-3.1-lite", label: "Pellux Video Lite (cheapest)" },
+  { id: "google/veo-3.1", label: "Pellux Video Pro (highest quality)" },
 ] as const;
 
 export const DEFAULT_TEXT_MODEL = TEXT_MODELS[0].id;

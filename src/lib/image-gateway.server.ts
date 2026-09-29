@@ -63,7 +63,7 @@ async function geminiEdit(
   });
 
   let lastStatus = 502;
-  let lastMessage = "Gemini could not complete this edit.";
+  let lastMessage = "Pellux AI could not complete this edit.";
   for (const model of GEMINI_IMAGE_MODELS) {
     const res = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
@@ -76,14 +76,14 @@ async function geminiEdit(
     if (!res.ok) {
       lastStatus = res.status;
       lastMessage = json?.error?.message
-        ? `Gemini: ${json.error.message}`
+        ? `Pellux AI: ${json.error.message}`
         : lastMessage;
       if (res.status === 404 || res.status === 429 || res.status >= 500) continue;
       break;
     }
     const img = json?.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data)?.inlineData;
     if (!img?.data) {
-      lastMessage = "Gemini returned no image. Try rewording the edit.";
+      lastMessage = "Pellux AI returned no image. Try rewording the edit.";
       continue;
     }
     const headers = { "cache-control": "no-store" };
