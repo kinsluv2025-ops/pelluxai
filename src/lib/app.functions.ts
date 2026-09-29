@@ -214,11 +214,14 @@ export const generateImage = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { gatewayImageProvider, resolveProvider } = await import("@/lib/ai/providers.server");
     const { enforceRateLimit } = await import("@/lib/api-guard.server");
+    const { spendCredits, refundCredits } = await import("@/lib/credits.server");
     enforceRateLimit("image", context.userId);
     const resolvedImage = await resolveProvider("image", data.model);
 
     const count = data.count ?? 1;
     const results: Array<{ id: string; url: string }> = [];
+    // One charge per picture requested.
+    for (let i = 0; i < count; i++) await spendCredits(context.userId, "image");
 
     for (let i = 0; i < count; i++) {
       try {
@@ -245,6 +248,8 @@ export const generateImage = createServerFn({ method: "POST" })
         fail(error);
         results.push({ id: row!.id, url });
       } catch (error) {
+        // Give back the credits for every picture that never got made.
+        for (let left = i; left < count; left++) await refundCredits(context.userId, "image");
         await context.supabase.from("error_logs").insert({
           user_id: context.userId,
           service: "image",
