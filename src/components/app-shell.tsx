@@ -21,6 +21,7 @@ import {
 
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
+import { CreditBadge } from "@/components/credit-badge";
 import { cn } from "@/lib/utils";
 
 const NAV = [
@@ -157,7 +158,10 @@ export function AppShell({
         </nav>
 
         <div className="border-t border-border p-3">
-          <p className="truncate px-1 text-xs text-muted-foreground">{email ?? "Signed in"}</p>
+          <div className="flex items-center justify-between gap-2">
+            <p className="truncate px-1 text-xs text-muted-foreground">{email ?? "Signed in"}</p>
+            <CreditBadge />
+          </div>
           <Button variant="ghost" size="sm" className="mt-2 w-full justify-start" onClick={signOut}>
             <LogOut className="size-4" /> Sign out
           </Button>
@@ -178,6 +182,7 @@ export function AppShell({
             <Menu className="size-5" />
           </button>
           <ClickLogo />
+          <CreditBadge className="ml-auto" />
           {isAdmin && (
             <Link
               to="/admin"
