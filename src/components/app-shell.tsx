@@ -16,12 +16,12 @@ import {
   LogOut,
   Menu,
   X,
-  Sparkles,
 } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { CreditBadge } from "@/components/credit-badge";
+import { BrandLogo } from "@/components/brand-logo";
 import { cn } from "@/lib/utils";
 
 const NAV = [
@@ -45,14 +45,7 @@ const BOTTOM_NAV = [
 ] as const;
 
 export function ClickLogo({ className }: { className?: string }) {
-  return (
-    <span className={cn("inline-flex items-center gap-2 font-semibold tracking-tight", className)}>
-      <span className="grid size-7 place-items-center rounded-lg bg-primary text-primary-foreground">
-        <Sparkles className="size-4" aria-hidden />
-      </span>
-      Pellux AI
-    </span>
-  );
+  return <BrandLogo className={className} imageClassName="h-9 max-w-32" />;
 }
 
 export type AdminStatus = "loading" | "admin" | "none" | "error";

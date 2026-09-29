@@ -1,16 +1,17 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation } from "@tanstack/react-query";
-import { Loader2, Play, ShieldCheck, Sparkles, TerminalSquare } from "lucide-react";
+import { Loader2, Play, ShieldCheck, TerminalSquare } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { codeAssist } from "@/lib/app.functions";
+import { BrandLogo } from "@/components/brand-logo";
 
 import { SITE_URL as __SITE } from "@/lib/site";
 const SITE_URL = __SITE;
-const OG_IMAGE = `${SITE_URL}/og-click-ai.jpg`;
+const OG_IMAGE = `${SITE_URL}/og-pellux-ai.jpg`;
 const TITLE = "AI Code Assistant — Generate, Explain and Run Code | Pellux AI";
 const DESCRIPTION =
   "Describe an app in plain English and Pellux AI's AI code assistant writes it, runs it live in your browser, and can launch it in a real isolated sandbox preview.";
@@ -78,8 +79,8 @@ function AiCodeAssistantPage() {
   return (
     <main className="min-h-screen bg-background text-foreground">
       <header className="mx-auto flex max-w-5xl items-center justify-between px-5 py-5">
-        <Link to="/" className="flex items-center gap-2 font-semibold">
-          <Sparkles className="size-5 text-primary" aria-hidden /> Pellux AI
+        <Link to="/" aria-label="Pellux AI home">
+          <BrandLogo imageClassName="h-10 max-w-36" />
         </Link>
         <Button asChild size="sm" variant="outline">
           <Link to="/auth" search={{ mode: "signin" }}>
