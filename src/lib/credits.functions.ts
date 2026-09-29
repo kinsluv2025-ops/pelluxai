@@ -50,7 +50,7 @@ export const startCheckout = createServerFn({ method: "POST" })
   .inputValidator((input: { packId: string; returnUrl?: string }) =>
     z
       .object({
-        packId: z.enum(["starter", "pro", "developer"]),
+        packId: z.enum(["micro", "starter", "pro", "developer"]),
         returnUrl: z.string().url().max(400).optional(),
       })
       .parse(input),
