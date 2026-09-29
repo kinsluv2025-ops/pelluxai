@@ -348,6 +348,9 @@ export const createVideoJob = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { videoProvider, resolveProvider } = await import("@/lib/ai/providers.server");
     const { enforceRateLimit } = await import("@/lib/api-guard.server");
+    const { spendCredits, refundCredits, InsufficientCreditsError } = await import(
+      "@/lib/credits.server"
+    );
     enforceRateLimit("video", context.userId);
     if (!videoProvider.isConfigured()) {
       // Honest configuration state — reported, never thrown, so the page stays up.
@@ -356,11 +359,20 @@ export const createVideoJob = createServerFn({ method: "POST" })
         error: "Video generation is not set up yet. Add a video provider key in Admin → Providers.",
       };
     }
+    try {
+      await spendCredits(context.userId, "video");
+    } catch (error) {
+      if (error instanceof InsufficientCreditsError) {
+        return { ok: false as const, error: error.message };
+      }
+      throw error;
+    }
     const resolvedVideo = await resolveProvider("video", data.model);
     let job: { id: string; status: string };
     try {
       job = await videoProvider.createVideo({ ...data, model: resolvedVideo.model });
     } catch (error) {
+      await refundCredits(context.userId, "video");
       const message = friendly(error, "Video job could not be created.");
       await context.supabase.from("error_logs").insert({
         user_id: context.userId,
