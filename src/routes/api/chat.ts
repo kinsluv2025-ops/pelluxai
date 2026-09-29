@@ -5,7 +5,7 @@ import { chatRequestSchema, type ChatAttachment } from "@/lib/validation";
 import type { ChatContentPart, ChatMessage } from "@/lib/ai/types";
 
 /** Lets the assistant answer data questions with a real, interactive chart. */
-const CHART_SYSTEM_PROMPT = `You are One Click AI, a helpful multimodal assistant.
+const CHART_SYSTEM_PROMPT = `You are Pellux AI, a helpful multimodal assistant.
 When an answer involves comparisons, trends, breakdowns, distributions or any numeric data worth visualising, include exactly one fenced code block tagged "chart" containing only JSON in this shape:
 {"type":"bar|line|area|pie","title":"Short title","xKey":"label","series":[{"key":"value","label":"Value"}],"data":[{"label":"Jan","value":12}]}
 Rules for the chart block: valid JSON only (no comments or trailing commas), every series key present in every data row, at most 6 series and 200 rows, numeric values as numbers. Briefly explain the chart in normal prose around it. Never invent data the user did not provide unless they explicitly ask for an example.`;
@@ -63,7 +63,7 @@ export const Route = createFileRoute("/api/chat")({
           const conversation = withAttachments(data.messages, data.attachments);
           const { reply, model } = await geminiChat(
             conversation,
-            `You are One Click AI, a helpful workspace assistant.\n\n${CHART_SYSTEM_PROMPT}`,
+            `You are Pellux AI, a helpful workspace assistant.\n\n${CHART_SYSTEM_PROMPT}`,
           );
 
           // Best-effort usage accounting (never blocks the response).

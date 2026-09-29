@@ -27,7 +27,7 @@ const ACCEPTED_MEDIA = ".mp4,.webm,.jpg,.jpeg,.png,.webp,video/mp4,video/webm,im
 export const Route = createFileRoute("/_authenticated/videos")({
   head: () => ({
     meta: [
-      { title: "Video Studio — One Click AI" },
+      { title: "Video Studio — Pellux AI" },
       { name: "description", content: "Create video generation jobs and track their status." },
       { name: "robots", content: "noindex" },
     ],
@@ -158,7 +158,7 @@ function VideoStudio() {
         <div className="mb-6 rounded-xl border border-border bg-card p-4 text-sm">
           <strong className="font-medium">Video generation is not configured yet.</strong>
           <p className="mt-1 text-muted-foreground">
-            Add a video provider key on the server to enable this studio. One Click AI will never
+            Add a video provider key on the server to enable this studio. Pellux AI will never
             fabricate a generated video.
           </p>
         </div>

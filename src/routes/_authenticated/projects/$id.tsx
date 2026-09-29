@@ -30,7 +30,7 @@ import { isSafePath, normalizeProjectPath } from "@/lib/validation";
 export const Route = createFileRoute("/_authenticated/projects/$id")({
   head: () => ({
     meta: [
-      { title: "Project workspace — One Click AI" },
+      { title: "Project workspace — Pellux AI" },
       { name: "description", content: "Edit generated project files and apply reviewed AI changes." },
       { name: "robots", content: "noindex" },
     ],
@@ -323,7 +323,7 @@ function ProjectWorkspace() {
 
 /**
  * Runs the generated project in an isolated container provided by an external
- * sandbox service. Nothing is executed on One Click AI's own servers.
+ * sandbox service. Nothing is executed on Pellux AI's own servers.
  */
 function SandboxPanel({ projectId, fileCount }: { projectId: string; fileCount: number }) {
   const queryClient = useQueryClient();
@@ -369,7 +369,7 @@ function SandboxPanel({ projectId, fileCount }: { projectId: string; fileCount: 
           <h2 className="text-sm font-medium">Run in sandbox</h2>
           <p className="text-xs text-muted-foreground">
             Isolated container preview{service.data ? ` via ${service.data.provider}` : ""}. No code runs
-            on One Click AI servers.
+            on Pellux AI servers.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

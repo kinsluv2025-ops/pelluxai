@@ -5,7 +5,7 @@ import { supabaseForUser } from "../supabase";
 export default defineTool({
   name: "list_projects",
   title: "List projects",
-  description: "List the signed-in user's One Click AI projects, newest first.",
+  description: "List the signed-in user's Pellux AI projects, newest first.",
   inputSchema: { limit: z.number().int().min(1).max(100).optional().describe("Max rows (default 20).") },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ limit }, ctx) => {

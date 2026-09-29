@@ -13,13 +13,13 @@
     "server": {
       "name": "click-ai-studio",
       "version": "0.3.0",
-      "title": "One Click AI"
+      "title": "Pellux AI"
     },
     "tools": [
       {
         "name": "chat",
-        "title": "Ask One Click AI",
-        "description": "Send a message to the One Click AI assistant and get its reply.",
+        "title": "Ask Pellux AI",
+        "description": "Send a message to the Pellux AI assistant and get its reply.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,
@@ -46,7 +46,7 @@
       {
         "name": "generate_image",
         "title": "Generate image",
-        "description": "Create an image with One Click AI from a text prompt. Saved to the user's gallery.",
+        "description": "Create an image with Pellux AI from a text prompt. Saved to the user's gallery.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,
@@ -81,7 +81,7 @@
       {
         "name": "generate_video",
         "title": "Generate video",
-        "description": "Queue a video render with One Click AI. Returns a job id; poll list_generations for the finished video.",
+        "description": "Queue a video render with Pellux AI. Returns a job id; poll list_generations for the finished video.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,
@@ -129,7 +129,7 @@
       {
         "name": "run_project_code",
         "title": "Run project code",
-        "description": "Run a One Click AI project's saved files in a live sandbox and return the preview URL and logs.",
+        "description": "Run a Pellux AI project's saved files in a live sandbox and return the preview URL and logs.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,
@@ -165,7 +165,7 @@
       {
         "name": "list_projects",
         "title": "List projects",
-        "description": "List the signed-in user's One Click AI projects, newest first.",
+        "description": "List the signed-in user's Pellux AI projects, newest first.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -245,7 +245,7 @@
       {
         "name": "create_project",
         "title": "Create project",
-        "description": "Create a new empty One Click AI project for the signed-in user.",
+        "description": "Create a new empty Pellux AI project for the signed-in user.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,

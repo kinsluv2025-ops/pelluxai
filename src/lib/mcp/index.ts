@@ -12,10 +12,10 @@ const projectRef = import.meta.env["VITE_SUPABASE_PROJECT_ID"] ?? "project-ref-u
 
 export default defineMcp({
   name: "click-ai-studio",
-  title: "One Click AI",
+  title: "Pellux AI",
   version: "0.3.0",
   instructions:
-    "Tools for One Click AI. Chat with the assistant, generate images and videos, run a project's code in a live sandbox, read the signed-in user's projects, chats and creations, and create projects.",
+    "Tools for Pellux AI. Chat with the assistant, generate images and videos, run a project's code in a live sandbox, read the signed-in user's projects, chats and creations, and create projects.",
   auth: auth.oauth.issuer({
     issuer: `https://${projectRef}.supabase.co/auth/v1`,
     acceptedAudiences: "authenticated",

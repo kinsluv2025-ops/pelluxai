@@ -15,16 +15,16 @@ import { API_BASE } from "@/lib/site";
 export const Route = createFileRoute("/playground")({
   head: () => ({
     meta: [
-      { title: "Free playground — One Click AI" },
+      { title: "Free playground — Pellux AI" },
       {
         name: "description",
         content:
-          "Try One Click AI's chat and image generation free in your browser, no account needed, then sign up for your own API key.",
+          "Try Pellux AI's chat and image generation free in your browser, no account needed, then sign up for your own API key.",
       },
-      { property: "og:title", content: "Free playground — One Click AI" },
+      { property: "og:title", content: "Free playground — Pellux AI" },
       {
         property: "og:description",
-        content: "Chat and generate images with One Click AI instantly — no workspace account required.",
+        content: "Chat and generate images with Pellux AI instantly — no workspace account required.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -98,7 +98,7 @@ function Playground() {
           <Sparkles className="size-3.5" /> Free · no account needed
         </span>
         <h1 className="mt-4 text-3xl font-semibold tracking-tight md:text-4xl">
-          One Click <span className="text-gradient-brand">AI</span> playground
+          Pellux <span className="text-gradient-brand">AI</span> playground
         </h1>
         <p className="mx-auto mt-3 max-w-xl text-sm text-muted-foreground">
           Try chat and image generation right here. When you want your own API key and saved

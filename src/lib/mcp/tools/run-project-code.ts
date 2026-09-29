@@ -2,12 +2,12 @@ import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { supabaseForUser } from "../supabase";
 
-/** Runs a One Click AI project's saved files in a sandbox and returns the preview URL. */
+/** Runs a Pellux AI project's saved files in a sandbox and returns the preview URL. */
 export default defineTool({
   name: "run_project_code",
   title: "Run project code",
   description:
-    "Run a One Click AI project's saved files in a live sandbox and return the preview URL and logs.",
+    "Run a Pellux AI project's saved files in a live sandbox and return the preview URL and logs.",
   inputSchema: {
     projectId: z.string().uuid().describe("Project id from list_projects."),
     profile: z

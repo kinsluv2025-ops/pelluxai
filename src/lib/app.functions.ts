@@ -600,7 +600,7 @@ export const codeAssist = createServerFn({ method: "POST" })
         {
           role: "system",
           content:
-            "You are One Click AI's coding assistant. Be precise and practical. Use fenced code blocks with language tags.",
+            "You are Pellux AI's coding assistant. Be precise and practical. Use fenced code blocks with language tags.",
         },
         {
           role: "user",
@@ -753,7 +753,7 @@ export const generateProject = createServerFn({ method: "POST" })
     try {
       parsed = generatedProjectSchema.parse(extractJson(raw));
     } catch {
-      throw new Error("One Click AI returned an invalid project structure. Try rephrasing.");
+      throw new Error("Pellux AI returned an invalid project structure. Try rephrasing.");
     }
     assertProjectSize(parsed.files);
 
@@ -844,7 +844,7 @@ export const proposeProjectChanges = createServerFn({ method: "POST" })
         .object({ summary: z.string().max(600).default(""), operations: z.array(z.unknown()).max(40) })
         .parse(extractJson(raw)) as { summary: string; operations: unknown[] };
     } catch {
-      return { ok: false as const, error: "One Click AI returned changes in an unexpected format. Try again.", summary: "", operations: [] };
+      return { ok: false as const, error: "Pellux AI returned changes in an unexpected format. Try again.", summary: "", operations: [] };
     }
 
     const operations = parsed.operations.flatMap((op) => {

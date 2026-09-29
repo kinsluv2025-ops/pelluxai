@@ -1,4 +1,4 @@
-# One Click AI roadmap
+# Pellux AI roadmap
 
 ## Done
 - Image Studio media editing: upload/drag-and-drop images or videos, streamed previews, edit presets, error recovery, and gallery saving

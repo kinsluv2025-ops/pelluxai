@@ -4,13 +4,13 @@ import { z } from "zod";
 /**
  * Public, account-free playground endpoints.
  *
- * These are intentionally unauthenticated so visitors can try One Click AI
+ * These are intentionally unauthenticated so visitors can try Pellux AI
  * before creating a workspace account. They are rate limited per visitor IP
  * and capped to short prompts so they cannot be used as a free API.
  */
 
 const PLAYGROUND_SYSTEM =
-  "You are One Click AI, a helpful and concise assistant used in a public demo. Keep answers under 200 words.";
+  "You are Pellux AI, a helpful and concise assistant used in a public demo. Keep answers under 200 words.";
 
 async function visitorKey(suffix: string) {
   const { getRequest } = await import("@tanstack/react-start/server");

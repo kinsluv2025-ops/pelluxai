@@ -11,9 +11,9 @@ import { codeAssist } from "@/lib/app.functions";
 import { SITE_URL as __SITE } from "@/lib/site";
 const SITE_URL = __SITE;
 const OG_IMAGE = `${SITE_URL}/og-click-ai.jpg`;
-const TITLE = "AI Code Assistant — Generate, Explain and Run Code | One Click AI";
+const TITLE = "AI Code Assistant — Generate, Explain and Run Code | Pellux AI";
 const DESCRIPTION =
-  "Describe an app in plain English and One Click AI's AI code assistant writes it, runs it live in your browser, and can launch it in a real isolated sandbox preview.";
+  "Describe an app in plain English and Pellux AI's AI code assistant writes it, runs it live in your browser, and can launch it in a real isolated sandbox preview.";
 
 export const Route = createFileRoute("/ai-code-assistant")({
   head: () => ({
@@ -79,7 +79,7 @@ function AiCodeAssistantPage() {
     <main className="min-h-screen bg-background text-foreground">
       <header className="mx-auto flex max-w-5xl items-center justify-between px-5 py-5">
         <Link to="/" className="flex items-center gap-2 font-semibold">
-          <Sparkles className="size-5 text-primary" aria-hidden /> One Click AI
+          <Sparkles className="size-5 text-primary" aria-hidden /> Pellux AI
         </Link>
         <Button asChild size="sm" variant="outline">
           <Link to="/auth" search={{ mode: "signin" }}>
@@ -93,7 +93,7 @@ function AiCodeAssistantPage() {
           AI code assistant that writes, explains and runs your code
         </h1>
         <p className="mt-4 text-base text-muted-foreground sm:text-lg">
-          Describe what you want in plain English. One Click AI generates a working app, executes it
+          Describe what you want in plain English. Pellux AI generates a working app, executes it
           live in the preview below, and can promote it to a real isolated sandbox with its own URL
           when you build it as a project.
         </p>
@@ -205,7 +205,7 @@ function AiCodeAssistantPage() {
         </div>
         <p className="mt-6 flex items-start gap-2 text-sm text-muted-foreground">
           <ShieldCheck className="mt-0.5 size-4 shrink-0" aria-hidden />
-          Generated code never runs on One Click AI's servers. Browser previews are sandboxed and
+          Generated code never runs on Pellux AI's servers. Browser previews are sandboxed and
           project runs happen inside a disposable external container.
         </p>
       </section>

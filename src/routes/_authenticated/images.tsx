@@ -46,10 +46,10 @@ const EDIT_PRESETS = [
 export const Route = createFileRoute("/_authenticated/images")({
   head: () => ({
     meta: [
-      { title: "Image Studio — One Click AI" },
-      { name: "description", content: "Create images or upload a photo or video to edit and improve with One Click AI." },
-      { property: "og:title", content: "Image Studio — One Click AI" },
-      { property: "og:description", content: "Create images or upload media to edit and improve with One Click AI." },
+      { title: "Image Studio — Pellux AI" },
+      { name: "description", content: "Create images or upload a photo or video to edit and improve with Pellux AI." },
+      { property: "og:title", content: "Image Studio — Pellux AI" },
+      { property: "og:description", content: "Create images or upload media to edit and improve with Pellux AI." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { name: "robots", content: "noindex" },
