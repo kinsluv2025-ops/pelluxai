@@ -58,6 +58,16 @@ export const Route = createFileRoute("/api/chat")({
         }
 
         const { geminiChat, GeminiError } = await import("@/lib/ai/gemini.server");
+        const { spendCredits, refundCredits, InsufficientCreditsError } = await import(
+          "@/lib/credits.server"
+        );
+
+        try {
+          await spendCredits(auth.userId, "chat");
+        } catch (error) {
+          if (error instanceof InsufficientCreditsError) return jsonError(error.message, 402);
+          return jsonError("Could not check your credits. Please try again.", 502);
+        }
 
         try {
           const conversation = withAttachments(data.messages, data.attachments);
