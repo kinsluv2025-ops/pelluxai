@@ -6,11 +6,18 @@ import { requireActiveUser } from "@/lib/active-user.server";
 /** Packs mirrored for the browser (safe, no secrets). */
 export const PACKS = [
   {
+    id: "micro",
+    name: "Micro Pack",
+    credits: 500,
+    price: "$2.99",
+    blurb: "A cheap way to try it: about 500 chats or 60 pictures.",
+  },
+  {
     id: "starter",
     name: "Starter Pack",
-    credits: 1000,
-    price: "$9.99",
-    blurb: "About 400 chats, 40 pictures or a few videos.",
+    credits: 1500,
+    price: "$5.99",
+    blurb: "Best value to start: about 1,500 chats or 180 pictures.",
   },
   {
     id: "pro",
@@ -43,7 +50,7 @@ export const startCheckout = createServerFn({ method: "POST" })
   .inputValidator((input: { packId: string; returnUrl?: string }) =>
     z
       .object({
-        packId: z.enum(["starter", "pro", "developer"]),
+        packId: z.enum(["micro", "starter", "pro", "developer"]),
         returnUrl: z.string().url().max(400).optional(),
       })
       .parse(input),
