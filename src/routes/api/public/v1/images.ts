@@ -93,6 +93,7 @@ export const Route = createFileRoute("/api/public/v1/images")({
             { status: 200, headers: { "content-type": "application/json", "cache-control": "no-store" } },
           );
         } catch (error) {
+          await refundCredits(userId, "image");
           if (request.signal.aborted) return new Response(null, { status: 499 });
           console.error("[api/public/v1/images] failure", error);
           const status = (error as { status?: number })?.status;
