@@ -39,10 +39,29 @@ async function fileDataUrl(file: File) {
 
 const GEMINI_IMAGE_MODELS = ["gemini-3.1-flash-image", "gemini-2.5-flash-image"] as const;
 
+/**
+ * True when a provider failed for reasons another key could survive: no quota,
+ * no credit, rejected/blocked credentials, or upstream outage.
+ */
+function shouldFailOver(status: number, message: string) {
+  if ([401, 402, 403, 404, 429].includes(status) || status >= 500) return true;
+  return /quota|billing|credit|rate limit|exceeded|not configured|no image/i.test(message);
+}
+
+/** A sentinel the fallback chain understands, instead of a finished Response. */
+class FailoverError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
+
 async function geminiEdit(
   key: string,
   input: { file: File; extraFiles?: File[]; kind: MediaKind; prompt: string; size?: string; stream: boolean },
 ) {
+
   const files = [input.file, ...(input.extraFiles ?? [])];
   const parts: unknown[] = [
     {
@@ -95,11 +114,52 @@ async function geminiEdit(
       headers: { ...headers, "content-type": "application/json" },
     });
   }
-  return new Response(JSON.stringify({ error: lastMessage }), {
-    status: lastStatus >= 500 ? 502 : lastStatus,
+  throw new FailoverError(lastMessage, lastStatus >= 500 ? 502 : lastStatus);
+}
+
+/** Direct OpenAI image editing with the owner's own OpenAI key. */
+async function openAiEdit(
+  key: string,
+  input: { file: File; extraFiles?: File[]; prompt: string; size?: string; quality?: string; stream: boolean },
+) {
+  const body = new FormData();
+  body.append("image", input.file, input.file.name);
+  for (const extra of input.extraFiles ?? []) body.append("image", extra, extra.name);
+  body.set("model", "gpt-image-1");
+  body.set("prompt", input.prompt);
+  if (input.size) body.set("size", input.size);
+  if (input.quality) body.set("quality", input.quality);
+
+  const res = await fetch("https://api.openai.com/v1/images/edits", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${key}` },
+    body,
+  });
+
+  const json = (await res.json().catch(() => null)) as {
+    data?: Array<{ b64_json?: string }>;
+    error?: { message?: string };
+  } | null;
+
+  if (!res.ok || !json?.data?.[0]?.b64_json) {
+    throw new FailoverError(
+      json?.error?.message ? `Pellux AI: ${json.error.message}` : "Pellux AI returned no image.",
+      res.ok ? 502 : res.status,
+    );
+  }
+
+  const b64 = json.data[0].b64_json;
+  if (input.stream) {
+    const event = `event: image_edit.completed\ndata: ${JSON.stringify({ type: "image_edit.completed", b64_json: b64 })}\n\n`;
+    return new Response(event, {
+      headers: { "content-type": "text/event-stream", "cache-control": "no-store" },
+    });
+  }
+  return new Response(JSON.stringify({ data: [{ b64_json: b64 }] }), {
     headers: { "content-type": "application/json", "cache-control": "no-store" },
   });
 }
+
 
 export async function editUploadedMedia(input: {
   file: File;
@@ -113,14 +173,63 @@ export async function editUploadedMedia(input: {
   const settings = await readProviderSettings();
   if (!settings.image.enabled) throw new ProviderError("Image editing is currently disabled.", 503);
 
-  // The owner's own Gemini key (Admin → Providers) handles edits directly, so no workspace credits are used.
-  const geminiKey = await resolveStoredKey("gemini");
-  if (geminiKey) return geminiEdit(geminiKey, input);
+  // Each key is tried in turn: a key that is out of quota, out of credit, or
+  // rejected simply hands the job to the next one, so one working key is enough.
+  const [geminiKey, openAiKey, gatewayKey] = await Promise.all([
+    resolveStoredKey("gemini"),
+    resolveStoredKey("openai"),
+    resolveStoredKey("image", process.env["LOVABLE_API_KEY"] ?? ""),
+  ]);
 
-  const apiKey = await resolveStoredKey("image", process.env["LOVABLE_API_KEY"] ?? "");
-  if (!apiKey) throw new ProviderError("Image editing is not configured yet.", 503);
+  const attempts: Array<{ label: string; run: () => Promise<Response> }> = [];
+  if (geminiKey) attempts.push({ label: "gemini", run: () => geminiEdit(geminiKey, input) });
+  if (openAiKey && input.kind === "image")
+    attempts.push({ label: "openai", run: () => openAiEdit(openAiKey, input) });
+  if (gatewayKey) attempts.push({ label: "gateway", run: () => gatewayEdit(gatewayKey, input) });
 
+  if (attempts.length === 0) throw new ProviderError("Image editing is not configured yet.", 503);
 
+  let lastStatus = 502;
+  let lastMessage = "Pellux AI could not complete this edit.";
+
+  for (const attempt of attempts) {
+    try {
+      const res = await attempt.run();
+      if (res.ok) return res;
+      const text = await res.clone().text();
+      if (!shouldFailOver(res.status, text)) return res;
+      lastStatus = res.status;
+      lastMessage = errorMessage(res.status, text);
+      console.error("[image] provider failed over", attempt.label, res.status);
+    } catch (error) {
+      const status = error instanceof FailoverError ? error.status : 502;
+      const message = error instanceof Error ? error.message : lastMessage;
+      if (!shouldFailOver(status, message)) throw error;
+      lastStatus = status;
+      lastMessage = message;
+      console.error("[image] provider failed over", attempt.label, status);
+    }
+  }
+
+  return new Response(JSON.stringify({ error: lastMessage }), {
+    status: lastStatus === 402 ? 402 : lastStatus >= 500 ? 502 : lastStatus,
+    headers: { "content-type": "application/json", "cache-control": "no-store" },
+  });
+}
+
+/** The shared Pellux AI gateway, used as the last resort. */
+async function gatewayEdit(
+  apiKey: string,
+  input: {
+    file: File;
+    extraFiles?: File[];
+    kind: MediaKind;
+    prompt: string;
+    size?: string;
+    quality?: string;
+    stream: boolean;
+  },
+) {
   if (input.kind === "image") {
     const body = new FormData();
     body.append("image", input.file, input.file.name);

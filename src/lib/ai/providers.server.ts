@@ -155,29 +155,122 @@ function openAiSize(size?: string) {
   return "1024x1024";
 }
 
+/** True when another key could still succeed where this one failed. */
+function canFailOver(error: unknown) {
+  const status = error instanceof ProviderError ? error.status : 502;
+  const message = error instanceof Error ? error.message : "";
+  return (
+    [401, 402, 403, 404, 429].includes(status) ||
+    status >= 500 ||
+    /quota|billing|credit|exceeded|rate limit|no image/i.test(message)
+  );
+}
+
+/** Image generation with the owner's own Gemini key, billed to their Google account. */
+async function ownGeminiImage(key: string, prompt: string) {
+  for (const model of ["gemini-3.1-flash-image", "gemini-2.5-flash-image"]) {
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+      {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-goog-api-key": key },
+        body: JSON.stringify({
+          contents: [{ role: "user", parts: [{ text: prompt }] }],
+          generationConfig: { responseModalities: ["IMAGE", "TEXT"] },
+        }),
+      },
+    );
+    const json = (await res.json().catch(() => null)) as {
+      candidates?: Array<{ content?: { parts?: Array<{ inlineData?: { data?: string; mimeType?: string } }> } }>;
+      error?: { message?: string };
+    } | null;
+    if (!res.ok) {
+      if (res.status === 404) continue;
+      throw mapUpstreamError(res.status, json?.error?.message || "Image generation failed.");
+    }
+    const img = json?.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data)?.inlineData;
+    if (img?.data) return { url: `data:${img.mimeType || "image/png"};base64,${img.data}` };
+  }
+  throw new ProviderError("The image provider returned no image.", 502);
+}
+
+/** Image generation with the owner's own OpenAI key. */
+async function ownOpenAiImage(key: string, prompt: string, size?: string) {
+  const res = await fetch("https://api.openai.com/v1/images/generations", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model: "gpt-image-1",
+      prompt,
+      ...(openAiSize(size) ? { size: openAiSize(size) } : {}),
+    }),
+  });
+  const json = (await res.json().catch(() => null)) as {
+    data?: Array<{ b64_json?: string; url?: string }>;
+    error?: { message?: string };
+  } | null;
+  if (!res.ok) throw mapUpstreamError(res.status, json?.error?.message || "Image generation failed.");
+  const first = json?.data?.[0];
+  const url = first?.url || (first?.b64_json ? `data:image/png;base64,${first.b64_json}` : undefined);
+  if (!url) throw new ProviderError("The image provider returned no image.", 502);
+  return { url };
+}
+
 export const gatewayImageProvider: ImageProvider = {
   id: "lovable-ai-gateway",
   isConfigured: () => Boolean(imageKey()),
   async generateImage({ prompt, model, size, negativePrompt }) {
-    const key = await resolveKey("image", imageKey());
-    if (!key) throw new ProviderError("Image generation is not configured yet.", 503);
-
     const selected = model || DEFAULT_IMAGE_MODEL;
     const fullPrompt = [prompt, negativePrompt ? `Avoid: ${negativePrompt}.` : ""]
       .filter(Boolean)
       .join(" ");
 
-    // OpenAI image models use the images endpoint; Gemini image models use the
-    // chat endpoint with image modalities.
-    if (selected.startsWith("openai/")) {
-      const requestedSize = openAiSize(size);
-      const res = await fetch(IMAGES_URL, {
+    const runGateway = async (key: string) => {
+      // OpenAI image models use the images endpoint; Gemini image models use the
+      // chat endpoint with image modalities.
+      if (selected.startsWith("openai/")) {
+        const requestedSize = openAiSize(size);
+        const res = await fetch(IMAGES_URL, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            model: selected,
+            prompt: fullPrompt,
+            ...(requestedSize ? { size: requestedSize } : {}),
+          }),
+        });
+
+        if (!res.ok)
+          throw mapUpstreamError(res.status, "The image provider could not complete this request.");
+
+        const json = (await res.json()) as {
+          data?: Array<{ b64_json?: string; url?: string }>;
+          output_format?: string;
+        };
+        const first = json.data?.[0];
+        const url = first?.url
+          ? first.url
+          : first?.b64_json
+            ? `data:image/${json.output_format || "png"};base64,${first.b64_json}`
+            : undefined;
+        if (!url) throw new ProviderError("The image provider returned no image.", 502);
+        return { url };
+      }
+
+      const res = await fetch(GATEWAY_URL, {
         method: "POST",
         headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
         body: JSON.stringify({
           model: selected,
-          prompt: fullPrompt,
-          ...(requestedSize ? { size: requestedSize } : {}),
+          messages: [
+            {
+              role: "user",
+              content: [fullPrompt, size ? `Target aspect/size: ${size}.` : ""]
+                .filter(Boolean)
+                .join(" "),
+            },
+          ],
+          modalities: ["image", "text"],
         }),
       });
 
@@ -185,46 +278,43 @@ export const gatewayImageProvider: ImageProvider = {
         throw mapUpstreamError(res.status, "The image provider could not complete this request.");
 
       const json = (await res.json()) as {
-        data?: Array<{ b64_json?: string; url?: string }>;
-        output_format?: string;
+        choices?: Array<{ message?: { images?: Array<{ image_url?: { url?: string } }> } }>;
       };
-      const first = json.data?.[0];
-      const url = first?.url
-        ? first.url
-        : first?.b64_json
-          ? `data:image/${json.output_format || "png"};base64,${first.b64_json}`
-          : undefined;
+      const url = json.choices?.[0]?.message?.images?.[0]?.image_url?.url;
       if (!url) throw new ProviderError("The image provider returned no image.", 502);
       return { url };
-    }
-
-    const res = await fetch(GATEWAY_URL, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        model: selected,
-        messages: [
-          {
-            role: "user",
-            content: [fullPrompt, size ? `Target aspect/size: ${size}.` : ""]
-              .filter(Boolean)
-              .join(" "),
-          },
-        ],
-        modalities: ["image", "text"],
-      }),
-    });
-
-    if (!res.ok)
-      throw mapUpstreamError(res.status, "The image provider could not complete this request.");
-
-    const json = (await res.json()) as {
-      choices?: Array<{ message?: { images?: Array<{ image_url?: { url?: string } }> } }>;
     };
-    const url = json.choices?.[0]?.message?.images?.[0]?.image_url?.url;
-    if (!url) throw new ProviderError("The image provider returned no image.", 502);
-    return { url };
+
+    // Try each configured key in turn, so one out of quota or credit does not
+    // stop the request while another still works.
+    const [ownGemini, ownOpenAi, gatewayKey] = await Promise.all([
+      resolveStoredKey("gemini"),
+      resolveStoredKey("openai"),
+      resolveKey("image", imageKey()),
+    ]);
+
+    const attempts: Array<{ label: string; run: () => Promise<{ url: string }> }> = [];
+    if (ownGemini) attempts.push({ label: "gemini", run: () => ownGeminiImage(ownGemini, fullPrompt) });
+    if (ownOpenAi)
+      attempts.push({ label: "openai", run: () => ownOpenAiImage(ownOpenAi, fullPrompt, size) });
+    if (gatewayKey) attempts.push({ label: "gateway", run: () => runGateway(gatewayKey) });
+
+    if (attempts.length === 0)
+      throw new ProviderError("Image generation is not configured yet.", 503);
+
+    let lastError: unknown = new ProviderError("Image generation failed.", 502);
+    for (const attempt of attempts) {
+      try {
+        return await attempt.run();
+      } catch (error) {
+        lastError = error;
+        if (!canFailOver(error)) throw error;
+        console.error("[ai] image provider failed over", attempt.label);
+      }
+    }
+    throw lastError;
   },
+
 };
 
 /** Normalizes the many shapes vendors use for async job payloads. */
