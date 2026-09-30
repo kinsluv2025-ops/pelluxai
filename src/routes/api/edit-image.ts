@@ -77,6 +77,59 @@ export const Route = createFileRoute("/api/edit-image")({
             ...(kind === "image" && typeof size === "string" && size ? { size } : {}),
             ...(kind === "image" && typeof quality === "string" && quality ? { quality } : {}),
           };
+          if (stream) {
+            // Open the stream right away and send keep-alive pings, so slow edits
+            // (several providers tried in turn) don't get cut off as "Failed to fetch".
+            const userId = auth.userId;
+            const enc = new TextEncoder();
+            const body = new ReadableStream<Uint8Array>({
+              async start(controller) {
+                controller.enqueue(enc.encode(": open\n\n"));
+                const ping = setInterval(() => {
+                  try {
+                    controller.enqueue(enc.encode(": ping\n\n"));
+                  } catch {
+                    clearInterval(ping);
+                  }
+                }, 5_000);
+                const fail = (message: string) =>
+                  controller.enqueue(
+                    enc.encode(`event: error\ndata: ${JSON.stringify({ type: "error", error: { message } })}\n\n`),
+                  );
+                try {
+                  const upstream = await editUploadedMedia(editInput);
+                  if (!upstream.ok) {
+                    await refundCredits(userId, "image");
+                    const raw = await upstream.text();
+                    let message = "Image editing failed.";
+                    try {
+                      const p = JSON.parse(raw) as { error?: string | { message?: string } };
+                      message = (typeof p.error === "string" ? p.error : p.error?.message) ?? message;
+                    } catch {
+                      if (raw) message = raw.slice(0, 300);
+                    }
+                    fail(message);
+                  } else if (upstream.body) {
+                    const reader = upstream.body.getReader();
+                    while (true) {
+                      const { done, value } = await reader.read();
+                      if (done) break;
+                      controller.enqueue(value);
+                    }
+                  }
+                } catch (error) {
+                  await refundCredits(userId, "image");
+                  fail(error instanceof Error ? error.message : "Image editing failed.");
+                } finally {
+                  clearInterval(ping);
+                  controller.close();
+                }
+              },
+            });
+            return new Response(body, {
+              headers: { "content-type": "text/event-stream", "cache-control": "no-store" },
+            });
+          }
           const upstream = await editUploadedMedia(editInput);
           if (!upstream.ok) await refundCredits(auth.userId, "image");
           return new Response(upstream.body, {
