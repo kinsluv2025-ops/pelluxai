@@ -173,14 +173,63 @@ export async function editUploadedMedia(input: {
   const settings = await readProviderSettings();
   if (!settings.image.enabled) throw new ProviderError("Image editing is currently disabled.", 503);
 
-  // The owner's own Gemini key (Admin → Providers) handles edits directly, so no workspace credits are used.
-  const geminiKey = await resolveStoredKey("gemini");
-  if (geminiKey) return geminiEdit(geminiKey, input);
+  // Each key is tried in turn: a key that is out of quota, out of credit, or
+  // rejected simply hands the job to the next one, so one working key is enough.
+  const [geminiKey, openAiKey, gatewayKey] = await Promise.all([
+    resolveStoredKey("gemini"),
+    resolveStoredKey("openai"),
+    resolveStoredKey("image", process.env["LOVABLE_API_KEY"] ?? ""),
+  ]);
 
-  const apiKey = await resolveStoredKey("image", process.env["LOVABLE_API_KEY"] ?? "");
-  if (!apiKey) throw new ProviderError("Image editing is not configured yet.", 503);
+  const attempts: Array<{ label: string; run: () => Promise<Response> }> = [];
+  if (geminiKey) attempts.push({ label: "gemini", run: () => geminiEdit(geminiKey, input) });
+  if (openAiKey && input.kind === "image")
+    attempts.push({ label: "openai", run: () => openAiEdit(openAiKey, input) });
+  if (gatewayKey) attempts.push({ label: "gateway", run: () => gatewayEdit(gatewayKey, input) });
 
+  if (attempts.length === 0) throw new ProviderError("Image editing is not configured yet.", 503);
 
+  let lastStatus = 502;
+  let lastMessage = "Pellux AI could not complete this edit.";
+
+  for (const attempt of attempts) {
+    try {
+      const res = await attempt.run();
+      if (res.ok) return res;
+      const text = await res.clone().text();
+      if (!shouldFailOver(res.status, text)) return res;
+      lastStatus = res.status;
+      lastMessage = errorMessage(res.status, text);
+      console.error("[image] provider failed over", attempt.label, res.status);
+    } catch (error) {
+      const status = error instanceof FailoverError ? error.status : 502;
+      const message = error instanceof Error ? error.message : lastMessage;
+      if (!shouldFailOver(status, message)) throw error;
+      lastStatus = status;
+      lastMessage = message;
+      console.error("[image] provider failed over", attempt.label, status);
+    }
+  }
+
+  return new Response(JSON.stringify({ error: lastMessage }), {
+    status: lastStatus === 402 ? 402 : lastStatus >= 500 ? 502 : lastStatus,
+    headers: { "content-type": "application/json", "cache-control": "no-store" },
+  });
+}
+
+/** The shared Pellux AI gateway, used as the last resort. */
+async function gatewayEdit(
+  apiKey: string,
+  input: {
+    file: File;
+    extraFiles?: File[];
+    kind: MediaKind;
+    prompt: string;
+    size?: string;
+    quality?: string;
+    stream: boolean;
+  },
+) {
   if (input.kind === "image") {
     const body = new FormData();
     body.append("image", input.file, input.file.name);
