@@ -114,11 +114,52 @@ async function geminiEdit(
       headers: { ...headers, "content-type": "application/json" },
     });
   }
-  return new Response(JSON.stringify({ error: lastMessage }), {
-    status: lastStatus >= 500 ? 502 : lastStatus,
+  throw new FailoverError(lastMessage, lastStatus >= 500 ? 502 : lastStatus);
+}
+
+/** Direct OpenAI image editing with the owner's own OpenAI key. */
+async function openAiEdit(
+  key: string,
+  input: { file: File; extraFiles?: File[]; prompt: string; size?: string; quality?: string; stream: boolean },
+) {
+  const body = new FormData();
+  body.append("image", input.file, input.file.name);
+  for (const extra of input.extraFiles ?? []) body.append("image", extra, extra.name);
+  body.set("model", "gpt-image-1");
+  body.set("prompt", input.prompt);
+  if (input.size) body.set("size", input.size);
+  if (input.quality) body.set("quality", input.quality);
+
+  const res = await fetch("https://api.openai.com/v1/images/edits", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${key}` },
+    body,
+  });
+
+  const json = (await res.json().catch(() => null)) as {
+    data?: Array<{ b64_json?: string }>;
+    error?: { message?: string };
+  } | null;
+
+  if (!res.ok || !json?.data?.[0]?.b64_json) {
+    throw new FailoverError(
+      json?.error?.message ? `Pellux AI: ${json.error.message}` : "Pellux AI returned no image.",
+      res.ok ? 502 : res.status,
+    );
+  }
+
+  const b64 = json.data[0].b64_json;
+  if (input.stream) {
+    const event = `event: image_edit.completed\ndata: ${JSON.stringify({ type: "image_edit.completed", b64_json: b64 })}\n\n`;
+    return new Response(event, {
+      headers: { "content-type": "text/event-stream", "cache-control": "no-store" },
+    });
+  }
+  return new Response(JSON.stringify({ data: [{ b64_json: b64 }] }), {
     headers: { "content-type": "application/json", "cache-control": "no-store" },
   });
 }
+
 
 export async function editUploadedMedia(input: {
   file: File;
