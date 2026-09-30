@@ -39,10 +39,29 @@ async function fileDataUrl(file: File) {
 
 const GEMINI_IMAGE_MODELS = ["gemini-3.1-flash-image", "gemini-2.5-flash-image"] as const;
 
+/**
+ * True when a provider failed for reasons another key could survive: no quota,
+ * no credit, rejected/blocked credentials, or upstream outage.
+ */
+function shouldFailOver(status: number, message: string) {
+  if ([401, 402, 403, 404, 429].includes(status) || status >= 500) return true;
+  return /quota|billing|credit|rate limit|exceeded|not configured|no image/i.test(message);
+}
+
+/** A sentinel the fallback chain understands, instead of a finished Response. */
+class FailoverError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
+
 async function geminiEdit(
   key: string,
   input: { file: File; extraFiles?: File[]; kind: MediaKind; prompt: string; size?: string; stream: boolean },
 ) {
+
   const files = [input.file, ...(input.extraFiles ?? [])];
   const parts: unknown[] = [
     {
