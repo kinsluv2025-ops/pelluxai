@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { ErrorState, PageHeader } from "@/components/app-shell";
+import { GithubExportDialog } from "@/components/github-export-dialog";
 import {
   applyProjectChanges,
   deleteProjectFile,
@@ -206,6 +207,7 @@ function ProjectWorkspace() {
           <div className="flex items-center justify-between gap-2">
             <p className="truncate text-sm text-muted-foreground">{activePath ?? "No file selected"}</p>
             <div className="flex gap-2">
+              <GithubExportDialog projectId={id} projectName={project.data?.project.name ?? "project"} />
               {indexHtml && (
                 <Button size="sm" variant="outline" onClick={() => setShowPreview((v) => !v)}>
                   <Play className="size-3.5" /> {showPreview ? "Hide preview" : "Preview"}
