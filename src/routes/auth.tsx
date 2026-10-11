@@ -45,6 +45,7 @@ function AuthPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
+  const [agreed, setAgreed] = useState(false);
 
   const isSignup = mode === "signup";
 
@@ -113,9 +114,38 @@ function AuthPage() {
               onChange={(e) => setPassword(e.target.value)}
             />
           </div>
-          <Button type="submit" className="w-full" disabled={busy}>
+          {isSignup && (
+            <label className="flex items-start gap-2 text-sm text-muted-foreground">
+              <input
+                type="checkbox"
+                required
+                checked={agreed}
+                onChange={(e) => setAgreed(e.target.checked)}
+                className="mt-0.5 size-4 accent-primary"
+              />
+              <span>
+                I agree to the{" "}
+                <Link to="/terms" target="_blank" className="text-primary hover:underline">
+                  Terms of Service
+                </Link>{" "}
+                and{" "}
+                <Link to="/privacy" target="_blank" className="text-primary hover:underline">
+                  Privacy Policy
+                </Link>
+                .
+              </span>
+            </label>
+          )}
+          <Button type="submit" className="w-full" disabled={busy || (isSignup && !agreed)}>
             {busy ? "Please wait…" : isSignup ? "Create account" : "Sign in"}
           </Button>
+          {!isSignup && (
+            <p className="text-xs text-muted-foreground">
+              By signing in you accept our{" "}
+              <Link to="/terms" className="hover:underline">Terms</Link> and{" "}
+              <Link to="/privacy" className="hover:underline">Privacy Policy</Link>.
+            </p>
+          )}
         </form>
 
         <p className="mt-4 text-sm text-muted-foreground">
