@@ -13,4 +13,4 @@ Allow: /
 User-agent: *
 Allow: /
 
-Sitemap: https://intelligent-build-platform.lovable.app/sitemap.xml
+Sitemap: https://pelluxai.com/sitemap.xml
