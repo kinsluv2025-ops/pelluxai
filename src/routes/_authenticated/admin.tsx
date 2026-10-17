@@ -25,6 +25,7 @@ import {
 } from "@/lib/admin.functions";
 import { IMAGE_MODELS, TEXT_MODELS, VIDEO_MODELS } from "@/lib/ai/types";
 import { SITE_URL } from "@/lib/site";
+import { AdminPricingPanel } from "@/components/admin-pricing-panel";
 
 const ROLES: AdminRole[] = ["SUPER_ADMIN", "ADMIN", "SUPPORT", "MODERATOR", "ANALYST"];
 type RoleOption = AdminRole | "NONE";
@@ -335,6 +336,7 @@ function AdminPage() {
 
       {tab === "providers" && (
         <div className="space-y-3">
+          <AdminPricingPanel />
           {(providers.data ?? []).map((info) => (
             <ProviderCard
               key={info.kind}
