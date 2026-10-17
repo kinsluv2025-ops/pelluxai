@@ -903,7 +903,7 @@ function UsagePanel({
           <tbody>
             {(data?.providers ?? []).map((p) => (
               <tr key={p.provider} className="border-b border-border/50">
-                <td className="px-3 py-2 font-medium">{pelluxDisplayName(p.provider)}</td>
+                <td className="px-3 py-2 font-medium">{p.provider}</td>
                 <td className="px-3 py-2">{p.requests}</td>
                 <td className="px-3 py-2">{p.inputTokens.toLocaleString()}</td>
                 <td className="px-3 py-2">{p.outputTokens.toLocaleString()}</td>
