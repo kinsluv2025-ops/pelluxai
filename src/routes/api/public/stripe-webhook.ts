@@ -38,7 +38,17 @@ export const Route = createFileRoute("/api/public/stripe-webhook")({
           event.type === "customer.subscription.deleted"
         ) {
           const meta = (obj["metadata"] ?? {}) as Record<string, string>;
-          const subUserId = meta["user_id"];
+          const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+          let subUserId = meta["user_id"];
+          if (!subUserId) {
+            // Buy-button subscriptions: find the user linked at checkout.
+            const { data: linked } = await supabaseAdmin
+              .from("developer_subscriptions")
+              .select("user_id")
+              .eq("stripe_subscription_id", String(obj["id"] ?? ""))
+              .maybeSingle();
+            subUserId = linked?.user_id;
+          }
           if (!subUserId) return new Response("no user", { status: 200 });
           const raw = String(obj["status"] ?? "");
           const status =
@@ -52,7 +62,6 @@ export const Route = createFileRoute("/api/public/stripe-webhook")({
               ((obj["items"] as { data?: Array<{ current_period_end?: number }> } | undefined)?.data?.[0]
                 ?.current_period_end ?? 0),
           );
-          const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
           await supabaseAdmin.from("developer_subscriptions").upsert({
             user_id: subUserId,
             status,
@@ -71,7 +80,21 @@ export const Route = createFileRoute("/api/public/stripe-webhook")({
 
         const session = obj;
         if ((session["mode"] as string) === "subscription") {
-          return new Response("subscription handled by subscription events", { status: 200 });
+          const refUser = String(session["client_reference_id"] ?? "");
+          const subId = String(session["subscription"] ?? "");
+          if (refUser && subId) {
+            const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+            await supabaseAdmin.from("developer_subscriptions").upsert({
+              user_id: refUser,
+              status: "active",
+              plan: "livekit_buy_button",
+              stripe_subscription_id: subId,
+              stripe_customer_id: String(session["customer"] ?? ""),
+              current_period_end: new Date(Date.now() + 3 * 86_400_000).toISOString(),
+              updated_at: new Date().toISOString(),
+            });
+          }
+          return new Response("ok", { status: 200 });
         }
         const metadata = (session["metadata"] ?? {}) as Record<string, string>;
         const sessionId = String(session["id"] ?? "");
