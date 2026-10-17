@@ -16,6 +16,7 @@ export const getMyDevSubscription = createServerFn({ method: "GET" })
       data?.status === "active" &&
       (!data.current_period_end || new Date(data.current_period_end).getTime() > Date.now());
     return {
+      userId: context.userId,
       plans: DEV_PLANS,
       trialDays: TRIAL_DAYS,
       plan: data?.plan ?? null,
