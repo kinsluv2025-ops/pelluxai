@@ -31,7 +31,7 @@ export function LivePlanPanel() {
   const trial = useMutation({
     mutationFn: () => startDevTrial(),
     onSuccess: (r) => {
-      if (!r.ok) return toast.error(r.error);
+      if (!r.ok) { toast.error(r.error); return; }
       toast.success("Your 3-day free trial has started");
       void qc.invalidateQueries({ queryKey: ["dev-subscription"] });
     },

@@ -54,7 +54,7 @@ const ENDPOINTS = [
     method: "POST",
     path: "/livekit/token",
     summary:
-      "Get a token to join a live voice and video room (requires the $19.99/month developer plan). Connect with any LiveKit client SDK using the returned url and token.",
+      "Get a token to join a live voice and video room (3-day free trial, then $18/month or $180/year). Connect with any LiveKit client SDK using the returned url and token.",
     body: `{
   "room": "support-call",
   "name": "alice",
