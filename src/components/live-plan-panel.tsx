@@ -101,7 +101,7 @@ export function LivePlanPanel() {
               </Button>
             </div>
             <p className="text-muted-foreground">
-              Others join the same call by getting a token for the same room name with their key.
+              Others join the same call when your app gets a token for the same room name with your key.
             </p>
           </div>
         )}
