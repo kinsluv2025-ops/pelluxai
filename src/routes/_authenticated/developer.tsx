@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 
 import { PageHeader } from "@/components/app-shell";
 import { DeveloperKeysPanel } from "@/components/developer-keys";
+import { LivePlanPanel } from "@/components/live-plan-panel";
 
 export const Route = createFileRoute("/_authenticated/developer")({
   head: () => ({
@@ -25,6 +26,7 @@ function DeveloperPage() {
         description="Create a public API key and call Pellux AI from anywhere."
       />
       <DeveloperKeysPanel />
+      <LivePlanPanel />
     </div>
   );
 }

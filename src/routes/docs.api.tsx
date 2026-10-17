@@ -50,6 +50,19 @@ const ENDPOINTS = [
     rules: 'prompt 1–4,000 characters. size is optional: "1024x1024", "1536x1024" or "1024x1536".',
     response: `{ "id": "4c95…", "url": "data:image/png;base64,…", "model": "…" }`,
   },
+  {
+    method: "POST",
+    path: "/livekit/token",
+    summary:
+      "Get a token to join a live voice and video room (requires the $19.99/month developer plan). Connect with any LiveKit client SDK using the returned url and token.",
+    body: `{
+  "room": "support-call",
+  "name": "alice",
+  "ttl_seconds": 3600
+}`,
+    rules: "room: letters, numbers, - and _ (1–64). name and ttl_seconds (60–86400) are optional. Returns 402 without an active plan.",
+    response: `{ "url": "wss://…", "token": "eyJ…", "room": "u1a2b3c4d-support-call" }`,
+  },
 ];
 
 const ERRORS = [
