@@ -56,6 +56,7 @@ export const Route = createFileRoute("/api/public/stripe-webhook")({
           await supabaseAdmin.from("developer_subscriptions").upsert({
             user_id: subUserId,
             status,
+            plan: meta["plan"] ?? "livekit_month",
             stripe_subscription_id: String(obj["id"] ?? ""),
             stripe_customer_id: String(obj["customer"] ?? ""),
             current_period_end: end ? new Date(end * 1000).toISOString() : null,
