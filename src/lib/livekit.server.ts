@@ -1,0 +1,97 @@
+// LiveKit room tokens, signed on the server (HS256 JWT via Web Crypto so it
+// runs on the edge runtime). Credentials come from Admin → Providers first,
+// environment variables second, and never leave the server.
+import { resolveStoredKey } from "@/lib/ai/providers.server";
+
+export const DEV_PLAN = {
+  id: "livekit_pro",
+  name: "Pellux Live Developer",
+  amountCents: 1999,
+  price: "$19.99",
+  interval: "month",
+} as const;
+
+export class LiveKitNotConfiguredError extends Error {
+  status = 503;
+  constructor() {
+    super("Live voice and video is not set up yet. Add the live server details in Admin → Providers.");
+  }
+}
+
+export async function liveKitConfig() {
+  const [url, key, secret] = await Promise.all([
+    resolveStoredKey("livekit_url"),
+    resolveStoredKey("livekit_key"),
+    resolveStoredKey("livekit_secret"),
+  ]);
+  if (!url || !key || !secret) throw new LiveKitNotConfiguredError();
+  return { url, key, secret };
+}
+
+function b64url(input: Uint8Array | string) {
+  const bytes = typeof input === "string" ? new TextEncoder().encode(input) : input;
+  let bin = "";
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+export async function signLiveKitToken(opts: {
+  apiKey: string;
+  apiSecret: string;
+  identity: string;
+  name?: string;
+  room: string;
+  ttlSeconds?: number;
+  canPublish?: boolean;
+}) {
+  const now = Math.floor(Date.now() / 1000);
+  const payload = {
+    iss: opts.apiKey,
+    sub: opts.identity,
+    name: opts.name ?? opts.identity,
+    nbf: now,
+    exp: now + (opts.ttlSeconds ?? 3600),
+    video: {
+      room: opts.room,
+      roomJoin: true,
+      canPublish: opts.canPublish ?? true,
+      canSubscribe: true,
+      canPublishData: true,
+    },
+  };
+  const data = `${b64url(JSON.stringify({ alg: "HS256", typ: "JWT" }))}.${b64url(JSON.stringify(payload))}`;
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(opts.apiSecret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const sig = new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(data)));
+  return `${data}.${b64url(sig)}`;
+}
+
+/** True when the user has a paid, unexpired developer subscription. */
+export async function hasActiveDevSubscription(userId: string) {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data } = await supabaseAdmin
+    .from("developer_subscriptions")
+    .select("status, current_period_end")
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (!data || data.status !== "active") return false;
+  return !data.current_period_end || new Date(data.current_period_end).getTime() > Date.now();
+}
+
+export async function issueRoomToken(userId: string, room: string, name?: string, ttlSeconds?: number) {
+  const cfg = await liveKitConfig();
+  const token = await signLiveKitToken({
+    apiKey: cfg.key,
+    apiSecret: cfg.secret,
+    identity: name ? `${name}-${userId.slice(0, 8)}` : userId,
+    name,
+    room: `u${userId.slice(0, 8)}-${room}`,
+    ttlSeconds,
+  });
+  return { token, url: cfg.url, room: `u${userId.slice(0, 8)}-${room}` };
+}
