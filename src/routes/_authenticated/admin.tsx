@@ -1062,7 +1062,9 @@ function ApiKeysPanel() {
         <p className="mb-1 font-medium text-foreground">Payment confirmation address</p>
         <p>
           In your payment dashboard add a webhook for the event{" "}
-          <code className="text-foreground">checkout.session.completed</code> pointing at:
+          <code className="text-foreground">checkout.session.completed</code> (plus{" "}
+          <code className="text-foreground">customer.subscription.created/updated/deleted</code> for the
+          monthly developer plan) pointing at:
         </p>
         <code className="mt-1 block break-all text-foreground">{`${SITE_URL}/api/public/stripe-webhook`}</code>
         <p className="mt-2">
