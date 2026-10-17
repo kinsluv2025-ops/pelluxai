@@ -98,8 +98,35 @@ export const Route = createFileRoute("/api/public/stripe-webhook")({
         }
         const metadata = (session["metadata"] ?? {}) as Record<string, string>;
         const sessionId = String(session["id"] ?? "");
-        const userId = metadata["user_id"];
-        const credits = Number(metadata["credits"] ?? 0);
+        let userId = metadata["user_id"];
+        let credits = Number(metadata["credits"] ?? 0);
+
+        // Buy-button credit purchase: no metadata, match the paid amount to a pack.
+        const refUser = String(session["client_reference_id"] ?? "");
+        if (!userId && refUser && sessionId && session["payment_status"] === "paid") {
+          const { getPricing } = await import("@/lib/pricing.server");
+          const paid = Number(session["amount_subtotal"] ?? session["amount_total"] ?? 0);
+          const pack = (await getPricing()).packs.find((p) => p.amountCents === paid);
+          if (pack) {
+            const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+            const { data: existing } = await supabaseAdmin
+              .from("credit_purchases")
+              .select("id")
+              .eq("stripe_session_id", sessionId)
+              .maybeSingle();
+            if (existing) return new Response("already processed", { status: 200 });
+            await supabaseAdmin.from("credit_purchases").insert({
+              user_id: refUser,
+              pack_id: pack.id,
+              credits: pack.credits,
+              amount_cents: pack.amountCents,
+              status: "pending",
+              stripe_session_id: sessionId,
+            });
+            userId = refUser;
+            credits = pack.credits;
+          }
+        }
 
         if (!userId || !credits || !sessionId) {
           return new Response("missing metadata", { status: 200 });

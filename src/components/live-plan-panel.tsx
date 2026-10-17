@@ -1,4 +1,5 @@
 import { createElement, useEffect, useState } from "react";
+// Live plan buy button stays separate from the credit-pack one.
 
 function StripeBuyButton({ userId }: { userId: string }) {
   useEffect(() => {
