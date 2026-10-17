@@ -972,43 +972,43 @@ function UsagePanel({
 
 const KEY_LABELS: Record<string, { title: string; hint: string; withBase?: boolean }> = {
   gemini: {
-    title: "Pellux Chat key",
-    hint: "Powers Pellux AI Chat.",
+    title: "Google Gemini API key",
+    hint: "Powers chat. Get it at aistudio.google.com.",
   },
   openai: {
-    title: "Pellux Image key",
-    hint: "Optional key for Pellux AI image generation and editing.",
+    title: "OpenAI API key",
+    hint: "Optional key for image generation and editing (starts with sk-).",
   },
   sandbox: {
-    title: "E2B sandbox key",
-    hint: "Runs your project code in a real container. Get it at e2b.dev (starts with e2b_).",
+    title: "E2B API key",
+    hint: "Runs project code in a real container. Get it at e2b.dev (starts with e2b_).",
     withBase: true,
   },
   text: { title: "Text / chat API key", hint: "Powers Code Studio and the project builder." },
   image: { title: "Image API key", hint: "Powers Image Studio." },
   video: { title: "Video API key", hint: "Powers Video Studio.", withBase: true },
   stripe: {
-    title: "Private payment key",
-    hint: "Takes payments for Pellux AI credit packs.",
+    title: "Stripe secret key",
+    hint: "Takes payments for credit packs and plans (starts with sk_live_ or sk_test_).",
   },
   stripe_webhook: {
-    title: "Payment confirmation secret",
+    title: "Stripe webhook signing secret",
     hint: "Confirms payments and adds credits automatically (starts with whsec_).",
   },
   stripe_publishable: {
-    title: "Public payment key (shared)",
-    hint: "The shared public key used by your payment button.",
+    title: "Stripe publishable key",
+    hint: "Public key used by the payment button (starts with pk_).",
   },
   payment_button_id: {
-    title: "Payment button ID",
-    hint: "The ID assigned to your payment button.",
+    title: "Stripe buy button ID",
+    hint: "The ID of your Stripe buy button (starts with buy_btn_).",
   },
   livekit_url: {
-    title: "Live server address",
-    hint: "Your LiveKit server address, e.g. wss://your-project.livekit.cloud or your own server.",
+    title: "LiveKit URL",
+    hint: "e.g. wss://your-project.livekit.cloud or your own server.",
   },
-  livekit_key: { title: "Live server API key", hint: "LiveKit API key for live voice and video rooms." },
-  livekit_secret: { title: "Live server API secret", hint: "LiveKit API secret. Stays on the server." },
+  livekit_key: { title: "LiveKit API key", hint: "For live voice and video rooms." },
+  livekit_secret: { title: "LiveKit API secret", hint: "Stays on the server." },
 };
 
 const KEY_ORDER = [
