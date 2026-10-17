@@ -1003,6 +1003,12 @@ const KEY_LABELS: Record<string, { title: string; hint: string; withBase?: boole
     title: "Payment button ID",
     hint: "The ID assigned to your payment button.",
   },
+  livekit_url: {
+    title: "Live server address",
+    hint: "Your LiveKit server address, e.g. wss://your-project.livekit.cloud or your own server.",
+  },
+  livekit_key: { title: "Live server API key", hint: "LiveKit API key for live voice and video rooms." },
+  livekit_secret: { title: "Live server API secret", hint: "LiveKit API secret. Stays on the server." },
 };
 
 const KEY_ORDER = [
@@ -1016,6 +1022,9 @@ const KEY_ORDER = [
   "stripe_webhook",
   "stripe_publishable",
   "payment_button_id",
+  "livekit_url",
+  "livekit_key",
+  "livekit_secret",
 ] as const;
 
 /** Write-only key management: values are stored server-side and never read back. */

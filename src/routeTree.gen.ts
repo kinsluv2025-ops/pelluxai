@@ -38,6 +38,7 @@ import { Route as AuthenticatedProjectsIdRouteImport } from './routes/_authentic
 import { Route as ApiPublicStripeWebhookRouteImport } from './routes/api/public/stripe-webhook'
 import { Route as ApiPublicV1ChatRouteImport } from './routes/api/public/v1/chat'
 import { Route as ApiPublicV1ImagesRouteImport } from './routes/api/public/v1/images'
+import { Route as ApiPublicV1LivekitTokenRouteImport } from './routes/api/public/v1/livekit/token'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -185,6 +186,11 @@ const ApiPublicV1ImagesRoute = ApiPublicV1ImagesRouteImport.update({
   path: '/api/public/v1/images',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicV1LivekitTokenRoute = ApiPublicV1LivekitTokenRouteImport.update({
+  id: '/api/public/v1/livekit/token',
+  path: '/api/public/v1/livekit/token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -215,6 +221,7 @@ export interface FileRoutesByFullPath {
   '/projects/': typeof AuthenticatedProjectsIndexRoute
   '/api/public/v1/chat': typeof ApiPublicV1ChatRoute
   '/api/public/v1/images': typeof ApiPublicV1ImagesRoute
+  '/api/public/v1/livekit/token': typeof ApiPublicV1LivekitTokenRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -245,6 +252,7 @@ export interface FileRoutesByTo {
   '/projects': typeof AuthenticatedProjectsIndexRoute
   '/api/public/v1/chat': typeof ApiPublicV1ChatRoute
   '/api/public/v1/images': typeof ApiPublicV1ImagesRoute
+  '/api/public/v1/livekit/token': typeof ApiPublicV1LivekitTokenRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -277,6 +285,7 @@ export interface FileRoutesById {
   '/_authenticated/projects/': typeof AuthenticatedProjectsIndexRoute
   '/api/public/v1/chat': typeof ApiPublicV1ChatRoute
   '/api/public/v1/images': typeof ApiPublicV1ImagesRoute
+  '/api/public/v1/livekit/token': typeof ApiPublicV1LivekitTokenRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -309,6 +318,7 @@ export interface FileRouteTypes {
     | '/projects/'
     | '/api/public/v1/chat'
     | '/api/public/v1/images'
+    | '/api/public/v1/livekit/token'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -339,6 +349,7 @@ export interface FileRouteTypes {
     | '/projects'
     | '/api/public/v1/chat'
     | '/api/public/v1/images'
+    | '/api/public/v1/livekit/token'
   id:
     | '__root__'
     | '/'
@@ -370,6 +381,7 @@ export interface FileRouteTypes {
     | '/_authenticated/projects/'
     | '/api/public/v1/chat'
     | '/api/public/v1/images'
+    | '/api/public/v1/livekit/token'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -390,6 +402,7 @@ export interface RootRouteChildren {
   ApiPublicStripeWebhookRoute: typeof ApiPublicStripeWebhookRoute
   ApiPublicV1ChatRoute: typeof ApiPublicV1ChatRoute
   ApiPublicV1ImagesRoute: typeof ApiPublicV1ImagesRoute
+  ApiPublicV1LivekitTokenRoute: typeof ApiPublicV1LivekitTokenRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -597,6 +610,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicV1ImagesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/v1/livekit/token': {
+      id: '/api/public/v1/livekit/token'
+      path: '/api/public/v1/livekit/token'
+      fullPath: '/api/public/v1/livekit/token'
+      preLoaderRoute: typeof ApiPublicV1LivekitTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -652,6 +672,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicStripeWebhookRoute: ApiPublicStripeWebhookRoute,
   ApiPublicV1ChatRoute: ApiPublicV1ChatRoute,
   ApiPublicV1ImagesRoute: ApiPublicV1ImagesRoute,
+  ApiPublicV1LivekitTokenRoute: ApiPublicV1LivekitTokenRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
