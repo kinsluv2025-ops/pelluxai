@@ -39,9 +39,9 @@ export async function signLiveKitToken(opts: {
   apiKey: string;
   apiSecret: string;
   identity: string;
-  name?: string;
+  name?: string | undefined;
   room: string;
-  ttlSeconds?: number;
+  ttlSeconds?: number | undefined;
   canPublish?: boolean;
 }) {
   const now = Math.floor(Date.now() / 1000);
