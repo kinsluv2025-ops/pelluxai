@@ -6,12 +6,14 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { createMyRoomToken, getMyDevSubscription, startDevSubscription } from "@/lib/livekit.functions";
+import { LiveCall } from "@/components/live-call";
 
 /** Monthly developer plan + live voice/video room tester. */
 export function LivePlanPanel() {
   const sub = useQuery({ queryKey: ["dev-subscription"], queryFn: () => getMyDevSubscription() });
   const [room, setRoom] = useState("test-room");
   const [result, setResult] = useState<{ url: string; token: string; room: string } | null>(null);
+  const [inCall, setInCall] = useState(false);
 
   const subscribe = useMutation({
     mutationFn: () => startDevSubscription({ data: { returnUrl: window.location.origin } }),
@@ -91,14 +93,38 @@ export function LivePlanPanel() {
               >
                 <Copy className="size-3" /> Copy token
               </Button>
-              <Button size="sm" asChild>
-                <a href={meetUrl} target="_blank" rel="noreferrer">
-                  <Video className="size-3" /> Join with camera & mic
-                </a>
+              <Button size="sm" onClick={() => setInCall(true)}>
+                <Video className="size-3" /> Start call here
+              </Button>
+              <Button size="sm" variant="ghost" asChild>
+                <a href={meetUrl} target="_blank" rel="noreferrer">Open in new tab</a>
               </Button>
             </div>
+            <p className="text-muted-foreground">
+              Others join the same call when your app gets a token for the same room name with your key.
+            </p>
           </div>
         )}
+        {result && inCall && (
+          <LiveCall url={result.url} token={result.token} onLeave={() => setInCall(false)} />
+        )}
+      </div>
+
+      <div className="space-y-2">
+        <p className="text-sm font-medium">Add calls to your app</p>
+        <pre className="overflow-x-auto rounded-lg bg-muted p-3 text-xs">{`// 1. Your server: get a room token with your Pellux key
+const r = await fetch("https://pelluxai.com/api/public/v1/livekit/token", {
+  method: "POST",
+  headers: { Authorization: "Bearer clk_live_YOUR_KEY", "Content-Type": "application/json" },
+  body: JSON.stringify({ room: "support-call", name: "Alice" }),
+});
+const { url, token } = await r.json();
+
+// 2. Your web app: npm i livekit-client
+import { Room } from "livekit-client";
+const room = new Room();
+await room.connect(url, token);
+await room.localParticipant.enableCameraAndMicrophone();`}</pre>
       </div>
     </section>
   );
