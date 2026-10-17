@@ -1008,10 +1008,6 @@ const KEY_LABELS: Record<string, { title: string; hint: string; withBase?: boole
 const KEY_ORDER = [
   "gemini",
   "openai",
-  "sandbox",
-  "text",
-  "image",
-  "video",
   "stripe",
   "stripe_webhook",
   "stripe_publishable",
