@@ -56,11 +56,11 @@ export const startCheckout = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data, context }) => {
-    const { findPack } = await import("@/lib/credits.server");
+    const { getPricing } = await import("@/lib/pricing.server");
     const { stripeRequest, StripeNotConfiguredError } = await import("@/lib/stripe.server");
     const { SITE_URL } = await import("@/lib/site");
 
-    const pack = findPack(data.packId);
+    const pack = (await getPricing()).packs.find((p) => p.id === data.packId);
     if (!pack) return { ok: false as const, error: "Unknown credit pack." };
 
     const base = data.returnUrl?.replace(/\/$/, "") || SITE_URL;
@@ -112,3 +112,13 @@ export const listMyPurchases = createServerFn({ method: "GET" })
       .limit(25);
     return data ?? [];
   });
+
+/** Current pack prices (public, no secrets). */
+export const getCreditPacks = createServerFn({ method: "GET" }).handler(async () => {
+  const { getPricing, formatUsd } = await import("@/lib/pricing.server");
+  const p = await getPricing();
+  return PACKS.map((b) => {
+    const live = p.packs.find((x) => x.id === b.id)!;
+    return { ...b, name: live.name, credits: live.credits, price: formatUsd(live.amountCents) };
+  });
+});

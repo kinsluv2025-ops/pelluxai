@@ -736,3 +736,41 @@ export const adminAiDashboard = createServerFn({ method: "GET" })
       })),
     };
   });
+
+/** Editable prices for credit packs and the developer live plan. */
+export const adminGetPricing = createServerFn({ method: "GET" })
+  .middleware([requireActiveUser])
+  .handler(async ({ context }) => {
+    await requireAdmin(context as never);
+    const { getPricing } = await import("@/lib/pricing.server");
+    return getPricing();
+  });
+
+const cents = z.number().int().min(50).max(1_000_000);
+export const adminSetPricing = createServerFn({ method: "POST" })
+  .middleware([requireActiveUser])
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        packs: z
+          .array(
+            z.object({
+              id: z.enum(["micro", "starter", "pro", "developer"]),
+              name: z.string().min(1).max(60),
+              credits: z.number().int().min(1).max(10_000_000),
+              amountCents: cents,
+            }),
+          )
+          .length(4),
+        devMonthCents: cents,
+        devYearCents: cents,
+        trialDays: z.number().int().min(0).max(60),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    await requireAdmin(context as never, WRITE_ROLES);
+    const { savePricing } = await import("@/lib/pricing.server");
+    await savePricing(data);
+    return { ok: true };
+  });

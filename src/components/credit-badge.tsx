@@ -11,7 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { getMyCredits, startCheckout, PACKS } from "@/lib/credits.functions";
+import { getMyCredits, startCheckout, PACKS, getCreditPacks } from "@/lib/credits.functions";
 import { cn } from "@/lib/utils";
 
 /** Shows the balance and opens the top-up packs. */
@@ -23,6 +23,7 @@ export function CreditBadge({ className }: { className?: string }) {
     refetchInterval: 60_000,
   });
 
+  const packs = useQuery({ queryKey: ["credit-packs"], queryFn: () => getCreditPacks() });
   const buy = useMutation({
     mutationFn: (packId: string) =>
       startCheckout({ data: { packId, returnUrl: window.location.origin } }),
@@ -77,7 +78,7 @@ export function CreditBadge({ className }: { className?: string }) {
           </div>
 
           <div className="space-y-2">
-            {PACKS.map((pack) => (
+            {(packs.data ?? PACKS).map((pack) => (
               <div
                 key={pack.id}
                 className="flex items-center justify-between gap-3 rounded-lg border border-border p-3"

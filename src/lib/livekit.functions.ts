@@ -7,7 +7,8 @@ import { requireActiveUser } from "@/lib/active-user.server";
 export const getMyDevSubscription = createServerFn({ method: "GET" })
   .middleware([requireActiveUser])
   .handler(async ({ context }) => {
-    const { DEV_PLANS, TRIAL_DAYS } = await import("@/lib/livekit.server");
+    const { getDevPlans } = await import("@/lib/pricing.server");
+    const { plans: DEV_PLANS, trialDays: TRIAL_DAYS } = await getDevPlans();
     const { data } = await context.supabase
       .from("developer_subscriptions")
       .select("status, current_period_end, plan")
@@ -32,7 +33,8 @@ export const getMyDevSubscription = createServerFn({ method: "GET" })
 export const startDevTrial = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
   .handler(async ({ context }) => {
-    const { TRIAL_DAYS } = await import("@/lib/livekit.server");
+    const { getDevPlans } = await import("@/lib/pricing.server");
+    const { trialDays: TRIAL_DAYS } = await getDevPlans();
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: existing } = await supabaseAdmin
       .from("developer_subscriptions")
@@ -60,7 +62,8 @@ export const startDevSubscription = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data, context }) => {
-    const { DEV_PLANS } = await import("@/lib/livekit.server");
+    const { getDevPlans } = await import("@/lib/pricing.server");
+    const { plans: DEV_PLANS } = await getDevPlans();
     const plan = DEV_PLANS[data.interval];
     const { stripeRequest, StripeNotConfiguredError } = await import("@/lib/stripe.server");
     const { SITE_URL } = await import("@/lib/site");
