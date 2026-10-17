@@ -3,13 +3,12 @@
 // environment variables second, and never leave the server.
 import { resolveStoredKey } from "@/lib/ai/providers.server";
 
-export const DEV_PLAN = {
-  id: "livekit_pro",
-  name: "Pellux Live Developer",
-  amountCents: 1999,
-  price: "$19.99",
-  interval: "month",
+export const DEV_PLANS = {
+  month: { id: "livekit_month", name: "Pellux Live Developer", amountCents: 1800, price: "$18", interval: "month" },
+  year: { id: "livekit_year", name: "Pellux Live Developer (yearly)", amountCents: 18000, price: "$180", interval: "year" },
 } as const;
+export const DEV_PLAN = DEV_PLANS.month;
+export const TRIAL_DAYS = 3;
 
 export class LiveKitNotConfiguredError extends Error {
   status = 503;

@@ -45,7 +45,7 @@ export const Route = createFileRoute("/api/public/v1/livekit/token")({
           "@/lib/livekit.server"
         );
         if (!(await hasActiveDevSubscription(userId))) {
-          return jsonError("An active monthly developer plan is required for live voice and video.", 402);
+          return jsonError("Start the free trial or an active developer plan to use live voice and video.", 402);
         }
         try {
           const result = await issueRoomToken(userId, parsed.data.room, parsed.data.name, parsed.data.ttl_seconds);

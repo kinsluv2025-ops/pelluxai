@@ -7,30 +7,60 @@ import { requireActiveUser } from "@/lib/active-user.server";
 export const getMyDevSubscription = createServerFn({ method: "GET" })
   .middleware([requireActiveUser])
   .handler(async ({ context }) => {
-    const { DEV_PLAN } = await import("@/lib/livekit.server");
+    const { DEV_PLANS, TRIAL_DAYS } = await import("@/lib/livekit.server");
     const { data } = await context.supabase
       .from("developer_subscriptions")
-      .select("status, current_period_end")
+      .select("status, current_period_end, plan")
       .maybeSingle();
     const active =
       data?.status === "active" &&
       (!data.current_period_end || new Date(data.current_period_end).getTime() > Date.now());
     return {
-      plan: { name: DEV_PLAN.name, price: DEV_PLAN.price, interval: DEV_PLAN.interval },
+      plans: DEV_PLANS,
+      trialDays: TRIAL_DAYS,
+      plan: data?.plan ?? null,
+      onTrial: data?.plan === "trial",
+      trialUsed: !!data,
       status: data?.status ?? "none",
       renewsAt: data?.current_period_end ?? null,
       active,
     };
   });
 
-/** Starts a monthly Stripe subscription checkout. */
+/** Starts the one-time free trial (no card needed). */
+export const startDevTrial = createServerFn({ method: "POST" })
+  .middleware([requireActiveUser])
+  .handler(async ({ context }) => {
+    const { TRIAL_DAYS } = await import("@/lib/livekit.server");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: existing } = await supabaseAdmin
+      .from("developer_subscriptions")
+      .select("user_id")
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    if (existing) return { ok: false as const, error: "Your free trial has already been used." };
+    const end = new Date(Date.now() + TRIAL_DAYS * 86_400_000).toISOString();
+    const { error } = await supabaseAdmin.from("developer_subscriptions").insert({
+      user_id: context.userId,
+      plan: "trial",
+      status: "active",
+      current_period_end: end,
+    });
+    if (error) return { ok: false as const, error: "Could not start the trial." };
+    return { ok: true as const, endsAt: end };
+  });
+
+/** Starts a monthly or yearly Stripe subscription checkout. */
 export const startDevSubscription = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
-  .inputValidator((input: { returnUrl?: string }) =>
-    z.object({ returnUrl: z.string().url().max(400).optional() }).parse(input),
+  .inputValidator((input: { returnUrl?: string; interval?: "month" | "year" }) =>
+    z
+      .object({ returnUrl: z.string().url().max(400).optional(), interval: z.enum(["month", "year"]).default("month") })
+      .parse(input),
   )
   .handler(async ({ data, context }) => {
-    const { DEV_PLAN } = await import("@/lib/livekit.server");
+    const { DEV_PLANS } = await import("@/lib/livekit.server");
+    const plan = DEV_PLANS[data.interval];
     const { stripeRequest, StripeNotConfiguredError } = await import("@/lib/stripe.server");
     const { SITE_URL } = await import("@/lib/site");
     const base = data.returnUrl?.replace(/\/$/, "") || SITE_URL;
@@ -39,15 +69,16 @@ export const startDevSubscription = createServerFn({ method: "POST" })
         mode: "subscription",
         "line_items[0][quantity]": "1",
         "line_items[0][price_data][currency]": "usd",
-        "line_items[0][price_data][unit_amount]": String(DEV_PLAN.amountCents),
-        "line_items[0][price_data][recurring][interval]": DEV_PLAN.interval,
-        "line_items[0][price_data][product_data][name]": `${DEV_PLAN.name} — live voice & video`,
+        "line_items[0][price_data][unit_amount]": String(plan.amountCents),
+        "line_items[0][price_data][recurring][interval]": plan.interval,
+        "line_items[0][price_data][product_data][name]": `${plan.name} — live voice & video`,
         success_url: `${base}/developer?plan=success`,
         cancel_url: `${base}/developer?plan=cancelled`,
         client_reference_id: context.userId,
         "metadata[user_id]": context.userId,
         "metadata[kind]": "dev_subscription",
         "subscription_data[metadata][user_id]": context.userId,
+        "subscription_data[metadata][plan]": plan.id,
       });
       if (!session.url) return { ok: false as const, error: "The payment service did not return a payment page." };
       return { ok: true as const, url: session.url };
@@ -69,7 +100,7 @@ export const createMyRoomToken = createServerFn({ method: "POST" })
       "@/lib/livekit.server"
     );
     if (!(await hasActiveDevSubscription(context.userId))) {
-      return { ok: false as const, error: "Subscribe to the monthly developer plan to open live rooms." };
+      return { ok: false as const, error: "Start your free trial or subscribe to open live rooms." };
     }
     try {
       return { ok: true as const, ...(await issueRoomToken(context.userId, data.room)) };
