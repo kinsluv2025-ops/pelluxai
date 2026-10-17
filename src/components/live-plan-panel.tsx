@@ -1,0 +1,105 @@
+import { useState } from "react";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { Copy, Loader2, Radio, Video } from "lucide-react";
+import { toast } from "sonner";
+
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { createMyRoomToken, getMyDevSubscription, startDevSubscription } from "@/lib/livekit.functions";
+
+/** Monthly developer plan + live voice/video room tester. */
+export function LivePlanPanel() {
+  const sub = useQuery({ queryKey: ["dev-subscription"], queryFn: () => getMyDevSubscription() });
+  const [room, setRoom] = useState("test-room");
+  const [result, setResult] = useState<{ url: string; token: string; room: string } | null>(null);
+
+  const subscribe = useMutation({
+    mutationFn: () => startDevSubscription({ data: { returnUrl: window.location.origin } }),
+    onSuccess: (r) => (r.ok ? (window.location.href = r.url) : toast.error(r.error)),
+    onError: () => toast.error("Could not start the payment."),
+  });
+
+  const token = useMutation({
+    mutationFn: () => createMyRoomToken({ data: { room } }),
+    onSuccess: (r) => (r.ok ? setResult(r) : toast.error(r.error)),
+    onError: () => toast.error("Enter a room name using letters, numbers, - or _."),
+  });
+
+  const s = sub.data;
+  const meetUrl = result
+    ? `https://meet.livekit.io/custom?liveKitUrl=${encodeURIComponent(result.url)}&token=${encodeURIComponent(result.token)}`
+    : "";
+
+  return (
+    <section className="space-y-4 rounded-xl border border-border bg-card p-5">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h2 className="flex items-center gap-2 text-lg font-medium">
+            <Radio className="size-4 text-primary" /> Live voice & video
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            Real-time voice and camera rooms for your own apps, called with your developer key.
+          </p>
+        </div>
+        {s?.active && (
+          <span className="rounded-full bg-primary/15 px-2 py-0.5 text-xs text-primary">Active</span>
+        )}
+      </div>
+
+      {sub.isLoading ? (
+        <Loader2 className="size-4 animate-spin" />
+      ) : s?.active ? (
+        <p className="text-sm text-muted-foreground">
+          {s.plan.name} · {s.plan.price}/{s.plan.interval}
+          {s.renewsAt ? ` · renews ${new Date(s.renewsAt).toLocaleDateString()}` : ""}
+        </p>
+      ) : (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border p-3">
+          <div>
+            <p className="font-medium">{s?.plan.name ?? "Pellux Live Developer"}</p>
+            <p className="text-sm text-muted-foreground">
+              {s?.plan.price ?? "$19.99"} per month · cancel anytime
+            </p>
+          </div>
+          <Button onClick={() => subscribe.mutate()} disabled={subscribe.isPending}>
+            {subscribe.isPending && <Loader2 className="size-4 animate-spin" />}
+            Subscribe monthly
+          </Button>
+        </div>
+      )}
+
+      <div className="space-y-2">
+        <p className="text-sm font-medium">Test a live room</p>
+        <div className="flex gap-2">
+          <Input value={room} onChange={(e) => setRoom(e.target.value)} placeholder="room name" />
+          <Button variant="secondary" onClick={() => token.mutate()} disabled={token.isPending || !s?.active}>
+            {token.isPending && <Loader2 className="size-4 animate-spin" />}
+            Get room token
+          </Button>
+        </div>
+        {result && (
+          <div className="space-y-2 rounded-lg border border-border p-3 text-xs">
+            <p className="break-all font-mono text-muted-foreground">{result.url}</p>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  void navigator.clipboard.writeText(result.token);
+                  toast.success("Token copied");
+                }}
+              >
+                <Copy className="size-3" /> Copy token
+              </Button>
+              <Button size="sm" asChild>
+                <a href={meetUrl} target="_blank" rel="noreferrer">
+                  <Video className="size-3" /> Join with camera & mic
+                </a>
+              </Button>
+            </div>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}

@@ -48,7 +48,10 @@ export type CredentialKind =
   | "stripe"
   | "stripe_webhook"
   | "stripe_publishable"
-  | "payment_button_id";
+  | "payment_button_id"
+  | "livekit_url"
+  | "livekit_key"
+  | "livekit_secret";
 
 interface StoredCredential {
   api_key: string;
@@ -399,6 +402,9 @@ const EXTRA_KINDS = {
   stripe_webhook: { provider: "stripe", envVar: "STRIPE_WEBHOOK_SECRET" },
   stripe_publishable: { provider: "stripe", envVar: "STRIPE_PUBLISHABLE_KEY" },
   payment_button_id: { provider: "payment", envVar: "PAYMENT_BUTTON_ID" },
+  livekit_url: { provider: "livekit", envVar: "LIVEKIT_URL" },
+  livekit_key: { provider: "livekit", envVar: "LIVEKIT_API_KEY" },
+  livekit_secret: { provider: "livekit", envVar: "LIVEKIT_API_SECRET" },
 } as const;
 
 export type StoredCredentialKind = "text" | "image" | "video" | keyof typeof EXTRA_KINDS;
@@ -425,6 +431,9 @@ export async function providerStatusDetailed() {
     "stripe_webhook",
     "stripe_publishable",
     "payment_button_id",
+    "livekit_url",
+    "livekit_key",
+    "livekit_secret",
   ] as const;
   const stored = await Promise.all(kinds.map((k) => storedCredential(k as CredentialKind)));
   return kinds.map((kind, i) => {

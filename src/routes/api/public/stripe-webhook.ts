@@ -29,11 +29,49 @@ export const Route = createFileRoute("/api/public/stripe-webhook")({
           return new Response("Invalid payload", { status: 400 });
         }
 
+        const obj = event.data?.object ?? {};
+
+        // Monthly developer plan lifecycle.
+        if (
+          event.type === "customer.subscription.created" ||
+          event.type === "customer.subscription.updated" ||
+          event.type === "customer.subscription.deleted"
+        ) {
+          const meta = (obj["metadata"] ?? {}) as Record<string, string>;
+          const subUserId = meta["user_id"];
+          if (!subUserId) return new Response("no user", { status: 200 });
+          const raw = String(obj["status"] ?? "");
+          const status =
+            event.type === "customer.subscription.deleted"
+              ? "canceled"
+              : raw === "active" || raw === "trialing"
+                ? "active"
+                : raw || "pending";
+          const end = Number(
+            obj["current_period_end"] ??
+              ((obj["items"] as { data?: Array<{ current_period_end?: number }> } | undefined)?.data?.[0]
+                ?.current_period_end ?? 0),
+          );
+          const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+          await supabaseAdmin.from("developer_subscriptions").upsert({
+            user_id: subUserId,
+            status,
+            stripe_subscription_id: String(obj["id"] ?? ""),
+            stripe_customer_id: String(obj["customer"] ?? ""),
+            current_period_end: end ? new Date(end * 1000).toISOString() : null,
+            updated_at: new Date().toISOString(),
+          });
+          return new Response("ok", { status: 200 });
+        }
+
         if (event.type !== "checkout.session.completed") {
           return new Response("ignored", { status: 200 });
         }
 
-        const session = event.data?.object ?? {};
+        const session = obj;
+        if ((session["mode"] as string) === "subscription") {
+          return new Response("subscription handled by subscription events", { status: 200 });
+        }
         const metadata = (session["metadata"] ?? {}) as Record<string, string>;
         const sessionId = String(session["id"] ?? "");
         const userId = metadata["user_id"];
