@@ -85,6 +85,13 @@
       "when": 1792235999404,
       "tag": "0011_developer_subscriptions_livekit",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1792269431187,
+      "tag": "0012_pricing_settings",
+      "breakpoints": true
     }
   ]
 }
