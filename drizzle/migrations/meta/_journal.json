@@ -78,6 +78,13 @@
       "when": 1790712989508,
       "tag": "0010_add_payment_button_credential_kind",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1792235999404,
+      "tag": "0011_developer_subscriptions_livekit",
+      "breakpoints": true
     }
   ]
 }
