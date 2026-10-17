@@ -20,7 +20,7 @@ export function LiveCallLauncher() {
     setBusy(true);
     try {
       const res = await createMyRoomToken({ data: { room } });
-      if (!res.ok) return toast.error(res.error);
+      if (!res.ok) { toast.error(res.error); return; }
       setSession({ url: res.url, token: res.token });
     } catch {
       toast.error("Could not start the call.");

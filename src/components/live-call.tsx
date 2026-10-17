@@ -32,8 +32,8 @@ function ParticipantTile({ tile, speaking }: { tile: Tile; speaking: boolean }) 
     };
     attach();
     const evs = ["trackSubscribed", "localTrackPublished", "localTrackUnpublished", "trackUnmuted", "trackMuted", "trackUnsubscribed"] as const;
-    evs.forEach((e) => p.on(e as never, attach));
-    return () => evs.forEach((e) => p.off(e as never, attach));
+    evs.forEach((e) => (p as any).on(e, attach));
+    return () => evs.forEach((e) => (p as any).off(e, attach));
   }, [tile]);
   const initials = tile.name.slice(0, 2).toUpperCase();
   return (
