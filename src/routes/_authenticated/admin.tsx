@@ -395,14 +395,6 @@ const MODELS_BY_KIND = {
   video: VIDEO_MODELS,
 } as const;
 
-function pelluxDisplayName(value: string) {
-  const lower = value.toLowerCase();
-  if (lower.includes("image")) return "Pellux Image";
-  if (lower.includes("video") || lower.includes("veo")) return "Pellux Video";
-  if (lower.includes("gemini") || lower.includes("openai") || lower.includes("gpt")) return "Pellux AI";
-  return value;
-}
-
 function ProviderCard({
   info,
   onSave,
