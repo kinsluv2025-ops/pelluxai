@@ -26,6 +26,7 @@ import {
 import { IMAGE_MODELS, TEXT_MODELS, VIDEO_MODELS } from "@/lib/ai/types";
 import { SITE_URL } from "@/lib/site";
 import { AdminPricingPanel } from "@/components/admin-pricing-panel";
+import { MICRO_PACK_BUTTON_ID, StripeBuyButton } from "@/components/stripe-buy-button";
 
 const ROLES: AdminRole[] = ["SUPER_ADMIN", "ADMIN", "SUPPORT", "MODERATOR", "ANALYST"];
 type RoleOption = AdminRole | "NONE";
@@ -337,6 +338,14 @@ function AdminPage() {
       {tab === "providers" && (
         <div className="space-y-3">
           <AdminPricingPanel />
+          <section className="space-y-2 rounded-xl border border-border bg-card p-4">
+            <h2 className="text-sm font-semibold">First payment — Stripe buy button ($2.99)</h2>
+            <p className="text-xs text-muted-foreground">
+              Button ID <code>{MICRO_PACK_BUTTON_ID}</code>. Users see this in their credits window; paying
+              adds 500 credits (needs the Stripe webhook secret below).
+            </p>
+            <StripeBuyButton buttonId={MICRO_PACK_BUTTON_ID} />
+          </section>
           {(providers.data ?? []).map((info) => (
             <ProviderCard
               key={info.kind}

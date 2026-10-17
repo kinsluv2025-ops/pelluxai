@@ -41,7 +41,7 @@ export const getMyCredits = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const { readBalance, CREDIT_COSTS } = await import("@/lib/credits.server");
     const balance = await readBalance(context.userId);
-    return { ...balance, costs: CREDIT_COSTS };
+    return { ...balance, costs: CREDIT_COSTS, userId: context.userId };
   });
 
 /** Starts a Stripe Checkout session for a credit pack and returns its URL. */
