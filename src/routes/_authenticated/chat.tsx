@@ -28,7 +28,6 @@ import {
 } from "@/lib/validation";
 import { ChatChart, parseChartSpec } from "@/components/chat-chart";
 import { cn } from "@/lib/utils";
-import { LiveCallLauncher } from "@/components/live-call-launcher";
 
 /** Renders assistant markdown, turning ```chart blocks into interactive charts. */
 function MessageBody({ content }: { content: string }) {
@@ -388,7 +387,6 @@ function ChatPage() {
             ))}
           </select>
           <div className="flex gap-2">
-            <LiveCallLauncher />
             {busy ? (
               <Button size="sm" variant="outline" onClick={() => abortRef.current?.abort()}>
                 <Square className="size-4" /> Stop
