@@ -84,13 +84,26 @@ export const Route = createFileRoute("/api/public/stripe-webhook")({
           const subId = String(session["subscription"] ?? "");
           if (refUser && subId) {
             const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+            // subscription.created/updated may already have written the real
+            // billing period; never shorten it or replace the plan name.
+            const { data: existing } = await supabaseAdmin
+              .from("developer_subscriptions")
+              .select("plan, current_period_end")
+              .eq("user_id", refUser)
+              .eq("stripe_subscription_id", subId)
+              .maybeSingle();
+            const meta = (session["metadata"] ?? {}) as Record<string, string>;
+            const provisional = Date.now() + 3 * 86_400_000;
+            const existingEnd = existing?.current_period_end
+              ? new Date(existing.current_period_end).getTime()
+              : 0;
             await supabaseAdmin.from("developer_subscriptions").upsert({
               user_id: refUser,
               status: "active",
-              plan: "livekit_buy_button",
+              plan: existing?.plan ?? meta["plan"] ?? "livekit_buy_button",
               stripe_subscription_id: subId,
               stripe_customer_id: String(session["customer"] ?? ""),
-              current_period_end: new Date(Date.now() + 3 * 86_400_000).toISOString(),
+              current_period_end: new Date(Math.max(existingEnd, provisional)).toISOString(),
               updated_at: new Date().toISOString(),
             });
           }
