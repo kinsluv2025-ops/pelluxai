@@ -143,7 +143,18 @@ export const pushProjectToGithub = createServerFn({ method: "POST" })
     }
     const branch: string = repo.body.default_branch || "main";
 
-    const ref = await gh(token, `/repos/${owner}/${data.repo}/git/ref/heads/${branch}`);
+    let ref = await gh(token, `/repos/${owner}/${data.repo}/git/ref/heads/${branch}`);
+    if (!ref.ok) {
+      // Empty repositories reject the Git data API; seed one file so the branch exists.
+      const seed = await gh(token, `/repos/${owner}/${data.repo}/contents/.pellux`, {
+        method: "PUT",
+        body: JSON.stringify({ message: "Initialize repository", content: btoa("pellux\n"), branch }),
+      });
+      if (!seed.ok && seed.status !== 422) {
+        throw new Error(`Could not prepare the repository: ${seed.body?.message ?? seed.status}`);
+      }
+      ref = await gh(token, `/repos/${owner}/${data.repo}/git/ref/heads/${branch}`);
+    }
     const parentSha: string | undefined = ref.ok ? ref.body.object.sha : undefined;
 
     const tree = await gh(token, `/repos/${owner}/${data.repo}/git/trees`, {
