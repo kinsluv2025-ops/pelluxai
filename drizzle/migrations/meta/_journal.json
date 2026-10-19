@@ -99,6 +99,13 @@
       "when": 1792420721540,
       "tag": "0013_github_oauth",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1792437457652,
+      "tag": "0014_lock_profile_credit_columns",
+      "breakpoints": true
     }
   ]
 }

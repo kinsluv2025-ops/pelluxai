@@ -1060,7 +1060,7 @@ export const updateProfile = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { error } = await context.supabase
       .from("profiles")
-      .upsert({ id: context.userId, ...data } as never)
+      .update(data as never)
       .eq("id", context.userId);
     fail(error);
     return { ok: true };
