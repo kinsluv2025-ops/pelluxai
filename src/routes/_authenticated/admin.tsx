@@ -1013,6 +1013,11 @@ const KEY_LABELS: Record<string, { title: string; hint: string; withBase?: boole
   },
   livekit_key: { title: "LiveKit API key", hint: "For live voice and video rooms." },
   livekit_secret: { title: "LiveKit API secret", hint: "Stays on the server." },
+  github_client_id: {
+    title: "GitHub OAuth Client ID",
+    hint: "From github.com/settings/developers → OAuth Apps. Callback URL: https://pelluxai.com/api/public/github/callback",
+  },
+  github_client_secret: { title: "GitHub OAuth Client secret", hint: "Stays on the server." },
 };
 
 const KEY_ORDER = [
@@ -1025,6 +1030,8 @@ const KEY_ORDER = [
   "livekit_url",
   "livekit_key",
   "livekit_secret",
+  "github_client_id",
+  "github_client_secret",
 ] as const;
 
 /** Write-only key management: values are stored server-side and never read back. */

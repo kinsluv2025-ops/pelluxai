@@ -40,3 +40,5 @@
 - [x] Project workspace "Run sandbox" panel with live status, logs and iframe preview
 - [x] `/admin` Usage tab: per-provider spend estimate, tokens, job health, live provider/model swap
 - [ ] Blocked: real end-to-end run needs `E2B_API_KEY` (or Daytona) and `VIDEO_AI_API_KEY` — credentials were declined
+
+- GitHub 1-click connect (OAuth keys in Admin) — done; waiting on admin GitHub OAuth app keys

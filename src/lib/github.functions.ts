@@ -21,14 +21,81 @@ async function gh(token: string, path: string, init: RequestInit = {}) {
   return { ok: res.ok, status: res.status, body };
 }
 
-/** Pushes all project files to a user's GitHub repo as one commit. The token is used once and never stored. */
+/** Whether the signed-in user has connected GitHub, and whether the admin set up OAuth. */
+export const getGithubStatus = createServerFn({ method: "GET" })
+  .middleware([requireActiveUser])
+  .handler(async ({ context }) => {
+    const { githubOAuthConfig } = await import("@/lib/github.server");
+    const cfg = await githubOAuthConfig();
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data } = await supabaseAdmin
+      .from("github_connections")
+      .select("login, avatar_url")
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    return {
+      available: Boolean(cfg.clientId && cfg.clientSecret),
+      connected: Boolean(data),
+      login: data?.login ?? null,
+      avatarUrl: data?.avatar_url ?? null,
+    };
+  });
+
+/** Returns the GitHub authorize URL for a one-click connect. */
+export const startGithubConnect = createServerFn({ method: "POST" })
+  .middleware([requireActiveUser])
+  .inputValidator((input: unknown) => z.object({ origin: z.string().url() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { safeReturnBase } = await import("@/lib/site");
+    const origin = data.origin.startsWith("http://localhost") ? new URL(data.origin).origin : safeReturnBase(data.origin);
+    const { githubOAuthConfig } = await import("@/lib/github.server");
+    const { clientId } = await githubOAuthConfig();
+    if (!clientId) throw new Error("GitHub connect is not set up yet. Ask the admin to add the GitHub keys.");
+    const state = crypto.randomUUID().replace(/-/g, "") + crypto.randomUUID().replace(/-/g, "");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await supabaseAdmin.from("github_oauth_states").insert({ state, user_id: context.userId });
+    if (error) throw new Error(error.message);
+    const params = new URLSearchParams({
+      client_id: clientId,
+      redirect_uri: `${origin}/api/public/github/callback`,
+      scope: "repo read:user",
+      state,
+      allow_signup: "true",
+    });
+    return { url: `https://github.com/login/oauth/authorize?${params}` };
+  });
+
+export const disconnectGithub = createServerFn({ method: "POST" })
+  .middleware([requireActiveUser])
+  .handler(async ({ context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    await supabaseAdmin.from("github_connections").delete().eq("user_id", context.userId);
+    return { ok: true };
+  });
+
+export const listGithubRepos = createServerFn({ method: "GET" })
+  .middleware([requireActiveUser])
+  .handler(async ({ context }) => {
+    const { storedGithubToken } = await import("@/lib/github.server");
+    const token = await storedGithubToken(context.userId);
+    if (!token) return [];
+    const res = await gh(token, "/user/repos?per_page=100&sort=updated&affiliation=owner");
+    if (!res.ok) throw new Error("Could not load your repositories. Try reconnecting GitHub.");
+    return (res.body as { name: string; full_name: string; private: boolean }[]).map((r) => ({
+      name: r.name,
+      fullName: r.full_name,
+      private: r.private,
+    }));
+  });
+
+/** Pushes all project files to a user's GitHub repo as one commit. Uses the connected account, or a one-time token. */
 export const pushProjectToGithub = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
   .inputValidator((input: unknown) =>
     z
       .object({
         projectId: z.string().uuid(),
-        token: z.string().min(20).max(300),
+        token: z.string().min(20).max(300).optional(),
         repo: z.string().regex(/^[A-Za-z0-9._-]{1,100}$/, "Use letters, numbers, dots, dashes."),
         isPrivate: z.boolean(),
         message: z.string().max(200).optional(),
@@ -43,13 +110,21 @@ export const pushProjectToGithub = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     if (!files?.length) throw new Error("This project has no files to send yet.");
 
-    const me = await gh(data.token, "/user");
-    if (!me.ok) throw new Error("GitHub did not accept this token. Check it has the 'repo' permission.");
+    let token = data.token;
+    if (!token) {
+      const { storedGithubToken } = await import("@/lib/github.server");
+      token = (await storedGithubToken(context.userId)) ?? undefined;
+    }
+    if (!token) throw new Error("Connect your GitHub account first.");
+
+    const me = await gh(token, "/user");
+    if (!me.ok) throw new Error("GitHub did not accept this connection. Try reconnecting GitHub.");
     const owner: string = me.body.login;
 
-    let repo = await gh(data.token, `/repos/${owner}/${data.repo}`);
+
+    let repo = await gh(token, `/repos/${owner}/${data.repo}`);
     if (repo.status === 404) {
-      repo = await gh(data.token, "/user/repos", {
+      repo = await gh(token, "/user/repos", {
         method: "POST",
         body: JSON.stringify({ name: data.repo, private: data.isPrivate, auto_init: true }),
       });
@@ -60,10 +135,10 @@ export const pushProjectToGithub = createServerFn({ method: "POST" })
     }
     const branch: string = repo.body.default_branch || "main";
 
-    const ref = await gh(data.token, `/repos/${owner}/${data.repo}/git/ref/heads/${branch}`);
+    const ref = await gh(token, `/repos/${owner}/${data.repo}/git/ref/heads/${branch}`);
     const parentSha: string | undefined = ref.ok ? ref.body.object.sha : undefined;
 
-    const tree = await gh(data.token, `/repos/${owner}/${data.repo}/git/trees`, {
+    const tree = await gh(token, `/repos/${owner}/${data.repo}/git/trees`, {
       method: "POST",
       body: JSON.stringify({
         tree: files.map((f) => ({ path: f.path, mode: "100644", type: "blob", content: f.content ?? "" })),
@@ -71,7 +146,7 @@ export const pushProjectToGithub = createServerFn({ method: "POST" })
     });
     if (!tree.ok) throw new Error(`Could not upload files: ${tree.body?.message ?? tree.status}`);
 
-    const commit = await gh(data.token, `/repos/${owner}/${data.repo}/git/commits`, {
+    const commit = await gh(token, `/repos/${owner}/${data.repo}/git/commits`, {
       method: "POST",
       body: JSON.stringify({
         message: data.message || "Update from Pellux AI",
@@ -82,11 +157,11 @@ export const pushProjectToGithub = createServerFn({ method: "POST" })
     if (!commit.ok) throw new Error(`Could not save the commit: ${commit.body?.message ?? commit.status}`);
 
     const update = parentSha
-      ? await gh(data.token, `/repos/${owner}/${data.repo}/git/refs/heads/${branch}`, {
+      ? await gh(token, `/repos/${owner}/${data.repo}/git/refs/heads/${branch}`, {
           method: "PATCH",
           body: JSON.stringify({ sha: commit.body.sha, force: true }),
         })
-      : await gh(data.token, `/repos/${owner}/${data.repo}/git/refs`, {
+      : await gh(token, `/repos/${owner}/${data.repo}/git/refs`, {
           method: "POST",
           body: JSON.stringify({ ref: `refs/heads/${branch}`, sha: commit.body.sha }),
         });
