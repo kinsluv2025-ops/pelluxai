@@ -76,7 +76,10 @@ export function LivePlanPanel() {
         <Loader2 className="size-4 animate-spin" />
       ) : s?.isAdmin ? (
         <p className="rounded-lg border border-primary/40 bg-primary/5 p-3 text-sm">
-          Admin access: unlimited live voice & video, free. No payment needed.
+          Admin access: unlimited live voice & video, free. No payment needed.{" "}
+          <a href="#api-keys" className="font-medium text-primary underline">
+            Create your key in the API keys section above →
+          </a>
         </p>
       ) : (
         <>
