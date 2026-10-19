@@ -463,6 +463,8 @@ const EXTRA_KINDS = {
   livekit_url: { provider: "livekit", envVar: "LIVEKIT_URL" },
   livekit_key: { provider: "livekit", envVar: "LIVEKIT_API_KEY" },
   livekit_secret: { provider: "livekit", envVar: "LIVEKIT_API_SECRET" },
+  github_client_id: { provider: "github", envVar: "GITHUB_CLIENT_ID" },
+  github_client_secret: { provider: "github", envVar: "GITHUB_CLIENT_SECRET" },
 } as const;
 
 export type StoredCredentialKind = "text" | "image" | "video" | keyof typeof EXTRA_KINDS;

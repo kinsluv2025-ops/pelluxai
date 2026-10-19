@@ -407,6 +407,8 @@ export const adminSetProviderKey = createServerFn({ method: "POST" })
           "livekit_url",
           "livekit_key",
           "livekit_secret",
+          "github_client_id",
+          "github_client_secret",
         ]),
         apiKey: z.string().min(8).max(400).optional(),
         baseUrl: z.string().url().max(300).optional().or(z.literal("")),
