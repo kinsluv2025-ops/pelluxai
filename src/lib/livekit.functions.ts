@@ -13,19 +13,22 @@ export const getMyDevSubscription = createServerFn({ method: "GET" })
       .from("developer_subscriptions")
       .select("status, current_period_end, plan")
       .maybeSingle();
-    const active =
+    const { isWorkspaceAdmin } = await import("@/lib/livekit.server");
+    const isAdmin = await isWorkspaceAdmin(context.userId);
+    const paid =
       data?.status === "active" &&
       (!data.current_period_end || new Date(data.current_period_end).getTime() > Date.now());
     return {
       userId: context.userId,
       plans: DEV_PLANS,
       trialDays: TRIAL_DAYS,
-      plan: data?.plan ?? null,
-      onTrial: data?.plan === "trial",
-      trialUsed: !!data,
-      status: data?.status ?? "none",
-      renewsAt: data?.current_period_end ?? null,
-      active,
+      plan: isAdmin ? "admin" : (data?.plan ?? null),
+      onTrial: !isAdmin && data?.plan === "trial",
+      trialUsed: isAdmin || !!data,
+      status: isAdmin ? "active" : (data?.status ?? "none"),
+      renewsAt: isAdmin ? null : (data?.current_period_end ?? null),
+      active: isAdmin || paid,
+      isAdmin,
     };
   });
 

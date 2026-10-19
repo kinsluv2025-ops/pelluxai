@@ -67,13 +67,17 @@ export function LivePlanPanel() {
         </div>
         {s?.active && (
           <span className="rounded-full bg-primary/15 px-2 py-0.5 text-xs text-primary">
-            {s.onTrial ? `Trial · ${daysLeft} day${daysLeft === 1 ? "" : "s"} left` : "Active"}
+            {s.isAdmin ? "Admin · Free" : s.onTrial ? `Trial · ${daysLeft} day${daysLeft === 1 ? "" : "s"} left` : "Active"}
           </span>
         )}
       </div>
 
       {sub.isLoading ? (
         <Loader2 className="size-4 animate-spin" />
+      ) : s?.isAdmin ? (
+        <p className="rounded-lg border border-primary/40 bg-primary/5 p-3 text-sm">
+          Admin access: unlimited live voice & video, free. No payment needed.
+        </p>
       ) : (
         <>
           {s?.active && !s.onTrial && (
