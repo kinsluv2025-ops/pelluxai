@@ -116,16 +116,15 @@ export const pushProjectToGithub = createServerFn({ method: "POST" })
       token = (await storedGithubToken(context.userId)) ?? undefined;
     }
     if (!token) throw new Error("Connect your GitHub account first.");
-    data = { ...data, token };
 
     const me = await gh(token, "/user");
     if (!me.ok) throw new Error("GitHub did not accept this connection. Try reconnecting GitHub.");
     const owner: string = me.body.login;
 
 
-    let repo = await gh(data.token, `/repos/${owner}/${data.repo}`);
+    let repo = await gh(token, `/repos/${owner}/${data.repo}`);
     if (repo.status === 404) {
-      repo = await gh(data.token, "/user/repos", {
+      repo = await gh(token, "/user/repos", {
         method: "POST",
         body: JSON.stringify({ name: data.repo, private: data.isPrivate, auto_init: true }),
       });
@@ -136,10 +135,10 @@ export const pushProjectToGithub = createServerFn({ method: "POST" })
     }
     const branch: string = repo.body.default_branch || "main";
 
-    const ref = await gh(data.token, `/repos/${owner}/${data.repo}/git/ref/heads/${branch}`);
+    const ref = await gh(token, `/repos/${owner}/${data.repo}/git/ref/heads/${branch}`);
     const parentSha: string | undefined = ref.ok ? ref.body.object.sha : undefined;
 
-    const tree = await gh(data.token, `/repos/${owner}/${data.repo}/git/trees`, {
+    const tree = await gh(token, `/repos/${owner}/${data.repo}/git/trees`, {
       method: "POST",
       body: JSON.stringify({
         tree: files.map((f) => ({ path: f.path, mode: "100644", type: "blob", content: f.content ?? "" })),
@@ -147,7 +146,7 @@ export const pushProjectToGithub = createServerFn({ method: "POST" })
     });
     if (!tree.ok) throw new Error(`Could not upload files: ${tree.body?.message ?? tree.status}`);
 
-    const commit = await gh(data.token, `/repos/${owner}/${data.repo}/git/commits`, {
+    const commit = await gh(token, `/repos/${owner}/${data.repo}/git/commits`, {
       method: "POST",
       body: JSON.stringify({
         message: data.message || "Update from Pellux AI",
@@ -158,11 +157,11 @@ export const pushProjectToGithub = createServerFn({ method: "POST" })
     if (!commit.ok) throw new Error(`Could not save the commit: ${commit.body?.message ?? commit.status}`);
 
     const update = parentSha
-      ? await gh(data.token, `/repos/${owner}/${data.repo}/git/refs/heads/${branch}`, {
+      ? await gh(token, `/repos/${owner}/${data.repo}/git/refs/heads/${branch}`, {
           method: "PATCH",
           body: JSON.stringify({ sha: commit.body.sha, force: true }),
         })
-      : await gh(data.token, `/repos/${owner}/${data.repo}/git/refs`, {
+      : await gh(token, `/repos/${owner}/${data.repo}/git/refs`, {
           method: "POST",
           body: JSON.stringify({ ref: `refs/heads/${branch}`, sha: commit.body.sha }),
         });
