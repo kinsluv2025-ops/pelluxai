@@ -28,6 +28,7 @@ import {
 } from "@/lib/validation";
 import { ChatChart, parseChartSpec } from "@/components/chat-chart";
 import { cn } from "@/lib/utils";
+import { CodeBlock, CopyButton } from "@/components/code-block";
 
 /** Renders assistant markdown, turning ```chart blocks into interactive charts. */
 function MessageBody({ content }: { content: string }) {
@@ -42,7 +43,12 @@ function MessageBody({ content }: { content: string }) {
         }
         if (!part.trim()) return null;
         return (
-          <Markdown key={index} remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeHighlight]}>
+          <Markdown
+            key={index}
+            remarkPlugins={[remarkGfm]}
+            rehypePlugins={[rehypeHighlight]}
+            components={{ pre: ({ children }) => <CodeBlock>{children}</CodeBlock> }}
+          >
             {part}
           </Markdown>
         );
@@ -450,6 +456,9 @@ function ChatPage() {
                   </div>
                 </div>
                 <MessageBody content={message.content} />
+                <div className="mt-2 flex">
+                  <CopyButton text={message.content} label="Copy message" />
+                </div>
                 {sentAttachments[message.id]?.length ? (
                   <div className="mt-3 border-t border-border/60 pt-3">
                     <p className="mb-2 text-xs text-muted-foreground">
