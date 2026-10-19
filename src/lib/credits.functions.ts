@@ -58,7 +58,7 @@ export const startCheckout = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { getPricing } = await import("@/lib/pricing.server");
     const { stripeRequest, StripeNotConfiguredError } = await import("@/lib/stripe.server");
-    const { SITE_URL } = await import("@/lib/site");
+
 
     const pack = (await getPricing()).packs.find((p) => p.id === data.packId);
     if (!pack) return { ok: false as const, error: "Unknown credit pack." };

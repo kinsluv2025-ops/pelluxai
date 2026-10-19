@@ -66,7 +66,7 @@ export const startDevSubscription = createServerFn({ method: "POST" })
     const { plans: DEV_PLANS } = await getDevPlans();
     const plan = DEV_PLANS[data.interval];
     const { stripeRequest, StripeNotConfiguredError } = await import("@/lib/stripe.server");
-    const { SITE_URL } = await import("@/lib/site");
+
     const { safeReturnBase } = await import("@/lib/site");
     const base = safeReturnBase(data.returnUrl);
     try {
