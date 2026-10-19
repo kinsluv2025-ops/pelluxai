@@ -151,7 +151,9 @@ export const deleteMessagesFrom = createServerFn({ method: "POST" })
 
 /* ------------------------------------------------------------- generation */
 
-export const getProviderStatus = createServerFn({ method: "GET" }).handler(async () => {
+export const getProviderStatus = createServerFn({ method: "GET" })
+  .middleware([requireActiveUser])
+  .handler(async () => {
   const { providerStatus, readProviderSettings } = await import("@/lib/ai/providers.server");
   // Only configured/enabled status and model ids — never key material.
   const status = providerStatus();

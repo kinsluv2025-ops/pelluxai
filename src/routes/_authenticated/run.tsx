@@ -91,7 +91,7 @@ const CONSOLE_BRIDGE = `<script>
     }
   };
   window.addEventListener("message", function (e) {
-    if (e.data && e.data.__clickAiCapture) {
+    if (e.source === parent && e.data && e.data.__clickAiCapture) {
       parent.postMessage({ __clickAiVideo: true, prompt: e.data.prompt, frame: frame() }, "*");
     }
   });
@@ -191,6 +191,8 @@ function RunPage() {
 
   useEffect(() => {
     function onMessage(event: MessageEvent) {
+      // Only accept messages from our own preview frame.
+      if (!previewFrame.current || event.source !== previewFrame.current.contentWindow) return;
       const data = event.data as {
         __clickAiLog?: boolean;
         __clickAiVideo?: boolean;

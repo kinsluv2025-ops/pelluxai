@@ -63,7 +63,8 @@ export const startCheckout = createServerFn({ method: "POST" })
     const pack = (await getPricing()).packs.find((p) => p.id === data.packId);
     if (!pack) return { ok: false as const, error: "Unknown credit pack." };
 
-    const base = data.returnUrl?.replace(/\/$/, "") || SITE_URL;
+    const { safeReturnBase } = await import("@/lib/site");
+    const base = safeReturnBase(data.returnUrl);
 
     try {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
