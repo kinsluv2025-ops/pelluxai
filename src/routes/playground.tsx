@@ -67,7 +67,7 @@ function Playground() {
       if (result.ok) setReply(result.reply);
       else toast.error(result.error);
     },
-    onError: (e) => toast.error(e instanceof Error ? e.message : "Could not answer right now."),
+    onError: (e) => toast.error(e instanceof Error && /Unauthorized/.test(e.message) ? "Sign in to try the playground." : e instanceof Error ? e.message : "Could not answer right now."),
   });
 
   const image = useMutation({
@@ -79,7 +79,7 @@ function Playground() {
       if (result.ok) setImageUrl(result.url);
       else toast.error(result.error);
     },
-    onError: (e) => toast.error(e instanceof Error ? e.message : "Image failed. Try again."),
+    onError: (e) => toast.error(e instanceof Error && /Unauthorized/.test(e.message) ? "Sign in to try the playground." : e instanceof Error ? e.message : "Image failed. Try again."),
   });
 
   const signUp = useMutation({

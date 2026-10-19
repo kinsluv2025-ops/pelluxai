@@ -1,11 +1,13 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
+import { requireActiveUser } from "@/lib/active-user.server";
+
 /**
  * Public, account-free playground endpoints.
  *
- * These are intentionally unauthenticated so visitors can try Pellux AI
- * before creating a workspace account. They are rate limited per visitor IP
+ * These require a signed-in account so visitors cannot spend paid
+ * provider quota anonymously. They are rate limited per visitor IP
  * and capped to short prompts so they cannot be used as a free API.
  */
 
@@ -23,6 +25,7 @@ async function visitorKey(suffix: string) {
 }
 
 export const playgroundChat = createServerFn({ method: "POST" })
+  .middleware([requireActiveUser])
   .inputValidator((input: { prompt: string }) =>
     z.object({ prompt: z.string().trim().min(1).max(1000) }).parse(input),
   )
@@ -53,6 +56,7 @@ export const playgroundChat = createServerFn({ method: "POST" })
   });
 
 export const playgroundImage = createServerFn({ method: "POST" })
+  .middleware([requireActiveUser])
   .inputValidator((input: { prompt: string }) =>
     z.object({ prompt: z.string().trim().min(1).max(600) }).parse(input),
   )
