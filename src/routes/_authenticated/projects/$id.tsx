@@ -262,11 +262,30 @@ function ProjectWorkspace() {
 
         <aside className="space-y-4">
           <div className="space-y-2 rounded-xl border border-border bg-card p-4">
-            <h2 className="text-sm font-medium">Ask for changes</h2>
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm font-medium">Ask for changes</h2>
+              <div className="flex rounded-md border border-border p-0.5 text-[11px]">
+                <button
+                  className={cn("rounded px-2 py-0.5", autoRoll && "bg-primary text-primary-foreground")}
+                  onClick={() => setAutoRoll(true)}
+                >
+                  Instant
+                </button>
+                <button
+                  className={cn("rounded px-2 py-0.5", !autoRoll && "bg-primary text-primary-foreground")}
+                  onClick={() => setAutoRoll(false)}
+                >
+                  Review
+                </button>
+              </div>
+            </div>
             <Textarea
               rows={3}
               value={instruction}
               onChange={(e) => setInstruction(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && instruction.trim()) propose.mutate();
+              }}
               placeholder="Add a dark mode toggle to the header"
               aria-label="Change instruction"
             />
@@ -281,8 +300,23 @@ function ProjectWorkspace() {
               ) : (
                 <Wand2 className="size-4" />
               )}
-              Propose changes
+              {propose.isPending ? "Building…" : autoRoll ? "Build changes" : "Propose changes"}
             </Button>
+            {lastBuild && !proposal && (
+              <div className="space-y-1 rounded-lg border border-border p-3 text-xs">
+                <p className="font-medium">Built ✓</p>
+                {lastBuild.summary && <p className="text-muted-foreground">{lastBuild.summary}</p>}
+                <ul className="space-y-0.5">
+                  {lastBuild.operations.map((op, i) => (
+                    <li key={`${op.path}-${i}`} className="truncate font-mono">
+                      {op.type.replace("_FILE", "").toLowerCase()} {op.path}
+                    </li>
+                  ))}
+                </ul>
+                <p className="text-muted-foreground">Undo anytime from Versions below.</p>
+              </div>
+            )}
+
 
             {proposal && (
               <div className="space-y-2 rounded-lg border border-border p-3 text-xs">
