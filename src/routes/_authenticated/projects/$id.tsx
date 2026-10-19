@@ -18,13 +18,6 @@ import {
   restoreProjectVersion,
   saveProjectFile,
 } from "@/lib/app.functions";
-import {
-  getProjectSandbox,
-  getSandboxStatus,
-  RUNTIME_PROFILE_OPTIONS,
-  startProjectSandbox,
-  stopProjectSandbox,
-} from "@/lib/sandbox.functions";
 import { cn } from "@/lib/utils";
 import { isSafePath, normalizeProjectPath } from "@/lib/validation";
 
@@ -321,10 +314,6 @@ function ProjectWorkspace() {
   );
 }
 
-/**
- * Runs the generated project in an isolated container provided by an external
- * sandbox service. Nothing is executed on Pellux AI's own servers.
- */
 function SandboxPanel({ projectId, fileCount }: { projectId: string; fileCount: number }) {
   const queryClient = useQueryClient();
   const [profile, setProfile] = useState<"static" | "node" | "vite">("static");
