@@ -36,6 +36,7 @@ import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.
 import { Route as AuthenticatedProjectsIndexRouteImport } from './routes/_authenticated/projects/index'
 import { Route as AuthenticatedProjectsIdRouteImport } from './routes/_authenticated/projects/$id'
 import { Route as ApiPublicStripeWebhookRouteImport } from './routes/api/public/stripe-webhook'
+import { Route as ApiPublicGithubCallbackRouteImport } from './routes/api/public/github/callback'
 import { Route as ApiPublicV1ChatRouteImport } from './routes/api/public/v1/chat'
 import { Route as ApiPublicV1ImagesRouteImport } from './routes/api/public/v1/images'
 import { Route as ApiPublicV1LivekitTokenRouteImport } from './routes/api/public/v1/livekit/token'
@@ -176,6 +177,11 @@ const ApiPublicStripeWebhookRoute = ApiPublicStripeWebhookRouteImport.update({
   path: '/api/public/stripe-webhook',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicGithubCallbackRoute = ApiPublicGithubCallbackRouteImport.update({
+  id: '/api/public/github/callback',
+  path: '/api/public/github/callback',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicV1ChatRoute = ApiPublicV1ChatRouteImport.update({
   id: '/api/public/v1/chat',
   path: '/api/public/v1/chat',
@@ -219,6 +225,7 @@ export interface FileRoutesByFullPath {
   '/projects/$id': typeof AuthenticatedProjectsIdRoute
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
   '/projects/': typeof AuthenticatedProjectsIndexRoute
+  '/api/public/github/callback': typeof ApiPublicGithubCallbackRoute
   '/api/public/v1/chat': typeof ApiPublicV1ChatRoute
   '/api/public/v1/images': typeof ApiPublicV1ImagesRoute
   '/api/public/v1/livekit/token': typeof ApiPublicV1LivekitTokenRoute
@@ -250,6 +257,7 @@ export interface FileRoutesByTo {
   '/projects/$id': typeof AuthenticatedProjectsIdRoute
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
   '/projects': typeof AuthenticatedProjectsIndexRoute
+  '/api/public/github/callback': typeof ApiPublicGithubCallbackRoute
   '/api/public/v1/chat': typeof ApiPublicV1ChatRoute
   '/api/public/v1/images': typeof ApiPublicV1ImagesRoute
   '/api/public/v1/livekit/token': typeof ApiPublicV1LivekitTokenRoute
@@ -283,6 +291,7 @@ export interface FileRoutesById {
   '/_authenticated/projects/$id': typeof AuthenticatedProjectsIdRoute
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
   '/_authenticated/projects/': typeof AuthenticatedProjectsIndexRoute
+  '/api/public/github/callback': typeof ApiPublicGithubCallbackRoute
   '/api/public/v1/chat': typeof ApiPublicV1ChatRoute
   '/api/public/v1/images': typeof ApiPublicV1ImagesRoute
   '/api/public/v1/livekit/token': typeof ApiPublicV1LivekitTokenRoute
@@ -316,6 +325,7 @@ export interface FileRouteTypes {
     | '/projects/$id'
     | '/api/public/stripe-webhook'
     | '/projects/'
+    | '/api/public/github/callback'
     | '/api/public/v1/chat'
     | '/api/public/v1/images'
     | '/api/public/v1/livekit/token'
@@ -347,6 +357,7 @@ export interface FileRouteTypes {
     | '/projects/$id'
     | '/api/public/stripe-webhook'
     | '/projects'
+    | '/api/public/github/callback'
     | '/api/public/v1/chat'
     | '/api/public/v1/images'
     | '/api/public/v1/livekit/token'
@@ -379,6 +390,7 @@ export interface FileRouteTypes {
     | '/_authenticated/projects/$id'
     | '/api/public/stripe-webhook'
     | '/_authenticated/projects/'
+    | '/api/public/github/callback'
     | '/api/public/v1/chat'
     | '/api/public/v1/images'
     | '/api/public/v1/livekit/token'
@@ -400,6 +412,7 @@ export interface RootRouteChildren {
   DocsApiRoute: typeof DocsApiRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
   ApiPublicStripeWebhookRoute: typeof ApiPublicStripeWebhookRoute
+  ApiPublicGithubCallbackRoute: typeof ApiPublicGithubCallbackRoute
   ApiPublicV1ChatRoute: typeof ApiPublicV1ChatRoute
   ApiPublicV1ImagesRoute: typeof ApiPublicV1ImagesRoute
   ApiPublicV1LivekitTokenRoute: typeof ApiPublicV1LivekitTokenRoute
@@ -596,6 +609,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicStripeWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/github/callback': {
+      id: '/api/public/github/callback'
+      path: '/api/public/github/callback'
+      fullPath: '/api/public/github/callback'
+      preLoaderRoute: typeof ApiPublicGithubCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/v1/chat': {
       id: '/api/public/v1/chat'
       path: '/api/public/v1/chat'
@@ -670,6 +690,7 @@ const rootRouteChildren: RootRouteChildren = {
   DocsApiRoute: DocsApiRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
   ApiPublicStripeWebhookRoute: ApiPublicStripeWebhookRoute,
+  ApiPublicGithubCallbackRoute: ApiPublicGithubCallbackRoute,
   ApiPublicV1ChatRoute: ApiPublicV1ChatRoute,
   ApiPublicV1ImagesRoute: ApiPublicV1ImagesRoute,
   ApiPublicV1LivekitTokenRoute: ApiPublicV1LivekitTokenRoute,
