@@ -97,18 +97,44 @@ function ProjectWorkspace() {
     },
   });
 
+  const [autoRoll, setAutoRoll] = useState(true);
+  const [lastBuild, setLastBuild] = useState<{ summary: string; operations: Operation[] } | null>(null);
+
   const propose = useMutation({
-    mutationFn: () => proposeProjectChanges({ data: { projectId: id, instruction } }),
-    onSuccess: (data) => {
+    mutationFn: async () => {
+      const data = await proposeProjectChanges({ data: { projectId: id, instruction } });
+      if (!data.ok || !autoRoll || !data.operations.length) return { data, applied: false };
+      await applyProjectChanges({
+        data: {
+          projectId: id,
+          operations: data.operations,
+          description: `AI build: ${instruction}`.slice(0, 200),
+        },
+      });
+      return { data, applied: true };
+    },
+    onSuccess: async ({ data, applied }) => {
       if (!data.ok) {
         toast.error(data.error);
         return;
       }
-      if (!data.operations.length) toast.info("No file changes were proposed.");
-      setProposal(data as { summary: string; operations: Operation[] });
+      if (!data.operations.length) {
+        toast.info("No file changes were needed.");
+        return;
+      }
+      const result = data as { summary: string; operations: Operation[] };
+      if (applied) {
+        setLastBuild(result);
+        setInstruction("");
+        toast.success(`Built — ${result.operations.length} file(s) changed`);
+        await queryClient.invalidateQueries({ queryKey: ["project", id] });
+        await queryClient.invalidateQueries({ queryKey: ["project-versions", id] });
+      } else {
+        setProposal(result);
+      }
     },
     onError: (error) =>
-      toast.error(error instanceof Error ? error.message : "Could not propose changes."),
+      toast.error(error instanceof Error ? error.message : "Could not build changes."),
   });
 
   const apply = useMutation({
