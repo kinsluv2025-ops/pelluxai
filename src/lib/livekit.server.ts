@@ -70,8 +70,20 @@ export async function signLiveKitToken(opts: {
   return `${data}.${b64url(sig)}`;
 }
 
-/** True when the user has a paid, unexpired developer subscription. */
+/** True when the user is a workspace admin (SUPER_ADMIN or ADMIN) — free live access. */
+export async function isWorkspaceAdmin(userId: string) {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data } = await supabaseAdmin
+    .from("user_roles")
+    .select("role")
+    .eq("user_id", userId)
+    .in("role", ["SUPER_ADMIN", "ADMIN"] as never);
+  return (data ?? []).length > 0;
+}
+
+/** True when the user is an admin or has a paid, unexpired developer subscription. */
 export async function hasActiveDevSubscription(userId: string) {
+  if (await isWorkspaceAdmin(userId)) return true;
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data } = await supabaseAdmin
     .from("developer_subscriptions")
