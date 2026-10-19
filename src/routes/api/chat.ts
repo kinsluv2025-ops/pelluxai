@@ -16,6 +16,10 @@ function withAttachments(
   messages: Array<{ role: "system" | "user" | "assistant"; content: string }>,
   attachments: ChatAttachment[] | undefined,
 ): ChatMessage[] {
+  // Callers may not supply system instructions; treat them as user text.
+  messages = messages.map((m) =>
+    m.role === "system" ? { role: "user" as const, content: m.content } : m,
+  );
   if (!attachments?.length) return messages;
   const lastUserIndex = messages.map((m) => m.role).lastIndexOf("user");
   if (lastUserIndex === -1) return messages;

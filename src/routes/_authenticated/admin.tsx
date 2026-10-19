@@ -506,7 +506,8 @@ function toIso(value: string, endOfDay = false) {
 
 function csvCell(value: unknown) {
   const text = value === null || value === undefined ? "" : typeof value === "object" ? JSON.stringify(value) : String(value);
-  return `"${text.replace(/"/g, '""')}"`;
+  const safe = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
+  return `"${safe.replace(/"/g, '""')}"`;
 }
 
 function download(name: string, mime: string, content: string) {
