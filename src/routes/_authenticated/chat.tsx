@@ -28,6 +28,7 @@ import {
 } from "@/lib/validation";
 import { ChatChart, parseChartSpec } from "@/components/chat-chart";
 import { cn } from "@/lib/utils";
+import { CodeBlock, CopyButton } from "@/components/code-block";
 
 /** Renders assistant markdown, turning ```chart blocks into interactive charts. */
 function MessageBody({ content }: { content: string }) {
@@ -42,7 +43,12 @@ function MessageBody({ content }: { content: string }) {
         }
         if (!part.trim()) return null;
         return (
-          <Markdown key={index} remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeHighlight]}>
+          <Markdown
+            key={index}
+            remarkPlugins={[remarkGfm]}
+            rehypePlugins={[rehypeHighlight]}
+            components={{ pre: ({ children }) => <CodeBlock>{children}</CodeBlock> }}
+          >
             {part}
           </Markdown>
         );
