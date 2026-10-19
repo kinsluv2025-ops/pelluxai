@@ -44,7 +44,7 @@ export function DeveloperKeysPanel() {
   const active = (keys.data ?? []).filter((k) => !k.revoked_at);
 
   return (
-    <section className="space-y-3 rounded-xl border border-border bg-card p-4">
+    <section id="api-keys" className="scroll-mt-24 space-y-3 rounded-xl border border-border bg-card p-4">
       <div>
         <h2 className="text-sm font-medium">Developer API keys</h2>
         <p className="text-xs text-muted-foreground">
