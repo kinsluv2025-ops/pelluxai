@@ -456,6 +456,9 @@ function ChatPage() {
                   </div>
                 </div>
                 <MessageBody content={message.content} />
+                <div className="mt-2 flex">
+                  <CopyButton text={message.content} label="Copy message" />
+                </div>
                 {sentAttachments[message.id]?.length ? (
                   <div className="mt-3 border-t border-border/60 pt-3">
                     <p className="mb-2 text-xs text-muted-foreground">
