@@ -73,12 +73,6 @@ export const Route = createFileRoute("/_authenticated/chat")({
   component: ChatPage,
 });
 
-const SUGGESTIONS = [
-  "Explain vector databases like I'm a product manager",
-  "Draft a launch email for an AI writing tool",
-  "Refactor this React component for readability",
-  "Plan a 3-day trip to Lisbon on a budget",
-];
 
 type UIMessage = { id: string; role: "user" | "assistant"; content: string; created_at?: string };
 
@@ -412,17 +406,6 @@ function ChatPage() {
                 title="What should we work on?"
                 description="Ask anything. Conversations are saved to your account."
               >
-                <div className="grid gap-2 sm:grid-cols-2">
-                  {SUGGESTIONS.map((s) => (
-                    <button
-                      key={s}
-                      onClick={() => void send(s)}
-                      className="rounded-lg border border-border p-3 text-left text-sm hover:bg-accent"
-                    >
-                      {s}
-                    </button>
-                  ))}
-                </div>
               </EmptyState>
             </div>
           )}
