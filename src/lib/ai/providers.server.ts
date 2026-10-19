@@ -494,6 +494,8 @@ export async function providerStatusDetailed() {
     "livekit_url",
     "livekit_key",
     "livekit_secret",
+    "github_client_id",
+    "github_client_secret",
   ] as const;
   const stored = await Promise.all(kinds.map((k) => storedCredential(k as CredentialKind)));
   return kinds.map((kind, i) => {
