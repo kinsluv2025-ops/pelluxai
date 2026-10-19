@@ -76,7 +76,10 @@ export function LivePlanPanel() {
         <Loader2 className="size-4 animate-spin" />
       ) : s?.isAdmin ? (
         <p className="rounded-lg border border-primary/40 bg-primary/5 p-3 text-sm">
-          Admin access: unlimited live voice & video, free. No payment needed.
+          Admin access: unlimited live voice & video, free. No payment needed.{" "}
+          <a href="#api-keys" className="font-medium text-primary underline">
+            Create your key in the API keys section above →
+          </a>
         </p>
       ) : (
         <>
@@ -145,8 +148,12 @@ export function LivePlanPanel() {
         <KeyRound className="mt-0.5 size-3.5 shrink-0 text-primary" />
         <p>
           Which key? Use your <b className="text-foreground">Developer API key</b> (starts with{" "}
-          <code>clk_live_</code>, made in the API keys section above). It works during the trial and with any paid
-          plan. Keep it on your server — never put it inside a website or phone app.
+          <code>clk_live_</code>,{" "}
+          <a href="#api-keys" className="text-primary underline">
+            create one here
+          </a>
+          ). It works during the trial, with any paid plan, and for admins. Keep it on your server — never put it
+          inside a website or phone app.
         </p>
       </div>
 
