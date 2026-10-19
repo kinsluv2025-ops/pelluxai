@@ -28,11 +28,16 @@ export const getGithubStatus = createServerFn({ method: "GET" })
     const { githubOAuthConfig } = await import("@/lib/github.server");
     const cfg = await githubOAuthConfig();
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data } = await supabaseAdmin
+    let { data } = await supabaseAdmin
       .from("github_connections")
-      .select("login, avatar_url")
+      .select("login, avatar_url, access_token")
       .eq("user_id", context.userId)
       .maybeSingle();
+    // Tokens from the old GitHub App (ghu_) can't create repos; drop them so the user reconnects.
+    if (data?.access_token?.startsWith("ghu_") && !cfg.clientId?.startsWith("Iv")) {
+      await supabaseAdmin.from("github_connections").delete().eq("user_id", context.userId);
+      data = null;
+    }
     return {
       available: Boolean(cfg.clientId && cfg.clientSecret),
       connected: Boolean(data),

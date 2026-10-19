@@ -13,5 +13,10 @@ export async function storedGithubToken(userId: string): Promise<string | null> 
     .select("access_token")
     .eq("user_id", userId)
     .maybeSingle();
-  return data?.access_token ?? null;
+  const token = data?.access_token ?? null;
+  if (token?.startsWith("ghu_")) {
+    const { clientId } = await githubOAuthConfig();
+    if (!clientId?.startsWith("Iv")) return null;
+  }
+  return token;
 }
