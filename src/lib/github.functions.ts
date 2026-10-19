@@ -128,7 +128,15 @@ export const pushProjectToGithub = createServerFn({ method: "POST" })
         method: "POST",
         body: JSON.stringify({ name: data.repo, private: data.isPrivate, auto_init: true }),
       });
-      if (!repo.ok) throw new Error(`Could not create the repository: ${repo.body?.message ?? repo.status}`);
+      if (!repo.ok) {
+        const msg = String(repo.body?.message ?? repo.status);
+        if (/not accessible by integration/i.test(msg)) {
+          throw new Error(
+            "GitHub blocked creating a new repository with this connection. The site's GitHub key is a GitHub App, but creating repositories needs an OAuth App. Paste a personal access token below (Use a token), or create the empty repository on github.com first and push to it.",
+          );
+        }
+        throw new Error(`Could not create the repository: ${msg}`);
+      }
       await new Promise((r) => setTimeout(r, 1500));
     } else if (!repo.ok) {
       throw new Error(`Could not open the repository: ${repo.body?.message ?? repo.status}`);
