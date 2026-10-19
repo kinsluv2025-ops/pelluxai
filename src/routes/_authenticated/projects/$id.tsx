@@ -238,8 +238,6 @@ function ProjectWorkspace() {
               />
             </div>
           )}
-
-          <SandboxPanel projectId={id} fileCount={files.length} />
         </section>
 
 
