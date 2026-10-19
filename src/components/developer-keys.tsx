@@ -52,6 +52,30 @@ export function DeveloperKeysPanel() {
         </p>
       </div>
 
+      <div className="rounded-lg border border-border bg-background p-3 text-xs">
+        <p className="mb-1 font-medium">What every key unlocks</p>
+        <ul className="space-y-0.5 text-muted-foreground">
+          <li>💬 AI Chat &amp; Code — <code>/v1/chat</code></li>
+          <li>🖼️ AI Images — <code>/v1/images</code></li>
+          <li>📹 Live voice &amp; video streaming — <code>/v1/livekit/token</code></li>
+        </ul>
+        <p className="mt-1 text-muted-foreground">
+          One key works for all of them. Name separate keys to keep your apps organized.
+        </p>
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        {[
+          ["💬 AI Chat", "AI Chat App"],
+          ["📹 Live Streaming", "Live Voice & Video"],
+          ["🚀 Universal", "All-in-one"],
+        ].map(([label, value]) => (
+          <Button key={value} type="button" size="sm" variant="outline" onClick={() => setName(value!)}>
+            {label}
+          </Button>
+        ))}
+      </div>
+
       <form
         className="flex flex-wrap gap-2"
         onSubmit={(e) => {
@@ -111,6 +135,13 @@ export function DeveloperKeysPanel() {
             >
               <div>
                 <p className="font-medium">{k.name}</p>
+                <div className="my-1 flex flex-wrap gap-1">
+                  {["Chat ✓", "Images ✓", "Live streaming ✓"].map((t) => (
+                    <span key={t} className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] text-primary">
+                      {t}
+                    </span>
+                  ))}
+                </div>
                 <p className="text-xs text-muted-foreground">
                   {k.key_prefix}••••{k.last_four} · created{" "}
                   {new Date(k.created_at).toLocaleDateString()} ·{" "}
@@ -145,7 +176,13 @@ curl -X POST ${endpoint} \\
 curl -X POST ${base}/images \\
   -H "Authorization: Bearer YOUR_KEY" \\
   -H "Content-Type: application/json" \\
-  -d '{"prompt":"A neon city at night","size":"1024x1024"}'`}
+  -d '{"prompt":"A neon city at night","size":"1024x1024"}'
+
+# Live voice & video streaming
+curl -X POST ${base}/livekit/token \\
+  -H "Authorization: Bearer YOUR_KEY" \\
+  -H "Content-Type: application/json" \\
+  -d '{"room":"call-room-1"}'`}
         </pre>
       </div>
     </section>
