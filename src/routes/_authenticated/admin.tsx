@@ -983,11 +983,6 @@ const KEY_LABELS: Record<string, { title: string; hint: string; withBase?: boole
     title: "OpenAI API key",
     hint: "Optional key for image generation and editing (starts with sk-).",
   },
-  sandbox: {
-    title: "E2B API key",
-    hint: "Runs project code in a real container. Get it at e2b.dev (starts with e2b_).",
-    withBase: true,
-  },
   text: { title: "Text / chat API key", hint: "Powers Code Studio and the project builder." },
   image: { title: "Image API key", hint: "Powers Image Studio." },
   video: { title: "Video API key", hint: "Powers Video Studio.", withBase: true },

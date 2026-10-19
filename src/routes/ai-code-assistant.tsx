@@ -14,7 +14,7 @@ const SITE_URL = __SITE;
 const OG_IMAGE = `${SITE_URL}/og-pellux-ai.jpg`;
 const TITLE = "AI Code Assistant — Generate, Explain and Run Code | Pellux AI";
 const DESCRIPTION =
-  "Describe an app in plain English and Pellux AI's AI code assistant writes it, runs it live in your browser, and can launch it in a real isolated sandbox preview.";
+  "Describe an app in plain English and Pellux AI's AI code assistant writes it and runs it live in your browser.";
 
 export const Route = createFileRoute("/ai-code-assistant")({
   head: () => ({
@@ -94,9 +94,8 @@ function AiCodeAssistantPage() {
           AI code assistant that writes, explains and runs your code
         </h1>
         <p className="mt-4 text-base text-muted-foreground sm:text-lg">
-          Describe what you want in plain English. Pellux AI generates a working app, executes it
-          live in the preview below, and can promote it to a real isolated sandbox with its own URL
-          when you build it as a project.
+          Describe what you want in plain English. Pellux AI generates a working app and runs it
+          live in the preview below.
         </p>
       </section>
 
@@ -147,7 +146,7 @@ function AiCodeAssistantPage() {
               </Button>
             )}
             <Button asChild variant="outline">
-              <Link to="/projects">Open in Projects for a real sandbox</Link>
+              <Link to="/projects">Open in Projects</Link>
             </Button>
           </div>
 
@@ -182,7 +181,7 @@ function AiCodeAssistantPage() {
       </section>
 
       <section className="mx-auto max-w-5xl px-5 pb-16">
-        <h2 className="text-xl font-semibold">How the sandbox preview works</h2>
+        <h2 className="text-xl font-semibold">How the live preview works</h2>
         <div className="mt-4 grid gap-4 sm:grid-cols-3">
           {[
             {
@@ -191,11 +190,11 @@ function AiCodeAssistantPage() {
             },
             {
               title: "2. Execute",
-              body: "Single-file apps run instantly in the isolated browser preview above — no install, no server access.",
+              body: "Apps run instantly in the isolated browser preview above — no install, no server access.",
             },
             {
-              title: "3. Sandbox",
-              body: "Multi-file projects run in an isolated container with a live preview URL, resource limits and automatic cleanup.",
+              title: "3. Save",
+              body: "Save it as a project to keep editing, export to GitHub, or publish it.",
             },
           ].map((step) => (
             <div key={step.title} className="rounded-xl border border-border bg-card p-4">
@@ -206,8 +205,7 @@ function AiCodeAssistantPage() {
         </div>
         <p className="mt-6 flex items-start gap-2 text-sm text-muted-foreground">
           <ShieldCheck className="mt-0.5 size-4 shrink-0" aria-hidden />
-          Generated code never runs on Pellux AI's servers. Browser previews are sandboxed and
-          project runs happen inside a disposable external container.
+          Generated code never runs on Pellux AI's servers. Previews run safely inside your browser.
         </p>
       </section>
     </main>
