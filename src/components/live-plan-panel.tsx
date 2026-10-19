@@ -148,8 +148,12 @@ export function LivePlanPanel() {
         <KeyRound className="mt-0.5 size-3.5 shrink-0 text-primary" />
         <p>
           Which key? Use your <b className="text-foreground">Developer API key</b> (starts with{" "}
-          <code>clk_live_</code>, made in the API keys section above). It works during the trial and with any paid
-          plan. Keep it on your server — never put it inside a website or phone app.
+          <code>clk_live_</code>,{" "}
+          <a href="#api-keys" className="text-primary underline">
+            create one here
+          </a>
+          ). It works during the trial, with any paid plan, and for admins. Keep it on your server — never put it
+          inside a website or phone app.
         </p>
       </div>
 
