@@ -134,9 +134,9 @@ export function GithubExportDialog({ projectId, projectName }: { projectId: stri
           </Button>
         )}
 
-        {s?.connected && (
+        {s && (
           <>
-            <div className="flex items-center gap-2 rounded-lg border border-border bg-muted/40 p-2 text-sm">
+            {s.connected && <div className="flex items-center gap-2 rounded-lg border border-border bg-muted/40 p-2 text-sm">
               {s.avatarUrl && <img src={s.avatarUrl} alt="" className="size-6 rounded-full" />}
               <span className="flex-1">
                 Connected as <strong>{s.login}</strong>
@@ -144,7 +144,7 @@ export function GithubExportDialog({ projectId, projectName }: { projectId: stri
               <Button size="sm" variant="ghost" onClick={() => disconnect.mutate()} disabled={disconnect.isPending}>
                 <LogOut className="size-3.5" /> Disconnect
               </Button>
-            </div>
+            </div>}
 
             {linked && (
               <div className="flex flex-wrap gap-2">
@@ -199,5 +199,41 @@ export function GithubExportDialog({ projectId, projectName }: { projectId: stri
         )}
       </DialogContent>
     </Dialog>
+  );
+}
+
+function TokenField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const [show, setShow] = useState(Boolean(value));
+  if (!show) {
+    return (
+      <button type="button" className="text-xs text-primary underline" onClick={() => setShow(true)}>
+        Use a personal access token instead
+      </button>
+    );
+  }
+  return (
+    <div className="space-y-1.5">
+      <Label htmlFor="gh-token">Personal access token (optional)</Label>
+      <Input
+        id="gh-token"
+        type="password"
+        autoComplete="off"
+        placeholder="ghp_... or github_pat_..."
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+      />
+      <p className="text-xs text-muted-foreground">
+        Used once for this push and never saved. Create one at{" "}
+        <a
+          className="underline"
+          href="https://github.com/settings/tokens/new?scopes=repo&description=Pellux%20AI"
+          target="_blank"
+          rel="noreferrer"
+        >
+          github.com/settings/tokens
+        </a>{" "}
+        with the "repo" permission.
+      </p>
+    </div>
   );
 }
