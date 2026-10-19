@@ -126,22 +126,80 @@ export const gatewayTextProvider: TextProvider = {
   },
 };
 
+/** OpenAI-compatible chat call with an owner-stored key (Gemini or OpenAI). */
+async function ownKeyText(url: string, key: string, model: string, messages: ChatMessage[]) {
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ model, messages }),
+  });
+  if (!res.ok) {
+    console.error("[ai] own-key text error", model, res.status);
+    throw mapUpstreamError(res.status, "The AI provider could not complete this request.");
+  }
+  const json = (await res.json()) as { choices?: Array<{ message?: { content?: string } }> };
+  const content = json.choices?.[0]?.message?.content ?? "";
+  if (!content) throw new ProviderError("The AI provider returned an empty answer.", 502);
+  return content;
+}
+
+/**
+ * Non-streaming text with failover: requested model, then other gateway
+ * models, then the admin's own Gemini / OpenAI keys.
+ */
 export async function generateTextOnce(messages: ChatMessage[], model?: string): Promise<string> {
-  let res: Response | undefined;
-  for (let attempt = 0; ; attempt++) {
-    try {
-      res = await gatewayTextProvider.generateText({ messages, model, stream: false });
-      break;
-    } catch (error) {
-      const retryable = error instanceof ProviderError && (error.status === 429 || error.status >= 500);
-      if (!retryable || attempt >= 2) throw error;
-      await new Promise((r) => setTimeout(r, 1500 * 2 ** attempt + Math.random() * 500));
+  const models = [model || DEFAULT_TEXT_MODEL, ...TEXT_MODELS.map((m) => m.id)].filter(
+    (m, i, all) => all.indexOf(m) === i,
+  );
+  let lastError: unknown;
+
+  for (const candidate of models) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const res = await gatewayTextProvider.generateText({ messages, model: candidate, stream: false });
+        const json = (await res.json()) as { choices?: Array<{ message?: { content?: string } }> };
+        const content = json.choices?.[0]?.message?.content ?? "";
+        if (content) return content;
+        lastError = new ProviderError("The AI provider returned an empty answer.", 502);
+        break;
+      } catch (error) {
+        lastError = error;
+        if (!canFailOver(error)) throw error;
+        const status = error instanceof ProviderError ? error.status : 502;
+        // Retry the same model once only for transient overload; otherwise move on.
+        if (attempt === 0 && (status === 429 || status >= 500)) {
+          await new Promise((r) => setTimeout(r, 1200 + Math.random() * 500));
+          continue;
+        }
+        break;
+      }
     }
   }
-  const json = (await res.json()) as {
-    choices?: Array<{ message?: { content?: string } }>;
-  };
-  return json.choices?.[0]?.message?.content ?? "";
+
+  const gemini = await resolveStoredKey("gemini");
+  if (gemini) {
+    try {
+      return await ownKeyText(
+        "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+        gemini,
+        "gemini-2.5-flash",
+        messages,
+      );
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  const openai = await resolveStoredKey("openai");
+  if (openai) {
+    try {
+      return await ownKeyText("https://api.openai.com/v1/chat/completions", openai, "gpt-4o-mini", messages);
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  throw lastError instanceof Error
+    ? lastError
+    : new ProviderError("The AI provider could not complete this request.", 502);
 }
 
 const IMAGES_URL = "https://ai.gateway.lovable.dev/v1/images/generations";

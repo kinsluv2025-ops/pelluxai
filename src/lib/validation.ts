@@ -136,10 +136,25 @@ export function assertProjectSize(files: Array<{ content: string }>) {
 
 /** Extract the first JSON object from a model response (handles code fences). */
 export function extractJson(text: string): unknown {
+  const candidates: string[] = [];
   const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/);
-  const raw = (fenced?.[1] ?? text) as string;
-  const start = raw.indexOf("{");
-  const end = raw.lastIndexOf("}");
-  if (start === -1 || end === -1) throw new Error("The AI response was not valid JSON.");
-  return JSON.parse(raw.slice(start, end + 1));
+  if (fenced?.[1]) candidates.push(fenced[1]);
+  candidates.push(text);
+  for (const raw of candidates) {
+    const start = raw.indexOf("{");
+    const end = raw.lastIndexOf("}");
+    if (start === -1 || end <= start) continue;
+    const slice = raw.slice(start, end + 1);
+    try {
+      return JSON.parse(slice);
+    } catch {
+      // Tolerate trailing commas, a common model formatting slip.
+      try {
+        return JSON.parse(slice.replace(/,\s*([}\]])/g, "$1"));
+      } catch {
+        /* try next candidate */
+      }
+    }
+  }
+  throw new Error("The AI response was not valid JSON.");
 }
