@@ -438,16 +438,7 @@ function ChatPage() {
               >
                 <div className="mb-2 flex items-center justify-between text-xs text-muted-foreground">
                   <span>{message.role === "user" ? "You" : "Pellux AI"}</span>
-                  <div className="flex gap-2 opacity-0 transition-opacity group-hover:opacity-100">
-                    <button
-                      aria-label="Copy message"
-                      onClick={() => {
-                        void navigator.clipboard.writeText(message.content);
-                        toast.success("Copied");
-                      }}
-                    >
-                      <Copy className="size-3.5" />
-                    </button>
+                  <div className="flex gap-2 opacity-100 transition-opacity md:opacity-0 md:group-hover:opacity-100">
                     {message.role === "user" && (
                       <button aria-label="Edit and resend" onClick={() => void editAndResend(message)}>
                         <Pencil className="size-3.5" />
