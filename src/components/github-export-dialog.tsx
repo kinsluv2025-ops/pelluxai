@@ -32,6 +32,7 @@ export function GithubExportDialog({ projectId, projectName }: { projectId: stri
   const [isPrivate, setIsPrivate] = useState(true);
   const [linked, setLinked] = useState<Linked | null>(null);
   const [connecting, setConnecting] = useState(false);
+  const [token, setToken] = useState("");
 
   const status = useQuery({ queryKey: ["github", "status"], queryFn: () => getGithubStatus(), enabled: open });
   const repos = useQuery({
@@ -91,7 +92,8 @@ export function GithubExportDialog({ projectId, projectName }: { projectId: stri
   });
 
   const push = useMutation({
-    mutationFn: () => pushProjectToGithub({ data: { projectId, repo, isPrivate } }),
+    mutationFn: () =>
+      pushProjectToGithub({ data: { projectId, repo, isPrivate, token: token.trim() || undefined } }),
     onSuccess: (res) => {
       const value = { url: res.url, editUrl: res.editUrl, repo };
       localStorage.setItem(storageKey, JSON.stringify(value));
@@ -182,6 +184,12 @@ export function GithubExportDialog({ projectId, projectName }: { projectId: stri
                 <input type="checkbox" checked={isPrivate} onChange={(e) => setIsPrivate(e.target.checked)} />
                 Private repository (only for new repositories)
               </label>
+              <TokenField value={token} onChange={setToken} />
+              {push.error && (
+                <p className="rounded-lg border border-destructive/40 bg-destructive/10 p-2 text-xs text-destructive">
+                  {push.error instanceof Error ? push.error.message : "GitHub upload failed."}
+                </p>
+              )}
               <Button type="submit" className="w-full" disabled={push.isPending}>
                 {push.isPending ? <Loader2 className="size-4 animate-spin" /> : <Github className="size-4" />}
                 {linked ? "Push latest changes" : "Push to GitHub"}
