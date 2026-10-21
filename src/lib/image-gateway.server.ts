@@ -123,8 +123,8 @@ async function openAiEdit(
   input: { file: File; extraFiles?: File[]; prompt: string; size?: string; quality?: string; stream: boolean },
 ) {
   const body = new FormData();
-  body.append("image", input.file, input.file.name);
-  for (const extra of input.extraFiles ?? []) body.append("image", extra, extra.name);
+  body.append("image[]", input.file, input.file.name);
+  for (const extra of input.extraFiles ?? []) body.append("image[]", extra, extra.name);
   body.set("model", "gpt-image-1");
   body.set("prompt", input.prompt);
   if (input.size) body.set("size", input.size);
@@ -232,8 +232,8 @@ async function gatewayEdit(
 ) {
   if (input.kind === "image") {
     const body = new FormData();
-    body.append("image", input.file, input.file.name);
-    for (const extra of input.extraFiles ?? []) body.append("image", extra, extra.name);
+    body.append("image[]", input.file, input.file.name);
+    for (const extra of input.extraFiles ?? []) body.append("image[]", extra, extra.name);
     body.set("model", IMAGE_EDIT_MODEL);
     body.set("prompt", input.prompt);
     if (input.size) body.set("size", input.size);
