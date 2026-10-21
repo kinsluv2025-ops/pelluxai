@@ -7,7 +7,7 @@ export interface PackPrice {
   credits: number;
   amountCents: number;
   /** Optional Stripe buy button for this pack. */
-  buttonId?: string;
+  buttonId?: string | undefined;
 }
 
 export interface Pricing {
@@ -16,7 +16,7 @@ export interface Pricing {
   devYearCents: number;
   trialDays: number;
   /** Optional Stripe buy button for the live plan (with trial). */
-  devButtonId?: string;
+  devButtonId?: string | undefined;
 }
 
 export const DEFAULT_PRICING: Pricing = {
