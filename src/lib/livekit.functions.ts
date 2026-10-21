@@ -7,8 +7,9 @@ import { requireActiveUser } from "@/lib/active-user.server";
 export const getMyDevSubscription = createServerFn({ method: "GET" })
   .middleware([requireActiveUser])
   .handler(async ({ context }) => {
-    const { getDevPlans } = await import("@/lib/pricing.server");
+    const { getDevPlans, getPricing } = await import("@/lib/pricing.server");
     const { plans: DEV_PLANS, trialDays: TRIAL_DAYS } = await getDevPlans();
+    const buttonId = (await getPricing()).devButtonId ?? "";
     const { data } = await context.supabase
       .from("developer_subscriptions")
       .select("status, current_period_end, plan")
@@ -22,6 +23,7 @@ export const getMyDevSubscription = createServerFn({ method: "GET" })
       userId: context.userId,
       plans: DEV_PLANS,
       trialDays: TRIAL_DAYS,
+      buttonId,
       plan: isAdmin ? "admin" : (data?.plan ?? null),
       onTrial: !isAdmin && data?.plan === "trial",
       trialUsed: isAdmin || !!data,
