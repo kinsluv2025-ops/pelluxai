@@ -43,7 +43,7 @@ export function normalizeProjectPath(raw: string): string {
   return cleaned.slice(0, 200);
 }
 
-export const MAX_ATTACHMENTS = 4;
+export const MAX_ATTACHMENTS = 10;
 export const MAX_ATTACHMENT_TEXT_CHARS = 20_000;
 export const MAX_ATTACHMENT_DATA_URL_CHARS = 2_800_000; // ~2 MB base64 image
 

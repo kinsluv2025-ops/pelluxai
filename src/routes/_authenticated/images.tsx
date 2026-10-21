@@ -121,7 +121,7 @@ function ImageStudio() {
         break;
       }
       if (next[0]?.kind === "video") { URL.revokeObjectURL(next[0].url); next.length = 0; }
-      if (next.length >= 5) { toast.error("You can upload up to 5 pictures."); break; }
+      if (next.length >= 16) { toast.error("You can upload up to 16 pictures at once."); break; }
       next.push({ file, url: URL.createObjectURL(file), kind: "image" });
     }
     setSources(next);
@@ -258,7 +258,7 @@ function ImageStudio() {
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <Label>Source media</Label>
-                <span className="text-xs text-muted-foreground">1–5 pictures or 1 video · 20 MB each</span>
+                <span className="text-xs text-muted-foreground">Multiple pictures or 1 video · 20 MB each</span>
               </div>
               <input
                 ref={fileInputRef}
@@ -294,9 +294,9 @@ function ImageStudio() {
                           </Button>
                         </div>
                       ))}
-                      {sources.length < 5 && (
+                      {sources.length < 16 && (
                         <button type="button" onClick={() => fileInputRef.current?.click()} className="flex aspect-square flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-border text-xs text-muted-foreground hover:border-primary/60">
-                          <Upload className="size-4" /> Add ({sources.length}/5)
+                          <Upload className="size-4" /> Add more
                         </button>
                       )}
                     </div>
@@ -321,7 +321,7 @@ function ImageStudio() {
                 >
                   <span className="grid size-11 place-items-center rounded-full bg-primary/15 text-primary"><Upload className="size-5" /></span>
                   <div>
-                    <p className="text-sm font-medium">Drop 1–5 photos or a video here</p>
+                    <p className="text-sm font-medium">Drop photos (select several at once) or a video here</p>
                     <p className="mt-1 text-xs text-muted-foreground">JPG, PNG, WebP, GIF, MP4, or WebM</p>
                   </div>
                 </div>
