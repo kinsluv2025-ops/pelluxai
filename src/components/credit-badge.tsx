@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/dialog";
 import { getMyCredits, startCheckout, PACKS, getCreditPacks } from "@/lib/credits.functions";
 import { cn } from "@/lib/utils";
-import { MICRO_PACK_BUTTON_ID, StripeBuyButton } from "@/components/stripe-buy-button";
+import { StripeBuyButton } from "@/components/stripe-buy-button";
 
 /** Shows the balance and opens the top-up packs. */
 export function CreditBadge({ className }: { className?: string }) {
@@ -105,12 +105,17 @@ export function CreditBadge({ className }: { className?: string }) {
             ))}
           </div>
 
-          {credits.data?.userId && (
-            <div className="space-y-2 rounded-lg border border-primary/40 p-3">
-              <p className="text-sm font-medium">Quick buy — 500 credits for $2.99</p>
-              <StripeBuyButton buttonId={MICRO_PACK_BUTTON_ID} userId={credits.data.userId} />
-            </div>
-          )}
+          {credits.data?.userId &&
+            (packs.data ?? [])
+              .filter((pack) => pack.buttonId)
+              .map((pack) => (
+                <div key={pack.id} className="space-y-2 rounded-lg border border-primary/40 p-3">
+                  <p className="text-sm font-medium">
+                    Quick buy — {pack.credits.toLocaleString()} credits for {pack.price}
+                  </p>
+                  <StripeBuyButton key={pack.buttonId} buttonId={pack.buttonId} userId={credits.data!.userId} />
+                </div>
+              ))}
         </DialogContent>
       </Dialog>
     </>

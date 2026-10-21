@@ -749,6 +749,13 @@ export const adminGetPricing = createServerFn({ method: "GET" })
   });
 
 const cents = z.number().int().min(50).max(1_000_000);
+const buttonId = z
+  .string()
+  .trim()
+  .max(80)
+  .regex(/^(buy_btn_[A-Za-z0-9]+)?$/, "Button ID must start with buy_btn_")
+  .optional();
+
 export const adminSetPricing = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
   .inputValidator((input: unknown) =>
@@ -761,12 +768,14 @@ export const adminSetPricing = createServerFn({ method: "POST" })
               name: z.string().min(1).max(60),
               credits: z.number().int().min(1).max(10_000_000),
               amountCents: cents,
+              buttonId: buttonId,
             }),
           )
           .length(4),
         devMonthCents: cents,
         devYearCents: cents,
         trialDays: z.number().int().min(0).max(60),
+        devButtonId: buttonId,
       })
       .parse(input),
   )

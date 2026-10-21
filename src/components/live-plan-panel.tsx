@@ -1,22 +1,5 @@
-import { createElement, useEffect, useState } from "react";
-// Live plan buy button stays separate from the credit-pack one.
-
-function StripeBuyButton({ userId }: { userId: string }) {
-  useEffect(() => {
-    const src = "https://js.stripe.com/v3/buy-button.js";
-    if (document.querySelector(`script[src="${src}"]`)) return;
-    const el = document.createElement("script");
-    el.src = src;
-    el.async = true;
-    document.body.appendChild(el);
-  }, []);
-  return createElement("stripe-buy-button", {
-    "buy-button-id": "buy_btn_1URe6fFpgmZLKYJP3sIUkTez",
-    "publishable-key":
-      "pk_live_51U69PEFpgmZLKYJP7sWZECaZ9mtUyfSwDdI3sNjxO9zkEz28oIGLvah1fg14IzmOWYH9w1UD98vHLpe06i8DtPht0070PuDtVM",
-    "client-reference-id": userId,
-  });
-}
+import { useState } from "react";
+import { StripeBuyButton } from "@/components/stripe-buy-button";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { KeyRound, Loader2, Radio } from "lucide-react";
 import { toast } from "sonner";
@@ -134,11 +117,11 @@ export function LivePlanPanel() {
             </div>
           )}
 
-          {showPlans && s && (
+          {showPlans && s && s.buttonId && (
             <div className="space-y-2 rounded-lg border border-border p-3">
-              <p className="font-medium">Subscribe with a 3-day free trial</p>
-              <p className="text-sm text-muted-foreground">Card required, charged after 3 days. Cancel anytime.</p>
-              <StripeBuyButton userId={s.userId} />
+              <p className="font-medium">Subscribe with a {s.trialDays}-day free trial</p>
+              <p className="text-sm text-muted-foreground">Card required, charged after {s.trialDays} days. Cancel anytime.</p>
+              <StripeBuyButton buttonId={s.buttonId} userId={s.userId} />
             </div>
           )}
         </>
