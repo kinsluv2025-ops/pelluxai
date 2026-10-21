@@ -6,7 +6,7 @@ export const STRIPE_PUBLISHABLE_KEY =
 export const MICRO_PACK_BUTTON_ID = "buy_btn_1UReqxFpgmZLKYJPpJFD5AL8";
 
 /** Renders a Stripe buy button; client-reference-id links the payment to the user. */
-export function StripeBuyButton({ buttonId, userId }: { buttonId: string; userId?: string }) {
+export function StripeBuyButton({ buttonId, userId }: { buttonId: string; userId?: string | undefined }) {
   useEffect(() => {
     const src = "https://js.stripe.com/v3/buy-button.js";
     if (document.querySelector(`script[src="${src}"]`)) return;
