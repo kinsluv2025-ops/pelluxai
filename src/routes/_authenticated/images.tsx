@@ -43,6 +43,32 @@ const EDIT_PRESETS = [
   { label: "Clean background", prompt: "Create a clean, polished background that suits the subject while preserving the subject exactly." },
 ] as const;
 
+const SIZE_PRESETS = [
+  { value: "1024x1024", label: "Square 1:1 (1024×1024)" },
+  { value: "1344x768", label: "Landscape 16:9 (1344×768)" },
+  { value: "768x1344", label: "Portrait 9:16 (768×1344)" },
+  { value: "1536x1024", label: "Photo 3:2 (1536×1024)" },
+  { value: "1024x1536", label: "Poster 2:3 (1024×1536)" },
+  { value: "1200x900", label: "Classic 4:3 (1200×900)" },
+  { value: "1080x1350", label: "Instagram post 4:5 (1080×1350)" },
+  { value: "1080x1920", label: "Story / Reel 9:16 (1080×1920)" },
+  { value: "1200x630", label: "Social share (1200×630)" },
+  { value: "1500x500", label: "Banner 3:1 (1500×500)" },
+] as const;
+
+function clampDim(n: number) {
+  return Math.min(4096, Math.max(256, Math.round(Number(n) || 1024)));
+}
+
+/** The editing service accepts three sizes; pick the one with the closest shape. */
+function toEditSize(size: string) {
+  const [w = 1, h = 1] = size.split("x").map(Number);
+  const ratio = w / h;
+  if (ratio > 1.15) return "1536x1024";
+  if (ratio < 0.87) return "1024x1536";
+  return "1024x1024";
+}
+
 export const Route = createFileRoute("/_authenticated/images")({
   head: () => ({
     meta: [
@@ -65,6 +91,8 @@ function ImageStudio() {
   const [prompt, setPrompt] = useState("");
   const [negativePrompt, setNegativePrompt] = useState("");
   const [size, setSize] = useState("1024x1024");
+  const [customW, setCustomW] = useState(1200);
+  const [customH, setCustomH] = useState(800);
   const [count, setCount] = useState(1);
   const [model, setModel] = useState<string>(DEFAULT_IMAGE_MODEL);
   const [quality, setQuality] = useState("high");
@@ -115,13 +143,18 @@ function ImageStudio() {
     queryFn: () => listGenerations({ data: { type: "image" } }),
   });
 
+  const chosenSize =
+    size === "custom"
+      ? `${clampDim(customW)}x${clampDim(customH)}`
+      : size;
+
   const generate = useMutation({
     mutationFn: () =>
       generateImage({
         data: {
           prompt,
           negativePrompt: negativePrompt || undefined,
-          size,
+          size: chosenSize,
           count,
           model,
         },
@@ -142,7 +175,7 @@ function ImageStudio() {
       const form = new FormData();
       for (const item of sources) form.append("media", item.file);
       form.set("prompt", prompt);
-      form.set("size", size === "1344x768" ? "1536x1024" : size === "768x1344" ? "1024x1536" : size);
+      form.set("size", toEditSize(chosenSize));
       form.set("quality", quality);
       let finalUrl = "";
       await streamImage(
@@ -322,21 +355,30 @@ function ImageStudio() {
               placeholder="blurry, text, watermark"
             />
           </div>}
+          <div className="space-y-1.5">
+            <Label htmlFor="size">Size</Label>
+            <select
+              id="size"
+              className="w-full rounded-md border border-input bg-background px-2 py-2 text-sm"
+              value={size}
+              onChange={(e) => setSize(e.target.value)}
+            >
+              {SIZE_PRESETS.map((p) => (
+                <option key={p.value} value={p.value}>{p.label}</option>
+              ))}
+              <option value="custom">Custom size…</option>
+            </select>
+            {size === "custom" && (
+              <div className="flex items-center gap-2">
+                <Input type="number" min={256} max={4096} step={8} aria-label="Width in pixels" value={customW} onChange={(e) => setCustomW(Number(e.target.value))} />
+                <span className="text-muted-foreground">×</span>
+                <Input type="number" min={256} max={4096} step={8} aria-label="Height in pixels" value={customH} onChange={(e) => setCustomH(Number(e.target.value))} />
+                <span className="text-xs text-muted-foreground">px</span>
+              </div>
+            )}
+          </div>
           <div className="grid grid-cols-2 gap-3">
             {mode === "create" ? <>
-              <div className="space-y-1.5">
-                <Label htmlFor="size">Size</Label>
-                <select
-                  id="size"
-                  className="w-full rounded-md border border-input bg-background px-2 py-2 text-sm"
-                  value={size}
-                  onChange={(e) => setSize(e.target.value)}
-                >
-                  <option value="1024x1024">Square 1:1</option>
-                  <option value="1344x768">Landscape 16:9</option>
-                  <option value="768x1344">Portrait 9:16</option>
-                </select>
-              </div>
               <div className="space-y-1.5">
                 <Label htmlFor="count">Images</Label>
                 <select
