@@ -129,7 +129,7 @@ function ButtonIdField({ value, onChange }: { value: string; onChange: (v: strin
         {value && <Button type="button" size="sm" variant="ghost" onClick={() => onChange("")}>Remove</Button>}
       </div>
       {value && !valid && <p className="text-xs text-destructive">Must start with buy_btn_</p>}
-      {show && valid && <StripeBuyButton key={`${value}-${nonce}`} buttonId={value} />}
+      {show && valid && <StripeBuyButton key={`${value}-${nonce}-${uid ?? ""}`} buttonId={value} userId={uid} />}
     </div>
   );
 }
