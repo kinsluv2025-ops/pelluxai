@@ -105,6 +105,12 @@ export function AdminPricingPanel() {
 function ButtonIdField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   const [show, setShow] = useState(false);
   const [nonce, setNonce] = useState(0);
+  const [uid, setUid] = useState<string | undefined>();
+  useEffect(() => {
+    void import("@/integrations/supabase/client").then(({ supabase }) =>
+      supabase.auth.getUser().then(({ data }) => setUid(data.user?.id)),
+    );
+  }, []);
   const valid = /^buy_btn_[A-Za-z0-9]+$/.test(value);
   return (
     <div className="space-y-2">
@@ -123,7 +129,7 @@ function ButtonIdField({ value, onChange }: { value: string; onChange: (v: strin
         {value && <Button type="button" size="sm" variant="ghost" onClick={() => onChange("")}>Remove</Button>}
       </div>
       {value && !valid && <p className="text-xs text-destructive">Must start with buy_btn_</p>}
-      {show && valid && <StripeBuyButton key={`${value}-${nonce}`} buttonId={value} />}
+      {show && valid && <StripeBuyButton key={`${value}-${nonce}-${uid ?? ""}`} buttonId={value} userId={uid} />}
     </div>
   );
 }

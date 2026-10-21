@@ -115,7 +115,24 @@ export const Route = createFileRoute("/api/public/stripe-webhook")({
         let credits = Number(metadata["credits"] ?? 0);
 
         // Buy-button credit purchase: no metadata, match the paid amount to a pack.
-        const refUser = String(session["client_reference_id"] ?? "");
+        let refUser = String(session["client_reference_id"] ?? "");
+        if (!userId && !refUser && session["payment_status"] === "paid") {
+          // Fallback: find the account by the payer's email.
+          const email = String(
+            (session["customer_details"] as { email?: string } | undefined)?.email ??
+              session["customer_email"] ?? "",
+          ).trim().toLowerCase();
+          if (email) {
+            const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+            for (let page = 1; page <= 20 && !refUser; page++) {
+              const { data } = await supabaseAdmin.auth.admin.listUsers({ page, perPage: 200 });
+              const users = data?.users ?? [];
+              const hit = users.find((u) => (u.email ?? "").toLowerCase() === email);
+              if (hit) refUser = hit.id;
+              if (users.length < 200) break;
+            }
+          }
+        }
         if (!userId && refUser && sessionId && session["payment_status"] === "paid") {
           const { getPricing } = await import("@/lib/pricing.server");
           const paid = Number(session["amount_subtotal"] ?? session["amount_total"] ?? 0);
