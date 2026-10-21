@@ -33,7 +33,7 @@ export const Route = createFileRoute("/api/edit-image")({
         const allMedia = form.getAll("media");
         const media = allMedia[0];
         const extras = allMedia.slice(1);
-        if (allMedia.length > 5) return jsonError("Upload up to 5 pictures at a time.", 400);
+        if (allMedia.length > 16) return jsonError("Upload up to 16 pictures at a time.", 400);
         if (extras.some((f) => !(f instanceof File) || !IMAGE_TYPES.has(f.type) || f.size === 0 || f.size > MAX_UPLOAD_BYTES)) {
           return jsonError("Extra files must be JPG, PNG, WebP, or GIF pictures under 20 MB.", 400);
         }
