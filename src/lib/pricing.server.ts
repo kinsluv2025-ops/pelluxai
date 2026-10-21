@@ -6,6 +6,8 @@ export interface PackPrice {
   name: string;
   credits: number;
   amountCents: number;
+  /** Optional Stripe buy button for this pack. */
+  buttonId?: string;
 }
 
 export interface Pricing {
@@ -13,18 +15,21 @@ export interface Pricing {
   devMonthCents: number;
   devYearCents: number;
   trialDays: number;
+  /** Optional Stripe buy button for the live plan (with trial). */
+  devButtonId?: string;
 }
 
 export const DEFAULT_PRICING: Pricing = {
   packs: [
-    { id: "micro", name: "Micro Pack", credits: 500, amountCents: 299 },
-    { id: "starter", name: "Starter Pack", credits: 1500, amountCents: 599 },
-    { id: "pro", name: "Pro Creator", credits: 3000, amountCents: 2499 },
-    { id: "developer", name: "Developer Pack", credits: 7500, amountCents: 4999 },
+    { id: "micro", name: "Micro Pack", credits: 500, amountCents: 299, buttonId: "buy_btn_1UReqxFpgmZLKYJPpJFD5AL8" },
+    { id: "starter", name: "Starter Pack", credits: 1500, amountCents: 599, buttonId: "" },
+    { id: "pro", name: "Pro Creator", credits: 3000, amountCents: 2499, buttonId: "" },
+    { id: "developer", name: "Developer Pack", credits: 7500, amountCents: 4999, buttonId: "" },
   ],
   devMonthCents: 1800,
   devYearCents: 18000,
   trialDays: 3,
+  devButtonId: "buy_btn_1URe6fFpgmZLKYJP3sIUkTez",
 };
 
 export function formatUsd(cents: number) {
@@ -41,6 +46,7 @@ export async function getPricing(): Promise<Pricing> {
       devMonthCents: saved.devMonthCents ?? DEFAULT_PRICING.devMonthCents,
       devYearCents: saved.devYearCents ?? DEFAULT_PRICING.devYearCents,
       trialDays: saved.trialDays ?? DEFAULT_PRICING.trialDays,
+      devButtonId: saved.devButtonId ?? DEFAULT_PRICING.devButtonId,
     };
   } catch {
     return DEFAULT_PRICING;

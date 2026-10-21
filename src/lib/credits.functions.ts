@@ -120,6 +120,12 @@ export const getCreditPacks = createServerFn({ method: "GET" }).handler(async ()
   const p = await getPricing();
   return PACKS.map((b) => {
     const live = p.packs.find((x) => x.id === b.id)!;
-    return { ...b, name: live.name, credits: live.credits, price: formatUsd(live.amountCents) };
+    return {
+      ...b,
+      name: live.name,
+      credits: live.credits,
+      price: formatUsd(live.amountCents),
+      buttonId: live.buttonId ?? "",
+    };
   });
 });
