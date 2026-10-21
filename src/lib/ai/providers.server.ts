@@ -282,7 +282,7 @@ export const gatewayImageProvider: ImageProvider = {
   isConfigured: () => Boolean(imageKey()),
   async generateImage({ prompt, model, size, negativePrompt }) {
     const selected = model || DEFAULT_IMAGE_MODEL;
-    const fullPrompt = [prompt, negativePrompt ? `Avoid: ${negativePrompt}.` : ""]
+    const fullPrompt = [prompt, negativePrompt ? `Avoid: ${negativePrompt}.` : "", size ? `Compose for an exact ${size} pixel frame.` : ""]
       .filter(Boolean)
       .join(" ");
 

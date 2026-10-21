@@ -195,7 +195,7 @@ function ImageStudio() {
           outputUrl: finalUrl,
           sourceKind: source.kind,
           sourceName: (sources.length > 1 ? `${source.file.name} +${sources.length - 1}` : source.file.name).slice(0, 160),
-          size,
+          size: chosenSize,
           quality,
           model: usedModel,
         },
