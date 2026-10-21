@@ -105,6 +105,12 @@ export function AdminPricingPanel() {
 function ButtonIdField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   const [show, setShow] = useState(false);
   const [nonce, setNonce] = useState(0);
+  const [uid, setUid] = useState<string | undefined>();
+  useEffect(() => {
+    void import("@/integrations/supabase/client").then(({ supabase }) =>
+      supabase.auth.getUser().then(({ data }) => setUid(data.user?.id)),
+    );
+  }, []);
   const valid = /^buy_btn_[A-Za-z0-9]+$/.test(value);
   return (
     <div className="space-y-2">
