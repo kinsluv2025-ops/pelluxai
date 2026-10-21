@@ -74,7 +74,24 @@ export const Route = createFileRoute("/api/chat")({
         }
 
         try {
-          const conversation = withAttachments(data.messages, data.attachments);
+          // SECURITY: assistant turns are only trusted when they match a reply the
+          // server stored for this user's conversation; anything else is user text.
+          const stored = new Set<string>();
+          if (data.conversationId) {
+            const { data: rows } = await auth.supabase
+              .from("messages")
+              .select("content")
+              .eq("conversation_id", data.conversationId)
+              .eq("user_id", auth.userId)
+              .eq("role", "assistant");
+            for (const r of rows ?? []) stored.add(r.content);
+          }
+          const trusted = data.messages.map((m) =>
+            m.role === "assistant" && !stored.has(m.content)
+              ? { role: "user" as const, content: m.content }
+              : m,
+          );
+          const conversation = withAttachments(trusted, data.attachments);
           const { reply, model } = await geminiChat(
             conversation,
             `You are Pellux AI, a helpful workspace assistant.\n\n${CHART_SYSTEM_PROMPT}`,
