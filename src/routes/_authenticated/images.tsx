@@ -32,6 +32,7 @@ import {
 } from "@/lib/app.functions";
 import { IMAGE_MODELS, DEFAULT_IMAGE_MODEL } from "@/lib/ai/types";
 import { streamImage } from "@/lib/stream-image";
+import { GenerationImage } from "@/components/generation-image";
 
 const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
 const ACCEPTED_MEDIA = "image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm";
@@ -449,12 +450,7 @@ function ImageStudio() {
               {gallery.data.map((item) => (
                 <figure key={item.id} className="overflow-hidden rounded-lg border border-border bg-card">
                   {item.output_url && (
-                    <img
-                      src={item.output_url}
-                      alt={item.prompt}
-                      loading="lazy"
-                      className="aspect-square w-full object-cover"
-                    />
+                    <GenerationImage url={item.output_url} alt={item.prompt} />
                   )}
                   <figcaption className="space-y-2 p-3">
                     <p className="line-clamp-2 text-xs text-muted-foreground">{item.prompt}</p>
@@ -468,11 +464,6 @@ function ImageStudio() {
                         }}
                       >
                         <Copy className="size-3.5" />
-                      </Button>
-                      <Button size="sm" variant="outline" asChild>
-                        <a href={item.output_url ?? "#"} download target="_blank" rel="noreferrer">
-                          <Download className="size-3.5" />
-                        </a>
                       </Button>
                       <Button size="sm" variant="ghost" aria-label="Delete image" title="Delete image" onClick={() => remove.mutate(item.id)}>
                         <Trash2 className="size-3.5" />
