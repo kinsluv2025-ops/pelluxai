@@ -71,7 +71,11 @@ export async function streamImage(
       try {
         chunk = await reader.read();
       } catch (error) {
-        if (sawEvent || (error instanceof Error && error.name === "AbortError")) throw error;
+        if (error instanceof Error && error.name === "AbortError") throw error;
+        // Keep reading through trailing bytes, but a broken connection after a
+        // terminal event must not discard an image or hide the provider error.
+        if (terminalError || completed) break;
+        if (sawEvent) throw new Error("The connection was interrupted before the image finished. Your original uploads are still here; try the edit again.");
         break;
       }
       if (chunk.done) break;
