@@ -4,6 +4,16 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { isPrivateGenerationMedia } from "@/lib/generation-media";
 
+// Limit parallel downloads so the gallery doesn't overload the server.
+const MAX_PARALLEL = 3;
+let active = 0;
+const waiters: Array<() => void> = [];
+async function withSlot<T>(fn: () => Promise<T>): Promise<T> {
+  if (active >= MAX_PARALLEL) await new Promise<void>((r) => waiters.push(r));
+  active++;
+  try { return await fn(); } finally { active--; waiters.shift()?.(); }
+}
+
 /** Fetch each private image separately with the same account's bearer token. */
 export function GenerationImage({ url, alt }: { url: string; alt: string }) {
   const privateMedia = isPrivateGenerationMedia(url);
@@ -17,14 +27,19 @@ export function GenerationImage({ url, alt }: { url: string; alt: string }) {
     setError(false);
     void (async () => {
       try {
-        const { data } = await supabase.auth.getSession();
-        if (!data.session) throw new Error("Sign in to view this image.");
-        const response = await fetch(url, {
-          headers: { Authorization: `Bearer ${data.session.access_token}` },
-          signal: controller.signal,
+        const blob = await withSlot(async () => {
+          for (let attempt = 0; ; attempt++) {
+            const { data } = await supabase.auth.getSession();
+            if (!data.session) throw new Error("Sign in to view this image.");
+            const response = await fetch(url, {
+              headers: { Authorization: `Bearer ${data.session.access_token}` },
+              signal: controller.signal,
+            });
+            if (response.ok) return response.blob();
+            if (response.status < 500 || attempt >= 2) throw new Error("Could not load image.");
+            await new Promise((r) => setTimeout(r, 800 * (attempt + 1)));
+          }
         });
-        if (!response.ok) throw new Error("Could not load image.");
-        const blob = await response.blob();
         if (controller.signal.aborted) return;
         objectUrl = URL.createObjectURL(blob);
         setSource(objectUrl);
