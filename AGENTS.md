@@ -10,5 +10,6 @@
 <!-- LOVABLE:END -->
 
 - Image editing uses an authenticated multipart `/api/edit-image` route so uploads and streamed previews bypass server-function serialization.
+- Image-edit keep-alives stop before forwarding upstream bytes to avoid corrupting split SSE image events; completed images survive trailing transport errors without replaying a billed edit.
 - Keep third-party AI and payment identifiers unchanged internally; customer-facing labels use Pellux branding, and payment button settings use dedicated credential slots.
 - Reuse the shared Pellux AI logo component for visible branding; use the compact symbol only where horizontal space is constrained.

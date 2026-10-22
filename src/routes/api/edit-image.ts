@@ -98,6 +98,10 @@ export const Route = createFileRoute("/api/edit-image")({
                   );
                 try {
                   const upstream = await editUploadedMedia(editInput);
+                  // Heartbeats are safe while waiting, but must never be inserted
+                  // between chunks of a provider's SSE event (large image frames
+                  // commonly span chunks). That corrupts the JSON image payload.
+                  clearInterval(ping);
                   if (!upstream.ok) {
                     await refundCredits(userId, "image");
                     const raw = await upstream.text();
@@ -111,18 +115,30 @@ export const Route = createFileRoute("/api/edit-image")({
                     fail(message);
                   } else if (upstream.body) {
                     const reader = upstream.body.getReader();
-                    while (true) {
-                      const { done, value } = await reader.read();
-                      if (done) break;
-                      controller.enqueue(value);
+                    try {
+                      while (true) {
+                        const { done, value } = await reader.read();
+                        if (done) break;
+                        controller.enqueue(value);
+                      }
+                    } finally {
+                      await reader.cancel().catch(() => undefined);
+                      reader.releaseLock();
                     }
                   }
                 } catch (error) {
-                  await refundCredits(userId, "image");
-                  fail(error instanceof Error ? error.message : "Image editing failed.");
+                  clearInterval(ping);
+                  await refundCredits(userId, "image").catch((refundError) => console.error("[image] refund failed", refundError));
+                  try {
+                    // Separate an interrupted upstream frame from this error.
+                    controller.enqueue(enc.encode("\n\n"));
+                    fail(error instanceof Error ? error.message : "Image editing failed.");
+                  } catch {
+                    // The browser has disconnected; there is no stream to write.
+                  }
                 } finally {
                   clearInterval(ping);
-                  controller.close();
+                  try { controller.close(); } catch { /* Already disconnected. */ }
                 }
               },
             });
