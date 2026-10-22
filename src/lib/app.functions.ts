@@ -18,6 +18,7 @@ import {
   MAX_ATTACHMENT_TEXT_CHARS,
 } from "@/lib/validation";
 import { categorizeVideoError } from "@/lib/video-errors";
+import { generationOutputUrl } from "@/lib/generation-media";
 
 /* ---------------------------------------------------------------- helpers */
 
@@ -248,7 +249,8 @@ export const generateImage = createServerFn({ method: "POST" })
           .select("id, output_url")
           .single();
         fail(error);
-        results.push({ id: row!.id, url });
+        if (!row) throw new Error("Could not save this image.");
+        results.push({ id: row.id, url: generationOutputUrl(row.id, url) ?? "" });
       } catch (error) {
         // Give back the credits for every picture that never got made.
         for (let left = i; left < count; left++) await refundCredits(context.userId, "image");
@@ -315,7 +317,7 @@ export const saveEditedImage = createServerFn({ method: "POST" })
       model: data.model,
       operation: "image-edit",
     });
-    return row;
+    return row ? { ...row, output_url: generationOutputUrl(row.id, row.output_url) } : row;
   });
 
 export const listGenerations = createServerFn({ method: "GET" })
@@ -332,7 +334,12 @@ export const listGenerations = createServerFn({ method: "GET" })
     if (data.type) query = query.eq("type", data.type);
     const { data: rows, error } = await query;
     fail(error);
-    return rows ?? [];
+    // Keep the full saved image intact; deliver its bytes separately through an
+    // owner-authenticated raw route, below the server-function output limit.
+    return (rows ?? []).map((row) => ({
+      ...row,
+      output_url: generationOutputUrl(row.id, row.output_url),
+    }));
   });
 
 export const deleteGeneration = createServerFn({ method: "POST" })
