@@ -349,7 +349,7 @@ function ProjectsPage() {
               <Link
                 to="/projects/$id"
                 params={{ id: project.id }}
-                className="truncate font-medium after:absolute hover:underline"
+                className="truncate font-medium hover:underline"
               >
                 {project.name}
               </Link>
