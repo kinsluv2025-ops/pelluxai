@@ -37,8 +37,10 @@ function withAttachments(
       .map((a) => `Text extracted from image "${a.name}" (OCR):\n\n${a.ocrText}`),
   ];
 
+  const lastUser = messages[lastUserIndex];
+  if (!lastUser) return messages;
   const parts: ChatContentPart[] = [
-    { type: "text", text: [messages[lastUserIndex]!.content, ...textNotes].join("\n\n") },
+    { type: "text", text: [lastUser.content, ...textNotes].join("\n\n") },
     ...attachments
       .filter((a): a is Extract<ChatAttachment, { kind: "image" }> => a.kind === "image")
       .map((a) => ({ type: "image_url" as const, image_url: { url: a.dataUrl } })),
@@ -61,7 +63,7 @@ export const Route = createFileRoute("/api/chat")({
           return jsonError("Invalid request.", 400);
         }
 
-        const { geminiChat, GeminiError } = await import("@/lib/ai/gemini.server");
+        const { streamChatReply } = await import("@/lib/ai/chat-stream.server");
         const { spendCredits, refundCredits, InsufficientCreditsError } = await import(
           "@/lib/credits.server"
         );
@@ -92,31 +94,57 @@ export const Route = createFileRoute("/api/chat")({
               : m,
           );
           const conversation = withAttachments(trusted, data.attachments);
-          const { reply, model } = await geminiChat(
-            conversation,
-            `You are Pellux AI, a helpful workspace assistant.\n\n${CHART_SYSTEM_PROMPT}`,
-          );
-
-          // Best-effort usage accounting (never blocks the response).
-          void auth.supabase.from("api_usage").insert({
-            user_id: auth.userId,
-            provider: "gemini",
-            model,
-            operation: "chat",
+          const abort = new AbortController();
+          const signal = AbortSignal.any([request.signal, abort.signal]);
+          const encoder = new TextEncoder();
+          const stream = new ReadableStream<Uint8Array>({
+            start(controller) {
+              let closed = false;
+              let full = "";
+              const send = (payload: unknown) => {
+                if (!closed && !signal.aborted) controller.enqueue(encoder.encode(`data: ${JSON.stringify(payload)}\n\n`));
+              };
+              const ping = setInterval(() => {
+                if (!closed && !signal.aborted) controller.enqueue(encoder.encode(": waiting\n\n"));
+              }, 5000);
+              controller.enqueue(encoder.encode(": connected\n\n"));
+              void (async () => {
+                try {
+                  const result = await streamChatReply([
+                    { role: "system", content: CHART_SYSTEM_PROMPT }, ...conversation,
+                  ], data.model, signal, (text) => {
+                    const delta = text.slice(full.length);
+                    full = text;
+                    send({ choices: [{ delta: { content: delta } }] });
+                  });
+                  signal.throwIfAborted();
+                  if (data.conversationId) {
+                    const { error } = await auth.supabase.from("messages").insert({
+                      conversation_id: data.conversationId, user_id: auth.userId,
+                      role: "assistant", content: result.reply,
+                    });
+                    if (error) throw new Error("Your reply could not be saved. Please try again.");
+                    send({ saved: true });
+                  }
+                  void auth.supabase.from("api_usage").insert({ user_id: auth.userId, provider: "chat", model: result.model, operation: "chat" });
+                  if (!closed && !signal.aborted) controller.enqueue(encoder.encode("data: [DONE]\n\n"));
+                } catch (error) {
+                  if (!full) await refundCredits(auth.userId, "chat").catch(() => undefined);
+                  if (!signal.aborted) send({ error: "The reply could not be completed. Please try again." });
+                } finally {
+                  clearInterval(ping);
+                  if (!closed) { closed = true; controller.close(); }
+                }
+              })();
+            },
+            cancel() { abort.abort(); },
           });
-
-          // Same event-stream shape the Chat screen already reads.
-          const sse =
-            `data: ${JSON.stringify({ choices: [{ delta: { content: reply } }] })}\n\n` +
-            "data: [DONE]\n\n";
-          return new Response(sse, {
-            status: 200,
-            headers: { "content-type": "text/event-stream", "cache-control": "no-store" },
+          return new Response(stream, {
+            headers: { "content-type": "text/event-stream", "cache-control": "no-cache, no-transform", "X-Accel-Buffering": "no" },
           });
         } catch (error) {
           // The answer never arrived, so the credit goes back.
           await refundCredits(auth.userId, "chat");
-          if (error instanceof GeminiError) return jsonError(error.message, error.status);
           // The browser closed the request (navigation, reload, Stop): not a failure.
           if (request.signal.aborted || (error as Error)?.name === "AbortError") {
             return new Response(null, { status: 499 });

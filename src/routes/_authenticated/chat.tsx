@@ -29,6 +29,7 @@ import {
 import { ChatChart, parseChartSpec } from "@/components/chat-chart";
 import { cn } from "@/lib/utils";
 import { CodeBlock, CopyButton } from "@/components/code-block";
+import { readChatStream } from "@/lib/chat-stream";
 
 /** Renders assistant markdown, turning ```chart blocks into interactive charts. */
 function MessageBody({ content }: { content: string }) {
@@ -199,78 +200,46 @@ function ChatPage() {
     history: UIMessage[],
     files: ChatAttachment[] = [],
   ) {
-    const { data: session } = await supabase.auth.getSession();
-    const token = session.session?.access_token;
-    const controller = new AbortController();
+    const controller = abortRef.current ?? new AbortController();
     abortRef.current = controller;
     setBusy(true);
     setStreaming("");
-
+    let full = "";
+    let saved = false;
     try {
+      controller.signal.throwIfAborted();
+      const { data: session } = await supabase.auth.getSession();
+      controller.signal.throwIfAborted();
+      const token = session.session?.access_token;
       const res = await fetch("/api/chat", {
         method: "POST",
-        headers: {
-          "content-type": "application/json",
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
+        headers: { "content-type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
         signal: controller.signal,
-        body: JSON.stringify({
-          conversationId,
-          model,
-          messages: history.map((m) => ({ role: m.role, content: m.content })),
-          ...(files.length ? { attachments: files } : {}),
-        }),
+        body: JSON.stringify({ conversationId, model, messages: history.map((m) => ({ role: m.role, content: m.content })), ...(files.length ? { attachments: files } : {}) }),
       });
-
-      // 499 = the request was cancelled by us (Stop / navigation), not an error.
       if (res.status === 499 || controller.signal.aborted) return;
       if (!res.ok || !res.body) {
-        const payload = (await res.json().catch(() => ({}))) as { error?: string };
+        const payload = await res.json().catch(() => ({})) as { error?: string };
         throw new Error(payload.error ?? "The AI service is unavailable right now.");
       }
-
-      const reader = res.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = "";
-      let full = "";
-
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split("\n");
-        buffer = lines.pop() ?? "";
-        for (const line of lines) {
-          if (!line.startsWith("data: ")) continue;
-          const payload = line.slice(6).trim();
-          if (payload === "[DONE]") continue;
-          try {
-            const json = JSON.parse(payload) as {
-              choices?: Array<{ delta?: { content?: string } }>;
-            };
-            const delta = json.choices?.[0]?.delta?.content;
-            if (delta) {
-              full += delta;
-              setStreaming(full);
-            }
-          } catch {
-            /* partial frame */
-          }
-        }
-      }
-
-      if (full.trim()) {
-        await saveMessage({ data: { conversationId, role: "assistant", content: full } });
-      }
-      await queryClient.invalidateQueries({ queryKey: ["messages", conversationId] });
+      const result = await readChatStream(res.body, (text) => { full = text; setStreaming(text); }, controller.signal);
+      saved = result.saved;
     } catch (error) {
-      if ((error as Error).name !== "AbortError") {
-        toast.error(error instanceof Error ? error.message : "Something went wrong.");
-      }
+      if (!controller.signal.aborted) toast.error(error instanceof Error ? error.message : "Something went wrong.");
     } finally {
-      setStreaming("");
+      try {
+        if (full.trim() && !saved) {
+          const content = controller.signal.aborted ? `${full}\n\n_Stopped._` : `${full}\n\n_Reply interrupted._`;
+          const row = await saveMessage({ data: { conversationId, role: "assistant", content } });
+          queryClient.setQueryData<UIMessage[]>(["messages", conversationId], current => [...(current ?? []), row as UIMessage]);
+        }
+        await queryClient.invalidateQueries({ queryKey: ["messages", conversationId] });
+        setStreaming("");
+      } catch {
+        toast.error("Your reply is still visible, but could not be saved.");
+      }
       setBusy(false);
-      abortRef.current = null;
+      if (abortRef.current === controller) abortRef.current = null;
     }
   }
 
@@ -278,6 +247,8 @@ function ChatPage() {
     const content = text.trim();
     if (!content || responding) return;
 
+    const controller = new AbortController();
+    abortRef.current = controller;
     setSubmitting(true);
     try {
     let conversationId = c;
@@ -290,6 +261,7 @@ function ChatPage() {
       void navigate({ search: { c: conversationId } });
     }
 
+    controller.signal.throwIfAborted();
     setInput("");
     const files = attachments;
     setAttachments([]);
@@ -301,11 +273,13 @@ function ChatPage() {
       setSentAttachments((current) => ({ ...current, [(saved as UIMessage).id]: files }));
     }
     await queryClient.invalidateQueries({ queryKey: ["messages", conversationId] });
+    controller.signal.throwIfAborted();
     await streamAnswer(conversationId, [...list, saved as UIMessage], files);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not send your message.");
+      if (!controller.signal.aborted) toast.error(error instanceof Error ? error.message : "Could not send your message.");
     } finally {
       setSubmitting(false);
+      if (abortRef.current === controller) abortRef.current = null;
     }
   }
 
@@ -401,7 +375,7 @@ function ChatPage() {
           </select>
           <div className="flex gap-2">
             {responding ? (
-              <Button size="sm" variant="outline" disabled={!busy} onClick={() => abortRef.current?.abort()}>
+              <Button size="sm" variant="outline" onClick={() => abortRef.current?.abort()}>
                 <Square className="size-4" /> Stop
               </Button>
             ) : (
@@ -528,9 +502,15 @@ function ChatPage() {
                 }
               }}
             />
-            <Button type="submit" disabled={responding || !input.trim()} aria-label="Send message">
-              <Send className="size-4" />
-            </Button>
+            {responding ? (
+              <Button type="button" aria-label="Stop reply" onClick={() => abortRef.current?.abort()}>
+                <Square className="size-4" />
+              </Button>
+            ) : (
+              <Button type="submit" disabled={!input.trim()} aria-label="Send message">
+                <Send className="size-4" />
+              </Button>
+            )}
             </div>
           </div>
         </form>
