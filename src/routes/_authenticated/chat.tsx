@@ -402,6 +402,7 @@ function ChatPage() {
               </option>
             ))}
           </select>
+          </div>
           <div className="flex gap-2">
             {responding ? (
               <Button size="sm" variant="outline" onClick={() => abortRef.current?.abort()}>
