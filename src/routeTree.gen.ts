@@ -32,6 +32,7 @@ import { Route as AuthenticatedVideosRouteImport } from './routes/_authenticated
 import { Route as ApiChatRouteImport } from './routes/api/chat'
 import { Route as ApiEditImageRouteImport } from './routes/api/edit-image'
 import { Route as DocsApiRouteImport } from './routes/docs.api'
+import { Route as PSlugRouteImport } from './routes/p.$slug'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
 import { Route as AuthenticatedProjectsIndexRouteImport } from './routes/_authenticated/projects/index'
 import { Route as AuthenticatedProjectsIdRouteImport } from './routes/_authenticated/projects/$id'
@@ -157,6 +158,11 @@ const DocsApiRoute = DocsApiRouteImport.update({
   path: '/docs/api',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PSlugRoute = PSlugRouteImport.update({
+  id: '/p/$slug',
+  path: '/p/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DotlovableOauthConsentRoute = DotlovableOauthConsentRouteImport.update({
   id: '/.lovable/oauth/consent',
   path: '/.lovable/oauth/consent',
@@ -227,6 +233,7 @@ export interface FileRoutesByFullPath {
   '/api/chat': typeof ApiChatRoute
   '/api/edit-image': typeof ApiEditImageRoute
   '/docs/api': typeof DocsApiRoute
+  '/p/$slug': typeof PSlugRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/projects/$id': typeof AuthenticatedProjectsIdRoute
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
@@ -260,6 +267,7 @@ export interface FileRoutesByTo {
   '/api/chat': typeof ApiChatRoute
   '/api/edit-image': typeof ApiEditImageRoute
   '/docs/api': typeof DocsApiRoute
+  '/p/$slug': typeof PSlugRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/projects/$id': typeof AuthenticatedProjectsIdRoute
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
@@ -295,6 +303,7 @@ export interface FileRoutesById {
   '/api/chat': typeof ApiChatRoute
   '/api/edit-image': typeof ApiEditImageRoute
   '/docs/api': typeof DocsApiRoute
+  '/p/$slug': typeof PSlugRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/_authenticated/projects/$id': typeof AuthenticatedProjectsIdRoute
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
@@ -330,6 +339,7 @@ export interface FileRouteTypes {
     | '/api/chat'
     | '/api/edit-image'
     | '/docs/api'
+    | '/p/$slug'
     | '/.lovable/oauth/consent'
     | '/projects/$id'
     | '/api/public/stripe-webhook'
@@ -363,6 +373,7 @@ export interface FileRouteTypes {
     | '/api/chat'
     | '/api/edit-image'
     | '/docs/api'
+    | '/p/$slug'
     | '/.lovable/oauth/consent'
     | '/projects/$id'
     | '/api/public/stripe-webhook'
@@ -397,6 +408,7 @@ export interface FileRouteTypes {
     | '/api/chat'
     | '/api/edit-image'
     | '/docs/api'
+    | '/p/$slug'
     | '/.lovable/oauth/consent'
     | '/_authenticated/projects/$id'
     | '/api/public/stripe-webhook'
@@ -422,6 +434,7 @@ export interface RootRouteChildren {
   ApiChatRoute: typeof ApiChatRoute
   ApiEditImageRoute: typeof ApiEditImageRoute
   DocsApiRoute: typeof DocsApiRoute
+  PSlugRoute: typeof PSlugRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
   ApiPublicStripeWebhookRoute: typeof ApiPublicStripeWebhookRoute
   ApiGenerationsIdMediaRoute: typeof ApiGenerationsIdMediaRoute
@@ -594,6 +607,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DocsApiRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/p/$slug': {
+      id: '/p/$slug'
+      path: '/p/$slug'
+      fullPath: '/p/$slug'
+      preLoaderRoute: typeof PSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/.lovable/oauth/consent': {
       id: '/.lovable/oauth/consent'
       path: '/.lovable/oauth/consent'
@@ -708,6 +728,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiChatRoute: ApiChatRoute,
   ApiEditImageRoute: ApiEditImageRoute,
   DocsApiRoute: DocsApiRoute,
+  PSlugRoute: PSlugRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
   ApiPublicStripeWebhookRoute: ApiPublicStripeWebhookRoute,
   ApiGenerationsIdMediaRoute: ApiGenerationsIdMediaRoute,

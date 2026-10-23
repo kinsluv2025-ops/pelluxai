@@ -828,10 +828,16 @@ export const generateProject = createServerFn({ method: "POST" })
 /** AI proposes structured file operations for review — nothing is auto-run. */
 export const proposeProjectChanges = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
-  .inputValidator((input: { projectId: string; instruction: string }) =>
-    z
-      .object({ projectId: z.string().uuid(), instruction: z.string().min(2).max(4_000) })
-      .parse(input),
+  .inputValidator(
+    (input: { projectId: string; instruction: string; tier?: "fast" | "deep"; plan?: string }) =>
+      z
+        .object({
+          projectId: z.string().uuid(),
+          instruction: z.string().min(2).max(4_000),
+          tier: z.enum(["fast", "deep"]).optional(),
+          plan: z.string().max(8_000).optional(),
+        })
+        .parse(input),
   )
   .handler(async ({ data, context }) => {
     const { generateTextOnce } = await import("@/lib/ai/providers.server");
@@ -845,6 +851,7 @@ export const proposeProjectChanges = createServerFn({ method: "POST" })
       .map((f) => `--- ${f.path}\n${f.content.slice(0, 6_000)}`)
       .join("\n\n");
 
+    const model = data.tier === "deep" ? "google/gemini-3.1-pro-preview" : "google/gemini-3.8-flash";
     let raw: string;
     try {
       raw = await generateTextOnce([
@@ -853,8 +860,11 @@ export const proposeProjectChanges = createServerFn({ method: "POST" })
         content:
           'You modify an existing project. Respond with JSON only: {"summary":"...","operations":[{"type":"CREATE_FILE|UPDATE_FILE|DELETE_FILE|RENAME_FILE","path":"...","content":"...","newPath":"..."}]}. Change only what is needed. Never emit shell commands or absolute paths.',
       },
-      { role: "user", content: `Project files:\n${context_}\n\nRequest: ${data.instruction}` },
-      ]);
+      {
+        role: "user",
+        content: `Project files:\n${context_}\n\nRequest: ${data.instruction}${data.plan ? `\n\nFollow this approved plan:\n${data.plan}` : ""}`,
+      },
+      ], model);
     } catch (error) {
       return {
         ok: false as const,

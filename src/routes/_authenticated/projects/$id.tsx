@@ -2,13 +2,29 @@ import { useEffect, useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Editor from "@monaco-editor/react";
-import { FilePlus, History, Loader2, Play, Save, Trash2, Wand2 } from "lucide-react";
+import {
+  Brain,
+  ExternalLink,
+  FilePlus,
+  History,
+  Loader2,
+  Monitor,
+  Play,
+  RotateCw,
+  Save,
+  Smartphone,
+  Tablet,
+  Trash2,
+  Wand2,
+  Zap,
+} from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { ErrorState, PageHeader } from "@/components/app-shell";
 import { GithubExportDialog } from "@/components/github-export-dialog";
+import { PublishProjectDialog } from "@/components/publish-project-dialog";
 import {
   applyProjectChanges,
   deleteProjectFile,
@@ -18,8 +34,15 @@ import {
   restoreProjectVersion,
   saveProjectFile,
 } from "@/lib/app.functions";
+import { planProjectChanges } from "@/lib/project-build.functions";
 import { cn } from "@/lib/utils";
 import { isSafePath, normalizeProjectPath } from "@/lib/validation";
+
+const DEVICES = [
+  { id: "desktop", label: "Desktop", icon: Monitor, width: "100%" },
+  { id: "tablet", label: "Tablet", icon: Tablet, width: "768px" },
+  { id: "mobile", label: "Mobile", icon: Smartphone, width: "375px" },
+] as const;
 
 export const Route = createFileRoute("/_authenticated/projects/$id")({
   head: () => ({
@@ -67,6 +90,8 @@ function ProjectWorkspace() {
   const [instruction, setInstruction] = useState("");
   const [proposal, setProposal] = useState<{ summary: string; operations: Operation[] } | null>(null);
   const [showPreview, setShowPreview] = useState(false);
+  const [device, setDevice] = useState<(typeof DEVICES)[number]["id"]>("desktop");
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     if (!activePath && files.length) setActivePath(files[0]!.path);
@@ -97,12 +122,24 @@ function ProjectWorkspace() {
     },
   });
 
-  const [autoRoll, setAutoRoll] = useState(true);
+  const [mode, setMode] = useState<"instant" | "review" | "plan">("instant");
+  const [tier, setTier] = useState<"fast" | "deep">("fast");
+  const [plan, setPlan] = useState<string | null>(null);
+  const autoRoll = mode !== "review";
   const [lastBuild, setLastBuild] = useState<{ summary: string; operations: Operation[] } | null>(null);
+
+  const draftPlan = useMutation({
+    mutationFn: () => planProjectChanges({ data: { projectId: id, instruction, tier } }),
+    onSuccess: (res) => (res.ok ? setPlan(res.plan) : toast.error(res.error)),
+    onError: (e) => toast.error(e instanceof Error ? e.message : "Could not draft a plan."),
+  });
 
   const propose = useMutation({
     mutationFn: async () => {
-      const data = await proposeProjectChanges({ data: { projectId: id, instruction } });
+      const data = await proposeProjectChanges({
+        data: plan ? { projectId: id, instruction, tier, plan } : { projectId: id, instruction, tier },
+      });
+      setPlan(null);
       if (!data.ok || !autoRoll || !data.operations.length) return { data, applied: false };
       await applyProjectChanges({
         data: {
@@ -227,6 +264,7 @@ function ProjectWorkspace() {
             <p className="truncate text-sm text-muted-foreground">{activePath ?? "No file selected"}</p>
             <div className="flex gap-2">
               <GithubExportDialog projectId={id} projectName={project.data?.project.name ?? "project"} />
+              <PublishProjectDialog projectId={id} projectName={project.data?.project.name ?? "project"} />
               {indexHtml && (
                 <Button size="sm" variant="outline" onClick={() => setShowPreview((v) => !v)}>
                   <Play className="size-3.5" /> {showPreview ? "Hide preview" : "Preview"}
@@ -239,12 +277,46 @@ function ProjectWorkspace() {
           </div>
 
           {showPreview && indexHtml ? (
-            <iframe
-              title="Project preview"
-              sandbox="allow-scripts allow-forms allow-modals"
-              srcDoc={indexHtml.content}
-              className="h-[520px] w-full rounded-xl border border-border bg-white"
-            />
+            <div className="space-y-2">
+              <div className="flex items-center justify-center gap-1 rounded-lg border border-border bg-card p-1">
+                {DEVICES.map((d) => (
+                  <button
+                    key={d.id}
+                    aria-label={d.label}
+                    title={d.label}
+                    className={cn("rounded p-1.5", device === d.id && "bg-accent")}
+                    onClick={() => setDevice(d.id)}
+                  >
+                    <d.icon className="size-4" />
+                  </button>
+                ))}
+                <span className="mx-1 h-4 w-px bg-border" />
+                <button aria-label="Reload preview" title="Reload" className="rounded p-1.5 hover:bg-accent" onClick={() => setReloadKey((k) => k + 1)}>
+                  <RotateCw className="size-4" />
+                </button>
+                <button
+                  aria-label="Open in new tab"
+                  title="Open in new tab"
+                  className="rounded p-1.5 hover:bg-accent"
+                  onClick={() => {
+                    const url = URL.createObjectURL(new Blob([indexHtml.content], { type: "text/html" }));
+                    window.open(url, "_blank", "noopener");
+                  }}
+                >
+                  <ExternalLink className="size-4" />
+                </button>
+              </div>
+              <div className="flex justify-center overflow-auto rounded-xl border border-border bg-muted/30 p-2">
+                <iframe
+                  key={reloadKey}
+                  title="Project preview"
+                  sandbox="allow-scripts allow-forms allow-modals"
+                  srcDoc={indexHtml.content}
+                  style={{ width: DEVICES.find((d) => d.id === device)!.width, maxWidth: "100%" }}
+                  className={cn("h-[520px] rounded-lg bg-background", device !== "desktop" && "border border-border shadow-lg")}
+                />
+              </div>
+            </div>
           ) : (
             <div className="overflow-hidden rounded-xl border border-border">
               <Editor
@@ -262,46 +334,83 @@ function ProjectWorkspace() {
 
         <aside className="space-y-4">
           <div className="space-y-2 rounded-xl border border-border bg-card p-4">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-sm font-medium">Ask for changes</h2>
-              <div className="flex rounded-md border border-border p-0.5 text-[11px]">
+            <h2 className="text-sm font-medium">Ask for changes</h2>
+            <div className="grid grid-cols-3 rounded-md border border-border p-0.5 text-[11px]" role="group" aria-label="Build mode">
+              {(["instant", "review", "plan"] as const).map((m) => (
                 <button
-                  className={cn("rounded px-2 py-0.5", autoRoll && "bg-primary text-primary-foreground")}
-                  onClick={() => setAutoRoll(true)}
+                  key={m}
+                  className={cn("rounded px-2 py-1 capitalize", mode === m && "bg-primary text-primary-foreground")}
+                  onClick={() => {
+                    setMode(m);
+                    setPlan(null);
+                  }}
                 >
-                  Instant
+                  {m}
                 </button>
-                <button
-                  className={cn("rounded px-2 py-0.5", !autoRoll && "bg-primary text-primary-foreground")}
-                  onClick={() => setAutoRoll(false)}
-                >
-                  Review
-                </button>
-              </div>
+              ))}
+            </div>
+            <p className="text-[11px] text-muted-foreground">
+              {mode === "instant"
+                ? "Changes are written straight into your files."
+                : mode === "review"
+                  ? "See the list of changes first, then Apply or Discard."
+                  : "Get a step-by-step plan first, then build it."}
+            </p>
+            <div className="grid grid-cols-2 gap-1 text-[11px]" role="group" aria-label="AI speed">
+              <button
+                className={cn("flex items-center justify-center gap-1 rounded-md border border-border py-1", tier === "fast" && "border-primary bg-primary/10")}
+                onClick={() => setTier("fast")}
+              >
+                <Zap className="size-3" /> Fast
+              </button>
+              <button
+                className={cn("flex items-center justify-center gap-1 rounded-md border border-border py-1", tier === "deep" && "border-primary bg-primary/10")}
+                onClick={() => setTier("deep")}
+              >
+                <Brain className="size-3" /> Deep thinking
+              </button>
             </div>
             <Textarea
               rows={3}
               value={instruction}
               onChange={(e) => setInstruction(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && instruction.trim()) propose.mutate();
+                if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && instruction.trim())
+                  mode === "plan" && !plan ? draftPlan.mutate() : propose.mutate();
               }}
               placeholder="Add a dark mode toggle to the header"
               aria-label="Change instruction"
             />
-            <Button
-              size="sm"
-              className="w-full"
-              onClick={() => propose.mutate()}
-              disabled={propose.isPending || !instruction.trim()}
-            >
-              {propose.isPending ? (
-                <Loader2 className="size-4 animate-spin" />
-              ) : (
-                <Wand2 className="size-4" />
-              )}
-              {propose.isPending ? "Building…" : autoRoll ? "Build changes" : "Propose changes"}
-            </Button>
+            {mode === "plan" && !plan ? (
+              <Button
+                size="sm"
+                className="w-full"
+                onClick={() => draftPlan.mutate()}
+                disabled={draftPlan.isPending || !instruction.trim()}
+              >
+                {draftPlan.isPending ? <Loader2 className="size-4 animate-spin" /> : <Brain className="size-4" />}
+                {draftPlan.isPending ? "Planning…" : "Make a plan"}
+              </Button>
+            ) : (
+              <Button
+                size="sm"
+                className="w-full"
+                onClick={() => propose.mutate()}
+                disabled={propose.isPending || !instruction.trim()}
+              >
+                {propose.isPending ? <Loader2 className="size-4 animate-spin" /> : <Wand2 className="size-4" />}
+                {propose.isPending ? "Building…" : plan ? "Approve & build" : autoRoll ? "Build changes" : "Propose changes"}
+              </Button>
+            )}
+            {plan && (
+              <div className="space-y-2 rounded-lg border border-border p-3 text-xs">
+                <p className="font-medium">Plan</p>
+                <p className="whitespace-pre-wrap text-muted-foreground">{plan}</p>
+                <Button size="sm" variant="outline" onClick={() => setPlan(null)}>
+                  Discard plan
+                </Button>
+              </div>
+            )}
             {lastBuild && !proposal && (
               <div className="space-y-1 rounded-lg border border-border p-3 text-xs">
                 <p className="font-medium">Built ✓</p>
