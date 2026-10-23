@@ -116,7 +116,7 @@ function ProjectsPage() {
         } else if (TEXT_EXT.test(file.name)) {
           const rel = (file as File & { webkitRelativePath?: string }).webkitRelativePath;
           const path = rel ? rel.split("/").slice(1).join("/") || file.name : file.name;
-          if (rel) projectName = rel.split("/")[0];
+          if (rel) projectName = rel.split("/")[0] ?? projectName;
           if (/node_modules\/|\.git\//.test(path)) continue;
           out.push({ path, content: await file.text() });
         }
