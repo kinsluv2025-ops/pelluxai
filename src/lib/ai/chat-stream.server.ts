@@ -23,7 +23,7 @@ export async function streamChatReply(messages: ChatMessage[], model: string | u
         method: "POST",
         signal: attemptSignal,
         headers: { Authorization: `Bearer ${candidate.key}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ model: candidate.model, messages, stream: true, max_tokens: 3500 }),
+        body: JSON.stringify({ model: candidate.model, messages, stream: true }),
       });
       if (!response.ok || !response.body) {
         await response.body?.cancel();
