@@ -380,6 +380,16 @@ function ChatPage() {
 
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
+          <div className="flex items-center gap-2">
+          <Button
+            type="button"
+            size="sm"
+            variant={model === DEEP_MODEL ? "default" : "outline"}
+            aria-pressed={model === DEEP_MODEL}
+            onClick={() => setModel(model === DEEP_MODEL ? DEFAULT_TEXT_MODEL : DEEP_MODEL)}
+          >
+            <Brain className="size-4" /> Deep thinking
+          </Button>
           <select
             aria-label="Model"
             className="rounded-md border border-input bg-background px-2 py-1.5 text-sm"
@@ -508,6 +518,7 @@ function ChatPage() {
             >
               <Paperclip className="size-4" />
             </Button>
+            <VoiceInputButton onText={(t) => setInput((c) => (c.trim() ? `${c.trimEnd()} ${t}` : t))} />
             <Textarea
               value={input}
               onChange={(e) => setInput(e.target.value)}
