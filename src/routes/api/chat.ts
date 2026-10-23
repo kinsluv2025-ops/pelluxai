@@ -111,7 +111,11 @@ export const Route = createFileRoute("/api/chat")({
               void (async () => {
                 try {
                   const result = await streamChatReply([
-                    { role: "system", content: CHART_SYSTEM_PROMPT }, ...conversation,
+                    { role: "system", content: CHART_SYSTEM_PROMPT },
+                    ...(data.model === "google/gemini-3.1-pro-preview"
+                      ? [{ role: "system" as const, content: "Deep thinking mode: begin every reply with your step-by-step reasoning wrapped in <think>...</think>, then give the final answer after the closing tag." }]
+                      : []),
+                    ...conversation,
                   ], data.model, signal, (text) => {
                     const delta = text.slice(full.length);
                     full = text;
