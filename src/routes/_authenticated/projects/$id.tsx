@@ -2,13 +2,29 @@ import { useEffect, useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Editor from "@monaco-editor/react";
-import { FilePlus, History, Loader2, Play, Save, Trash2, Wand2 } from "lucide-react";
+import {
+  Brain,
+  ExternalLink,
+  FilePlus,
+  History,
+  Loader2,
+  Monitor,
+  Play,
+  RotateCw,
+  Save,
+  Smartphone,
+  Tablet,
+  Trash2,
+  Wand2,
+  Zap,
+} from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { ErrorState, PageHeader } from "@/components/app-shell";
 import { GithubExportDialog } from "@/components/github-export-dialog";
+import { PublishProjectDialog } from "@/components/publish-project-dialog";
 import {
   applyProjectChanges,
   deleteProjectFile,
@@ -18,8 +34,15 @@ import {
   restoreProjectVersion,
   saveProjectFile,
 } from "@/lib/app.functions";
+import { planProjectChanges } from "@/lib/project-build.functions";
 import { cn } from "@/lib/utils";
 import { isSafePath, normalizeProjectPath } from "@/lib/validation";
+
+const DEVICES = [
+  { id: "desktop", label: "Desktop", icon: Monitor, width: "100%" },
+  { id: "tablet", label: "Tablet", icon: Tablet, width: "768px" },
+  { id: "mobile", label: "Mobile", icon: Smartphone, width: "375px" },
+] as const;
 
 export const Route = createFileRoute("/_authenticated/projects/$id")({
   head: () => ({
@@ -97,12 +120,24 @@ function ProjectWorkspace() {
     },
   });
 
-  const [autoRoll, setAutoRoll] = useState(true);
+  const [mode, setMode] = useState<"instant" | "review" | "plan">("instant");
+  const [tier, setTier] = useState<"fast" | "deep">("fast");
+  const [plan, setPlan] = useState<string | null>(null);
+  const autoRoll = mode !== "review";
   const [lastBuild, setLastBuild] = useState<{ summary: string; operations: Operation[] } | null>(null);
+
+  const draftPlan = useMutation({
+    mutationFn: () => planProjectChanges({ data: { projectId: id, instruction, tier } }),
+    onSuccess: (res) => (res.ok ? setPlan(res.plan) : toast.error(res.error)),
+    onError: (e) => toast.error(e instanceof Error ? e.message : "Could not draft a plan."),
+  });
 
   const propose = useMutation({
     mutationFn: async () => {
-      const data = await proposeProjectChanges({ data: { projectId: id, instruction } });
+      const data = await proposeProjectChanges({
+        data: { projectId: id, instruction, tier, plan: plan ?? undefined },
+      });
+      setPlan(null);
       if (!data.ok || !autoRoll || !data.operations.length) return { data, applied: false };
       await applyProjectChanges({
         data: {
