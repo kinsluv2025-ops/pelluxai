@@ -120,6 +120,23 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
 
+  // A stale code chunk (after an update) fails to import; reload once to fetch fresh files.
+  useEffect(() => {
+    const onPreloadError = (e: Event) => {
+      const key = "pellux-chunk-reload";
+      if (sessionStorage.getItem(key)) return;
+      sessionStorage.setItem(key, "1");
+      e.preventDefault();
+      window.location.reload();
+    };
+    window.addEventListener("vite:preloadError", onPreloadError);
+    const clear = setTimeout(() => sessionStorage.removeItem("pellux-chunk-reload"), 10_000);
+    return () => {
+      window.removeEventListener("vite:preloadError", onPreloadError);
+      clearTimeout(clear);
+    };
+  }, []);
+
   return (
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
