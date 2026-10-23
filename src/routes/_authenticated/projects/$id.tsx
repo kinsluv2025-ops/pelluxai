@@ -241,7 +241,7 @@ function ProjectWorkspace() {
           {showPreview && indexHtml ? (
             <iframe
               title="Project preview"
-              sandbox=""
+              sandbox="allow-scripts allow-forms allow-modals"
               srcDoc={indexHtml.content}
               className="h-[520px] w-full rounded-xl border border-border bg-white"
             />
