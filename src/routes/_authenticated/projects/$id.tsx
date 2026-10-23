@@ -25,6 +25,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { ErrorState, PageHeader } from "@/components/app-shell";
 import { GithubExportDialog } from "@/components/github-export-dialog";
 import { PublishProjectDialog } from "@/components/publish-project-dialog";
+import { ProjectZipButton } from "@/components/project-zip-button";
 import {
   applyProjectChanges,
   deleteProjectFile,
@@ -263,6 +264,7 @@ function ProjectWorkspace() {
           <div className="flex items-center justify-between gap-2">
             <p className="truncate text-sm text-muted-foreground">{activePath ?? "No file selected"}</p>
             <div className="flex gap-2">
+              <ProjectZipButton name={project.data?.project.name ?? "project"} files={files} />
               <GithubExportDialog projectId={id} projectName={project.data?.project.name ?? "project"} />
               <PublishProjectDialog projectId={id} projectName={project.data?.project.name ?? "project"} />
               {indexHtml && (
