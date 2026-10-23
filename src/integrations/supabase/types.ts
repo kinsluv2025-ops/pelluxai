@@ -498,7 +498,10 @@ export type Database = {
           created_at: string
           description: string | null
           id: string
+          is_published: boolean
           name: string
+          published_at: string | null
+          published_slug: string | null
           updated_at: string
           user_id: string
         }
@@ -506,7 +509,10 @@ export type Database = {
           created_at?: string
           description?: string | null
           id?: string
+          is_published?: boolean
           name: string
+          published_at?: string | null
+          published_slug?: string | null
           updated_at?: string
           user_id: string
         }
@@ -514,7 +520,10 @@ export type Database = {
           created_at?: string
           description?: string | null
           id?: string
+          is_published?: boolean
           name?: string
+          published_at?: string | null
+          published_slug?: string | null
           updated_at?: string
           user_id?: string
         }
