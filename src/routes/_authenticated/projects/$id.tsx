@@ -137,7 +137,7 @@ function ProjectWorkspace() {
   const propose = useMutation({
     mutationFn: async () => {
       const data = await proposeProjectChanges({
-        data: { projectId: id, instruction, tier, plan: plan ?? undefined },
+        data: plan ? { projectId: id, instruction, tier, plan } : { projectId: id, instruction, tier },
       });
       setPlan(null);
       if (!data.ok || !autoRoll || !data.operations.length) return { data, applied: false };
