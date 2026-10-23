@@ -67,6 +67,10 @@ export const Route = createFileRoute("/_authenticated/chat")({
     meta: [
       { title: "Chat — Pellux AI" },
       { name: "description", content: "Streaming AI conversations saved to your Pellux AI account." },
+      { property: "og:title", content: "Chat — Pellux AI" },
+      { property: "og:description", content: "Streaming AI conversations saved to your Pellux AI account." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
       { name: "robots", content: "noindex" },
     ],
   }),
@@ -117,6 +121,8 @@ function ChatPage() {
   const [input, setInput] = useState("");
   const [streaming, setStreaming] = useState("");
   const [busy, setBusy] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const responding = busy || submitting;
   const [attachments, setAttachments] = useState<ChatAttachment[]>([]);
   // Keyed by image data URL while OCR extraction is in flight.
   const [ocrPending, setOcrPending] = useState<Record<string, boolean>>({});
@@ -137,7 +143,7 @@ function ChatPage() {
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [list.length, streaming]);
+  }, [list.length, streaming, responding]);
 
   const removeConversation = useMutation({
     mutationFn: (id: string) => deleteConversation({ data: { id } }),
@@ -270,8 +276,10 @@ function ChatPage() {
 
   async function send(text: string) {
     const content = text.trim();
-    if (!content || busy) return;
+    if (!content || responding) return;
 
+    setSubmitting(true);
+    try {
     let conversationId = c;
     if (!conversationId) {
       const conversation = await createConversation({
@@ -294,10 +302,15 @@ function ChatPage() {
     }
     await queryClient.invalidateQueries({ queryKey: ["messages", conversationId] });
     await streamAnswer(conversationId, [...list, saved as UIMessage], files);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not send your message.");
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   async function regenerate() {
-    if (!c || busy) return;
+    if (!c || responding) return;
     const lastAssistant = [...list].reverse().find((m) => m.role === "assistant");
     if (lastAssistant?.created_at) {
       const { deleteMessagesFrom } = await import("@/lib/app.functions");
@@ -387,8 +400,8 @@ function ChatPage() {
             ))}
           </select>
           <div className="flex gap-2">
-            {busy ? (
-              <Button size="sm" variant="outline" onClick={() => abortRef.current?.abort()}>
+            {responding ? (
+              <Button size="sm" variant="outline" disabled={!busy} onClick={() => abortRef.current?.abort()}>
                 <Square className="size-4" /> Stop
               </Button>
             ) : (
@@ -400,7 +413,7 @@ function ChatPage() {
         </div>
 
         <div className="flex-1 space-y-4 overflow-y-auto px-4 py-6">
-          {!c && !list.length && (
+          {!c && !list.length && !responding && (
             <div className="mx-auto max-w-2xl">
               <EmptyState
                 title="What should we work on?"
@@ -438,12 +451,25 @@ function ChatPage() {
                     <p className="mb-2 text-xs text-muted-foreground">
                       Context sent with this message
                     </p>
-                    <AttachmentGrid files={sentAttachments[message.id]!} />
+                    <AttachmentGrid files={sentAttachments[message.id] ?? []} />
                   </div>
                 ) : null}
               </article>
             ))}
 
+            {responding && !streaming && (
+              <div role="status" aria-label="Pellux AI is preparing a reply" className="px-4 py-3">
+                <p className="mb-2 text-xs text-muted-foreground">Pellux AI</p>
+                <div className="flex h-6 items-center gap-3 text-sm text-muted-foreground">
+                  <span aria-hidden="true" className="flex items-center gap-1">
+                    <span className="size-2 rounded-full bg-foreground motion-safe:animate-pulse" />
+                    <span className="size-2 rounded-full bg-foreground motion-safe:animate-pulse [animation-delay:150ms]" />
+                    <span className="size-2 rounded-full bg-foreground motion-safe:animate-pulse [animation-delay:300ms]" />
+                  </span>
+                  <span>Preparing a reply…</span>
+                </div>
+              </div>
+            )}
             {streaming && (
               <article className="rounded-xl border border-border bg-card/50 p-4">
                 <p className="mb-2 text-xs text-muted-foreground">Pellux AI</p>
@@ -502,7 +528,7 @@ function ChatPage() {
                 }
               }}
             />
-            <Button type="submit" disabled={busy || !input.trim()} aria-label="Send message">
+            <Button type="submit" disabled={responding || !input.trim()} aria-label="Send message">
               <Send className="size-4" />
             </Button>
             </div>
