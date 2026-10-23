@@ -14,4 +14,6 @@ export default defineConfig({
     server: { entry: "server" },
   },
   plugins: [mcpPlugin()],
+  // Pre-bundle lazily discovered deps so the dev optimizer never swaps chunks mid-load.
+  vite: { optimizeDeps: { include: ["jszip", "livekit-client"] } },
 });
