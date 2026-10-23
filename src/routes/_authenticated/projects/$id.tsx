@@ -45,6 +45,17 @@ const DEVICES = [
   { id: "mobile", label: "Mobile", icon: Smartphone, width: "375px" },
 ] as const;
 
+const PHONES = [
+  { id: "iphone-se", label: "iPhone SE", width: 375, height: 667 },
+  { id: "iphone-15", label: "iPhone 15 / 16", width: 393, height: 852 },
+  { id: "iphone-pro-max", label: "iPhone 16 Pro Max", width: 440, height: 956 },
+  { id: "pixel-8", label: "Google Pixel 8", width: 412, height: 915 },
+  { id: "galaxy-s24", label: "Samsung Galaxy S24", width: 360, height: 780 },
+  { id: "galaxy-fold", label: "Galaxy Z Fold (folded)", width: 344, height: 882 },
+  { id: "ipad-mini", label: "iPad mini", width: 744, height: 1133 },
+  { id: "ipad-pro", label: "iPad Pro 12.9\"", width: 1024, height: 1366 },
+] as const;
+
 export const Route = createFileRoute("/_authenticated/projects/$id")({
   head: () => ({
     meta: [
