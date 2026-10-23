@@ -4,7 +4,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import rehypeHighlight from "rehype-highlight";
-import { Copy, FileText, Paperclip, Plus, RefreshCw, Send, Square, Trash2, Pencil, X } from "lucide-react";
+import { Brain, Copy, FileText, Paperclip, Plus, RefreshCw, Send, Square, Trash2, Pencil, X } from "lucide-react";
+import { VoiceInputButton } from "@/components/voice-input-button";
 import { toast } from "sonner";
 
 import { supabase } from "@/integrations/supabase/client";
@@ -31,11 +32,29 @@ import { cn } from "@/lib/utils";
 import { CodeBlock, CopyButton } from "@/components/code-block";
 import { readChatStream } from "@/lib/chat-stream";
 
+const DEEP_MODEL = "google/gemini-3.1-pro-preview";
+
+/** Splits a leading <think>…</think> reasoning block from the answer. */
+function splitThinking(content: string): { thinking: string | null; answer: string; open: boolean } {
+  const m = content.match(/^\s*<think>([\s\S]*?)(<\/think>|$)/);
+  if (!m) return { thinking: null, answer: content, open: false };
+  return { thinking: m[1]!.trim(), answer: content.slice(m[0].length), open: !m[2] };
+}
+
 /** Renders assistant markdown, turning ```chart blocks into interactive charts. */
-function MessageBody({ content }: { content: string }) {
+function MessageBody({ content: raw }: { content: string }) {
+  const { thinking, answer: content, open } = splitThinking(raw);
   const parts = content.split(/```chart\s*\n([\s\S]*?)(?:```|$)/g);
   return (
     <div className="prose prose-invert max-w-none prose-pre:bg-muted prose-pre:text-foreground">
+      {thinking !== null && (
+        <details open={open} className="not-prose mb-3 rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm">
+          <summary className="flex cursor-pointer items-center gap-2 text-muted-foreground">
+            <Brain className="size-3.5" /> {open ? "Thinking…" : "Thinking process"}
+          </summary>
+          <p className="mt-2 whitespace-pre-wrap text-muted-foreground">{thinking}</p>
+        </details>
+      )}
       {parts.map((part, index) => {
         if (index % 2 === 1) {
           const spec = parseChartSpec(part);
