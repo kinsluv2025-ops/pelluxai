@@ -102,7 +102,11 @@ function ProjectWorkspace() {
   const [instruction, setInstruction] = useState("");
   const [proposal, setProposal] = useState<{ summary: string; operations: Operation[] } | null>(null);
   const [showPreview, setShowPreview] = useState(false);
-  const [device, setDevice] = useState<(typeof DEVICES)[number]["id"]>("desktop");
+  const [device, setDevice] = useState<(typeof DEVICES)[number]["id"] | "phone">("desktop");
+  const [phoneId, setPhoneId] = useState<(typeof PHONES)[number]["id"]>("iphone-15");
+  const phone = PHONES.find((p) => p.id === phoneId)!;
+  const frameWidth = device === "phone" ? `${phone.width}px` : DEVICES.find((d) => d.id === device)!.width;
+  const frameHeight = device === "phone" ? `${phone.height}px` : "520px";
   const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
@@ -303,6 +307,22 @@ function ProjectWorkspace() {
                     <d.icon className="size-4" />
                   </button>
                 ))}
+                <select
+                  aria-label="Phone model"
+                  value={device === "phone" ? phoneId : ""}
+                  onChange={(e) => {
+                    setPhoneId(e.target.value as typeof phoneId);
+                    setDevice("phone");
+                  }}
+                  className={cn("rounded border border-border bg-background px-1.5 py-1 text-xs", device === "phone" && "bg-accent")}
+                >
+                  <option value="" disabled>iPhone / Android…</option>
+                  {PHONES.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.label} ({p.width}×{p.height})
+                    </option>
+                  ))}
+                </select>
                 <span className="mx-1 h-4 w-px bg-border" />
                 <button aria-label="Reload preview" title="Reload" className="rounded p-1.5 hover:bg-accent" onClick={() => setReloadKey((k) => k + 1)}>
                   <RotateCw className="size-4" />
@@ -325,8 +345,12 @@ function ProjectWorkspace() {
                   title="Project preview"
                   sandbox="allow-scripts allow-forms allow-modals"
                   srcDoc={indexHtml.content}
-                  style={{ width: DEVICES.find((d) => d.id === device)!.width, maxWidth: "100%" }}
-                  className={cn("h-[520px] rounded-lg bg-background", device !== "desktop" && "border border-border shadow-lg")}
+                  style={{ width: frameWidth, height: frameHeight, maxWidth: "100%" }}
+                  className={cn(
+                    "shrink-0 bg-background",
+                    device === "phone" ? "rounded-[2rem] border-[10px] border-foreground/80 shadow-xl" : "rounded-lg",
+                    device === "tablet" || device === "mobile" ? "border border-border shadow-lg" : "",
+                  )}
                 />
               </div>
             </div>
