@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { getPublishState, setProjectDomain, verifyProjectDomain } from "@/lib/project-build.functions";
 import { SITE_URL } from "@/lib/site";
+import { SupabaseConnect } from "@/components/supabase-connect";
 
 function CopyCell({ value }: { value: string }) {
   return (
@@ -79,6 +80,7 @@ export function ProjectSettingsDialog({ projectId, projectName }: { projectId: s
           <TabsList className="w-full">
             <TabsTrigger value="general" className="flex-1">General</TabsTrigger>
             <TabsTrigger value="domains" className="flex-1">Domains & DNS</TabsTrigger>
+            <TabsTrigger value="supabase" className="flex-1">Supabase</TabsTrigger>
           </TabsList>
 
           <TabsContent value="general" className="space-y-2 pt-3 text-sm">
@@ -138,6 +140,10 @@ export function ProjectSettingsDialog({ projectId, projectName }: { projectId: s
                 </div>
               </div>
             )}
+          </TabsContent>
+
+          <TabsContent value="supabase" className="pt-3">
+            <SupabaseConnect projectId={projectId} />
           </TabsContent>
         </Tabs>
       </DialogContent>
