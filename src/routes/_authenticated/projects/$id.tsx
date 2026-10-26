@@ -25,6 +25,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { ErrorState, PageHeader } from "@/components/app-shell";
 import { GithubExportDialog } from "@/components/github-export-dialog";
 import { PublishProjectDialog } from "@/components/publish-project-dialog";
+import { ProjectSettingsDialog } from "@/components/project-settings-dialog";
 import { ProjectZipButton } from "@/components/project-zip-button";
 import {
   applyProjectChanges,
@@ -282,6 +283,7 @@ function ProjectWorkspace() {
               <ProjectZipButton name={project.data?.project.name ?? "project"} files={files} />
               <GithubExportDialog projectId={id} projectName={project.data?.project.name ?? "project"} />
               <PublishProjectDialog projectId={id} projectName={project.data?.project.name ?? "project"} />
+              <ProjectSettingsDialog projectId={id} projectName={project.data?.project.name ?? "project"} />
               {indexHtml && (
                 <Button size="sm" variant="outline" onClick={() => setShowPreview((v) => !v)}>
                   <Play className="size-3.5" /> {showPreview ? "Hide preview" : "Preview"}
