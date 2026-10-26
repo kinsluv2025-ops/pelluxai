@@ -319,7 +319,7 @@ function ProjectWorkspace() {
         description={project.data?.project.description ?? "Edit files and apply reviewed AI changes."}
       />
 
-      <div className="grid gap-4 lg:grid-cols-[220px_1fr_320px]">
+      <div className="grid gap-4 lg:grid-cols-[220px_minmax(0,1fr)_320px]">
         <aside className="rounded-xl border border-border bg-card p-2">
           <div className="flex items-center justify-between px-2 py-1">
             <span className="text-xs font-medium uppercase text-muted-foreground">Files</span>
