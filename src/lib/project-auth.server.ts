@@ -107,7 +107,13 @@ export async function signIn(projectId: string, input: { email?: string | undefi
 }
 
 /** Google/Apple: link by verified email, creating the account if needed. */
-export async function linkSocial(projectId: string, email: string, provider: string, displayName: string | null) {
+export async function linkSocial(
+  projectId: string,
+  email: string,
+  provider: string,
+  displayName: string | null,
+  nonce?: string,
+) {
   const db = await admin();
   let acct = await findAccount(projectId, { email });
   if (!acct) {
@@ -119,6 +125,7 @@ export async function linkSocial(projectId: string, email: string, provider: str
     if (error) throw new Error("Could not create the account.");
     acct = data;
   }
+  if (nonce) await parkHandoff(projectId, acct.id, nonce);
   return { token: await createSession(projectId, acct.id), user: toPublic(acct) };
 }
 
@@ -137,4 +144,33 @@ export async function getSessionUser(projectId: string, token: string) {
 export async function signOut(token: string) {
   const db = await admin();
   await db.from("project_sessions").delete().eq("token_hash", await sha256(token));
+}
+
+/** Popup handoff: the OAuth popup parks a 10‑minute session under a secret nonce the app then claims. */
+export async function parkHandoff(projectId: string, accountId: string, nonce: string) {
+  const db = await admin();
+  const hash = await sha256(`handoff:${nonce}`);
+  await db.from("project_sessions").delete().eq("token_hash", hash);
+  const { error } = await db.from("project_sessions").insert({
+    token_hash: hash,
+    account_id: accountId,
+    project_id: projectId,
+    expires_at: new Date(Date.now() + 10 * 60_000).toISOString(),
+  });
+  if (error) throw new Error("Could not finish sign-in.");
+}
+
+export async function claimHandoff(projectId: string, nonce: string) {
+  const db = await admin();
+  const hash = await sha256(`handoff:${nonce}`);
+  const { data } = await db
+    .from("project_sessions")
+    .select("account_id, expires_at, project_accounts(*)")
+    .eq("token_hash", hash)
+    .eq("project_id", projectId)
+    .maybeSingle();
+  if (!data) return null;
+  await db.from("project_sessions").delete().eq("token_hash", hash);
+  if (new Date(data.expires_at) < new Date()) return null;
+  return { token: await createSession(projectId, data.account_id), user: toPublic(data.project_accounts) };
 }

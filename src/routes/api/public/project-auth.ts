@@ -26,6 +26,7 @@ const schema = z.discriminatedUnion("action", [
   }),
   z.object({ action: z.literal("session"), projectId: z.string().uuid(), token: z.string().min(10).max(200) }),
   z.object({ action: z.literal("signout"), projectId: z.string().uuid(), token: z.string().min(10).max(200) }),
+  z.object({ action: z.literal("claim"), projectId: z.string().uuid(), nonce: z.string().regex(/^[a-f0-9]{32,64}$/) }),
 ]);
 
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: CORS });
@@ -50,6 +51,7 @@ export const Route = createFileRoute("/api/public/project-auth")({
             return json(r);
           }
           if (d.action === "session") return json({ user: await auth.getSessionUser(d.projectId, d.token) });
+          if (d.action === "claim") return json((await auth.claimHandoff(d.projectId, d.nonce)) ?? { pending: true });
           await auth.signOut(d.token);
           return json({ ok: true });
         } catch (e) {
