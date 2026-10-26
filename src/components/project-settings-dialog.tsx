@@ -90,8 +90,8 @@ export function ProjectSettingsDialog({ projectId, projectName }: { projectId: s
             {live && state.data?.slug && (
               <div className="flex justify-between gap-2">
                 <span className="text-muted-foreground">Public link</span>
-                <a className="truncate text-primary underline" href={`${SITE_URL}/p/${state.data.slug}`} target="_blank" rel="noreferrer">
-                  {target}/p/{state.data.slug}
+                <a className="truncate text-primary underline" href={`https://${state.data.slug}.${target}`} target="_blank" rel="noreferrer">
+                  {state.data.slug}.{target}
                 </a>
               </div>
             )}
