@@ -68,7 +68,7 @@ export async function createSession(projectId: string, accountId: string) {
   return token;
 }
 
-export async function findAccount(projectId: string, by: { email?: string; phone?: string }) {
+export async function findAccount(projectId: string, by: { email?: string | undefined; phone?: string | undefined }) {
   const db = await admin();
   let q = db.from("project_accounts").select("*").eq("project_id", projectId);
   q = by.email ? q.ilike("email", by.email) : q.eq("phone", by.phone);
@@ -78,7 +78,7 @@ export async function findAccount(projectId: string, by: { email?: string; phone
 
 export async function signUp(
   projectId: string,
-  input: { email?: string; phone?: string; password: string; displayName?: string },
+  input: { email?: string | undefined; phone?: string | undefined; password: string; displayName?: string | undefined },
 ) {
   if (await findAccount(projectId, input)) throw new Error("An account with these details already exists. Sign in instead.");
   const db = await admin();
@@ -98,7 +98,7 @@ export async function signUp(
   return { token: await createSession(projectId, data.id), user: toPublic(data) };
 }
 
-export async function signIn(projectId: string, input: { email?: string; phone?: string; password: string }) {
+export async function signIn(projectId: string, input: { email?: string | undefined; phone?: string | undefined; password: string }) {
   const acct = await findAccount(projectId, input);
   if (!acct || !(await verifyPassword(input.password, acct.password_hash))) {
     throw new Error("Wrong details or password.");
