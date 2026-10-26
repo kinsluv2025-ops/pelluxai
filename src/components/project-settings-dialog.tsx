@@ -37,7 +37,7 @@ export function ProjectSettingsDialog({
 }: {
   projectId: string;
   projectName: string;
-  projectDescription?: string | null;
+  projectDescription?: string | null | undefined;
 }) {
   const queryClient = useQueryClient();
   const [name, setName] = useState(projectName);
