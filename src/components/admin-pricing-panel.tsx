@@ -69,6 +69,22 @@ export function AdminPricingPanel() {
         );
       })}
 
+      <h3 className="pt-2 text-sm font-semibold">Credit charges</h3>
+      <div className="grid grid-cols-2 gap-2 rounded-lg border border-border p-3 sm:grid-cols-5">
+        <label className="text-xs">
+          Free per day
+          <Input type="number" min={0} value={p.dailyFreeCredits}
+            onChange={(e) => setP({ ...p, dailyFreeCredits: Number(e.target.value) })} />
+        </label>
+        {(["chat", "image", "video", "sandbox"] as const).map((k) => (
+          <label key={k} className="text-xs">
+            {{ chat: "Chat message", image: "Image", video: "Video", sandbox: "Code run" }[k]}
+            <Input type="number" min={0} value={p.creditCosts[k]}
+              onChange={(e) => setP({ ...p, creditCosts: { ...p.creditCosts, [k]: Number(e.target.value) } })} />
+          </label>
+        ))}
+      </div>
+
       <h3 className="pt-2 text-sm font-semibold">Developer live voice & video</h3>
       <div className="space-y-2 rounded-lg border border-border p-3">
         <div className="grid grid-cols-3 gap-2">

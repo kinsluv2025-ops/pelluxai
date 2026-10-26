@@ -9,5 +9,7 @@ export const getPublicPricing = createServerFn({ method: "GET" }).handler(async 
     devMonthCents: p.devMonthCents,
     devYearCents: p.devYearCents,
     trialDays: p.trialDays,
+    dailyFreeCredits: p.dailyFreeCredits,
+    creditCosts: p.creditCosts,
   };
 });

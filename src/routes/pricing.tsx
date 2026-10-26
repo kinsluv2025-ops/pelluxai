@@ -38,7 +38,7 @@ function PricingPage() {
         <section className="py-12 text-center">
           <h1 className="text-4xl font-bold tracking-tight md:text-5xl">Simple, fair pricing</h1>
           <p className="mx-auto mt-4 max-w-xl text-muted-foreground">
-            Every account gets <strong className="text-foreground">15 free credits every day</strong>. Buy more only when you need them. Chat costs 1 credit, images 8.
+            Every account gets <strong className="text-foreground">{data.dailyFreeCredits} free credits every day</strong>. Buy more only when you need them. Chat costs {data.creditCosts.chat} credit{data.creditCosts.chat === 1 ? "" : "s"}, images {data.creditCosts.image}, videos {data.creditCosts.video}.
           </p>
         </section>
 

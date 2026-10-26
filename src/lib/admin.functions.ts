@@ -776,6 +776,13 @@ export const adminSetPricing = createServerFn({ method: "POST" })
         devYearCents: cents,
         trialDays: z.number().int().min(0).max(60),
         devButtonId: buttonId,
+        dailyFreeCredits: z.number().int().min(0).max(10_000),
+        creditCosts: z.object({
+          chat: z.number().int().min(0).max(10_000),
+          image: z.number().int().min(0).max(10_000),
+          video: z.number().int().min(0).max(10_000),
+          sandbox: z.number().int().min(0).max(10_000),
+        }),
       })
       .parse(input),
   )

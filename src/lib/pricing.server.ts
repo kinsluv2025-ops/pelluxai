@@ -10,6 +10,13 @@ export interface PackPrice {
   buttonId?: string | undefined;
 }
 
+export interface CreditCosts {
+  chat: number;
+  image: number;
+  video: number;
+  sandbox: number;
+}
+
 export interface Pricing {
   packs: PackPrice[];
   devMonthCents: number;
@@ -17,7 +24,13 @@ export interface Pricing {
   trialDays: number;
   /** Optional Stripe buy button for the live plan (with trial). */
   devButtonId?: string | undefined;
+  /** Free credits every account gets each day. */
+  dailyFreeCredits: number;
+  /** Credits charged per action. */
+  creditCosts: CreditCosts;
 }
+
+export const DEFAULT_CREDIT_COSTS: CreditCosts = { chat: 1, image: 8, video: 60, sandbox: 3 };
 
 export const DEFAULT_PRICING: Pricing = {
   packs: [
@@ -30,6 +43,8 @@ export const DEFAULT_PRICING: Pricing = {
   devYearCents: 18000,
   trialDays: 3,
   devButtonId: "buy_btn_1URe6fFpgmZLKYJP3sIUkTez",
+  dailyFreeCredits: 15,
+  creditCosts: DEFAULT_CREDIT_COSTS,
 };
 
 export function formatUsd(cents: number) {
@@ -47,6 +62,8 @@ export async function getPricing(): Promise<Pricing> {
       devYearCents: saved.devYearCents ?? DEFAULT_PRICING.devYearCents,
       trialDays: saved.trialDays ?? DEFAULT_PRICING.trialDays,
       devButtonId: saved.devButtonId ?? DEFAULT_PRICING.devButtonId,
+      dailyFreeCredits: saved.dailyFreeCredits ?? DEFAULT_PRICING.dailyFreeCredits,
+      creditCosts: { ...DEFAULT_CREDIT_COSTS, ...(saved.creditCosts ?? {}) },
     };
   } catch {
     return DEFAULT_PRICING;
