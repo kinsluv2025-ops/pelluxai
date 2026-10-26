@@ -1,0 +1,146 @@
+import { useEffect, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { CheckCircle2, Clock, Copy, Globe, Loader2, Settings } from "lucide-react";
+import { toast } from "sonner";
+
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { getPublishState, setProjectDomain, verifyProjectDomain } from "@/lib/project-build.functions";
+import { SITE_URL } from "@/lib/site";
+
+function CopyCell({ value }: { value: string }) {
+  return (
+    <button
+      type="button"
+      className="flex min-w-0 items-center gap-1 text-left hover:text-primary"
+      onClick={() => {
+        void navigator.clipboard.writeText(value);
+        toast.success("Copied");
+      }}
+    >
+      <span className="truncate">{value}</span>
+      <Copy className="size-3 shrink-0 opacity-60" />
+    </button>
+  );
+}
+
+export function ProjectSettingsDialog({ projectId, projectName }: { projectId: string; projectName: string }) {
+  const queryClient = useQueryClient();
+  const state = useQuery({
+    queryKey: ["publish-state", projectId],
+    queryFn: () => getPublishState({ data: { projectId } }),
+  });
+  const [domain, setDomain] = useState("");
+  useEffect(() => {
+    if (state.data) setDomain(state.data.customDomain ?? "");
+  }, [state.data]);
+  const refresh = () => queryClient.invalidateQueries({ queryKey: ["publish-state", projectId] });
+
+  const saveDomain = useMutation({
+    mutationFn: (value: string | null) => setProjectDomain({ data: { projectId, domain: value } }),
+    onSuccess: async (_r, value) => {
+      toast.success(value ? "Domain saved. Add the DNS record below." : "Domain removed");
+      await refresh();
+    },
+    onError: (e) => toast.error(e instanceof Error ? e.message : "Could not save the domain."),
+  });
+  const verify = useMutation({
+    mutationFn: () => verifyProjectDomain({ data: { projectId } }),
+    onSuccess: async (r) => {
+      if (r.verified) toast.success("Domain connected");
+      else toast.error("DNS is not pointing to Pellux yet. It can take up to 24 hours.");
+      await refresh();
+    },
+    onError: (e) => toast.error(e instanceof Error ? e.message : "Could not check the domain."),
+  });
+
+  const saved = state.data?.customDomain ?? null;
+  const verified = Boolean(state.data?.domainVerified);
+  const live = Boolean(state.data?.isPublished);
+  const parts = saved?.split(".") ?? [];
+  const host = parts.length > 2 ? parts.slice(0, -2).join(".") : "@";
+  const target = SITE_URL.replace("https://", "");
+
+  return (
+    <Dialog>
+      <DialogTrigger asChild>
+        <Button size="sm" variant="outline" aria-label="Project settings">
+          <Settings className="size-3.5" /> Settings
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>Project settings</DialogTitle>
+          <DialogDescription>{projectName}</DialogDescription>
+        </DialogHeader>
+        <Tabs defaultValue="domains">
+          <TabsList className="w-full">
+            <TabsTrigger value="general" className="flex-1">General</TabsTrigger>
+            <TabsTrigger value="domains" className="flex-1">Domains & DNS</TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="general" className="space-y-2 pt-3 text-sm">
+            <div className="flex justify-between"><span className="text-muted-foreground">Status</span><span>{live ? "Published" : "Private"}</span></div>
+            {live && state.data?.slug && (
+              <div className="flex justify-between gap-2">
+                <span className="text-muted-foreground">Public link</span>
+                <a className="truncate text-primary underline" href={`${SITE_URL}/p/${state.data.slug}`} target="_blank" rel="noreferrer">
+                  {target}/p/{state.data.slug}
+                </a>
+              </div>
+            )}
+            <div className="flex justify-between"><span className="text-muted-foreground">Custom domain</span><span>{saved ?? "None"}</span></div>
+          </TabsContent>
+
+          <TabsContent value="domains" className="space-y-3 pt-3">
+            <p className="text-xs text-muted-foreground">Show this project on your own address, like app.yoursite.com.</p>
+            <div className="flex gap-2">
+              <Input value={domain} placeholder="app.yoursite.com" onChange={(e) => setDomain(e.target.value.toLowerCase().trim())} aria-label="Custom domain" />
+              <Button size="sm" onClick={() => saveDomain.mutate(domain || null)} disabled={saveDomain.isPending || domain === (saved ?? "")}>
+                {saveDomain.isPending && <Loader2 className="size-4 animate-spin" />}Save
+              </Button>
+            </div>
+
+            {!saved && <p className="rounded-md border border-dashed border-border p-3 text-xs text-muted-foreground">No domain connected yet.</p>}
+
+            {saved && (
+              <div className="space-y-3 rounded-md border border-border p-3 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="flex items-center gap-1 font-medium"><Globe className="size-3.5" />{saved}</span>
+                  <span className={`flex items-center gap-1 ${verified ? "text-primary" : "text-muted-foreground"}`}>
+                    {verified ? <CheckCircle2 className="size-3.5" /> : <Clock className="size-3.5" />}
+                    {verified ? (live ? "Active" : "Connected — publish to go live") : "Waiting for DNS"}
+                  </span>
+                </div>
+                <p className="text-muted-foreground">Add this record at your domain provider (tap to copy):</p>
+                <div className="grid grid-cols-[auto_1fr_1fr] gap-x-3 gap-y-1 font-mono">
+                  <span className="text-muted-foreground">Type</span>
+                  <span className="text-muted-foreground">Name</span>
+                  <span className="text-muted-foreground">Value</span>
+                  <span>{host === "@" ? "ALIAS" : "CNAME"}</span>
+                  <CopyCell value={host} />
+                  <CopyCell value={target} />
+                </div>
+                {host === "@" && (
+                  <p className="text-muted-foreground">Root domains: use ALIAS/ANAME or CNAME flattening. If your provider doesn't support it, use a subdomain like app or www.</p>
+                )}
+                <p className="text-muted-foreground">Remove any old A or CNAME records with the same name. DNS changes can take up to 24 hours.</p>
+                {!live && <p className="text-muted-foreground">The project must be published to show on this domain.</p>}
+                <div className="flex gap-2">
+                  <Button size="sm" variant="outline" onClick={() => verify.mutate()} disabled={verify.isPending}>
+                    {verify.isPending && <Loader2 className="size-4 animate-spin" />}Check DNS
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={() => saveDomain.mutate(null)} disabled={saveDomain.isPending}>
+                    Remove domain
+                  </Button>
+                </div>
+              </div>
+            )}
+          </TabsContent>
+        </Tabs>
+      </DialogContent>
+    </Dialog>
+  );
+}
