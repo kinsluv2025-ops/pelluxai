@@ -6,7 +6,7 @@ import { enforceRateLimit, jsonError } from "@/lib/api-guard.server";
 const schema = z.object({
   room: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/),
   name: z.string().regex(/^[A-Za-z0-9 _.-]{1,48}$/).optional(),
-  ttl_seconds: z.number().int().min(60).max(86_400).optional(),
+  ttl_seconds: z.number().int().min(60).max(3600).optional(),
 });
 
 function presentedKey(request: Request): string {
