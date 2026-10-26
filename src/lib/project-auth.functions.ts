@@ -18,3 +18,51 @@ export const linkProjectSocialAccount = createServerFn({ method: "POST" })
     if (!(await auth.projectExists(data.projectId))) throw new Error("Unknown project");
     return auth.linkSocial(data.projectId, email, provider, name, data.nonce);
   });
+
+async function ownerAdmin(context: any, projectId: string) {
+  const { data } = await context.supabase.from("projects").select("id").eq("id", projectId).eq("user_id", context.userId).maybeSingle();
+  if (!data) throw new Error("Only the project owner can do this.");
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  return supabaseAdmin as any;
+}
+
+/** Project admin panel: list the people who signed up to this project's app. */
+export const listProjectAccounts = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: { projectId: string }) => z.object({ projectId: z.string().uuid() }).parse(i))
+  .handler(async ({ data, context }) => {
+    const db = await ownerAdmin(context, data.projectId);
+    const { data: rows, error } = await db
+      .from("project_accounts")
+      .select("id, email, phone, provider, display_name, created_at, last_sign_in_at")
+      .eq("project_id", data.projectId)
+      .order("created_at", { ascending: false })
+      .limit(500);
+    if (error) throw new Error("Could not load accounts.");
+    return (rows ?? []) as { id: string; email: string | null; phone: string | null; provider: string; display_name: string | null; created_at: string; last_sign_in_at: string | null }[];
+  });
+
+/** Project admin panel: remove an account and sign it out everywhere. */
+export const deleteProjectAccount = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: { projectId: string; accountId: string }) =>
+    z.object({ projectId: z.string().uuid(), accountId: z.string().uuid() }).parse(i),
+  )
+  .handler(async ({ data, context }) => {
+    const db = await ownerAdmin(context, data.projectId);
+    await db.from("project_sessions").delete().eq("account_id", data.accountId).eq("project_id", data.projectId);
+    const { error } = await db.from("project_accounts").delete().eq("id", data.accountId).eq("project_id", data.projectId);
+    if (error) throw new Error("Could not remove the account.");
+    return { ok: true };
+  });
+
+/** Project admin panel: sign every user out of this project's app. */
+export const signOutAllProjectAccounts = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: { projectId: string }) => z.object({ projectId: z.string().uuid() }).parse(i))
+  .handler(async ({ data, context }) => {
+    const db = await ownerAdmin(context, data.projectId);
+    const { error } = await db.from("project_sessions").delete().eq("project_id", data.projectId);
+    if (error) throw new Error("Could not sign users out.");
+    return { ok: true };
+  });
