@@ -240,7 +240,11 @@ export const adminInviteUser = createServerFn({ method: "POST" })
     const email = data.email.trim().toLowerCase();
 
     const { data: existing } = await db.auth.admin.listUsers({ page: 1, perPage: 200 });
-    let userId = existing?.users.find((u) => u.email?.toLowerCase() === email)?.id ?? null;
+    const match = existing?.users.find((u) => u.email?.toLowerCase() === email);
+    if (match && !match.email_confirmed_at && data.role !== "NONE") {
+      throw new Error("This account has not confirmed its email yet. Ask them to confirm it before granting a staff role.");
+    }
+    let userId = match?.id ?? null;
     let invited = false;
 
     if (!userId) {

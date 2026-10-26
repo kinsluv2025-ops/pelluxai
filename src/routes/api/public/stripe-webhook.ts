@@ -127,7 +127,9 @@ export const Route = createFileRoute("/api/public/stripe-webhook")({
             for (let page = 1; page <= 20 && !refUser; page++) {
               const { data } = await supabaseAdmin.auth.admin.listUsers({ page, perPage: 200 });
               const users = data?.users ?? [];
-              const hit = users.find((u) => (u.email ?? "").toLowerCase() === email);
+              const hit = users.find(
+                (u) => (u.email ?? "").toLowerCase() === email && !!u.email_confirmed_at,
+              );
               if (hit) refUser = hit.id;
               if (users.length < 200) break;
             }
