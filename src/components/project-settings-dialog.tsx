@@ -11,6 +11,8 @@ import { getPublishState, setProjectDomain, verifyProjectDomain } from "@/lib/pr
 import { SITE_URL } from "@/lib/site";
 import { SupabaseConnect } from "@/components/supabase-connect";
 import { GoogleAuthConnect } from "@/components/google-auth-connect";
+import { Textarea } from "@/components/ui/textarea";
+import { updateProject } from "@/lib/app.functions";
 
 function CopyCell({ value }: { value: string }) {
   return (
@@ -28,8 +30,29 @@ function CopyCell({ value }: { value: string }) {
   );
 }
 
-export function ProjectSettingsDialog({ projectId, projectName }: { projectId: string; projectName: string }) {
+export function ProjectSettingsDialog({
+  projectId,
+  projectName,
+  projectDescription,
+}: {
+  projectId: string;
+  projectName: string;
+  projectDescription?: string | null;
+}) {
   const queryClient = useQueryClient();
+  const [name, setName] = useState(projectName);
+  const [desc, setDesc] = useState(projectDescription ?? "");
+  useEffect(() => setName(projectName), [projectName]);
+  useEffect(() => setDesc(projectDescription ?? ""), [projectDescription]);
+  const saveGeneral = useMutation({
+    mutationFn: () => updateProject({ data: { id: projectId, name: name.trim(), description: desc } }),
+    onSuccess: async () => {
+      toast.success("Project updated");
+      await queryClient.invalidateQueries({ queryKey: ["project", projectId] });
+      await queryClient.invalidateQueries({ queryKey: ["projects"] });
+    },
+    onError: (e) => toast.error(e instanceof Error ? e.message : "Could not save."),
+  });
   const state = useQuery({
     queryKey: ["publish-state", projectId],
     queryFn: () => getPublishState({ data: { projectId } }),
@@ -86,7 +109,22 @@ export function ProjectSettingsDialog({ projectId, projectName }: { projectId: s
           </TabsList>
 
           <TabsContent value="general" className="space-y-2 pt-3 text-sm">
-            <div className="flex justify-between"><span className="text-muted-foreground">Status</span><span>{live ? "Published" : "Private"}</span></div>
+            <label className="block space-y-1">
+              <span className="text-xs text-muted-foreground">Project name</span>
+              <Input value={name} maxLength={80} onChange={(e) => setName(e.target.value)} />
+            </label>
+            <label className="block space-y-1">
+              <span className="text-xs text-muted-foreground">Description</span>
+              <Textarea value={desc} maxLength={500} rows={3} onChange={(e) => setDesc(e.target.value)} />
+            </label>
+            <Button
+              size="sm"
+              onClick={() => saveGeneral.mutate()}
+              disabled={saveGeneral.isPending || !name.trim() || (name === projectName && desc === (projectDescription ?? ""))}
+            >
+              {saveGeneral.isPending && <Loader2 className="size-4 animate-spin" />}Save changes
+            </Button>
+            <div className="flex justify-between pt-2"><span className="text-muted-foreground">Status</span><span>{live ? "Published" : "Private"}</span></div>
             {live && state.data?.slug && (
               <div className="flex justify-between gap-2">
                 <span className="text-muted-foreground">Public link</span>
@@ -96,6 +134,7 @@ export function ProjectSettingsDialog({ projectId, projectName }: { projectId: s
               </div>
             )}
             <div className="flex justify-between"><span className="text-muted-foreground">Custom domain</span><span>{saved ?? "None"}</span></div>
+            {live && <p className="text-xs text-muted-foreground">Saved code edits show on the public link right away.</p>}
           </TabsContent>
 
           <TabsContent value="domains" className="space-y-3 pt-3">

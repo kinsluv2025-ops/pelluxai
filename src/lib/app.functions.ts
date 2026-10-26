@@ -704,6 +704,28 @@ export const createProject = createServerFn({ method: "POST" })
     return row!;
   });
 
+export const updateProject = createServerFn({ method: "POST" })
+  .middleware([requireActiveUser])
+  .inputValidator((input: { id: string; name: string; description?: string | null }) =>
+    z
+      .object({
+        id: z.string().uuid(),
+        name: z.string().trim().min(1).max(80),
+        description: z.string().max(500).nullable().optional(),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { data: row, error } = await context.supabase
+      .from("projects")
+      .update({ name: data.name, description: data.description?.trim() || null })
+      .eq("id", data.id)
+      .select("id, name, description, updated_at")
+      .single();
+    fail(error);
+    return row!;
+  });
+
 export const deleteProject = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
   .inputValidator((input: { id: string }) => z.object({ id: z.string().uuid() }).parse(input))

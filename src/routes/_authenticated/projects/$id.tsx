@@ -380,7 +380,11 @@ function ProjectWorkspace() {
               <ProjectZipButton name={project.data?.project.name ?? "project"} files={files} />
               <GithubExportDialog projectId={id} projectName={project.data?.project.name ?? "project"} />
               <PublishProjectDialog projectId={id} projectName={project.data?.project.name ?? "project"} />
-              <ProjectSettingsDialog projectId={id} projectName={project.data?.project.name ?? "project"} />
+              <ProjectSettingsDialog
+                projectId={id}
+                projectName={project.data?.project.name ?? "project"}
+                projectDescription={project.data?.project.description}
+              />
               {indexHtml && (
                 <div className="flex rounded-md border border-border p-0.5 text-xs" role="group" aria-label="View">
                   <button
