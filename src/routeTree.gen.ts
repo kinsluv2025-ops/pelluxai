@@ -37,6 +37,7 @@ import { Route as PSlugRouteImport } from './routes/p.$slug'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
 import { Route as AuthenticatedProjectsIndexRouteImport } from './routes/_authenticated/projects/index'
 import { Route as AuthenticatedProjectsIdRouteImport } from './routes/_authenticated/projects/$id'
+import { Route as ApiPublicProjectAuthRouteImport } from './routes/api/public/project-auth'
 import { Route as ApiPublicStripeWebhookRouteImport } from './routes/api/public/stripe-webhook'
 import { Route as ApiGenerationsIdMediaRouteImport } from './routes/api/generations/$id/media'
 import { Route as ApiPublicGithubCallbackRouteImport } from './routes/api/public/github/callback'
@@ -185,6 +186,11 @@ const AuthenticatedProjectsIdRoute = AuthenticatedProjectsIdRouteImport.update({
   path: '/projects/$id',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const ApiPublicProjectAuthRoute = ApiPublicProjectAuthRouteImport.update({
+  id: '/api/public/project-auth',
+  path: '/api/public/project-auth',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicStripeWebhookRoute = ApiPublicStripeWebhookRouteImport.update({
   id: '/api/public/stripe-webhook',
   path: '/api/public/stripe-webhook',
@@ -243,6 +249,7 @@ export interface FileRoutesByFullPath {
   '/p/$slug': typeof PSlugRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/projects/$id': typeof AuthenticatedProjectsIdRoute
+  '/api/public/project-auth': typeof ApiPublicProjectAuthRoute
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
   '/projects/': typeof AuthenticatedProjectsIndexRoute
   '/api/generations/$id/media': typeof ApiGenerationsIdMediaRoute
@@ -278,6 +285,7 @@ export interface FileRoutesByTo {
   '/p/$slug': typeof PSlugRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/projects/$id': typeof AuthenticatedProjectsIdRoute
+  '/api/public/project-auth': typeof ApiPublicProjectAuthRoute
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
   '/projects': typeof AuthenticatedProjectsIndexRoute
   '/api/generations/$id/media': typeof ApiGenerationsIdMediaRoute
@@ -315,6 +323,7 @@ export interface FileRoutesById {
   '/p/$slug': typeof PSlugRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/_authenticated/projects/$id': typeof AuthenticatedProjectsIdRoute
+  '/api/public/project-auth': typeof ApiPublicProjectAuthRoute
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
   '/_authenticated/projects/': typeof AuthenticatedProjectsIndexRoute
   '/api/generations/$id/media': typeof ApiGenerationsIdMediaRoute
@@ -352,6 +361,7 @@ export interface FileRouteTypes {
     | '/p/$slug'
     | '/.lovable/oauth/consent'
     | '/projects/$id'
+    | '/api/public/project-auth'
     | '/api/public/stripe-webhook'
     | '/projects/'
     | '/api/generations/$id/media'
@@ -387,6 +397,7 @@ export interface FileRouteTypes {
     | '/p/$slug'
     | '/.lovable/oauth/consent'
     | '/projects/$id'
+    | '/api/public/project-auth'
     | '/api/public/stripe-webhook'
     | '/projects'
     | '/api/generations/$id/media'
@@ -423,6 +434,7 @@ export interface FileRouteTypes {
     | '/p/$slug'
     | '/.lovable/oauth/consent'
     | '/_authenticated/projects/$id'
+    | '/api/public/project-auth'
     | '/api/public/stripe-webhook'
     | '/_authenticated/projects/'
     | '/api/generations/$id/media'
@@ -449,6 +461,7 @@ export interface RootRouteChildren {
   DocsApiRoute: typeof DocsApiRoute
   PSlugRoute: typeof PSlugRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
+  ApiPublicProjectAuthRoute: typeof ApiPublicProjectAuthRoute
   ApiPublicStripeWebhookRoute: typeof ApiPublicStripeWebhookRoute
   ApiGenerationsIdMediaRoute: typeof ApiGenerationsIdMediaRoute
   ApiPublicGithubCallbackRoute: typeof ApiPublicGithubCallbackRoute
@@ -655,6 +668,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedProjectsIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/api/public/project-auth': {
+      id: '/api/public/project-auth'
+      path: '/api/public/project-auth'
+      fullPath: '/api/public/project-auth'
+      preLoaderRoute: typeof ApiPublicProjectAuthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/stripe-webhook': {
       id: '/api/public/stripe-webhook'
       path: '/api/public/stripe-webhook'
@@ -751,6 +771,7 @@ const rootRouteChildren: RootRouteChildren = {
   DocsApiRoute: DocsApiRoute,
   PSlugRoute: PSlugRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
+  ApiPublicProjectAuthRoute: ApiPublicProjectAuthRoute,
   ApiPublicStripeWebhookRoute: ApiPublicStripeWebhookRoute,
   ApiGenerationsIdMediaRoute: ApiGenerationsIdMediaRoute,
   ApiPublicGithubCallbackRoute: ApiPublicGithubCallbackRoute,
