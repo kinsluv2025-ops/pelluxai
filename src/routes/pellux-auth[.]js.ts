@@ -13,8 +13,11 @@ function emit(){L.forEach(function(f){try{f(user)}catch(e){}})}
 function call(b){b.projectId=P;return fetch(B+"/api/public/project-auth",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||"Request failed");return j})})}
 function ok(r){store(r.token);user=r.user;emit();return r.user}
 function id(x){return /^\\+/.test(x)?{phone:x.replace(/[\\s-]/g,"")}:{email:x}}
-function social(p){return new Promise(function(res,rej){var w=window.open(B+"/project-auth/connect?project="+P+"&provider="+p,"pellux_auth","width=480,height=640");if(!w)return rej(new Error("Allow pop-ups to sign in"));
-function h(e){if(e.origin!==B||!e.data||e.data.type!=="pellux-auth"||e.data.project!==P)return;window.removeEventListener("message",h);res(ok(e.data))}window.addEventListener("message",h)})}
+function nonce(){var a=new Uint8Array(24);crypto.getRandomValues(a);return Array.prototype.map.call(a,function(b){return("0"+b.toString(16)).slice(-2)}).join("")}
+function social(p){return new Promise(function(res,rej){var n=nonce(),fin=false,t0=Date.now();var w=window.open(B+"/project-auth/connect?project="+P+"&provider="+p+"&nonce="+n,"pellux_auth","width=480,height=680");if(!w)return rej(new Error("Allow pop-ups to sign in"));
+function done(r){if(fin)return;fin=true;clearInterval(iv);window.removeEventListener("message",h);res(ok(r))}
+function h(e){if(!e.data||e.data.type!=="pellux-auth"||e.data.project!==P||!e.data.token)return;done(e.data)}window.addEventListener("message",h);
+var iv=setInterval(function(){if(fin)return;if(Date.now()-t0>600000){fin=true;clearInterval(iv);window.removeEventListener("message",h);return rej(new Error("Sign-in timed out"))}call({action:"claim",nonce:n}).then(function(r){if(r&&r.token)done(r)}).catch(function(){})},2000)})}
 window.PelluxAuth={
 signUp:function(login,password,name){var b=id(login);b.action="signup";b.password=password;if(name)b.displayName=name;return call(b).then(ok)},
 signIn:function(login,password){var b=id(login);b.action="signin";b.password=password;return call(b).then(ok)},

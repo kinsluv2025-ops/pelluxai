@@ -5,12 +5,13 @@ import { lovable } from "@/integrations/lovable";
 import { Button } from "@/components/ui/button";
 import { linkProjectSocialAccount } from "@/lib/project-auth.functions";
 
-type S = { project: string; provider: "google" | "apple" };
+type S = { project: string; provider: "google" | "apple"; nonce: string };
 
 export const Route = createFileRoute("/project-auth/connect")({
   validateSearch: (s: Record<string, unknown>): S => ({
     project: typeof s["project"] === "string" ? s["project"] : "",
     provider: s["provider"] === "apple" ? "apple" : "google",
+    nonce: typeof s["nonce"] === "string" && /^[a-f0-9]{32,64}$/.test(s["nonce"]) ? s["nonce"] : "",
   }),
   head: () => ({
     meta: [
@@ -27,7 +28,18 @@ export const Route = createFileRoute("/project-auth/connect")({
 });
 
 function ConnectPage() {
-  const { project, provider } = Route.useSearch();
+  const search = Route.useSearch();
+  // The provider redirect may drop query params; keep them across the round trip.
+  const saved = (() => {
+    try {
+      return JSON.parse(sessionStorage.getItem("pellux_connect") || "null") as S | null;
+    } catch {
+      return null;
+    }
+  })();
+  const project = search.project || saved?.project || "";
+  const provider = search.project ? search.provider : saved?.provider || search.provider;
+  const nonce = search.nonce || saved?.nonce || "";
   const [status, setStatus] = useState("Connecting…");
   const done = useRef(false);
   const label = provider === "apple" ? "Apple" : "Google";
@@ -36,10 +48,15 @@ function ConnectPage() {
     if (done.current) return;
     done.current = true;
     try {
-      const r = await linkProjectSocialAccount({ data: { projectId: project } });
-      window.opener?.postMessage({ type: "pellux-auth", project, ...r }, "*");
+      const r = await linkProjectSocialAccount({ data: { projectId: project, ...(nonce ? { nonce } : {}) } });
+      sessionStorage.removeItem("pellux_connect");
+      try {
+        window.opener?.postMessage({ type: "pellux-auth", project, ...r }, "*");
+      } catch {
+        /* opener may be gone; the app picks up the login by itself */
+      }
       setStatus("Signed in. You can close this window.");
-      setTimeout(() => window.close(), 400);
+      setTimeout(() => window.close(), 600);
     } catch (e) {
       done.current = false;
       setStatus(e instanceof Error ? e.message : "Could not sign in.");
@@ -47,11 +64,16 @@ function ConnectPage() {
   }
 
   async function start() {
-    sessionStorage.setItem("pellux_connect", "1");
+    if (!project) return setStatus("Missing project. Close this window and try again.");
+    sessionStorage.setItem("pellux_connect", JSON.stringify({ project, provider, nonce }));
+    // If already signed in to Pellux, link straight away.
+    const { data } = await supabase.auth.getSession();
+    if (data.session) return finish();
     const r = await lovable.auth.signInWithOAuth(provider, {
-      redirect_uri: `${window.location.origin}/project-auth/connect?project=${project}&provider=${provider}`,
+      redirect_uri: `${window.location.origin}/project-auth/connect`,
     });
     if (r.error) setStatus(r.error instanceof Error ? r.error.message : "Sign-in failed.");
+    else if (!r.redirected) void finish();
   }
 
   useEffect(() => {
