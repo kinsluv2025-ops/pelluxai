@@ -541,7 +541,7 @@ function ProjectWorkspace() {
               onChange={(e) => setInstruction(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && instruction.trim())
-                  mode === "plan" && !plan ? draftPlan.mutate() : propose.mutate();
+                  mode === "plan" && !plan ? draftPlan.mutate() : propose.mutate(undefined);
               }}
               placeholder="Add a dark mode toggle to the header"
               aria-label="Change instruction"
@@ -560,7 +560,7 @@ function ProjectWorkspace() {
               <Button
                 size="sm"
                 className="w-full"
-                onClick={() => propose.mutate()}
+                onClick={() => propose.mutate(undefined)}
                 disabled={propose.isPending || !instruction.trim()}
               >
                 {propose.isPending ? <Loader2 className="size-4 animate-spin" /> : <Wand2 className="size-4" />}
