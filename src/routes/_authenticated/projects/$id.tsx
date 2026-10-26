@@ -319,7 +319,7 @@ function ProjectWorkspace() {
         description={project.data?.project.description ?? "Edit files and apply reviewed AI changes."}
       />
 
-      <div className="grid gap-4 lg:grid-cols-[220px_1fr_320px]">
+      <div className="grid gap-4 lg:grid-cols-[220px_minmax(0,1fr)_320px]">
         <aside className="rounded-xl border border-border bg-card p-2">
           <div className="flex items-center justify-between px-2 py-1">
             <span className="text-xs font-medium uppercase text-muted-foreground">Files</span>
@@ -373,10 +373,10 @@ function ProjectWorkspace() {
           </ul>
         </aside>
 
-        <section className="space-y-3">
-          <div className="flex items-center justify-between gap-2">
+        <section className="min-w-0 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="truncate text-sm text-muted-foreground">{activePath ?? "No file selected"}</p>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <ProjectZipButton name={project.data?.project.name ?? "project"} files={files} />
               <GithubExportDialog projectId={id} projectName={project.data?.project.name ?? "project"} />
               <PublishProjectDialog projectId={id} projectName={project.data?.project.name ?? "project"} />

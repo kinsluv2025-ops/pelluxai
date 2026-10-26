@@ -39,7 +39,7 @@ export function AuthConnectorCard() {
           <p className="text-sm text-muted-foreground">
             Add real user accounts to your project with Supabase Auth. Paste your Supabase project URL and
             public key into the snippet, then enable Email and Google in your Supabase Auth settings and add
-            your published link (pelluxai.com/p/… or your domain) as a redirect URL.
+            your published link as a redirect URL. Easiest: open a project → Settings → Supabase to connect it automatically.
           </p>
         </div>
         <Button size="sm" variant="outline" onClick={() => setOpen((v) => !v)}>
