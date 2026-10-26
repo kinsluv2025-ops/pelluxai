@@ -9,7 +9,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { playgroundChat, playgroundImage } from "@/lib/playground.functions";
-import { claimFreeApiKey } from "@/lib/playground-keys.functions";
 import { API_BASE } from "@/lib/site";
 import { BrandLogo } from "@/components/brand-logo";
 
@@ -53,7 +52,6 @@ function Playground() {
   const [imagePrompt, setImagePrompt] = useState("");
   const [imageUrl, setImageUrl] = useState<string | null>(null);
 
-  const [email, setEmail] = useState("");
   const [apiKey, setApiKey] = useState<string | null>(null);
 
   const chat = useMutation({
@@ -82,15 +80,6 @@ function Playground() {
     onError: (e) => toast.error(e instanceof Error && /Unauthorized/.test(e.message) ? "Sign in to try the playground." : e instanceof Error ? e.message : "Image failed. Try again."),
   });
 
-  const signUp = useMutation({
-    mutationFn: () => claimFreeApiKey({ data: { email } }),
-    onSuccess: (r) => {
-      if (!r.ok) { toast.error(r.error); return; }
-      setApiKey(r.key);
-      toast.success("Your API key is ready — copy it now, it won't be shown again.");
-    },
-    onError: () => toast.error("Sign up did not work."),
-  });
 
   return (
     <div className="mx-auto max-w-3xl px-5 py-12">
