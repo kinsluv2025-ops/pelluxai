@@ -11,7 +11,7 @@ import { BrandLogo } from "@/components/brand-logo";
 type AuthSearch = { mode: "signin" | "signup"; next?: string | undefined };
 
 function safeNext(v: unknown): string | undefined {
-  return typeof v === "string" && v.startsWith("/") && !v.startsWith("//") ? v : undefined;
+  return typeof v === "string" && /^\/(?![\/\\])/.test(v) && !/[\\\s]/.test(v) ? v : undefined;
 }
 
 export const Route = createFileRoute("/auth")({
