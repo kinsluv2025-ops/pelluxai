@@ -388,6 +388,50 @@ export type Database = {
         }
         Relationships: []
       }
+      project_accounts: {
+        Row: {
+          created_at: string
+          display_name: string | null
+          email: string | null
+          id: string
+          last_sign_in_at: string | null
+          password_hash: string | null
+          phone: string | null
+          project_id: string
+          provider: string
+        }
+        Insert: {
+          created_at?: string
+          display_name?: string | null
+          email?: string | null
+          id?: string
+          last_sign_in_at?: string | null
+          password_hash?: string | null
+          phone?: string | null
+          project_id: string
+          provider?: string
+        }
+        Update: {
+          created_at?: string
+          display_name?: string | null
+          email?: string | null
+          id?: string
+          last_sign_in_at?: string | null
+          password_hash?: string | null
+          phone?: string | null
+          project_id?: string
+          provider?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "project_accounts_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       project_files: {
         Row: {
           content: string
@@ -422,6 +466,38 @@ export type Database = {
             columns: ["project_id"]
             isOneToOne: false
             referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      project_sessions: {
+        Row: {
+          account_id: string
+          created_at: string
+          expires_at: string
+          project_id: string
+          token_hash: string
+        }
+        Insert: {
+          account_id: string
+          created_at?: string
+          expires_at: string
+          project_id: string
+          token_hash: string
+        }
+        Update: {
+          account_id?: string
+          created_at?: string
+          expires_at?: string
+          project_id?: string
+          token_hash?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "project_sessions_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "project_accounts"
             referencedColumns: ["id"]
           },
         ]
