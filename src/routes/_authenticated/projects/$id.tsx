@@ -219,6 +219,14 @@ function ProjectWorkspace() {
     onError: (error) => toast.error(error instanceof Error ? error.message : "Could not save."),
   });
 
+  // Auto-save code edits after a short pause so changes reach the preview without pressing Save.
+  useEffect(() => {
+    if (!dirty || save.isPending) return;
+    const t = setTimeout(() => save.mutate(), 1500);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draft, dirty]);
+
   const removeFile = useMutation({
     mutationFn: (path: string) => deleteProjectFile({ data: { projectId: id, path } }),
     onSuccess: async () => {
@@ -380,7 +388,11 @@ function ProjectWorkspace() {
               <ProjectZipButton name={project.data?.project.name ?? "project"} files={files} />
               <GithubExportDialog projectId={id} projectName={project.data?.project.name ?? "project"} />
               <PublishProjectDialog projectId={id} projectName={project.data?.project.name ?? "project"} />
-              <ProjectSettingsDialog projectId={id} projectName={project.data?.project.name ?? "project"} />
+              <ProjectSettingsDialog
+                projectId={id}
+                projectName={project.data?.project.name ?? "project"}
+                projectDescription={project.data?.project.description}
+              />
               {indexHtml && (
                 <div className="flex rounded-md border border-border p-0.5 text-xs" role="group" aria-label="View">
                   <button
