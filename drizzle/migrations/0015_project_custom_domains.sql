@@ -1,0 +1,2 @@
+ALTER TABLE public.projects ADD COLUMN IF NOT EXISTS custom_domain text, ADD COLUMN IF NOT EXISTS custom_domain_verified boolean NOT NULL DEFAULT false;
+CREATE UNIQUE INDEX IF NOT EXISTS projects_custom_domain_key ON public.projects (lower(custom_domain)) WHERE custom_domain IS NOT NULL;
