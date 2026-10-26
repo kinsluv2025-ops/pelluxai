@@ -18,6 +18,7 @@ export const RATE_LIMITS = {
   code: { limit: 20, windowMs: 60_000 },
   ocr: { limit: 20, windowMs: 60_000 },
   project: { limit: 8, windowMs: 60_000 },
+  "project-auth": { limit: 10, windowMs: 60_000 },
 } as const;
 
 export type RateLimitOperation = keyof typeof RATE_LIMITS;

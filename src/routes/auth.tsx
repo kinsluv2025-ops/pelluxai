@@ -66,10 +66,44 @@ function AuthPage() {
     return () => data.subscription.unsubscribe();
   }, [navigate, next]);
 
-  async function onGoogle() {
+  const [method, setMethod] = useState<"email" | "phone">("email");
+  const [phone, setPhone] = useState("");
+  const [code, setCode] = useState("");
+  const [codeSent, setCodeSent] = useState(false);
+
+  async function onPhone(e: React.FormEvent) {
+    e.preventDefault();
+    if (isSignup && !agreed) return;
+    setBusy(true);
+    try {
+      const num = phone.replace(/[\s-]/g, "");
+      if (!codeSent) {
+        const { error } = await supabase.auth.signInWithOtp({ phone: num });
+        if (error) throw error;
+        setCodeSent(true);
+        toast.success("We sent a code by text message.");
+      } else {
+        const { error } = await supabase.auth.verifyOtp({ phone: num, token: code, type: "sms" });
+        if (error) throw error;
+        toast.success("Signed in.");
+        if (next) window.location.assign(next);
+        else void navigate({ to: "/chat", search: { c: undefined }, replace: true });
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Phone sign-in failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function onApple() {
+    return onGoogle("apple");
+  }
+
+  async function onGoogle(provider: "google" | "apple" = "google") {
     setBusy(true);
     sessionStorage.setItem("pellux_next", next ?? "");
-    const result = await lovable.auth.signInWithOAuth("google", {
+    const result = await lovable.auth.signInWithOAuth(provider, {
       redirect_uri: `${window.location.origin}/auth`,
     });
     if (result.error) {
@@ -125,7 +159,7 @@ function AuthPage() {
           variant="outline"
           className="mt-6 w-full gap-2"
           disabled={busy}
-          onClick={onGoogle}
+          onClick={() => onGoogle()}
         >
           <svg viewBox="0 0 24 24" className="size-4" aria-hidden="true">
             <path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5a5.6 5.6 0 0 1-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.8z" />
@@ -135,13 +169,68 @@ function AuthPage() {
           </svg>
           Continue with Google
         </Button>
+        <Button type="button" variant="outline" className="mt-2 w-full gap-2" disabled={busy} onClick={onApple}>
+          <svg viewBox="0 0 24 24" className="size-4 fill-current" aria-hidden="true">
+            <path d="M16.4 12.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9-.8 0-2-.9-3.4-.9-1.7 0-3.3 1-4.2 2.6-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8 1.6 0 2 .8 3.4.8 1.4 0 2.3-1.3 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9 0 0-2.7-1-2.7-4.1zM13.9 5c.7-.9 1.2-2 1.1-3.2-1 0-2.3.7-3 1.6-.7.8-1.3 2-1.1 3.1 1.1.1 2.3-.6 3-1.5z" />
+          </svg>
+          Continue with Apple
+        </Button>
         <div className="my-5 flex items-center gap-3 text-xs text-muted-foreground">
           <span className="h-px flex-1 bg-border" />
-          or continue with email
+          or continue with
           <span className="h-px flex-1 bg-border" />
         </div>
+        <div className="mb-4 grid grid-cols-2 gap-1 rounded-lg bg-muted p-1 text-sm">
+          {(["email", "phone"] as const).map((m) => (
+            <button
+              key={m}
+              type="button"
+              onClick={() => setMethod(m)}
+              className={`rounded-md py-1.5 ${method === m ? "bg-background font-medium shadow-sm" : "text-muted-foreground"}`}
+            >
+              {m === "email" ? "Email" : "Phone"}
+            </button>
+          ))}
+        </div>
 
-        <form onSubmit={onSubmit} className="space-y-4">
+        {method === "phone" && (
+          <form onSubmit={onPhone} className="space-y-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="phone">Phone number</Label>
+              <Input
+                id="phone"
+                type="tel"
+                autoComplete="tel"
+                placeholder="+1 555 123 4567"
+                required
+                pattern="\+[0-9 \-]{7,20}"
+                value={phone}
+                disabled={codeSent}
+                onChange={(e) => setPhone(e.target.value)}
+              />
+            </div>
+            {codeSent && (
+              <div className="space-y-1.5">
+                <Label htmlFor="code">Code from text message</Label>
+                <Input id="code" inputMode="numeric" autoComplete="one-time-code" required value={code} onChange={(e) => setCode(e.target.value)} />
+              </div>
+            )}
+            {isSignup && (
+              <label className="flex items-start gap-2 text-sm text-muted-foreground">
+                <input type="checkbox" required checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-0.5 size-4 accent-primary" />
+                <span>
+                  I agree to the <Link to="/terms" target="_blank" className="text-primary hover:underline">Terms</Link> and{" "}
+                  <Link to="/privacy" target="_blank" className="text-primary hover:underline">Privacy Policy</Link>.
+                </span>
+              </label>
+            )}
+            <Button type="submit" className="w-full" disabled={busy || (isSignup && !agreed)}>
+              {busy ? "Please wait…" : codeSent ? "Verify code" : "Send code"}
+            </Button>
+          </form>
+        )}
+
+        <form onSubmit={onSubmit} className={method === "email" ? "space-y-4" : "hidden"}>
           <div className="space-y-1.5">
             <Label htmlFor="email">Email</Label>
             <Input

@@ -1,0 +1,61 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { z } from "zod";
+
+const CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type",
+};
+
+const phone = z.string().trim().regex(/^\+[1-9]\d{6,14}$/, "Use international format, e.g. +15551234567");
+const schema = z.discriminatedUnion("action", [
+  z.object({
+    action: z.literal("signup"),
+    projectId: z.string().uuid(),
+    email: z.string().trim().email().max(255).optional(),
+    phone: phone.optional(),
+    password: z.string().min(8).max(200),
+    displayName: z.string().trim().max(100).optional(),
+  }),
+  z.object({
+    action: z.literal("signin"),
+    projectId: z.string().uuid(),
+    email: z.string().trim().email().max(255).optional(),
+    phone: phone.optional(),
+    password: z.string().min(1).max(200),
+  }),
+  z.object({ action: z.literal("session"), projectId: z.string().uuid(), token: z.string().min(10).max(200) }),
+  z.object({ action: z.literal("signout"), projectId: z.string().uuid(), token: z.string().min(10).max(200) }),
+]);
+
+const json = (body: unknown, status = 200) => Response.json(body, { status, headers: CORS });
+
+export const Route = createFileRoute("/api/public/project-auth")({
+  server: {
+    handlers: {
+      OPTIONS: async () => new Response(null, { status: 204, headers: CORS }),
+      POST: async ({ request }) => {
+        const parsed = schema.safeParse(await request.json().catch(() => null));
+        if (!parsed.success) return json({ error: parsed.error.issues[0]?.message ?? "Invalid request" }, 400);
+        const d = parsed.data;
+        const auth = await import("@/lib/project-auth.server");
+        try {
+          if (!(await auth.projectExists(d.projectId))) return json({ error: "Unknown project" }, 404);
+          if (d.action === "signup" || d.action === "signin") {
+            if (!d.email === !d.phone) return json({ error: "Provide an email or a phone number." }, 400);
+            const ip = request.headers.get("cf-connecting-ip") ?? "anon";
+            const { enforceRateLimit } = await import("@/lib/api-guard.server");
+            enforceRateLimit("project-auth", `${ip}:${d.projectId}`);
+            const r = d.action === "signup" ? await auth.signUp(d.projectId, d) : await auth.signIn(d.projectId, d);
+            return json(r);
+          }
+          if (d.action === "session") return json({ user: await auth.getSessionUser(d.projectId, d.token) });
+          await auth.signOut(d.token);
+          return json({ ok: true });
+        } catch (e) {
+          return json({ error: e instanceof Error ? e.message : "Something went wrong" }, 400);
+        }
+      },
+    },
+  },
+});

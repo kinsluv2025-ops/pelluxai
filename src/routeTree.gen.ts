@@ -14,6 +14,7 @@ import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/
 import { Route as AiCodeAssistantRouteImport } from './routes/ai-code-assistant'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as McpRouteImport } from './routes/mcp'
+import { Route as PelluxAuthDotjsRouteImport } from './routes/pellux-auth[.]js'
 import { Route as PlaygroundRouteImport } from './routes/playground'
 import { Route as PricingRouteImport } from './routes/pricing'
 import { Route as PrivacyRouteImport } from './routes/privacy'
@@ -34,9 +35,11 @@ import { Route as ApiChatRouteImport } from './routes/api/chat'
 import { Route as ApiEditImageRouteImport } from './routes/api/edit-image'
 import { Route as DocsApiRouteImport } from './routes/docs.api'
 import { Route as PSlugRouteImport } from './routes/p.$slug'
+import { Route as ProjectAuthConnectRouteImport } from './routes/project-auth.connect'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
 import { Route as AuthenticatedProjectsIndexRouteImport } from './routes/_authenticated/projects/index'
 import { Route as AuthenticatedProjectsIdRouteImport } from './routes/_authenticated/projects/$id'
+import { Route as ApiPublicProjectAuthRouteImport } from './routes/api/public/project-auth'
 import { Route as ApiPublicStripeWebhookRouteImport } from './routes/api/public/stripe-webhook'
 import { Route as ApiGenerationsIdMediaRouteImport } from './routes/api/generations/$id/media'
 import { Route as ApiPublicGithubCallbackRouteImport } from './routes/api/public/github/callback'
@@ -66,6 +69,11 @@ const AuthRoute = AuthRouteImport.update({
 const McpRoute = McpRouteImport.update({
   id: '/mcp',
   path: '/mcp',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PelluxAuthDotjsRoute = PelluxAuthDotjsRouteImport.update({
+  id: '/pellux-auth.js',
+  path: '/pellux-auth.js',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PlaygroundRoute = PlaygroundRouteImport.update({
@@ -169,6 +177,11 @@ const PSlugRoute = PSlugRouteImport.update({
   path: '/p/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ProjectAuthConnectRoute = ProjectAuthConnectRouteImport.update({
+  id: '/project-auth/connect',
+  path: '/project-auth/connect',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DotlovableOauthConsentRoute = DotlovableOauthConsentRouteImport.update({
   id: '/.lovable/oauth/consent',
   path: '/.lovable/oauth/consent',
@@ -184,6 +197,11 @@ const AuthenticatedProjectsIdRoute = AuthenticatedProjectsIdRouteImport.update({
   id: '/projects/$id',
   path: '/projects/$id',
   getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const ApiPublicProjectAuthRoute = ApiPublicProjectAuthRouteImport.update({
+  id: '/api/public/project-auth',
+  path: '/api/public/project-auth',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPublicStripeWebhookRoute = ApiPublicStripeWebhookRouteImport.update({
   id: '/api/public/stripe-webhook',
@@ -221,6 +239,7 @@ export interface FileRoutesByFullPath {
   '/ai-code-assistant': typeof AiCodeAssistantRoute
   '/auth': typeof AuthRoute
   '/mcp': typeof McpRoute
+  '/pellux-auth.js': typeof PelluxAuthDotjsRoute
   '/playground': typeof PlaygroundRoute
   '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
@@ -241,8 +260,10 @@ export interface FileRoutesByFullPath {
   '/api/edit-image': typeof ApiEditImageRoute
   '/docs/api': typeof DocsApiRoute
   '/p/$slug': typeof PSlugRoute
+  '/project-auth/connect': typeof ProjectAuthConnectRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/projects/$id': typeof AuthenticatedProjectsIdRoute
+  '/api/public/project-auth': typeof ApiPublicProjectAuthRoute
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
   '/projects/': typeof AuthenticatedProjectsIndexRoute
   '/api/generations/$id/media': typeof ApiGenerationsIdMediaRoute
@@ -256,6 +277,7 @@ export interface FileRoutesByTo {
   '/ai-code-assistant': typeof AiCodeAssistantRoute
   '/auth': typeof AuthRoute
   '/mcp': typeof McpRoute
+  '/pellux-auth.js': typeof PelluxAuthDotjsRoute
   '/playground': typeof PlaygroundRoute
   '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
@@ -276,8 +298,10 @@ export interface FileRoutesByTo {
   '/api/edit-image': typeof ApiEditImageRoute
   '/docs/api': typeof DocsApiRoute
   '/p/$slug': typeof PSlugRoute
+  '/project-auth/connect': typeof ProjectAuthConnectRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/projects/$id': typeof AuthenticatedProjectsIdRoute
+  '/api/public/project-auth': typeof ApiPublicProjectAuthRoute
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
   '/projects': typeof AuthenticatedProjectsIndexRoute
   '/api/generations/$id/media': typeof ApiGenerationsIdMediaRoute
@@ -293,6 +317,7 @@ export interface FileRoutesById {
   '/ai-code-assistant': typeof AiCodeAssistantRoute
   '/auth': typeof AuthRoute
   '/mcp': typeof McpRoute
+  '/pellux-auth.js': typeof PelluxAuthDotjsRoute
   '/playground': typeof PlaygroundRoute
   '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
@@ -313,8 +338,10 @@ export interface FileRoutesById {
   '/api/edit-image': typeof ApiEditImageRoute
   '/docs/api': typeof DocsApiRoute
   '/p/$slug': typeof PSlugRoute
+  '/project-auth/connect': typeof ProjectAuthConnectRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/_authenticated/projects/$id': typeof AuthenticatedProjectsIdRoute
+  '/api/public/project-auth': typeof ApiPublicProjectAuthRoute
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
   '/_authenticated/projects/': typeof AuthenticatedProjectsIndexRoute
   '/api/generations/$id/media': typeof ApiGenerationsIdMediaRoute
@@ -330,6 +357,7 @@ export interface FileRouteTypes {
     | '/ai-code-assistant'
     | '/auth'
     | '/mcp'
+    | '/pellux-auth.js'
     | '/playground'
     | '/pricing'
     | '/privacy'
@@ -350,8 +378,10 @@ export interface FileRouteTypes {
     | '/api/edit-image'
     | '/docs/api'
     | '/p/$slug'
+    | '/project-auth/connect'
     | '/.lovable/oauth/consent'
     | '/projects/$id'
+    | '/api/public/project-auth'
     | '/api/public/stripe-webhook'
     | '/projects/'
     | '/api/generations/$id/media'
@@ -365,6 +395,7 @@ export interface FileRouteTypes {
     | '/ai-code-assistant'
     | '/auth'
     | '/mcp'
+    | '/pellux-auth.js'
     | '/playground'
     | '/pricing'
     | '/privacy'
@@ -385,8 +416,10 @@ export interface FileRouteTypes {
     | '/api/edit-image'
     | '/docs/api'
     | '/p/$slug'
+    | '/project-auth/connect'
     | '/.lovable/oauth/consent'
     | '/projects/$id'
+    | '/api/public/project-auth'
     | '/api/public/stripe-webhook'
     | '/projects'
     | '/api/generations/$id/media'
@@ -401,6 +434,7 @@ export interface FileRouteTypes {
     | '/ai-code-assistant'
     | '/auth'
     | '/mcp'
+    | '/pellux-auth.js'
     | '/playground'
     | '/pricing'
     | '/privacy'
@@ -421,8 +455,10 @@ export interface FileRouteTypes {
     | '/api/edit-image'
     | '/docs/api'
     | '/p/$slug'
+    | '/project-auth/connect'
     | '/.lovable/oauth/consent'
     | '/_authenticated/projects/$id'
+    | '/api/public/project-auth'
     | '/api/public/stripe-webhook'
     | '/_authenticated/projects/'
     | '/api/generations/$id/media'
@@ -438,6 +474,7 @@ export interface RootRouteChildren {
   AiCodeAssistantRoute: typeof AiCodeAssistantRoute
   AuthRoute: typeof AuthRoute
   McpRoute: typeof McpRoute
+  PelluxAuthDotjsRoute: typeof PelluxAuthDotjsRoute
   PlaygroundRoute: typeof PlaygroundRoute
   PricingRoute: typeof PricingRoute
   PrivacyRoute: typeof PrivacyRoute
@@ -448,7 +485,9 @@ export interface RootRouteChildren {
   ApiEditImageRoute: typeof ApiEditImageRoute
   DocsApiRoute: typeof DocsApiRoute
   PSlugRoute: typeof PSlugRoute
+  ProjectAuthConnectRoute: typeof ProjectAuthConnectRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
+  ApiPublicProjectAuthRoute: typeof ApiPublicProjectAuthRoute
   ApiPublicStripeWebhookRoute: typeof ApiPublicStripeWebhookRoute
   ApiGenerationsIdMediaRoute: typeof ApiGenerationsIdMediaRoute
   ApiPublicGithubCallbackRoute: typeof ApiPublicGithubCallbackRoute
@@ -492,6 +531,13 @@ declare module '@tanstack/react-router' {
       path: '/mcp'
       fullPath: '/mcp'
       preLoaderRoute: typeof McpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pellux-auth.js': {
+      id: '/pellux-auth.js'
+      path: '/pellux-auth.js'
+      fullPath: '/pellux-auth.js'
+      preLoaderRoute: typeof PelluxAuthDotjsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/playground': {
@@ -634,6 +680,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/project-auth/connect': {
+      id: '/project-auth/connect'
+      path: '/project-auth/connect'
+      fullPath: '/project-auth/connect'
+      preLoaderRoute: typeof ProjectAuthConnectRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/.lovable/oauth/consent': {
       id: '/.lovable/oauth/consent'
       path: '/.lovable/oauth/consent'
@@ -654,6 +707,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/projects/$id'
       preLoaderRoute: typeof AuthenticatedProjectsIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/api/public/project-auth': {
+      id: '/api/public/project-auth'
+      path: '/api/public/project-auth'
+      fullPath: '/api/public/project-auth'
+      preLoaderRoute: typeof ApiPublicProjectAuthRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/api/public/stripe-webhook': {
       id: '/api/public/stripe-webhook'
@@ -739,6 +799,7 @@ const rootRouteChildren: RootRouteChildren = {
   AiCodeAssistantRoute: AiCodeAssistantRoute,
   AuthRoute: AuthRoute,
   McpRoute: McpRoute,
+  PelluxAuthDotjsRoute: PelluxAuthDotjsRoute,
   PlaygroundRoute: PlaygroundRoute,
   PricingRoute: PricingRoute,
   PrivacyRoute: PrivacyRoute,
@@ -750,7 +811,9 @@ const rootRouteChildren: RootRouteChildren = {
   ApiEditImageRoute: ApiEditImageRoute,
   DocsApiRoute: DocsApiRoute,
   PSlugRoute: PSlugRoute,
+  ProjectAuthConnectRoute: ProjectAuthConnectRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
+  ApiPublicProjectAuthRoute: ApiPublicProjectAuthRoute,
   ApiPublicStripeWebhookRoute: ApiPublicStripeWebhookRoute,
   ApiGenerationsIdMediaRoute: ApiGenerationsIdMediaRoute,
   ApiPublicGithubCallbackRoute: ApiPublicGithubCallbackRoute,

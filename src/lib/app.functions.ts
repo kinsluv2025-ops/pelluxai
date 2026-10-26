@@ -800,7 +800,8 @@ export const generateProject = createServerFn({ method: "POST" })
       await snapshotVersion(context.supabase as any, context.userId, projectId, "Before generation");
     }
 
-    for (const file of parsed.files) {
+    for (const f of parsed.files) {
+      const file = { ...f, content: f.content.split("__PELLUX_PROJECT_ID__").join(projectId!) };
       const { error } = await context.supabase.from("project_files").upsert(
         {
           project_id: projectId,
