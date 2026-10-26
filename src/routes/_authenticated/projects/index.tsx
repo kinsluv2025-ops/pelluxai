@@ -58,12 +58,16 @@ function timeAgo(iso: string) {
   return `${Math.floor(s / 86400)}d ago`;
 }
 
+const AUTH_PROMPT =
+  "Also include user accounts: a polished Sign up / Sign in screen with a 'Continue with Google' button, an 'or continue with email' divider, email + password fields, a toggle between Sign in and Sign up, and a Terms/Privacy checkbox on sign up. Store the signed-in user in localStorage as a demo session, show the user's email/avatar with a Sign out button in the header, and keep a clearly marked AUTH_CONFIG object (supabaseUrl, supabaseAnonKey) where a real backend can be plugged in.";
+
 function ProjectsPage() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [tab, setTab] = useState<Tab>("generate");
   const [name, setName] = useState("");
   const [prompt, setPrompt] = useState("");
+  const [withAuth, setWithAuth] = useState(true);
   const [url, setUrl] = useState("");
   const [search, setSearch] = useState("");
 
@@ -180,7 +184,7 @@ function ProjectsPage() {
                 className="space-y-3"
                 onSubmit={(e) => {
                   e.preventDefault();
-                  generate.mutate(prompt);
+                  generate.mutate(withAuth ? `${prompt}\n\n${AUTH_PROMPT}` : prompt);
                 }}
               >
                 <Label htmlFor="prompt">Describe your app</Label>
@@ -204,6 +208,20 @@ function ProjectsPage() {
                     </button>
                   ))}
                 </div>
+                <label className="flex items-start gap-2 rounded-lg border border-border p-3 text-sm">
+                  <input
+                    type="checkbox"
+                    className="mt-0.5 accent-primary"
+                    checked={withAuth}
+                    onChange={(e) => setWithAuth(e.target.checked)}
+                  />
+                  <span>
+                    <span className="font-medium">Add sign-up & login</span>
+                    <span className="block text-xs text-muted-foreground">
+                      Email + password and "Continue with Google" screens included in your new app.
+                    </span>
+                  </span>
+                </label>
                 <Button type="submit" disabled={generate.isPending}>
                   {generate.isPending ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />}
                   Generate project
