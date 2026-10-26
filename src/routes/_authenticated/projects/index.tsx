@@ -299,6 +299,8 @@ function ProjectsPage() {
           )}
 
           {tab === "connectors" && (
+            <div className="space-y-3">
+            <AuthConnectorCard />
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               {[
                 { icon: Github, title: "GitHub", text: "Push any project to a GitHub repository from its page.", to: "/projects" as const, cta: "Open a project" },
@@ -319,6 +321,7 @@ function ProjectsPage() {
                   )}
                 </div>
               ))}
+            </div>
             </div>
           )}
         </div>
