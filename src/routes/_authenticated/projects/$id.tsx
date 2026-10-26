@@ -3,7 +3,10 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Editor from "@monaco-editor/react";
 import {
+  AlertTriangle,
   Brain,
+  Code2,
+  X,
   ExternalLink,
   FilePlus,
   History,
@@ -70,6 +73,65 @@ export const Route = createFileRoute("/_authenticated/projects/$id")({
   component: ProjectWorkspace,
 });
 
+const ERROR_HOOK = `<script>(function(){function s(m){try{parent.postMessage({type:"pellux-preview-error",message:String(m)},"*")}catch(e){}}window.addEventListener("error",function(e){s((e.message||"Error")+(e.lineno?" (line "+e.lineno+")":""))});window.addEventListener("unhandledrejection",function(e){var r=e.reason;s("Unhandled promise: "+(r&&r.message?r.message:r))});})();</script>`;
+
+function fixHints(message: string): string[] {
+  const m = message.toLowerCase();
+  const hints: string[] = [];
+  if (m.includes("not defined") || m.includes("is not a function"))
+    hints.push("A name is misspelled or a script loads in the wrong order. Check the spelling or move the <script> tag lower.");
+  if (m.includes("unexpected token") || m.includes("syntax"))
+    hints.push("There's a typo in the code, like a missing bracket, quote or comma, near the line shown.");
+  if (m.includes("null") || m.includes("undefined"))
+    hints.push("The code looks for something on the page that isn't there yet. Check the element id, or run the code after the page loads.");
+  if (m.includes("cors") || m.includes("fetch") || m.includes("network"))
+    hints.push("A file or address from another website was blocked. Copy the file into the project instead.");
+  if (m.includes("credit") || m.includes("402")) hints.push("You're out of credits. Buy more or wait for the daily refill.");
+  if (m.includes("429") || m.includes("rate") || m.includes("busy") || m.includes("503") || m.includes("unexpected format"))
+    hints.push("The AI was busy. Wait a moment and try again, or switch to Deep thinking.");
+  if (!hints.length) hints.push("Try 'Fix with AI', or open the code and look near the line mentioned.");
+  return hints;
+}
+
+function ErrorCard(props: {
+  title: string;
+  message: string;
+  onFix: () => void;
+  onEdit: () => void;
+  onDismiss: () => void;
+  busy: boolean;
+}) {
+  return (
+    <div role="alert" className="space-y-2 rounded-lg border border-destructive/50 bg-destructive/10 p-3 text-xs">
+      <div className="flex items-start justify-between gap-2">
+        <p className="flex items-center gap-1 font-medium text-destructive">
+          <AlertTriangle className="size-3.5" /> {props.title}
+        </p>
+        <button aria-label="Dismiss" onClick={props.onDismiss} className="text-muted-foreground hover:text-foreground">
+          <X className="size-3.5" />
+        </button>
+      </div>
+      <pre className="max-h-32 overflow-auto whitespace-pre-wrap break-words font-mono text-[11px]">{props.message}</pre>
+      <div>
+        <p className="font-medium">How to fix it</p>
+        <ul className="ml-4 list-disc space-y-0.5 text-muted-foreground">
+          {fixHints(props.message).map((h) => (
+            <li key={h}>{h}</li>
+          ))}
+        </ul>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" onClick={props.onFix} disabled={props.busy}>
+          {props.busy ? <Loader2 className="size-3.5 animate-spin" /> : <Wand2 className="size-3.5" />} Fix with AI
+        </Button>
+        <Button size="sm" variant="outline" onClick={props.onEdit}>
+          <Code2 className="size-3.5" /> Edit code
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 function languageFor(path: string) {
   if (path.endsWith(".ts") || path.endsWith(".tsx")) return "typescript";
   if (path.endsWith(".js") || path.endsWith(".jsx")) return "javascript";
@@ -119,6 +181,30 @@ function ProjectWorkspace() {
     setDraft(file?.content ?? "");
   }, [activePath, files]);
 
+  const [savedAt, setSavedAt] = useState<string | null>(null);
+  const [buildError, setBuildError] = useState<string | null>(null);
+  const [runtimeErrors, setRuntimeErrors] = useState<string[]>([]);
+  const dirty = !!activePath && (files.find((f) => f.path === activePath)?.content ?? "") !== draft;
+
+  useEffect(() => {
+    const onMsg = (e: MessageEvent) => {
+      const d = e.data as { type?: string; message?: string } | null;
+      if (d?.type === "pellux-preview-error" && typeof d.message === "string") {
+        const msg = d.message.slice(0, 500);
+        setRuntimeErrors((prev) => (prev.includes(msg) ? prev : [...prev, msg].slice(-10)));
+      }
+    };
+    window.addEventListener("message", onMsg);
+    return () => window.removeEventListener("message", onMsg);
+  }, []);
+
+  useEffect(() => setRuntimeErrors([]), [reloadKey]);
+
+  const openEditor = () => {
+    setShowPreview(false);
+    if (!activePath && files[0]) setActivePath(files[0].path);
+  };
+
   const save = useMutation({
     mutationFn: async () => {
       if (!activePath) throw new Error("Select or create a file first.");
@@ -126,7 +212,9 @@ function ProjectWorkspace() {
     },
     onSuccess: async () => {
       toast.success("Saved");
+      setSavedAt(new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
       await queryClient.invalidateQueries({ queryKey: ["project", id] });
+      setReloadKey((k) => k + 1);
     },
     onError: (error) => toast.error(error instanceof Error ? error.message : "Could not save."),
   });
@@ -152,9 +240,11 @@ function ProjectWorkspace() {
   });
 
   const propose = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (override?: string) => {
+      const text = typeof override === "string" ? override : instruction;
+      setBuildError(null);
       const data = await proposeProjectChanges({
-        data: plan ? { projectId: id, instruction, tier, plan } : { projectId: id, instruction, tier },
+        data: plan ? { projectId: id, instruction: text, tier, plan } : { projectId: id, instruction: text, tier },
       });
       setPlan(null);
       if (!data.ok || !autoRoll || !data.operations.length) return { data, applied: false };
@@ -162,14 +252,14 @@ function ProjectWorkspace() {
         data: {
           projectId: id,
           operations: data.operations,
-          description: `AI build: ${instruction}`.slice(0, 200),
+          description: `AI build: ${text}`.slice(0, 200),
         },
       });
       return { data, applied: true };
     },
     onSuccess: async ({ data, applied }) => {
       if (!data.ok) {
-        toast.error(data.error);
+        setBuildError(data.error);
         return;
       }
       if (!data.operations.length) {
@@ -180,16 +270,23 @@ function ProjectWorkspace() {
       if (applied) {
         setLastBuild(result);
         setInstruction("");
+        setRuntimeErrors([]);
         toast.success(`Built — ${result.operations.length} file(s) changed`);
         await queryClient.invalidateQueries({ queryKey: ["project", id] });
         await queryClient.invalidateQueries({ queryKey: ["project-versions", id] });
+        setReloadKey((k) => k + 1);
       } else {
         setProposal(result);
       }
     },
-    onError: (error) =>
-      toast.error(error instanceof Error ? error.message : "Could not build changes."),
+    onError: (error) => setBuildError(error instanceof Error ? error.message : "Could not build changes."),
   });
+
+  const fixWithAi = (problem: string) => {
+    const text = `${problem}\n\nFind the cause and fix it with the smallest change.`;
+    setInstruction(text);
+    propose.mutate(text);
+  };
 
   const apply = useMutation({
     mutationFn: () =>
@@ -285,11 +382,31 @@ function ProjectWorkspace() {
               <PublishProjectDialog projectId={id} projectName={project.data?.project.name ?? "project"} />
               <ProjectSettingsDialog projectId={id} projectName={project.data?.project.name ?? "project"} />
               {indexHtml && (
-                <Button size="sm" variant="outline" onClick={() => setShowPreview((v) => !v)}>
-                  <Play className="size-3.5" /> {showPreview ? "Hide preview" : "Preview"}
-                </Button>
+                <div className="flex rounded-md border border-border p-0.5 text-xs" role="group" aria-label="View">
+                  <button
+                    className={cn("flex items-center gap-1 rounded px-2 py-1", !showPreview && "bg-accent")}
+                    onClick={() => setShowPreview(false)}
+                  >
+                    <Code2 className="size-3.5" /> Edit code
+                  </button>
+                  <button
+                    className={cn("flex items-center gap-1 rounded px-2 py-1", showPreview && "bg-accent")}
+                    onClick={() => setShowPreview(true)}
+                  >
+                    <Play className="size-3.5" /> Preview
+                  </button>
+                </div>
               )}
-              <Button size="sm" onClick={() => save.mutate()} disabled={!activePath || save.isPending}>
+              <span
+                className={cn(
+                  "flex items-center gap-1 self-center whitespace-nowrap text-[11px]",
+                  dirty ? "text-amber-500" : "text-emerald-500",
+                )}
+                aria-live="polite"
+              >
+                {save.isPending ? "Saving…" : dirty ? "● Unsaved changes" : savedAt ? `✓ Saved ${savedAt}` : "✓ Saved"}
+              </span>
+              <Button size="sm" onClick={() => save.mutate()} disabled={!activePath || save.isPending || !dirty}>
                 <Save className="size-3.5" /> Save
               </Button>
             </div>
@@ -346,7 +463,7 @@ function ProjectWorkspace() {
                   key={reloadKey}
                   title="Project preview"
                   sandbox="allow-scripts allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox"
-                  srcDoc={indexHtml.content}
+                  srcDoc={ERROR_HOOK + indexHtml.content}
                   style={{ width: frameWidth, height: frameHeight, maxWidth: "100%" }}
                   className={cn(
                     "shrink-0 bg-background",
@@ -357,7 +474,15 @@ function ProjectWorkspace() {
               </div>
             </div>
           ) : (
-            <div className="overflow-hidden rounded-xl border border-border">
+            <div
+              className="overflow-hidden rounded-xl border border-border"
+              onKeyDownCapture={(e) => {
+                if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+                  e.preventDefault();
+                  if (activePath && dirty) save.mutate();
+                }
+              }}
+            >
               <Editor
                 height="520px"
                 theme="vs-dark"
@@ -368,6 +493,7 @@ function ProjectWorkspace() {
               />
             </div>
           )}
+          {!showPreview && <p className="text-[11px] text-muted-foreground">Tip: press Ctrl+S (⌘S on Mac) to save.</p>}
         </section>
 
 
@@ -415,7 +541,7 @@ function ProjectWorkspace() {
               onChange={(e) => setInstruction(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && instruction.trim())
-                  mode === "plan" && !plan ? draftPlan.mutate() : propose.mutate();
+                  mode === "plan" && !plan ? draftPlan.mutate() : propose.mutate(undefined);
               }}
               placeholder="Add a dark mode toggle to the header"
               aria-label="Change instruction"
@@ -434,7 +560,7 @@ function ProjectWorkspace() {
               <Button
                 size="sm"
                 className="w-full"
-                onClick={() => propose.mutate()}
+                onClick={() => propose.mutate(undefined)}
                 disabled={propose.isPending || !instruction.trim()}
               >
                 {propose.isPending ? <Loader2 className="size-4 animate-spin" /> : <Wand2 className="size-4" />}
@@ -449,6 +575,26 @@ function ProjectWorkspace() {
                   Discard plan
                 </Button>
               </div>
+            )}
+            {buildError && (
+              <ErrorCard
+                title="Build failed"
+                message={buildError}
+                onFix={() => fixWithAi(`The last build failed with: ${buildError}`)}
+                onEdit={openEditor}
+                onDismiss={() => setBuildError(null)}
+                busy={propose.isPending}
+              />
+            )}
+            {runtimeErrors.length > 0 && (
+              <ErrorCard
+                title={`Preview error${runtimeErrors.length > 1 ? `s (${runtimeErrors.length})` : ""}`}
+                message={runtimeErrors.slice(-3).join("\n")}
+                onFix={() => fixWithAi(`The preview shows these JavaScript errors:\n${runtimeErrors.slice(-5).join("\n")}`)}
+                onEdit={openEditor}
+                onDismiss={() => setRuntimeErrors([])}
+                busy={propose.isPending}
+              />
             )}
             {lastBuild && !proposal && (
               <div className="space-y-1 rounded-lg border border-border p-3 text-xs">
