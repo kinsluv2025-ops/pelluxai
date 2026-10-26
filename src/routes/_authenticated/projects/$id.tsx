@@ -219,6 +219,14 @@ function ProjectWorkspace() {
     onError: (error) => toast.error(error instanceof Error ? error.message : "Could not save."),
   });
 
+  // Auto-save code edits after a short pause so changes reach the preview without pressing Save.
+  useEffect(() => {
+    if (!dirty || save.isPending) return;
+    const t = setTimeout(() => save.mutate(), 1500);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draft, dirty]);
+
   const removeFile = useMutation({
     mutationFn: (path: string) => deleteProjectFile({ data: { projectId: id, path } }),
     onSuccess: async () => {
