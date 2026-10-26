@@ -25,7 +25,7 @@ export const Route = createFileRoute("/p/$slug")({
         return new Response(file.content, {
           headers: {
             "content-type": "text/html; charset=utf-8",
-            "content-security-policy": "sandbox allow-scripts allow-forms allow-modals allow-popups",
+            "content-security-policy": "sandbox allow-scripts allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox",
             "cache-control": "public, max-age=30",
           },
         });

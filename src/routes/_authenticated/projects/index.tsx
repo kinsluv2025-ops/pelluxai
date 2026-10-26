@@ -218,7 +218,7 @@ function ProjectsPage() {
                   <span>
                     <span className="font-medium">Add sign-up & login</span>
                     <span className="block text-xs text-muted-foreground">
-                      Email + password and "Continue with Google" screens included in your new app.
+                      Email, phone, Google and Apple sign-up with real saved accounts.
                     </span>
                   </span>
                 </label>

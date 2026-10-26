@@ -345,7 +345,7 @@ function ProjectWorkspace() {
                 <iframe
                   key={reloadKey}
                   title="Project preview"
-                  sandbox="allow-scripts allow-forms allow-modals"
+                  sandbox="allow-scripts allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox"
                   srcDoc={indexHtml.content}
                   style={{ width: frameWidth, height: frameHeight, maxWidth: "100%" }}
                   className={cn(
