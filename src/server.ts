@@ -51,6 +51,9 @@ function isH3SwallowedErrorBody(body: string): boolean {
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
+      const { serveCustomDomain } = await import("./lib/custom-domain-host.server");
+      const custom = await serveCustomDomain(request).catch(() => null);
+      if (custom) return custom;
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
       return await normalizeCatastrophicSsrResponse(response, request);
