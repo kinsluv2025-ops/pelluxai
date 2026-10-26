@@ -496,6 +496,8 @@ export type Database = {
       projects: {
         Row: {
           created_at: string
+          custom_domain: string | null
+          custom_domain_verified: boolean
           description: string | null
           id: string
           is_published: boolean
@@ -507,6 +509,8 @@ export type Database = {
         }
         Insert: {
           created_at?: string
+          custom_domain?: string | null
+          custom_domain_verified?: boolean
           description?: string | null
           id?: string
           is_published?: boolean
@@ -518,6 +522,8 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          custom_domain?: string | null
+          custom_domain_verified?: boolean
           description?: string | null
           id?: string
           is_published?: boolean

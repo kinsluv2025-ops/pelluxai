@@ -91,12 +91,80 @@ export const getPublishState = createServerFn({ method: "GET" })
   .handler(async ({ data, context }) => {
     const { data: row } = await (context.supabase as any)
       .from("projects")
-      .select("is_published, published_slug, published_at")
+      .select("is_published, published_slug, published_at, custom_domain, custom_domain_verified")
       .eq("id", data.projectId)
       .maybeSingle();
     return {
       isPublished: Boolean(row?.is_published),
       slug: (row?.published_slug as string | null) ?? null,
       publishedAt: (row?.published_at as string | null) ?? null,
+      customDomain: (row?.custom_domain as string | null) ?? null,
+      domainVerified: Boolean(row?.custom_domain_verified),
     };
+  });
+
+const domainSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .regex(/^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/, "Enter a domain like app.example.com")
+  .refine((d) => !/(^|\.)(pelluxai\.com|lovable\.app|lovable\.dev)$/.test(d), "Use a domain you own.");
+
+async function dnsLookup(name: string, type: "A" | "CNAME") {
+  const res = await fetch(`https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(name)}&type=${type}`, {
+    headers: { accept: "application/dns-json" },
+    signal: AbortSignal.timeout(8_000),
+  });
+  const json = (await res.json()) as { Answer?: { type: number; data: string }[] };
+  return (json.Answer ?? []).map((a) => a.data.replace(/\.$/, "").toLowerCase());
+}
+
+/** Save a custom domain for a project and check whether its DNS already points to Pellux. */
+export const setProjectDomain = createServerFn({ method: "POST" })
+  .middleware([requireActiveUser])
+  .inputValidator((input: { projectId: string; domain: string | null }) =>
+    z.object({ projectId: z.string().uuid(), domain: domainSchema.nullable() }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { error } = await (context.supabase as any)
+      .from("projects")
+      .update({ custom_domain: data.domain, custom_domain_verified: false })
+      .eq("id", data.projectId)
+      .eq("user_id", context.userId);
+    if (error) {
+      if (String(error.code) === "23505") throw new Error("That domain is already used by another project.");
+      throw new Error("Could not save the domain.");
+    }
+    return { ok: true };
+  });
+
+export const verifyProjectDomain = createServerFn({ method: "POST" })
+  .middleware([requireActiveUser])
+  .inputValidator((input: { projectId: string }) => z.object({ projectId: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { data: row } = await (context.supabase as any)
+      .from("projects")
+      .select("custom_domain")
+      .eq("id", data.projectId)
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    const domain = row?.custom_domain as string | undefined;
+    if (!domain) throw new Error("Add a domain first.");
+    let verified = false;
+    try {
+      const [cname, a, target] = await Promise.all([
+        dnsLookup(domain, "CNAME"),
+        dnsLookup(domain, "A"),
+        dnsLookup("pelluxai.com", "A"),
+      ]);
+      verified = cname.includes("pelluxai.com") || (a.length > 0 && a.some((ip) => target.includes(ip)));
+    } catch {
+      throw new Error("Could not check DNS right now. Try again in a minute.");
+    }
+    await (context.supabase as any)
+      .from("projects")
+      .update({ custom_domain_verified: verified })
+      .eq("id", data.projectId)
+      .eq("user_id", context.userId);
+    return { verified };
   });

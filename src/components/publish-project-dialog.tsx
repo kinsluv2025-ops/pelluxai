@@ -13,7 +13,13 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { getPublishState, publishProject, unpublishProject } from "@/lib/project-build.functions";
+import {
+  getPublishState,
+  publishProject,
+  setProjectDomain,
+  unpublishProject,
+  verifyProjectDomain,
+} from "@/lib/project-build.functions";
 import { SITE_URL } from "@/lib/site";
 
 function toSlug(name: string) {
@@ -33,8 +39,12 @@ export function PublishProjectDialog({ projectId, projectName }: { projectId: st
     queryFn: () => getPublishState({ data: { projectId } }),
   });
   const [slug, setSlug] = useState("");
+  const [domain, setDomain] = useState("");
   useEffect(() => {
-    if (state.data) setSlug(state.data.slug ?? toSlug(projectName));
+    if (state.data) {
+      setSlug(state.data.slug ?? toSlug(projectName));
+      setDomain(state.data.customDomain ?? "");
+    }
   }, [state.data, projectName]);
 
   const live = state.data?.isPublished;
@@ -56,6 +66,26 @@ export function PublishProjectDialog({ projectId, projectName }: { projectId: st
       await refresh();
     },
   });
+
+  const saveDomain = useMutation({
+    mutationFn: (value: string | null) => setProjectDomain({ data: { projectId, domain: value } }),
+    onSuccess: async (_r, value) => {
+      toast.success(value ? "Domain saved. Now add the DNS record below." : "Domain removed");
+      await refresh();
+    },
+    onError: (e) => toast.error(e instanceof Error ? e.message : "Could not save the domain."),
+  });
+  const verify = useMutation({
+    mutationFn: () => verifyProjectDomain({ data: { projectId } }),
+    onSuccess: async (r) => {
+      if (r.verified) toast.success("Domain connected");
+      else toast.error("DNS is not pointing to Pellux yet. It can take up to 24 hours.");
+      await refresh();
+    },
+    onError: (e) => toast.error(e instanceof Error ? e.message : "Could not check the domain."),
+  });
+  const savedDomain = state.data?.customDomain ?? null;
+  const sub = savedDomain && savedDomain.split(".").length > 2 ? savedDomain.split(".")[0] : "@";
 
   return (
     <Dialog>
@@ -105,6 +135,53 @@ export function PublishProjectDialog({ projectId, projectName }: { projectId: st
               <Button variant="outline" onClick={() => unpublish.mutate()} disabled={unpublish.isPending}>
                 Unpublish
               </Button>
+            )}
+          </div>
+
+          <div className="space-y-2 border-t border-border pt-3">
+            <p className="text-sm font-medium">Custom domain</p>
+            <p className="text-xs text-muted-foreground">Show this project on your own address, like app.yoursite.com.</p>
+            <div className="flex gap-2">
+              <Input
+                value={domain}
+                placeholder="app.yoursite.com"
+                onChange={(e) => setDomain(e.target.value.toLowerCase().trim())}
+                aria-label="Custom domain"
+              />
+              <Button size="sm" onClick={() => saveDomain.mutate(domain || null)} disabled={saveDomain.isPending || domain === (savedDomain ?? "")}>
+                {saveDomain.isPending && <Loader2 className="size-4 animate-spin" />}Save
+              </Button>
+            </div>
+            {savedDomain && (
+              <div className="space-y-2 rounded-md border border-border p-2 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="font-medium">{savedDomain}</span>
+                  <span className={state.data?.domainVerified ? "text-primary" : "text-muted-foreground"}>
+                    {state.data?.domainVerified ? "Connected" : "Waiting for DNS"}
+                  </span>
+                </div>
+                <p className="text-muted-foreground">At your domain provider, add this record:</p>
+                <div className="grid grid-cols-3 gap-1 font-mono">
+                  <span className="text-muted-foreground">Type</span>
+                  <span className="text-muted-foreground">Name</span>
+                  <span className="text-muted-foreground">Value</span>
+                  <span>CNAME</span>
+                  <span>{sub}</span>
+                  <span>pelluxai.com</span>
+                </div>
+                {sub === "@" && (
+                  <p className="text-muted-foreground">Root domains: if CNAME is not allowed, use your provider's ALIAS/ANAME record, or use a subdomain like app.</p>
+                )}
+                <p className="text-muted-foreground">The project must be published to show on the domain.</p>
+                <div className="flex gap-2">
+                  <Button size="sm" variant="outline" onClick={() => verify.mutate()} disabled={verify.isPending}>
+                    {verify.isPending && <Loader2 className="size-4 animate-spin" />}Check DNS
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={() => saveDomain.mutate(null)} disabled={saveDomain.isPending}>
+                    Remove
+                  </Button>
+                </div>
+              </div>
             )}
           </div>
         </div>
