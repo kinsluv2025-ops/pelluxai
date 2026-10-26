@@ -55,7 +55,15 @@ export interface CreditBalance {
 }
 
 /** Reads the balance, applying the daily reset first (spend of 0 credits). */
+/** Live per-action costs and daily allowance (Admin-editable). */
+export async function getCreditRules() {
+  const { getPricing } = await import("@/lib/pricing.server");
+  const p = await getPricing();
+  return { costs: p.creditCosts as Record<CreditAction, number>, daily: p.dailyFreeCredits };
+}
+
 export async function readBalance(userId: string): Promise<CreditBalance> {
+  const rules = await getCreditRules();
   const client = await db();
   const { data } = await client.rpc("spend_credits", {
     _user_id: userId,
@@ -65,7 +73,7 @@ export async function readBalance(userId: string): Promise<CreditBalance> {
   const row = Array.isArray(data) ? data[0] : null;
   const daily = row?.daily_credits ?? 0;
   const purchased = row?.purchased_credits ?? 0;
-  return { daily, purchased, total: daily + purchased, dailyAllowance: DAILY_FREE_CREDITS };
+  return { daily, purchased, total: daily + purchased, dailyAllowance: rules.daily };
 }
 
 /**
@@ -73,7 +81,8 @@ export async function readBalance(userId: string): Promise<CreditBalance> {
  * balance cannot cover it, so callers can return a clean 402.
  */
 export async function spendCredits(userId: string, action: CreditAction): Promise<CreditBalance> {
-  const amount = CREDIT_COSTS[action];
+  const rules = await getCreditRules();
+  const amount = rules.costs[action] ?? CREDIT_COSTS[action];
   const client = await db();
   const { data, error } = await client.rpc("spend_credits", {
     _user_id: userId,
@@ -92,14 +101,15 @@ export async function spendCredits(userId: string, action: CreditAction): Promis
   }
   const daily = row.daily_credits ?? 0;
   const purchased = row.purchased_credits ?? 0;
-  return { daily, purchased, total: daily + purchased, dailyAllowance: DAILY_FREE_CREDITS };
+  return { daily, purchased, total: daily + purchased, dailyAllowance: rules.daily };
 }
 
 /** Refunds credits after a failed job (goes back to the purchased bucket). */
 export async function refundCredits(userId: string, action: CreditAction) {
   try {
+    const rules = await getCreditRules();
     const client = await db();
-    await client.rpc("grant_credits", { _user_id: userId, _amount: CREDIT_COSTS[action] });
+    await client.rpc("grant_credits", { _user_id: userId, _amount: rules.costs[action] ?? CREDIT_COSTS[action] });
   } catch {
     /* refunds are best effort */
   }
