@@ -18,8 +18,9 @@ function handleSessionExpired(error: unknown) {
   void import("@/integrations/supabase/client").then(async ({ supabase }) => {
     // Try a silent refresh first; only send the user to sign-in if it fails.
     const { data } = await supabase.auth.refreshSession();
-    if (data.session) {
-      redirecting = false;
+    const last = Number(sessionStorage.getItem("pellux-auth-reload") || 0);
+    if (data.session && Date.now() - last > 60_000) {
+      sessionStorage.setItem("pellux-auth-reload", String(Date.now()));
       window.location.reload();
       return;
     }
