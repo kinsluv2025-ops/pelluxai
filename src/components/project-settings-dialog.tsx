@@ -10,6 +10,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { getPublishState, setProjectDomain, verifyProjectDomain } from "@/lib/project-build.functions";
 import { SITE_URL } from "@/lib/site";
 import { SupabaseConnect } from "@/components/supabase-connect";
+import { GoogleAuthConnect } from "@/components/google-auth-connect";
 
 function CopyCell({ value }: { value: string }) {
   return (
@@ -79,7 +80,8 @@ export function ProjectSettingsDialog({ projectId, projectName }: { projectId: s
         <Tabs defaultValue="domains">
           <TabsList className="w-full">
             <TabsTrigger value="general" className="flex-1">General</TabsTrigger>
-            <TabsTrigger value="domains" className="flex-1">Domains & DNS</TabsTrigger>
+            <TabsTrigger value="domains" className="flex-1">Domains</TabsTrigger>
+            <TabsTrigger value="auth" className="flex-1">Auth</TabsTrigger>
             <TabsTrigger value="supabase" className="flex-1">Supabase</TabsTrigger>
           </TabsList>
 
@@ -140,6 +142,10 @@ export function ProjectSettingsDialog({ projectId, projectName }: { projectId: s
                 </div>
               </div>
             )}
+          </TabsContent>
+
+          <TabsContent value="auth" className="pt-3">
+            <GoogleAuthConnect projectId={projectId} />
           </TabsContent>
 
           <TabsContent value="supabase" className="pt-3">
