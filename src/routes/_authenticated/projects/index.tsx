@@ -58,8 +58,8 @@ function timeAgo(iso: string) {
   return `${Math.floor(s / 86400)}d ago`;
 }
 
-const AUTH_PROMPT =
-  "Also include user accounts: a polished Sign up / Sign in screen with a 'Continue with Google' button, an 'or continue with email' divider, email + password fields, a toggle between Sign in and Sign up, and a Terms/Privacy checkbox on sign up. Store the signed-in user in localStorage as a demo session, show the user's email/avatar with a Sign out button in the header, and keep a clearly marked AUTH_CONFIG object (supabaseUrl, supabaseAnonKey) where a real backend can be plugged in.";
+const AUTH_PROMPT = `Also include REAL user accounts using the Pellux Auth SDK. Add this exact tag in <head>: <script src="https://pelluxai.com/pellux-auth.js" data-project="__PELLUX_PROJECT_ID__"></script>
+It exposes window.PelluxAuth with promise methods: signUp(emailOrPhone, password, name?), signIn(emailOrPhone, password), signInWithGoogle(), signInWithApple(), signOut(), getUser() (returns {id,email,phone,provider,displayName} or null), onChange(cb), and PelluxAuth.ready (promise resolving to the current user). Phone numbers must start with + and country code. Build a polished Sign in / Sign up screen with 'Continue with Google' and 'Continue with Apple' buttons, an 'or' divider, a tab switch between Email and Phone, password field, a Sign in/Sign up toggle, a Terms/Privacy checkbox on sign up, and visible error messages (catch errors and show err.message). On load await PelluxAuth.ready to restore the session; show the user's email or phone with a Sign out button in the header. Do NOT use localStorage for accounts or fake auth.`;
 
 function ProjectsPage() {
   const queryClient = useQueryClient();
