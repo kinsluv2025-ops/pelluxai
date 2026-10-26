@@ -48,7 +48,7 @@ export function PublishProjectDialog({ projectId, projectName }: { projectId: st
   }, [state.data, projectName]);
 
   const live = state.data?.isPublished;
-  const url = `https://${state.data?.slug ?? slug}.${SITE_URL.replace("https://", "")}`;
+  const url = `${SITE_URL}/p/${state.data?.slug ?? slug}`;
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["publish-state", projectId] });
 
   const publish = useMutation({
@@ -105,8 +105,8 @@ export function PublishProjectDialog({ projectId, projectName }: { projectId: st
           <label className="block text-xs text-muted-foreground">
             Link name
             <div className="mt-1 flex items-center gap-1">
+              <span className="text-xs text-muted-foreground">{SITE_URL.replace("https://", "")}/p/</span>
               <Input value={slug} onChange={(e) => setSlug(e.target.value.toLowerCase())} aria-label="Link name" />
-              <span className="text-xs text-muted-foreground">.{SITE_URL.replace("https://", "")}</span>
             </div>
           </label>
           {live && (
