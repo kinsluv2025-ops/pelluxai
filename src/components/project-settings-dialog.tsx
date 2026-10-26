@@ -13,6 +13,7 @@ import { SupabaseConnect } from "@/components/supabase-connect";
 import { GoogleAuthConnect } from "@/components/google-auth-connect";
 import { Textarea } from "@/components/ui/textarea";
 import { updateProject } from "@/lib/app.functions";
+import { ProjectAdminPanel } from "@/components/project-admin-panel";
 
 function CopyCell({ value }: { value: string }) {
   return (
@@ -106,6 +107,7 @@ export function ProjectSettingsDialog({
             <TabsTrigger value="domains" className="flex-1">Domains</TabsTrigger>
             <TabsTrigger value="auth" className="flex-1">Auth</TabsTrigger>
             <TabsTrigger value="supabase" className="flex-1">Supabase</TabsTrigger>
+            <TabsTrigger value="admin" className="flex-1">Admin</TabsTrigger>
           </TabsList>
 
           <TabsContent value="general" className="space-y-2 pt-3 text-sm">
@@ -186,6 +188,8 @@ export function ProjectSettingsDialog({
           <TabsContent value="auth" className="pt-3">
             <GoogleAuthConnect projectId={projectId} />
           </TabsContent>
+
+          <TabsContent value="admin"><ProjectAdminPanel projectId={projectId} /></TabsContent>
 
           <TabsContent value="supabase" className="pt-3">
             <SupabaseConnect projectId={projectId} />
