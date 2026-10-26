@@ -9,7 +9,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { playgroundChat, playgroundImage } from "@/lib/playground.functions";
-import { claimFreeApiKey } from "@/lib/playground-keys.functions";
 import { API_BASE } from "@/lib/site";
 import { BrandLogo } from "@/components/brand-logo";
 
@@ -53,7 +52,6 @@ function Playground() {
   const [imagePrompt, setImagePrompt] = useState("");
   const [imageUrl, setImageUrl] = useState<string | null>(null);
 
-  const [email, setEmail] = useState("");
   const [apiKey, setApiKey] = useState<string | null>(null);
 
   const chat = useMutation({
@@ -82,15 +80,6 @@ function Playground() {
     onError: (e) => toast.error(e instanceof Error && /Unauthorized/.test(e.message) ? "Sign in to try the playground." : e instanceof Error ? e.message : "Image failed. Try again."),
   });
 
-  const signUp = useMutation({
-    mutationFn: () => claimFreeApiKey({ data: { email } }),
-    onSuccess: (r) => {
-      if (!r.ok) { toast.error(r.error); return; }
-      setApiKey(r.key);
-      toast.success("Your API key is ready — copy it now, it won't be shown again.");
-    },
-    onError: () => toast.error("Sign up did not work."),
-  });
 
   return (
     <div className="mx-auto max-w-3xl px-5 py-12">
@@ -189,7 +178,7 @@ function Playground() {
       <section className="mt-10 rounded-xl border border-border bg-card p-5">
         <h2 className="text-lg font-medium">Get a free API key</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Just your email — no workspace needed. Your key works here and with the{" "}
+          Sign in, then create a key on the Developer page. Your key works here and with the{" "}
           <Link to="/docs/api" className="underline">
             public chat and image endpoints
           </Link>{" "}
@@ -214,25 +203,14 @@ function Playground() {
             </p>
           </div>
         ) : (
-          <form
-            className="mt-4 grid gap-3 sm:grid-cols-[1fr_auto]"
-            onSubmit={(e) => {
-              e.preventDefault();
-              signUp.mutate();
-            }}
-          >
-            <Input
-              type="email"
-              required
-              placeholder="you@example.com"
-              aria-label="Email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
-            <Button type="submit" disabled={signUp.isPending}>
-              {signUp.isPending ? <Loader2 className="size-4 animate-spin" /> : null} Get my key
+          <div className="mt-4 flex flex-wrap gap-3">
+            <Button asChild>
+              <Link to="/auth" search={{ mode: "signup", next: "/developer" }}>Create account to get a key</Link>
             </Button>
-          </form>
+            <Button asChild variant="outline">
+              <Link to="/auth" search={{ mode: "signin", next: "/developer" }}>Sign in</Link>
+            </Button>
+          </div>
         )}
         <p className="mt-3 text-xs text-muted-foreground">
           Want the full workspace?{" "}

@@ -102,7 +102,7 @@ export async function issueRoomToken(userId: string, room: string, name?: string
     identity: name ? `${name}-${userId.slice(0, 8)}` : userId,
     name,
     room: `u${userId.slice(0, 8)}-${room}`,
-    ttlSeconds,
+    ttlSeconds: Math.min(ttlSeconds ?? 3600, 3600),
   });
   return { token, url: cfg.url, room: `u${userId.slice(0, 8)}-${room}` };
 }
