@@ -42,7 +42,7 @@ function pkgVersion(pkg: Record<string, string>, name: string) {
 
 function pkgName(spec: string) {
   const parts = spec.split("/");
-  return spec.startsWith("@") ? parts.slice(0, 2).join("/") : parts[0];
+  return spec.startsWith("@") ? parts.slice(0, 2).join("/") : (parts[0] ?? spec);
 }
 
 const toDataUrl = (code: string) => "data:text/javascript;charset=utf-8," + encodeURIComponent(code);
