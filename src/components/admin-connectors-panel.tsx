@@ -28,7 +28,7 @@ export function AdminConnectorsPanel() {
   const err = (e: unknown) => toast.error(e instanceof Error ? e.message : "Not permitted.");
 
   const save = useMutation({
-    mutationFn: (input: Parameters<typeof adminSaveConnector>[0]["data"]) => adminSaveConnector({ data: input }),
+    mutationFn: (input: { id?: string; name: string; type: ConnectorType; baseUrl: string; secret?: string | undefined; enabled: boolean }) => adminSaveConnector({ data: input }),
     onSuccess: async () => {
       toast.success("Connector saved");
       setName(""); setBaseUrl(""); setSecret("");
