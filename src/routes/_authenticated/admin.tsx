@@ -26,6 +26,7 @@ import {
 import { IMAGE_MODELS, TEXT_MODELS, VIDEO_MODELS } from "@/lib/ai/types";
 import { SITE_URL } from "@/lib/site";
 import { AdminPricingPanel } from "@/components/admin-pricing-panel";
+import { AdminConnectorsPanel } from "@/components/admin-connectors-panel";
 
 const ROLES: AdminRole[] = ["SUPER_ADMIN", "ADMIN", "SUPPORT", "MODERATOR", "ANALYST"];
 type RoleOption = AdminRole | "NONE";
@@ -82,7 +83,7 @@ function AdminPage() {
   // A shared audit-log link opens straight on the audit tab.
   const urlTab = Route.useSearch().tab;
   const [tab, setTab] = useState<
-    "dashboard" | "users" | "providers" | "usage" | (typeof TABLES)[number]["id"]
+    "dashboard" | "users" | "providers" | "connectors" | "usage" | (typeof TABLES)[number]["id"]
   >(
     (urlTab as "dashboard") ?? "dashboard",
   );
@@ -192,6 +193,7 @@ function AdminPage() {
             { id: "usage", label: "Usage" },
             ...TABLES,
             { id: "providers", label: "Providers" },
+            { id: "connectors", label: "Connectors" },
           ] as Array<{ id: typeof tab; label: string }>
         ).map((t) => (
           <Button key={t.id} size="sm" variant={tab === t.id ? "default" : "outline"} onClick={() => setTab(t.id)}>
