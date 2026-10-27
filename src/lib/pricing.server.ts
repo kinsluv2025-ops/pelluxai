@@ -70,12 +70,24 @@ export async function getPricing(): Promise<Pricing> {
   }
 }
 
-export async function savePricing(p: Pricing) {
+/** Reads the raw settings blob so saves can keep keys owned by other panels (e.g. connectors). */
+export async function readSettingsBlob(): Promise<Record<string, unknown>> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data } = await supabaseAdmin.from("pricing_settings").select("data").eq("id", 1).maybeSingle();
+  return (data?.data ?? {}) as Record<string, unknown>;
+}
+
+export async function writeSettingsBlob(blob: Record<string, unknown>) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { error } = await supabaseAdmin
     .from("pricing_settings")
-    .upsert({ id: 1, data: p as never, updated_at: new Date().toISOString() });
-  if (error) throw new Error("Could not save prices.");
+    .upsert({ id: 1, data: blob as never, updated_at: new Date().toISOString() });
+  if (error) throw new Error("Could not save settings.");
+}
+
+export async function savePricing(p: Pricing) {
+  const current = await readSettingsBlob();
+  await writeSettingsBlob({ ...current, ...p });
 }
 
 export async function getDevPlans() {
