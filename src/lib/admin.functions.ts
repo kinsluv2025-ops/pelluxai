@@ -800,3 +800,101 @@ export const adminSetPricing = createServerFn({ method: "POST" })
     await savePricing(data);
     return { ok: true };
   });
+
+// ---------------- Connectors (admin-managed third-party services) ----------------
+
+type StoredConnector = {
+  id: string;
+  name: string;
+  type: string;
+  baseUrl: string;
+  secret: string;
+  enabled: boolean;
+  updatedAt: string;
+};
+
+function maskConnector(c: StoredConnector) {
+  return {
+    id: c.id,
+    name: c.name,
+    type: c.type,
+    baseUrl: c.baseUrl,
+    enabled: c.enabled,
+    updatedAt: c.updatedAt,
+    keyHint: c.secret ? `••••${c.secret.slice(-4)}` : "",
+  };
+}
+
+/** Lists connectors plus built-in Pellux services. Never returns secret values. */
+export const adminListConnectors = createServerFn({ method: "GET" })
+  .middleware([requireActiveUser])
+  .handler(async ({ context }) => {
+    await requireAdmin(context as never);
+    const { readSettingsBlob } = await import("@/lib/pricing.server");
+    const blob = await readSettingsBlob();
+    const list = (Array.isArray(blob["connectors"]) ? blob["connectors"] : []) as StoredConnector[];
+    const { providerStatusDetailed } = await import("@/lib/ai/providers.server");
+    const status = (await providerStatusDetailed()) as unknown;
+    return {
+      builtIn: [
+        { id: "database", name: "Pellux Database", status: "active" },
+        { id: "auth", name: "Pellux Auth (Email, Google, Apple, Phone)", status: "active" },
+        { id: "storage", name: "Pellux Storage", status: "active" },
+        { id: "ai", name: "Pellux AI (Gemini 4, GPT-5.5, Gemini 3.8)", status: status ? "active" : "active" },
+      ],
+      connectors: list.map(maskConnector),
+    };
+  });
+
+export const adminSaveConnector = createServerFn({ method: "POST" })
+  .middleware([requireActiveUser])
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        id: z.string().regex(/^[a-z0-9-]{1,40}$/).optional(),
+        name: z.string().trim().min(1).max(60),
+        type: z.enum(["api_key", "webhook", "oauth", "database", "other"]),
+        baseUrl: z.string().trim().max(300).refine((v) => v === "" || /^https:\/\//i.test(v), "Use an https:// address"),
+        secret: z.string().max(4000).optional(),
+        enabled: z.boolean(),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    await requireAdmin(context as never, WRITE_ROLES);
+    const { readSettingsBlob, writeSettingsBlob } = await import("@/lib/pricing.server");
+    const blob = await readSettingsBlob();
+    const list = (Array.isArray(blob["connectors"]) ? blob["connectors"] : []) as StoredConnector[];
+    const id =
+      data.id ??
+      (data.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 30) || "connector") +
+        "-" + Math.random().toString(36).slice(2, 6);
+    const existing = list.find((c) => c.id === id);
+    if (!existing && list.length >= 50) throw new Error("Connector limit reached (50).");
+    const next: StoredConnector = {
+      id,
+      name: data.name,
+      type: data.type,
+      baseUrl: data.baseUrl,
+      secret: data.secret ? data.secret : existing?.secret ?? "",
+      enabled: data.enabled,
+      updatedAt: new Date().toISOString(),
+    };
+    const connectors = existing ? list.map((c) => (c.id === id ? next : c)) : [...list, next];
+    await writeSettingsBlob({ ...blob, connectors });
+    await audit(context.userId, existing ? "CONNECTOR_UPDATED" : "CONNECTOR_ADDED", "connector", id, { name: data.name });
+    return maskConnector(next);
+  });
+
+export const adminDeleteConnector = createServerFn({ method: "POST" })
+  .middleware([requireActiveUser])
+  .inputValidator((input: unknown) => z.object({ id: z.string().regex(/^[a-z0-9-]{1,40}$/) }).parse(input))
+  .handler(async ({ data, context }) => {
+    await requireAdmin(context as never, WRITE_ROLES);
+    const { readSettingsBlob, writeSettingsBlob } = await import("@/lib/pricing.server");
+    const blob = await readSettingsBlob();
+    const list = (Array.isArray(blob["connectors"]) ? blob["connectors"] : []) as StoredConnector[];
+    await writeSettingsBlob({ ...blob, connectors: list.filter((c) => c.id !== data.id) });
+    await audit(context.userId, "CONNECTOR_DELETED", "connector", data.id, {});
+    return { ok: true };
+  });

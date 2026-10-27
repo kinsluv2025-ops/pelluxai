@@ -49,8 +49,10 @@ export interface VideoProvider {
 
 export const TEXT_MODELS = [
   { id: "google/gemini-3.8-flash", label: "Pellux Chat Fast (default)" },
-  { id: "google/gemini-3.1-flash-lite", label: "Pellux Chat Lite (cheapest)" },
+  { id: "google/gemini-4-argon", label: "Pellux Ultra (leading model)" },
+  { id: "openai/gpt-5.5", label: "Pellux Genius (leading reasoning)" },
   { id: "google/gemini-3.1-pro-preview", label: "Pellux Chat Pro (deep reasoning)" },
+  { id: "google/gemini-3.1-flash-lite", label: "Pellux Chat Lite (cheapest)" },
 ] as const;
 
 export const IMAGE_MODELS = [
