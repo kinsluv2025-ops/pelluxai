@@ -244,32 +244,8 @@ function ProjectsPage() {
           )}
 
           {tab === "import" && (
-            <div className="grid gap-4 md:grid-cols-2">
-              <form
-                className="space-y-3 rounded-xl border border-border p-4"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  site.mutate();
-                }}
-              >
-                <div className="flex items-center gap-2 font-medium">
-                  <Globe className="size-4 text-primary" /> Import a website
-                </div>
-                <p className="text-sm text-muted-foreground">
-                  Paste a public web address. Its page is copied into a new project you can edit.
-                </p>
-                <Input
-                  type="url"
-                  required
-                  value={url}
-                  onChange={(e) => setUrl(e.target.value)}
-                  placeholder="https://example.com"
-                />
-                <Button type="submit" disabled={site.isPending}>
-                  {site.isPending ? <Loader2 className="size-4 animate-spin" /> : <Globe className="size-4" />}
-                  Import website
-                </Button>
-              </form>
+            <div className="grid gap-4">
+
 
               <div className="space-y-3 rounded-xl border border-border p-4">
                 <div className="flex items-center gap-2 font-medium">
