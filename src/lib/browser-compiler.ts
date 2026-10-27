@@ -93,7 +93,7 @@ export function compileProject(files: File[]): CompileResult {
           external.add(pkgName(spec));
           return all;
         }
-        queue.push(local);
+        queue.push(local as string);
         return `${head}${q}${PREFIX}${local}${q}`;
       },
     );
