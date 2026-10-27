@@ -15,3 +15,5 @@
 - Keep third-party AI and payment identifiers unchanged internally; customer-facing labels use Pellux branding, and payment button settings use dedicated credential slots.
 - Reuse the shared Pellux AI logo component for visible branding; use the compact symbol only where horizontal space is constrained.
 - Chat streams use a shared SSE reader and propagate cancellation to providers; completed replies are saved server-side, interrupted partial replies client-side, so Stop preserves received text.
+- Project editor saves acknowledge explicit file snapshots and reconcile refetches only into clean drafts, so in-flight saves cannot discard newer typing.
+- Stripe checkout validates secret credentials before use, permits a valid environment fallback, and never logs upstream error messages that may contain credentials.

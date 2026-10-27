@@ -3,11 +3,13 @@
 // variables second, and never leave the server.
 
 import { resolveStoredKey } from "@/lib/ai/providers.server";
+import { selectStripeSecretKey } from "@/lib/stripe-key";
 
 const STRIPE_API = "https://api.stripe.com/v1";
 
 export async function stripeSecretKey(): Promise<string> {
-  return resolveStoredKey("stripe", process.env["STRIPE_SECRET_KEY"] ?? "");
+  const fallback = process.env["STRIPE_SECRET_KEY"] ?? "";
+  return selectStripeSecretKey(await resolveStoredKey("stripe", fallback), fallback);
 }
 
 export async function stripeWebhookSecret(): Promise<string> {
@@ -45,8 +47,9 @@ export async function stripeRequest<T>(
 
   const json = (await res.json()) as T & { error?: { message?: string } };
   if (!res.ok) {
-    console.error("[stripe] request failed", path, res.status, json?.error?.message);
-    throw new Error(json?.error?.message || "The payment service could not complete this request.");
+    console.error("[stripe] request failed", path, res.status);
+    if (res.status === 401) throw new StripeNotConfiguredError();
+    throw new Error("The payment service could not complete this request.");
   }
   return json;
 }

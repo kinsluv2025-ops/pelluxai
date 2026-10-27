@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { requireActiveUser } from "@/lib/active-user.server";
+import { isStripeSecretKey } from "@/lib/stripe-key";
 
 export type AdminRole = "SUPER_ADMIN" | "ADMIN" | "SUPPORT" | "MODERATOR" | "ANALYST";
 
@@ -433,6 +434,9 @@ export const adminSetProviderKey = createServerFn({ method: "POST" })
 
     const key = data.apiKey?.trim();
     if (!key) throw new Error("Enter an API key.");
+    if (data.kind === "stripe" && !isStripeSecretKey(key)) {
+      throw new Error("Enter a Stripe secret or restricted API key, not a key ID or publishable key.");
+    }
     const { error } = await db.from("provider_credentials").upsert({
       kind: data.kind,
       api_key: key,

@@ -1,5 +1,9 @@
 # Pellux AI roadmap
 
+## Monitoring review
+- [x] Verify and fix editor auto-save losing in-flight typing.
+- [ ] Payment safeguards implemented; checkout remains blocked until the owner provides a valid Stripe secret credential.
+
 ## Done
 - Chat reply delivery and clean Stop with retained partial replies
 - Pellux AI logo applied to public pages, account entry, workspace navigation, social sharing, and browser icon
