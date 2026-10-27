@@ -26,7 +26,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { EmptyState, PageHeader } from "@/components/app-shell";
 import { createProject, deleteProject, generateProject, listProjects } from "@/lib/app.functions";
-import { importProjectFiles, importWebsite } from "@/lib/project-import.functions";
+import { importProjectFiles } from "@/lib/project-import.functions";
 
 export const Route = createFileRoute("/_authenticated/projects/")({
   head: () => ({
@@ -87,14 +87,6 @@ function ProjectsPage() {
     mutationFn: (p: string) => generateProject({ data: { prompt: p } }),
     onSuccess: (res) => {
       toast.success(`Created ${res.name} with ${res.fileCount} files`);
-      return open(res.projectId);
-    },
-    onError: onErr,
-  });
-  const site = useMutation({
-    mutationFn: () => importWebsite({ data: { url: url.trim() } }),
-    onSuccess: (res) => {
-      toast.success(`Imported ${res.name}`);
       return open(res.projectId);
     },
     onError: onErr,
