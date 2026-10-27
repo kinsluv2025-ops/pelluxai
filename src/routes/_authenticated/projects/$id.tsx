@@ -1,3 +1,4 @@
+import { detectBuildProject } from "@/lib/project-build-detect";
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -328,6 +329,7 @@ function ProjectWorkspace() {
   });
 
   const indexHtml = files.find((f) => f.path === "index.html");
+  const needsBuild = detectBuildProject(files);
 
   return (
     <div className="mx-auto max-w-7xl p-6">
@@ -479,6 +481,15 @@ function ProjectWorkspace() {
                   <ExternalLink className="size-4" />
                 </button>
               </div>
+              {needsBuild && (
+                <div role="status" className="rounded-lg border border-primary/40 bg-primary/10 p-3 text-sm">
+                  <p className="font-medium">This is a {needsBuild} project, so the preview may be blank.</p>
+                  <p className="mt-1 text-muted-foreground">
+                    It needs a build step first. On your computer run <code className="rounded bg-muted px-1">npm run build</code>, then
+                    import the <code className="rounded bg-muted px-1">dist</code> folder (as a ZIP or folder) to preview it here.
+                  </p>
+                </div>
+              )}
               <div className="flex justify-center overflow-auto rounded-xl border border-border bg-muted/30 p-2">
                 <iframe
                   key={reloadKey}
