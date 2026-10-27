@@ -1,5 +1,9 @@
 # Pellux AI roadmap
 
+## Monitoring review
+- [ ] Verify and fix editor auto-save losing in-flight typing.
+- [ ] Verify payment checkout credentials; correct bounded validation issues and identify any credential blocker.
+
 ## Done
 - Chat reply delivery and clean Stop with retained partial replies
 - Pellux AI logo applied to public pages, account entry, workspace navigation, social sharing, and browser icon

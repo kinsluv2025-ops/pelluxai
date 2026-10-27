@@ -42,6 +42,7 @@ import {
 import { planProjectChanges } from "@/lib/project-build.functions";
 import { cn } from "@/lib/utils";
 import { isSafePath, normalizeProjectPath } from "@/lib/validation";
+import { acknowledgeEditorSave, reconcileEditorDraft, type EditorDraft } from "@/lib/project-editor-draft";
 
 const DEVICES = [
   { id: "desktop", label: "Desktop", icon: Monitor, width: "100%" },
@@ -65,6 +66,10 @@ export const Route = createFileRoute("/_authenticated/projects/$id")({
     meta: [
       { title: "Project workspace — Pellux AI" },
       { name: "description", content: "Edit generated project files and apply reviewed AI changes." },
+      { property: "og:title", content: "Project workspace — Pellux AI" },
+      { property: "og:description", content: "Edit generated project files and apply reviewed AI changes." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
       { name: "robots", content: "noindex" },
     ],
   }),
@@ -161,7 +166,8 @@ function ProjectWorkspace() {
 
   const files = useMemo(() => project.data?.files ?? [], [project.data]);
   const [activePath, setActivePath] = useState<string | null>(null);
-  const [draft, setDraft] = useState("");
+  const [editorDraft, setEditorDraft] = useState<EditorDraft>({ path: null, content: "", baseline: "" });
+  const draft = editorDraft.path === activePath ? editorDraft.content : "";
   const [instruction, setInstruction] = useState("");
   const [proposal, setProposal] = useState<{ summary: string; operations: Operation[] } | null>(null);
   const [showPreview, setShowPreview] = useState(false);
@@ -178,13 +184,13 @@ function ProjectWorkspace() {
 
   useEffect(() => {
     const file = files.find((f) => f.path === activePath);
-    setDraft(file?.content ?? "");
+    setEditorDraft((current) => reconcileEditorDraft(current, activePath, file?.content ?? ""));
   }, [activePath, files]);
 
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [buildError, setBuildError] = useState<string | null>(null);
   const [runtimeErrors, setRuntimeErrors] = useState<string[]>([]);
-  const dirty = !!activePath && (files.find((f) => f.path === activePath)?.content ?? "") !== draft;
+  const dirty = !!activePath && editorDraft.path === activePath && editorDraft.content !== editorDraft.baseline;
 
   useEffect(() => {
     const onMsg = (e: MessageEvent) => {
@@ -206,26 +212,29 @@ function ProjectWorkspace() {
   };
 
   const save = useMutation({
-    mutationFn: async () => {
-      if (!activePath) throw new Error("Select or create a file first.");
-      return saveProjectFile({ data: { projectId: id, path: activePath, content: draft } });
+    mutationFn: async (snapshot: { path: string; content: string; automatic: boolean }) => {
+      return saveProjectFile({ data: { projectId: id, path: snapshot.path, content: snapshot.content } });
     },
-    onSuccess: async () => {
-      toast.success("Saved");
+    onSuccess: async (_result, snapshot) => {
+      setEditorDraft((current) => acknowledgeEditorSave(current, snapshot));
+      if (!snapshot.automatic) toast.success("Saved");
       setSavedAt(new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
       await queryClient.invalidateQueries({ queryKey: ["project", id] });
       setReloadKey((k) => k + 1);
     },
     onError: (error) => toast.error(error instanceof Error ? error.message : "Could not save."),
   });
+  const saveDraft = (automatic = false) => {
+    if (activePath && dirty && !save.isPending) save.mutate({ path: activePath, content: draft, automatic });
+  };
 
   // Auto-save code edits after a short pause so changes reach the preview without pressing Save.
   useEffect(() => {
     if (!dirty || save.isPending) return;
-    const t = setTimeout(() => save.mutate(), 1500);
+    const t = setTimeout(() => saveDraft(true), 1500);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [draft, dirty]);
+  }, [draft, dirty, activePath, save.isPending]);
 
   const removeFile = useMutation({
     mutationFn: (path: string) => deleteProjectFile({ data: { projectId: id, path } }),
@@ -418,7 +427,7 @@ function ProjectWorkspace() {
               >
                 {save.isPending ? "Saving…" : dirty ? "● Unsaved changes" : savedAt ? `✓ Saved ${savedAt}` : "✓ Saved"}
               </span>
-              <Button size="sm" onClick={() => save.mutate()} disabled={!activePath || save.isPending || !dirty}>
+              <Button size="sm" onClick={() => saveDraft()} disabled={!activePath || save.isPending || !dirty}>
                 <Save className="size-3.5" /> Save
               </Button>
             </div>
@@ -491,7 +500,7 @@ function ProjectWorkspace() {
               onKeyDownCapture={(e) => {
                 if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
                   e.preventDefault();
-                  if (activePath && dirty) save.mutate();
+                  saveDraft();
                 }
               }}
             >
@@ -500,7 +509,7 @@ function ProjectWorkspace() {
                 theme="vs-dark"
                 language={languageFor(activePath ?? "")}
                 value={draft}
-                onChange={(value) => setDraft(value ?? "")}
+                onChange={(value) => setEditorDraft((current) => ({ ...current, content: value ?? "" }))}
                 options={{ minimap: { enabled: false }, fontSize: 13 }}
               />
             </div>
