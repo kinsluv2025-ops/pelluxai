@@ -78,6 +78,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
+      { name: "google-site-verification", content: "rfh5tjtCgr05j4QGNUDpvfQMrcMwvWQejFLpry0L3v0" },
       { title: "Pellux AI — Multimodal AI Workspace" },
       { name: "description", content: "One secure workspace for AI chat, images, video and code." },
       { property: "og:site_name", content: "Pellux AI" },
