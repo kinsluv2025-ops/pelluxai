@@ -25,7 +25,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { EmptyState, PageHeader } from "@/components/app-shell";
 import { createProject, deleteProject, generateProject, listProjects } from "@/lib/app.functions";
-import { importProjectFiles } from "@/lib/project-import.functions";
+import { importGithubRepo, importProjectFiles } from "@/lib/project-import.functions";
 
 export const Route = createFileRoute("/_authenticated/projects/")({
   head: () => ({
@@ -122,6 +122,15 @@ function ProjectsPage() {
     },
     onSuccess: (res) => {
       toast.success(`Imported ${res.fileCount} files`);
+      return open(res.projectId);
+    },
+    onError: onErr,
+  });
+  const [ghUrl, setGhUrl] = useState("");
+  const ghImport = useMutation({
+    mutationFn: (url: string) => importGithubRepo({ data: { url } }),
+    onSuccess: (res) => {
+      toast.success(`Imported ${res.fileCount} files from GitHub`);
       return open(res.projectId);
     },
     onError: onErr,
@@ -235,6 +244,33 @@ function ProjectsPage() {
 
           {tab === "import" && (
             <div className="grid gap-4">
+              <form
+                className="space-y-3 rounded-xl border border-border p-4"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (ghUrl.trim()) ghImport.mutate(ghUrl.trim());
+                }}
+              >
+                <div className="flex items-center gap-2 font-medium">
+                  <Github className="size-4 text-primary" /> Import from GitHub
+                </div>
+                <p className="text-sm text-muted-foreground">
+                  Paste a repository link. All files and folders come in automatically. Private repos use your connected GitHub account.
+                </p>
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <Input
+                    value={ghUrl}
+                    onChange={(e) => setGhUrl(e.target.value)}
+                    placeholder="https://github.com/owner/repo"
+                    aria-label="GitHub repository link"
+                  />
+                  <Button type="submit" disabled={ghImport.isPending || !ghUrl.trim()}>
+                    {ghImport.isPending ? <Loader2 className="size-4 animate-spin" /> : <Github className="size-4" />}
+                    Import
+                  </Button>
+                </div>
+              </form>
+
 
 
               <div className="space-y-3 rounded-xl border border-border p-4">
