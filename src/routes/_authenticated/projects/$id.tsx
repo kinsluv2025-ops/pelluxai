@@ -1,4 +1,5 @@
 import { detectBuildProject } from "@/lib/project-build-detect";
+import { compileProject } from "@/lib/browser-compiler";
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -330,6 +331,12 @@ function ProjectWorkspace() {
 
   const indexHtml = files.find((f) => f.path === "index.html");
   const needsBuild = detectBuildProject(files);
+  const compiled = useMemo(
+    () => (needsBuild === "React" ? compileProject(files) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [needsBuild, files.map((f) => f.path + ":" + f.content.length).join("|"), reloadKey],
+  );
+  const previewHtml = compiled && "html" in compiled ? compiled.html : (indexHtml?.content ?? "");
 
   return (
     <div className="mx-auto max-w-7xl p-6">
@@ -474,28 +481,33 @@ function ProjectWorkspace() {
                   title="Open in new tab"
                   className="rounded p-1.5 hover:bg-accent"
                   onClick={() => {
-                    const url = URL.createObjectURL(new Blob([indexHtml.content], { type: "text/html" }));
+                    const url = URL.createObjectURL(new Blob([previewHtml], { type: "text/html" }));
                     window.open(url, "_blank", "noopener");
                   }}
                 >
                   <ExternalLink className="size-4" />
                 </button>
               </div>
-              {needsBuild && (
+              {needsBuild && (compiled && "html" in compiled ? (
+                <div role="status" className="rounded-lg border border-primary/40 bg-primary/10 p-2 text-xs text-muted-foreground">
+                  Compiled in your browser by Pellux — no build step needed.
+                </div>
+              ) : (
                 <div role="status" className="rounded-lg border border-primary/40 bg-primary/10 p-3 text-sm">
-                  <p className="font-medium">This is a {needsBuild} project, so the preview may be blank.</p>
+                  <p className="font-medium">This {needsBuild} project can't be previewed yet.</p>
                   <p className="mt-1 text-muted-foreground">
-                    It needs a build step first. On your computer run <code className="rounded bg-muted px-1">npm run build</code>, then
-                    import the <code className="rounded bg-muted px-1">dist</code> folder (as a ZIP or folder) to preview it here.
+                    {compiled && "error" in compiled
+                      ? compiled.error
+                      : <>It needs a build step. Run <code className="rounded bg-muted px-1">npm run build</code> and import the <code className="rounded bg-muted px-1">dist</code> folder.</>}
                   </p>
                 </div>
-              )}
+              ))}
               <div className="flex justify-center overflow-auto rounded-xl border border-border bg-muted/30 p-2">
                 <iframe
                   key={reloadKey}
                   title="Project preview"
                   sandbox="allow-scripts allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox"
-                  srcDoc={ERROR_HOOK + indexHtml.content}
+                  srcDoc={ERROR_HOOK + previewHtml}
                   style={{ width: frameWidth, height: frameHeight, maxWidth: "100%" }}
                   className={cn(
                     "shrink-0 bg-background",
