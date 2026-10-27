@@ -90,7 +90,7 @@ export function compileProject(files: File[]): CompileResult {
           return `${head}${q}data:text/javascript,export default {}${q}`;
         }
         if (local === null) {
-          external.add(pkgName(spec));
+          external.add(pkgName(spec as string));
           return all;
         }
         queue.push(local as string);
