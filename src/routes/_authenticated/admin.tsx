@@ -73,7 +73,6 @@ const TABLES = [
   { id: "conversations", label: "Conversations" },
   { id: "projects", label: "Projects" },
   { id: "generations", label: "Generations" },
-  { id: "api_usage", label: "Usage rows" },
   { id: "error_logs", label: "Errors" },
   { id: "admin_audit_logs", label: "Audit logs" },
 ] as const;
@@ -192,8 +191,7 @@ function AdminPage() {
             { id: "users", label: "Users" },
             { id: "usage", label: "Usage" },
             ...TABLES,
-            { id: "providers", label: "Providers" },
-            { id: "connectors", label: "Connectors" },
+            { id: "providers", label: "Providers & Connectors" },
           ] as Array<{ id: typeof tab; label: string }>
         ).map((t) => (
           <Button key={t.id} size="sm" variant={tab === t.id ? "default" : "outline"} onClick={() => setTab(t.id)}>
@@ -336,18 +334,11 @@ function AdminPage() {
         />
       )}
 
-      {tab === "providers" && (
-        <div className="space-y-3">
+      {(tab === "providers" || tab === "connectors") && (
+        <div className="space-y-6">
           <AdminPricingPanel />
-          {(providers.data ?? []).map((info) => (
-            <ProviderCard
-              key={info.kind}
-              info={info}
-              onSave={(payload) => updateProvider.mutate(payload)}
-              saving={updateProvider.isPending}
-            />
-          ))}
           <ApiKeysPanel />
+          <AdminConnectorsPanel />
         </div>
       )}
 
@@ -1014,7 +1005,6 @@ const KEY_ORDER = [
   "stripe",
   "stripe_webhook",
   "stripe_publishable",
-  "payment_button_id",
   "livekit_url",
   "livekit_key",
   "livekit_secret",
