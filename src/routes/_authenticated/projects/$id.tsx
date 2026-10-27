@@ -330,6 +330,12 @@ function ProjectWorkspace() {
 
   const indexHtml = files.find((f) => f.path === "index.html");
   const needsBuild = detectBuildProject(files);
+  const compiled = useMemo(
+    () => (needsBuild === "React" ? compileProject(files) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [needsBuild, files.map((f) => f.path + ":" + f.content.length).join("|"), reloadKey],
+  );
+  const previewHtml = compiled && "html" in compiled ? compiled.html : (indexHtml?.content ?? "");
 
   return (
     <div className="mx-auto max-w-7xl p-6">
