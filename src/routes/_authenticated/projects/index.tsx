@@ -7,7 +7,6 @@ import {
   FileArchive,
   FolderOpen,
   Github,
-  Globe,
   KeyRound,
   Loader2,
   Plug,
@@ -26,7 +25,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { EmptyState, PageHeader } from "@/components/app-shell";
 import { createProject, deleteProject, generateProject, listProjects } from "@/lib/app.functions";
-import { importProjectFiles, importWebsite } from "@/lib/project-import.functions";
+import { importProjectFiles } from "@/lib/project-import.functions";
 
 export const Route = createFileRoute("/_authenticated/projects/")({
   head: () => ({
@@ -68,7 +67,6 @@ function ProjectsPage() {
   const [name, setName] = useState("");
   const [prompt, setPrompt] = useState("");
   const [withAuth, setWithAuth] = useState(true);
-  const [url, setUrl] = useState("");
   const [search, setSearch] = useState("");
 
   const projects = useQuery({ queryKey: ["projects"], queryFn: () => listProjects() });
@@ -87,14 +85,6 @@ function ProjectsPage() {
     mutationFn: (p: string) => generateProject({ data: { prompt: p } }),
     onSuccess: (res) => {
       toast.success(`Created ${res.name} with ${res.fileCount} files`);
-      return open(res.projectId);
-    },
-    onError: onErr,
-  });
-  const site = useMutation({
-    mutationFn: () => importWebsite({ data: { url: url.trim() } }),
-    onSuccess: (res) => {
-      toast.success(`Imported ${res.name}`);
       return open(res.projectId);
     },
     onError: onErr,
@@ -244,32 +234,8 @@ function ProjectsPage() {
           )}
 
           {tab === "import" && (
-            <div className="grid gap-4 md:grid-cols-2">
-              <form
-                className="space-y-3 rounded-xl border border-border p-4"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  site.mutate();
-                }}
-              >
-                <div className="flex items-center gap-2 font-medium">
-                  <Globe className="size-4 text-primary" /> Import a website
-                </div>
-                <p className="text-sm text-muted-foreground">
-                  Paste a public web address. Its page is copied into a new project you can edit.
-                </p>
-                <Input
-                  type="url"
-                  required
-                  value={url}
-                  onChange={(e) => setUrl(e.target.value)}
-                  placeholder="https://example.com"
-                />
-                <Button type="submit" disabled={site.isPending}>
-                  {site.isPending ? <Loader2 className="size-4 animate-spin" /> : <Globe className="size-4" />}
-                  Import website
-                </Button>
-              </form>
+            <div className="grid gap-4">
+
 
               <div className="space-y-3 rounded-xl border border-border p-4">
                 <div className="flex items-center gap-2 font-medium">
