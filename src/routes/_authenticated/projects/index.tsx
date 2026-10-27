@@ -7,7 +7,6 @@ import {
   FileArchive,
   FolderOpen,
   Github,
-  Globe,
   KeyRound,
   Loader2,
   Plug,
@@ -68,7 +67,6 @@ function ProjectsPage() {
   const [name, setName] = useState("");
   const [prompt, setPrompt] = useState("");
   const [withAuth, setWithAuth] = useState(true);
-  const [url, setUrl] = useState("");
   const [search, setSearch] = useState("");
 
   const projects = useQuery({ queryKey: ["projects"], queryFn: () => listProjects() });
