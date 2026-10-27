@@ -148,7 +148,7 @@ function ProjectsPage() {
     <div className="mx-auto max-w-6xl p-4 sm:p-6">
       <PageHeader
         title="Projects"
-        description="Create with AI, import a website or code, and connect your tools."
+        description="Create with AI, import your code, and connect your tools."
       />
 
       <div className="rounded-2xl border border-border bg-card">
