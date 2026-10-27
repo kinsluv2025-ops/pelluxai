@@ -138,7 +138,10 @@ export const importGithubRepo = createServerFn({ method: "POST" })
           : "Repository not found. If it's private, connect GitHub first (open any project → GitHub button).",
       );
     }
-    if (!res.ok) throw new Error(`GitHub answered with error ${res.status}.`);
+    if (res.status === 401 || res.status === 403) {
+      throw new Error("GitHub turned down your saved connection. Open any project, tap GitHub, disconnect and connect again, then retry.");
+    }
+    if (!res.ok) throw new Error(`GitHub could not send that repository (code ${res.status}).`);
     const buf = await res.arrayBuffer();
     if (buf.byteLength > 50_000_000) throw new Error("This repository is too large to import (over 50 MB).");
     const JSZip = (await import("jszip")).default;
