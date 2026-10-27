@@ -126,7 +126,7 @@ export const importGithubRepo = createServerFn({ method: "POST" })
       Accept: "application/vnd.github+json",
       "User-Agent": "Pellux-AI",
     };
-    if (token) headers.Authorization = `Bearer ${token}`;
+    if (token) headers["Authorization"] = `Bearer ${token}`;
     const res = await fetch(
       `https://api.github.com/repos/${owner}/${repo}/zipball${branch ? `/${encodeURIComponent(branch)}` : ""}`,
       { headers, redirect: "follow", signal: AbortSignal.timeout(30_000) },
