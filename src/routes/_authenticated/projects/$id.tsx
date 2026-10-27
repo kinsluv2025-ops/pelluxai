@@ -1,3 +1,4 @@
+import { detectBuildProject } from "@/lib/project-build-detect";
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
