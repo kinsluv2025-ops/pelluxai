@@ -18,3 +18,4 @@
 - Project editor saves acknowledge explicit file snapshots and reconcile refetches only into clean drafts, so in-flight saves cannot discard newer typing.
 - Stripe checkout validates secret credentials before use, permits a valid environment fallback, and never logs upstream error messages that may contain credentials.
 - Compiled project previews retain opaque iframe isolation; a preview-only compatibility script uses volatile storage when blocked and hides unavailable browser locks so libraries can use their own fallback.
+- Imported React previews map browser-history routing to in-frame memory routing and load the project's Tailwind configuration before entry execution; this keeps srcdoc navigation and theme utilities working without changing source files.

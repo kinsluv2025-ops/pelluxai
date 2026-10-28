@@ -1,7 +1,7 @@
 # Pellux AI roadmap
 
 ## Imported project preview
-- [ ] Fix and browser-verify ghdtrading startup when storage and browser locks are blocked.
+- [x] Fix and browser-verify ghdtrading startup when storage and browser locks are blocked.
 
 ## Monitoring review
 - [x] Verify and fix editor auto-save losing in-flight typing.
