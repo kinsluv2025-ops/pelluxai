@@ -432,6 +432,47 @@ export type Database = {
           },
         ]
       }
+      project_auth_settings: {
+        Row: {
+          apple_enabled: boolean
+          email_enabled: boolean
+          google_client_id: string | null
+          google_client_secret: string | null
+          google_enabled: boolean
+          phone_enabled: boolean
+          project_id: string
+          updated_at: string
+        }
+        Insert: {
+          apple_enabled?: boolean
+          email_enabled?: boolean
+          google_client_id?: string | null
+          google_client_secret?: string | null
+          google_enabled?: boolean
+          phone_enabled?: boolean
+          project_id: string
+          updated_at?: string
+        }
+        Update: {
+          apple_enabled?: boolean
+          email_enabled?: boolean
+          google_client_id?: string | null
+          google_client_secret?: string | null
+          google_enabled?: boolean
+          phone_enabled?: boolean
+          project_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "project_auth_settings_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: true
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       project_files: {
         Row: {
           content: string
@@ -463,6 +504,35 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "project_files_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      project_oauth_states: {
+        Row: {
+          created_at: string
+          nonce: string
+          project_id: string
+          state_hash: string
+        }
+        Insert: {
+          created_at?: string
+          nonce: string
+          project_id: string
+          state_hash: string
+        }
+        Update: {
+          created_at?: string
+          nonce?: string
+          project_id?: string
+          state_hash?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "project_oauth_states_project_id_fkey"
             columns: ["project_id"]
             isOneToOne: false
             referencedRelation: "projects"
