@@ -1,6 +1,8 @@
 import { detectBuildProject } from "@/lib/project-build-detect";
 import { compileProject } from "@/lib/browser-compiler";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { readPreviewStorage, updatePreviewStorage } from "@/lib/preview-storage";
+import { GHD_PREVIEW_PROJECT_ID } from "@/lib/ghd-preview-demo";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Editor from "@monaco-editor/react";
@@ -179,6 +181,7 @@ function ProjectWorkspace() {
   const frameWidth = device === "phone" ? `${phone.width}px` : DEVICES.find((d) => d.id === device)!.width;
   const frameHeight = device === "phone" ? `${phone.height}px` : "520px";
   const [reloadKey, setReloadKey] = useState(0);
+  const previewRef = useRef<HTMLIFrameElement>(null);
 
   useEffect(() => {
     if (!activePath && files.length) setActivePath(files[0]!.path);
@@ -196,6 +199,8 @@ function ProjectWorkspace() {
 
   useEffect(() => {
     const onMsg = (e: MessageEvent) => {
+      if (e.source !== previewRef.current?.contentWindow) return;
+      if (updatePreviewStorage(id, e.data)) return;
       const d = e.data as { type?: string; message?: string } | null;
       if (d?.type === "pellux-preview-error" && typeof d.message === "string") {
         const msg = d.message.slice(0, 500);
@@ -204,7 +209,7 @@ function ProjectWorkspace() {
     };
     window.addEventListener("message", onMsg);
     return () => window.removeEventListener("message", onMsg);
-  }, []);
+  }, [id]);
 
   useEffect(() => setRuntimeErrors([]), [reloadKey]);
 
@@ -332,9 +337,9 @@ function ProjectWorkspace() {
   const indexHtml = files.find((f) => f.path === "index.html");
   const needsBuild = detectBuildProject(files);
   const compiled = useMemo(
-    () => (needsBuild === "React" ? compileProject(files) : null),
+    () => (needsBuild === "React" ? compileProject(files, { storage: readPreviewStorage(id), ghdDemo: id === GHD_PREVIEW_PROJECT_ID }) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [needsBuild, files.map((f) => f.path + ":" + f.content.length).join("|"), reloadKey],
+    [id, needsBuild, files, reloadKey],
   );
   const previewHtml = compiled && "html" in compiled ? compiled.html : (indexHtml?.content ?? "");
 
@@ -490,7 +495,7 @@ function ProjectWorkspace() {
               </div>
               {needsBuild && (compiled && "html" in compiled ? (
                 <div role="status" className="rounded-lg border border-primary/40 bg-primary/10 p-2 text-xs text-muted-foreground">
-                  Compiled in your browser by Pellux — no build step needed.
+                  {id === GHD_PREVIEW_PROJECT_ID ? "Demo preview · Sample balances only · No real trades" : "Compiled in your browser by Pellux — no build step needed."}
                 </div>
               ) : (
                 <div role="status" className="rounded-lg border border-primary/40 bg-primary/10 p-3 text-sm">

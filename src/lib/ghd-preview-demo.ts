@@ -1,0 +1,34 @@
+/** Virtual replacement only: never saved to the imported source or used when publishing. */
+export const GHD_PREVIEW_PROJECT_ID = "f36f23f3-9d18-4a2f-afd3-97bc311a6938";
+export const GHD_PREVIEW_CLIENT = `
+const key="ghdtrading-demo";
+const defaults={symbol:"ghd_usdt",spread:"0.002",qty:"10",is_running:"false",tick_interval:"10"};
+const user={id:"preview-demo",email:"demo@example.invalid",user_metadata:{display_name:"Preview demo"}};
+const session={user};
+function read(){try{return JSON.parse(localStorage.getItem(key)||"null")||{config:defaults}}catch{return {config:defaults}}}
+function write(state){localStorage.setItem(key,JSON.stringify(state))}
+const stats=Array.from({length:12},(_,i)=>({id:i+1,timestamp:new Date(Date.now()-i*60000).toISOString(),position:100+i,pnl:2.5+i/10,spread:0.002,status:"demo",symbol:"ghd_usdt",buy_price:0.00998,sell_price:0.01002}));
+function from(table){
+ let rows=null,filters=[],count=100;
+ const q={select(){return q},eq(k,v){filters.push([k,v]);return q},order(){return q},limit(n){count=n;return q},upsert(r){rows=Array.isArray(r)?r:[r];return q},
+ then(resolve,reject){try{
+  const state=read();
+  if(rows && table==="bot_config"){state.config={...state.config};for(const r of rows)state.config[r.config_key]=r.config_value;write(state)}
+  let data=table==="bot_config"?Object.entries(state.config).map(([config_key,config_value])=>({user_id:user.id,config_key,config_value})):table==="bot_stats"?stats:[];
+  data=data.filter(r=>filters.every(([k,v])=>r[k]===v)).slice(0,count);
+  return Promise.resolve({data,error:null}).then(resolve,reject);
+ }catch(error){return Promise.reject(error).then(resolve,reject)}}};return q;
+}
+const channel={on(){return channel},subscribe(){return channel},unsubscribe(){}};
+export const supabase={from,channel:()=>channel,removeChannel(){},auth:{
+ getSession:async()=>({data:{session},error:null}),getUser:async()=>({data:{user},error:null}),
+ onAuthStateChange(cb){queueMicrotask(()=>cb("SIGNED_IN",session));return {data:{subscription:{unsubscribe(){}}}}},
+ signOut:async()=>({error:null})
+},functions:{async invoke(name){
+ const state=read();
+ if(name.endsWith("/start")||name.endsWith("/stop")){state.config={...state.config,is_running:String(name.endsWith("/start"))};write(state)}
+ if(name==="proxy-ip-check")return {data:{ok:false,error:"No live proxy in demo preview"},error:null};
+ if(name==="bot-tick")return {data:{results:[{skipped:"Demo preview — no live orders placed"}]},error:null};
+ return {data:{success:true,is_running:state.config.is_running==="true",running:state.config.is_running==="true",balances:{USDT:1000,GHD:10000},status:"demo",symbol:state.config.symbol},error:null};
+}}};
+`;
