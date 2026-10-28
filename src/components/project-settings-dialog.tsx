@@ -10,7 +10,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { getPublishState, setProjectDomain, verifyProjectDomain } from "@/lib/project-build.functions";
 import { SITE_URL } from "@/lib/site";
 import { SupabaseConnect } from "@/components/supabase-connect";
-import { GoogleAuthConnect } from "@/components/google-auth-connect";
 import { ProjectAuthSettings } from "@/components/project-auth-settings";
 import { Textarea } from "@/components/ui/textarea";
 import { updateProject } from "@/lib/app.functions";
@@ -188,7 +187,6 @@ export function ProjectSettingsDialog({
 
           <TabsContent value="auth" className="space-y-5 pt-3">
             <ProjectAuthSettings projectId={projectId} />
-            <GoogleAuthConnect projectId={projectId} />
           </TabsContent>
 
           <TabsContent value="admin"><ProjectAdminPanel projectId={projectId} /></TabsContent>
