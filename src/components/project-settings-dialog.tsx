@@ -11,6 +11,7 @@ import { getPublishState, setProjectDomain, verifyProjectDomain } from "@/lib/pr
 import { SITE_URL } from "@/lib/site";
 import { SupabaseConnect } from "@/components/supabase-connect";
 import { GoogleAuthConnect } from "@/components/google-auth-connect";
+import { ProjectAuthSettings } from "@/components/project-auth-settings";
 import { Textarea } from "@/components/ui/textarea";
 import { updateProject } from "@/lib/app.functions";
 import { ProjectAdminPanel } from "@/components/project-admin-panel";
@@ -185,7 +186,8 @@ export function ProjectSettingsDialog({
             )}
           </TabsContent>
 
-          <TabsContent value="auth" className="pt-3">
+          <TabsContent value="auth" className="space-y-5 pt-3">
+            <ProjectAuthSettings projectId={projectId} />
             <GoogleAuthConnect projectId={projectId} />
           </TabsContent>
 
