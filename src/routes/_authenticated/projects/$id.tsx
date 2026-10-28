@@ -352,7 +352,7 @@ function ProjectWorkspace() {
         description={project.data?.project.description ?? "Edit files and apply reviewed AI changes."}
       />
 
-      <div className="grid gap-4 lg:grid-cols-[220px_minmax(0,1fr)_320px]">
+      <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-[220px_minmax(0,1fr)_320px]">
         <aside aria-label="Project files" className="min-w-0 self-start rounded-lg border border-border bg-card p-2">
           <div className="flex items-center justify-between px-2 py-1">
             <Button
