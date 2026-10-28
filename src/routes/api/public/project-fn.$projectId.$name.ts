@@ -108,7 +108,7 @@ export const Route = createFileRoute("/api/public/project-fn/$projectId/$name")(
             if (action === "get-stats") {
               const { data, error } = await (db as any).from("project_fn_stats").select("id, created_at, data").match(scope).order("created_at", { ascending: false }).limit(100);
               if (error) throw error;
-              return json({ stats: (data ?? []).map((row: any) => ({ id: row.id, timestamp: row.created_at, position: 0, pnl: 0, spread: 0, status: "tick", buy_price: row.data?.results?.find((r: any) => r.type === "buy")?.price ?? null, sell_price: row.data?.results?.find((r: any) => r.type === "sell")?.price ?? null })) });
+              return json({ stats: (data ?? []).map((row: any) => ({ id: row.id, timestamp: row.created_at, position: 0, pnl: 0, spread: 0, status: "tick", buy_price: Number(row.data?.results?.find((r: any) => r.type === "buy")?.price) || null, sell_price: Number(row.data?.results?.find((r: any) => r.type === "sell")?.price) || null })) });
             }
             if (action === "set-config") {
               await setCfg((input.config ?? {}) as Record<string, string>);
