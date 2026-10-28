@@ -10,17 +10,17 @@ function write(state){localStorage.setItem(key,JSON.stringify(state))}
 const stats=Array.from({length:12},(_,i)=>({id:i+1,timestamp:new Date(Date.now()-i*60000).toISOString(),position:100+i,pnl:2.5+i/10,spread:0.002,status:"demo",symbol:"ghd_usdt",buy_price:0.00998,sell_price:0.01002}));
 function from(table){
  let rows=null,filters=[],count=100;
- const q={select(){return q},eq(k,v){filters.push([k,v]);return q},order(){return q},limit(n){count=n;return q},upsert(r){rows=Array.isArray(r)?r:[r];return q},
+ const q={select(){return q},eq(k,v){filters.push(r=>r[k]===v);return q},in(k,v){filters.push(r=>v.includes(r[k]));return q},order(){return q},limit(n){count=n;return q},upsert(r){rows=Array.isArray(r)?r:[r];return q},
  then(resolve,reject){try{
   const state=read();
   if(rows && table==="bot_config"){state.config={...state.config};for(const r of rows)state.config[r.config_key]=r.config_value;write(state)}
   let data=table==="bot_config"?Object.entries(state.config).map(([config_key,config_value])=>({user_id:user.id,config_key,config_value})):table==="bot_stats"?stats:[];
-  data=data.filter(r=>filters.every(([k,v])=>r[k]===v)).slice(0,count);
+  data=data.filter(r=>filters.every(f=>f(r))).slice(0,count);
   return Promise.resolve({data,error:null}).then(resolve,reject);
  }catch(error){return Promise.reject(error).then(resolve,reject)}}};return q;
 }
 const channel={on(){return channel},subscribe(){return channel},unsubscribe(){}};
-export const supabase={from,channel:()=>channel,removeChannel(){},auth:{
+export const supabase={from,channel:()=>channel,removeChannel(){},rpc:async()=>({data:[],error:null}),auth:{
  getSession:async()=>({data:{session},error:null}),getUser:async()=>({data:{user},error:null}),
  onAuthStateChange(cb){queueMicrotask(()=>cb("SIGNED_IN",session));return {data:{subscription:{unsubscribe(){}}}}},
  signOut:async()=>({error:null})
