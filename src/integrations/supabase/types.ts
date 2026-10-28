@@ -565,6 +565,57 @@ export type Database = {
           },
         ]
       }
+      project_fn_config: {
+        Row: {
+          account_id: string
+          config_key: string
+          config_value: string
+          project_id: string
+          updated_at: string
+        }
+        Insert: {
+          account_id: string
+          config_key: string
+          config_value?: string
+          project_id: string
+          updated_at?: string
+        }
+        Update: {
+          account_id?: string
+          config_key?: string
+          config_value?: string
+          project_id?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      project_fn_stats: {
+        Row: {
+          account_id: string
+          created_at: string
+          data: Json
+          id: string
+          kind: string
+          project_id: string
+        }
+        Insert: {
+          account_id: string
+          created_at?: string
+          data?: Json
+          id?: string
+          kind: string
+          project_id: string
+        }
+        Update: {
+          account_id?: string
+          created_at?: string
+          data?: Json
+          id?: string
+          kind?: string
+          project_id?: string
+        }
+        Relationships: []
+      }
       project_oauth_states: {
         Row: {
           created_at: string
