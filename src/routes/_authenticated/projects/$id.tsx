@@ -509,6 +509,7 @@ function ProjectWorkspace() {
               ))}
               <div className="flex justify-center overflow-auto rounded-xl border border-border bg-muted/30 p-2">
                 <iframe
+                  ref={previewRef}
                   key={reloadKey}
                   title="Project preview"
                   sandbox="allow-scripts allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox"
