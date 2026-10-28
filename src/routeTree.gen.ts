@@ -45,6 +45,8 @@ import { Route as ApiGenerationsIdMediaRouteImport } from './routes/api/generati
 import { Route as ApiPublicGithubCallbackRouteImport } from './routes/api/public/github/callback'
 import { Route as ApiPublicV1ChatRouteImport } from './routes/api/public/v1/chat'
 import { Route as ApiPublicV1ImagesRouteImport } from './routes/api/public/v1/images'
+import { Route as ApiPublicProjectAuthGoogleCallbackRouteImport } from './routes/api/public/project-auth.google.callback'
+import { Route as ApiPublicProjectAuthGoogleStartRouteImport } from './routes/api/public/project-auth.google.start'
 import { Route as ApiPublicV1LivekitTokenRouteImport } from './routes/api/public/v1/livekit/token'
 
 const IndexRoute = IndexRouteImport.update({
@@ -228,6 +230,18 @@ const ApiPublicV1ImagesRoute = ApiPublicV1ImagesRouteImport.update({
   path: '/api/public/v1/images',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicProjectAuthGoogleCallbackRoute =
+  ApiPublicProjectAuthGoogleCallbackRouteImport.update({
+    id: '/google/callback',
+    path: '/google/callback',
+    getParentRoute: () => ApiPublicProjectAuthRoute,
+  } as any)
+const ApiPublicProjectAuthGoogleStartRoute =
+  ApiPublicProjectAuthGoogleStartRouteImport.update({
+    id: '/google/start',
+    path: '/google/start',
+    getParentRoute: () => ApiPublicProjectAuthRoute,
+  } as any)
 const ApiPublicV1LivekitTokenRoute = ApiPublicV1LivekitTokenRouteImport.update({
   id: '/api/public/v1/livekit/token',
   path: '/api/public/v1/livekit/token',
@@ -263,13 +277,15 @@ export interface FileRoutesByFullPath {
   '/project-auth/connect': typeof ProjectAuthConnectRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/projects/$id': typeof AuthenticatedProjectsIdRoute
-  '/api/public/project-auth': typeof ApiPublicProjectAuthRoute
+  '/api/public/project-auth': typeof ApiPublicProjectAuthRouteWithChildren
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
   '/projects/': typeof AuthenticatedProjectsIndexRoute
   '/api/generations/$id/media': typeof ApiGenerationsIdMediaRoute
   '/api/public/github/callback': typeof ApiPublicGithubCallbackRoute
   '/api/public/v1/chat': typeof ApiPublicV1ChatRoute
   '/api/public/v1/images': typeof ApiPublicV1ImagesRoute
+  '/api/public/project-auth/google/callback': typeof ApiPublicProjectAuthGoogleCallbackRoute
+  '/api/public/project-auth/google/start': typeof ApiPublicProjectAuthGoogleStartRoute
   '/api/public/v1/livekit/token': typeof ApiPublicV1LivekitTokenRoute
 }
 export interface FileRoutesByTo {
@@ -301,13 +317,15 @@ export interface FileRoutesByTo {
   '/project-auth/connect': typeof ProjectAuthConnectRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/projects/$id': typeof AuthenticatedProjectsIdRoute
-  '/api/public/project-auth': typeof ApiPublicProjectAuthRoute
+  '/api/public/project-auth': typeof ApiPublicProjectAuthRouteWithChildren
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
   '/projects': typeof AuthenticatedProjectsIndexRoute
   '/api/generations/$id/media': typeof ApiGenerationsIdMediaRoute
   '/api/public/github/callback': typeof ApiPublicGithubCallbackRoute
   '/api/public/v1/chat': typeof ApiPublicV1ChatRoute
   '/api/public/v1/images': typeof ApiPublicV1ImagesRoute
+  '/api/public/project-auth/google/callback': typeof ApiPublicProjectAuthGoogleCallbackRoute
+  '/api/public/project-auth/google/start': typeof ApiPublicProjectAuthGoogleStartRoute
   '/api/public/v1/livekit/token': typeof ApiPublicV1LivekitTokenRoute
 }
 export interface FileRoutesById {
@@ -341,13 +359,15 @@ export interface FileRoutesById {
   '/project-auth/connect': typeof ProjectAuthConnectRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/_authenticated/projects/$id': typeof AuthenticatedProjectsIdRoute
-  '/api/public/project-auth': typeof ApiPublicProjectAuthRoute
+  '/api/public/project-auth': typeof ApiPublicProjectAuthRouteWithChildren
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
   '/_authenticated/projects/': typeof AuthenticatedProjectsIndexRoute
   '/api/generations/$id/media': typeof ApiGenerationsIdMediaRoute
   '/api/public/github/callback': typeof ApiPublicGithubCallbackRoute
   '/api/public/v1/chat': typeof ApiPublicV1ChatRoute
   '/api/public/v1/images': typeof ApiPublicV1ImagesRoute
+  '/api/public/project-auth/google/callback': typeof ApiPublicProjectAuthGoogleCallbackRoute
+  '/api/public/project-auth/google/start': typeof ApiPublicProjectAuthGoogleStartRoute
   '/api/public/v1/livekit/token': typeof ApiPublicV1LivekitTokenRoute
 }
 export interface FileRouteTypes {
@@ -388,6 +408,8 @@ export interface FileRouteTypes {
     | '/api/public/github/callback'
     | '/api/public/v1/chat'
     | '/api/public/v1/images'
+    | '/api/public/project-auth/google/callback'
+    | '/api/public/project-auth/google/start'
     | '/api/public/v1/livekit/token'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -426,6 +448,8 @@ export interface FileRouteTypes {
     | '/api/public/github/callback'
     | '/api/public/v1/chat'
     | '/api/public/v1/images'
+    | '/api/public/project-auth/google/callback'
+    | '/api/public/project-auth/google/start'
     | '/api/public/v1/livekit/token'
   id:
     | '__root__'
@@ -465,6 +489,8 @@ export interface FileRouteTypes {
     | '/api/public/github/callback'
     | '/api/public/v1/chat'
     | '/api/public/v1/images'
+    | '/api/public/project-auth/google/callback'
+    | '/api/public/project-auth/google/start'
     | '/api/public/v1/livekit/token'
   fileRoutesById: FileRoutesById
 }
@@ -487,7 +513,7 @@ export interface RootRouteChildren {
   PSlugRoute: typeof PSlugRoute
   ProjectAuthConnectRoute: typeof ProjectAuthConnectRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
-  ApiPublicProjectAuthRoute: typeof ApiPublicProjectAuthRoute
+  ApiPublicProjectAuthRoute: typeof ApiPublicProjectAuthRouteWithChildren
   ApiPublicStripeWebhookRoute: typeof ApiPublicStripeWebhookRoute
   ApiGenerationsIdMediaRoute: typeof ApiGenerationsIdMediaRoute
   ApiPublicGithubCallbackRoute: typeof ApiPublicGithubCallbackRoute
@@ -750,6 +776,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicV1ImagesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/project-auth/google/callback': {
+      id: '/api/public/project-auth/google/callback'
+      path: '/google/callback'
+      fullPath: '/api/public/project-auth/google/callback'
+      preLoaderRoute: typeof ApiPublicProjectAuthGoogleCallbackRouteImport
+      parentRoute: typeof ApiPublicProjectAuthRoute
+    }
+    '/api/public/project-auth/google/start': {
+      id: '/api/public/project-auth/google/start'
+      path: '/google/start'
+      fullPath: '/api/public/project-auth/google/start'
+      preLoaderRoute: typeof ApiPublicProjectAuthGoogleStartRouteImport
+      parentRoute: typeof ApiPublicProjectAuthRoute
+    }
     '/api/public/v1/livekit/token': {
       id: '/api/public/v1/livekit/token'
       path: '/api/public/v1/livekit/token'
@@ -793,6 +833,20 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
 const AuthenticatedRouteRouteWithChildren =
   AuthenticatedRouteRoute._addFileChildren(AuthenticatedRouteRouteChildren)
 
+interface ApiPublicProjectAuthRouteChildren {
+  ApiPublicProjectAuthGoogleCallbackRoute: typeof ApiPublicProjectAuthGoogleCallbackRoute
+  ApiPublicProjectAuthGoogleStartRoute: typeof ApiPublicProjectAuthGoogleStartRoute
+}
+
+const ApiPublicProjectAuthRouteChildren: ApiPublicProjectAuthRouteChildren = {
+  ApiPublicProjectAuthGoogleCallbackRoute:
+    ApiPublicProjectAuthGoogleCallbackRoute,
+  ApiPublicProjectAuthGoogleStartRoute: ApiPublicProjectAuthGoogleStartRoute,
+}
+
+const ApiPublicProjectAuthRouteWithChildren =
+  ApiPublicProjectAuthRoute._addFileChildren(ApiPublicProjectAuthRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
@@ -813,7 +867,7 @@ const rootRouteChildren: RootRouteChildren = {
   PSlugRoute: PSlugRoute,
   ProjectAuthConnectRoute: ProjectAuthConnectRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
-  ApiPublicProjectAuthRoute: ApiPublicProjectAuthRoute,
+  ApiPublicProjectAuthRoute: ApiPublicProjectAuthRouteWithChildren,
   ApiPublicStripeWebhookRoute: ApiPublicStripeWebhookRoute,
   ApiGenerationsIdMediaRoute: ApiGenerationsIdMediaRoute,
   ApiPublicGithubCallbackRoute: ApiPublicGithubCallbackRoute,
