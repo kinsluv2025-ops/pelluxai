@@ -2,7 +2,7 @@
 
 ## Imported project preview
 - [x] Fix and browser-verify ghdtrading startup when storage and browser locks are blocked.
-- [ ] Open ghdtrading main pages in isolated demo preview and retain temporary data across reloads.
+- [x] Open ghdtrading main pages in isolated demo preview and retain temporary data across reloads (dashboard, Admin, saved setting verified).
 
 ## Monitoring review
 - [x] Verify and fix editor auto-save losing in-flight typing.
