@@ -7,7 +7,7 @@ const publicChatSchema = z.object({
   messages: z
     .array(
       z.object({
-        role: z.enum(["system", "user", "assistant"]),
+        role: z.enum(["user", "assistant"], { message: "Only user and assistant messages are allowed." }),
         content: z.string().min(1).max(16_000),
       }),
     )
