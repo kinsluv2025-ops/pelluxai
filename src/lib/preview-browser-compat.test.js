@@ -1,10 +1,31 @@
 import { runInNewContext } from "node:vm";
 import { describe, expect, it } from "vitest";
-import { PREVIEW_BROWSER_COMPAT } from "./preview-browser-compat";
+import { PREVIEW_BROWSER_COMPAT, createPreviewBrowserCompat } from "./preview-browser-compat";
+import { readPreviewStorage, updatePreviewStorage } from "./preview-storage";
 
 const script = PREVIEW_BROWSER_COMPAT.slice(8, -9);
 
 describe("isolated preview compatibility", () => {
+  it("retains blocked storage writes after a new preview instance loads", () => {
+    const makeWindow = () => {
+      const window = { origin: "null", parent: { postMessage(data) { updatePreviewStorage("reload-test", data); } } };
+      for (const name of ["localStorage", "sessionStorage"]) Object.defineProperty(window, name, { configurable: true, get() { throw new Error("blocked"); } });
+      return window;
+    };
+    const first = makeWindow();
+    runInNewContext(script, { window: first, navigator: {} });
+    first.localStorage.setItem("symbol", "ghd_usdt");
+    first.sessionStorage.setItem("page", "/admin");
+    const next = makeWindow();
+    runInNewContext(createPreviewBrowserCompat(readPreviewStorage("reload-test")).slice(8, -9), { window: next, navigator: {} });
+    expect(next.localStorage.getItem("symbol")).toBe("ghd_usdt");
+    expect(next.sessionStorage.getItem("page")).toBe("/admin");
+    expect(readPreviewStorage("other-project").localStorage).toEqual({});
+    next.localStorage.removeItem("symbol");
+    expect(readPreviewStorage("reload-test").localStorage.symbol).toBeUndefined();
+    next.sessionStorage.clear();
+    expect(readPreviewStorage("reload-test").sessionStorage).toEqual({});
+  });
   it("lets the app read and write when both storage getters are blocked", () => {
     const window = { origin: "null" };
     for (const name of ["localStorage", "sessionStorage"]) {
