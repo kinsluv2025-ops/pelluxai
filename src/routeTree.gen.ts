@@ -48,6 +48,7 @@ import { Route as ApiPublicV1ImagesRouteImport } from './routes/api/public/v1/im
 import { Route as LovableEmailTransactionalPreviewRouteImport } from './routes/lovable/email/transactional/preview'
 import { Route as ApiPublicProjectAuthGoogleCallbackRouteImport } from './routes/api/public/project-auth.google.callback'
 import { Route as ApiPublicProjectAuthGoogleStartRouteImport } from './routes/api/public/project-auth.google.start'
+import { Route as ApiPublicProjectFnProjectIdNameRouteImport } from './routes/api/public/project-fn.$projectId.$name'
 import { Route as ApiPublicV1LivekitTokenRouteImport } from './routes/api/public/v1/livekit/token'
 
 const IndexRoute = IndexRouteImport.update({
@@ -249,6 +250,12 @@ const ApiPublicProjectAuthGoogleStartRoute =
     path: '/google/start',
     getParentRoute: () => ApiPublicProjectAuthRoute,
   } as any)
+const ApiPublicProjectFnProjectIdNameRoute =
+  ApiPublicProjectFnProjectIdNameRouteImport.update({
+    id: '/api/public/project-fn/$projectId/$name',
+    path: '/api/public/project-fn/$projectId/$name',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicV1LivekitTokenRoute = ApiPublicV1LivekitTokenRouteImport.update({
   id: '/api/public/v1/livekit/token',
   path: '/api/public/v1/livekit/token',
@@ -294,6 +301,7 @@ export interface FileRoutesByFullPath {
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
   '/api/public/project-auth/google/callback': typeof ApiPublicProjectAuthGoogleCallbackRoute
   '/api/public/project-auth/google/start': typeof ApiPublicProjectAuthGoogleStartRoute
+  '/api/public/project-fn/$projectId/$name': typeof ApiPublicProjectFnProjectIdNameRoute
   '/api/public/v1/livekit/token': typeof ApiPublicV1LivekitTokenRoute
 }
 export interface FileRoutesByTo {
@@ -335,6 +343,7 @@ export interface FileRoutesByTo {
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
   '/api/public/project-auth/google/callback': typeof ApiPublicProjectAuthGoogleCallbackRoute
   '/api/public/project-auth/google/start': typeof ApiPublicProjectAuthGoogleStartRoute
+  '/api/public/project-fn/$projectId/$name': typeof ApiPublicProjectFnProjectIdNameRoute
   '/api/public/v1/livekit/token': typeof ApiPublicV1LivekitTokenRoute
 }
 export interface FileRoutesById {
@@ -378,6 +387,7 @@ export interface FileRoutesById {
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
   '/api/public/project-auth/google/callback': typeof ApiPublicProjectAuthGoogleCallbackRoute
   '/api/public/project-auth/google/start': typeof ApiPublicProjectAuthGoogleStartRoute
+  '/api/public/project-fn/$projectId/$name': typeof ApiPublicProjectFnProjectIdNameRoute
   '/api/public/v1/livekit/token': typeof ApiPublicV1LivekitTokenRoute
 }
 export interface FileRouteTypes {
@@ -421,6 +431,7 @@ export interface FileRouteTypes {
     | '/lovable/email/transactional/preview'
     | '/api/public/project-auth/google/callback'
     | '/api/public/project-auth/google/start'
+    | '/api/public/project-fn/$projectId/$name'
     | '/api/public/v1/livekit/token'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -462,6 +473,7 @@ export interface FileRouteTypes {
     | '/lovable/email/transactional/preview'
     | '/api/public/project-auth/google/callback'
     | '/api/public/project-auth/google/start'
+    | '/api/public/project-fn/$projectId/$name'
     | '/api/public/v1/livekit/token'
   id:
     | '__root__'
@@ -504,6 +516,7 @@ export interface FileRouteTypes {
     | '/lovable/email/transactional/preview'
     | '/api/public/project-auth/google/callback'
     | '/api/public/project-auth/google/start'
+    | '/api/public/project-fn/$projectId/$name'
     | '/api/public/v1/livekit/token'
   fileRoutesById: FileRoutesById
 }
@@ -533,6 +546,7 @@ export interface RootRouteChildren {
   ApiPublicV1ChatRoute: typeof ApiPublicV1ChatRoute
   ApiPublicV1ImagesRoute: typeof ApiPublicV1ImagesRoute
   LovableEmailTransactionalPreviewRoute: typeof LovableEmailTransactionalPreviewRoute
+  ApiPublicProjectFnProjectIdNameRoute: typeof ApiPublicProjectFnProjectIdNameRoute
   ApiPublicV1LivekitTokenRoute: typeof ApiPublicV1LivekitTokenRoute
 }
 
@@ -811,6 +825,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicProjectAuthGoogleStartRouteImport
       parentRoute: typeof ApiPublicProjectAuthRoute
     }
+    '/api/public/project-fn/$projectId/$name': {
+      id: '/api/public/project-fn/$projectId/$name'
+      path: '/api/public/project-fn/$projectId/$name'
+      fullPath: '/api/public/project-fn/$projectId/$name'
+      preLoaderRoute: typeof ApiPublicProjectFnProjectIdNameRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/v1/livekit/token': {
       id: '/api/public/v1/livekit/token'
       path: '/api/public/v1/livekit/token'
@@ -895,6 +916,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicV1ChatRoute: ApiPublicV1ChatRoute,
   ApiPublicV1ImagesRoute: ApiPublicV1ImagesRoute,
   LovableEmailTransactionalPreviewRoute: LovableEmailTransactionalPreviewRoute,
+  ApiPublicProjectFnProjectIdNameRoute: ApiPublicProjectFnProjectIdNameRoute,
   ApiPublicV1LivekitTokenRoute: ApiPublicV1LivekitTokenRoute,
 }
 export const routeTree = rootRouteImport
