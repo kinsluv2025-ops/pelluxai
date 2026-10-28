@@ -27,6 +27,10 @@ const schema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("session"), projectId: z.string().uuid(), token: z.string().min(10).max(200) }),
   z.object({ action: z.literal("signout"), projectId: z.string().uuid(), token: z.string().min(10).max(200) }),
   z.object({ action: z.literal("config"), projectId: z.string().uuid() }),
+  z.object({ action: z.literal("verify"), projectId: z.string().uuid(), email: z.string().trim().email().max(255), code: z.string().regex(/^\d{6}$/, "Enter the 6-digit code") }),
+  z.object({ action: z.literal("resend"), projectId: z.string().uuid(), email: z.string().trim().email().max(255) }),
+  z.object({ action: z.literal("forgot"), projectId: z.string().uuid(), email: z.string().trim().email().max(255) }),
+  z.object({ action: z.literal("reset"), projectId: z.string().uuid(), email: z.string().trim().email().max(255), code: z.string().regex(/^\d{6}$/, "Enter the 6-digit code"), password: z.string().min(8).max(200) }),
   z.object({ action: z.literal("claim"), projectId: z.string().uuid(), nonce: z.string().regex(/^[a-f0-9]{32,64}$/) }),
 ]);
 
@@ -54,6 +58,16 @@ export const Route = createFileRoute("/api/public/project-auth")({
             enforceRateLimit("project-auth", `${ip}:${d.projectId}`);
             const r = d.action === "signup" ? await auth.signUp(d.projectId, d) : await auth.signIn(d.projectId, d);
             return json(r);
+          }
+          if (d.action === "verify" || d.action === "resend" || d.action === "forgot" || d.action === "reset") {
+            const ip = request.headers.get("cf-connecting-ip") ?? "anon";
+            const { enforceRateLimit } = await import("@/lib/api-guard.server");
+            enforceRateLimit("project-auth", `${ip}:${d.projectId}`);
+            if (d.action === "verify") return json(await auth.verifyEmail(d.projectId, d.email, d.code));
+            if (d.action === "reset") return json(await auth.resetPassword(d.projectId, d.email, d.code, d.password));
+            if (d.action === "resend") await auth.resendVerification(d.projectId, d.email);
+            else await auth.requestPasswordReset(d.projectId, d.email);
+            return json({ ok: true });
           }
           if (d.action === "session") return json({ user: await auth.getSessionUser(d.projectId, d.token) });
           if (d.action === "claim") return json((await auth.claimHandoff(d.projectId, d.nonce)) ?? { pending: true });

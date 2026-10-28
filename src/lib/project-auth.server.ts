@@ -82,6 +82,7 @@ export async function signUp(
 ) {
   if (await findAccount(projectId, input)) throw new Error("An account with these details already exists. Sign in instead.");
   const db = await admin();
+  const mustVerify = Boolean(input.email) && (await requiresEmailVerification(projectId));
   const { data, error } = await db
     .from("project_accounts")
     .insert({
@@ -91,10 +92,15 @@ export async function signUp(
       password_hash: await hashPassword(input.password),
       provider: input.email ? "email" : "phone",
       display_name: input.displayName ?? null,
+      email_verified: !mustVerify,
     })
     .select("*")
     .single();
   if (error) throw new Error("Could not create the account.");
+  if (mustVerify) {
+    await sendEmailCode(projectId, data, "verify");
+    return { verificationRequired: true as const, email: data.email as string };
+  }
   return { token: await createSession(projectId, data.id), user: toPublic(data) };
 }
 
@@ -102,6 +108,10 @@ export async function signIn(projectId: string, input: { email?: string | undefi
   const acct = await findAccount(projectId, input);
   if (!acct || !(await verifyPassword(input.password, acct.password_hash))) {
     throw new Error("Wrong details or password.");
+  }
+  if (acct.email && acct.email_verified === false && (await requiresEmailVerification(projectId))) {
+    await sendEmailCode(projectId, acct, "verify");
+    return { verificationRequired: true as const, email: acct.email as string };
   }
   return { token: await createSession(projectId, acct.id), user: toPublic(acct) };
 }

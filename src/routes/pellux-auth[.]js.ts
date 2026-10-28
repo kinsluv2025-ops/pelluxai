@@ -11,7 +11,7 @@ function store(t){try{t?localStorage.setItem(K,t):localStorage.removeItem(K);ret
 function tok(){try{return localStorage.getItem(K)}catch(e){return wn()[K]||null}}
 function emit(){L.forEach(function(f){try{f(user)}catch(e){}})}
 function call(b){b.projectId=P;return fetch(B+"/api/public/project-auth",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||"Request failed");return j})})}
-function ok(r){store(r.token);user=r.user;emit();return r.user}
+function ok(r){if(r&&r.verificationRequired)return {verificationRequired:true,email:r.email};store(r.token);user=r.user;emit();return r.user}
 function id(x){return /^\\+/.test(x)?{phone:x.replace(/[\\s-]/g,"")}:{email:x}}
 function nonce(){var a=new Uint8Array(24);crypto.getRandomValues(a);return Array.prototype.map.call(a,function(b){return("0"+b.toString(16)).slice(-2)}).join("")}
 function social(p){return new Promise(function(res,rej){var n=nonce(),fin=false,t0=Date.now();var u=(p==="google"&&C&&C.googleCustom)?B+"/api/public/project-auth/google/start?project="+P+"&nonce="+n:B+"/project-auth/connect?project="+P+"&provider="+p+"&nonce="+n;var w=window.open(u,"pellux_auth","width=480,height=680");if(!w)return rej(new Error("Allow pop-ups to sign in"));
@@ -24,6 +24,10 @@ signIn:function(login,password){var b=id(login);b.action="signin";b.password=pas
 signInWithGoogle:function(){return social("google")},
 signInWithApple:function(){return social("apple")},
 signOut:function(){var t=tok();store(null);user=null;emit();return t?call({action:"signout",token:t}).catch(function(){}):Promise.resolve()},
+verifyEmail:function(email,code){return call({action:"verify",email:email,code:String(code).trim()}).then(ok)},
+resendCode:function(email){return call({action:"resend",email:email})},
+requestPasswordReset:function(email){return call({action:"forgot",email:email})},
+resetPassword:function(email,code,password){return call({action:"reset",email:email,code:String(code).trim(),password:password}).then(ok)},
 getUser:function(){var t=tok();if(!t)return Promise.resolve(null);return call({action:"session",token:t}).then(function(r){user=r.user;if(!user)store(null);emit();return user}).catch(function(){return null})},
 onChange:function(f){L.push(f);return function(){L=L.filter(function(g){return g!==f})}}
 };
