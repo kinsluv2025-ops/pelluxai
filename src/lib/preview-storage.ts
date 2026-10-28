@@ -12,7 +12,7 @@ export function readPreviewStorage(projectId: string): PreviewStorageSnapshot {
 }
 export function updatePreviewStorage(projectId: string, data: unknown): boolean {
   if (!data || typeof data !== "object") return false;
-  const d = data as Record<string, unknown>;
+  const d = data as { type?: unknown; storage?: unknown; action?: unknown; key?: unknown; value?: unknown };
   if (d.type !== "pellux-preview-storage" || !["localStorage", "sessionStorage"].includes(String(d.storage))) return false;
   if (!["set", "remove", "clear"].includes(String(d.action))) return false;
   if (d.action !== "clear" && (typeof d.key !== "string" || d.key.length > 4096)) return false;

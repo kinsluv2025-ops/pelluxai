@@ -6,7 +6,7 @@ return `<script>(function(){
   var seed=${JSON.stringify(snapshot ?? {}).replace(/</g, "\\u003c")};
   function memoryStorage(name){
     var values=new Map(Object.entries(seed[name]||{}));
-    function send(action,k,v){if(window.parent!==window)window.parent.postMessage({type:"pellux-preview-storage",storage:name,action:action,key:k,value:v},"*")}
+    function send(action,k,v){if(window.parent&&window.parent!==window)window.parent.postMessage({type:"pellux-preview-storage",storage:name,action:action,key:k,value:v},"*")}
     return {
       get length(){return values.size},
       key:function(i){return Array.from(values.keys())[i]||null},

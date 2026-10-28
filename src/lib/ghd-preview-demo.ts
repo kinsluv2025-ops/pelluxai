@@ -24,11 +24,12 @@ export const supabase={from,channel:()=>channel,removeChannel(){},auth:{
  getSession:async()=>({data:{session},error:null}),getUser:async()=>({data:{user},error:null}),
  onAuthStateChange(cb){queueMicrotask(()=>cb("SIGNED_IN",session));return {data:{subscription:{unsubscribe(){}}}}},
  signOut:async()=>({error:null})
-},functions:{async invoke(name){
+},functions:{async invoke(name,options){
  const state=read();
  if(name.endsWith("/start")||name.endsWith("/stop")){state.config={...state.config,is_running:String(name.endsWith("/start"))};write(state)}
  if(name==="proxy-ip-check")return {data:{ok:false,error:"No live proxy in demo preview"},error:null};
  if(name==="bot-tick")return {data:{results:[{skipped:"Demo preview — no live orders placed"}]},error:null};
+ if(name==="lbank-balance")return {data:options?.body?.health?{status:"ok"}:{ok:true,symbol:state.config.symbol,base:"GHD",quote:"USDT",price:0.01,bid:0.00998,ask:0.01002,qty:10,baseFree:10000,quoteFree:1000,canBuy:true,canSell:true,priceSource:"demo"},error:null};
  return {data:{success:true,is_running:state.config.is_running==="true",running:state.config.is_running==="true",balances:{USDT:1000,GHD:10000},status:"demo",symbol:state.config.symbol},error:null};
 }}};
 `;

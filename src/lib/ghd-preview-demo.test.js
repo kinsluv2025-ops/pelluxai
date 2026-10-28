@@ -8,7 +8,7 @@ describe("ghdtrading local-only demo", () => {
     const client = runInNewContext(GHD_PREVIEW_CLIENT.replace("export const supabase=", "const supabase=") + "\nsupabase", context);
     expect((await client.auth.getSession()).data.session.user.id).toBe("preview-demo");
     await client.from("bot_config").upsert({ config_key: "symbol", config_value: "btc_usdt" });
-    const reloaded = runInNewContext(GHD_PREVIEW_CLIENT.replace("export const supabase=", "const supabase=") + "\nsupabase", context);
+    const reloaded = runInNewContext(GHD_PREVIEW_CLIENT.replace("export const supabase=", "const supabase=") + "\nsupabase", { ...context });
     expect((await reloaded.from("bot_config").select()).data.find((r) => r.config_key === "symbol").config_value).toBe("btc_usdt");
     expect((await client.functions.invoke("bot-tick")).data.results[0].skipped).toBe("Demo preview — no live orders placed");
   });
