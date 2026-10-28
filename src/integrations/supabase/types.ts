@@ -393,6 +393,7 @@ export type Database = {
           created_at: string
           display_name: string | null
           email: string | null
+          email_verified: boolean
           id: string
           last_sign_in_at: string | null
           password_hash: string | null
@@ -404,6 +405,7 @@ export type Database = {
           created_at?: string
           display_name?: string | null
           email?: string | null
+          email_verified?: boolean
           id?: string
           last_sign_in_at?: string | null
           password_hash?: string | null
@@ -415,6 +417,7 @@ export type Database = {
           created_at?: string
           display_name?: string | null
           email?: string | null
+          email_verified?: boolean
           id?: string
           last_sign_in_at?: string | null
           password_hash?: string | null
@@ -441,6 +444,7 @@ export type Database = {
           google_enabled: boolean
           phone_enabled: boolean
           project_id: string
+          require_email_verification: boolean
           updated_at: string
         }
         Insert: {
@@ -451,6 +455,7 @@ export type Database = {
           google_enabled?: boolean
           phone_enabled?: boolean
           project_id: string
+          require_email_verification?: boolean
           updated_at?: string
         }
         Update: {
@@ -461,6 +466,7 @@ export type Database = {
           google_enabled?: boolean
           phone_enabled?: boolean
           project_id?: string
+          require_email_verification?: boolean
           updated_at?: string
         }
         Relationships: [
@@ -468,6 +474,54 @@ export type Database = {
             foreignKeyName: "project_auth_settings_project_id_fkey"
             columns: ["project_id"]
             isOneToOne: true
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      project_email_codes: {
+        Row: {
+          account_id: string
+          attempts: number
+          code_hash: string
+          created_at: string
+          expires_at: string
+          id: string
+          project_id: string
+          purpose: string
+        }
+        Insert: {
+          account_id: string
+          attempts?: number
+          code_hash: string
+          created_at?: string
+          expires_at: string
+          id?: string
+          project_id: string
+          purpose: string
+        }
+        Update: {
+          account_id?: string
+          attempts?: number
+          code_hash?: string
+          created_at?: string
+          expires_at?: string
+          id?: string
+          project_id?: string
+          purpose?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "project_email_codes_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "project_accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "project_email_codes_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
             referencedRelation: "projects"
             referencedColumns: ["id"]
           },
