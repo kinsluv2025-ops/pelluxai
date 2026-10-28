@@ -31,7 +31,6 @@ const ENDPOINTS = [
     summary: "Send a conversation and get Pellux AI's reply.",
     body: `{
   "messages": [
-    { "role": "system", "content": "You are concise." },
     { "role": "user", "content": "Hello" }
   ]
 }`,
