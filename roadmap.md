@@ -1,6 +1,7 @@
 # Pellux AI roadmap
 
 ## New workspace
+- [ ] Connect GitHub API fresh in this workspace, then import kinsluv2025-ops/giftedone and verify its preview.
 - [ ] Connect Google Search Console fresh in this workspace — connection was declined; awaits user authorization.
 
 ## Imported project preview
