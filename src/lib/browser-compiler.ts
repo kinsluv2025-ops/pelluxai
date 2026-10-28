@@ -1,4 +1,5 @@
 import { transform } from "sucrase";
+import { PREVIEW_BROWSER_COMPAT } from "./preview-browser-compat";
 
 type File = { path: string; content: string };
 export type CompileResult = { html: string } | { error: string };
@@ -100,7 +101,8 @@ export function compileProject(files: File[]): CompileResult {
 
   const queue: string[] = [entry];
   while (queue.length) {
-    const p = queue.pop()!;
+    const p = queue.pop();
+    if (p === undefined) continue;
     if (visited.has(p)) continue;
     visited.add(p);
     const src = byPath.get(p) ?? "";
@@ -150,6 +152,7 @@ export function compileProject(files: File[]): CompileResult {
 
   const useTailwind = paths.has("tailwind.config.ts") || paths.has("tailwind.config.js") || /"tailwindcss"/.test(byPath.get("package.json") ?? "");
   const head =
+    PREVIEW_BROWSER_COMPAT +
     `<script type="importmap">${JSON.stringify({ imports }).replace(/</g, "\\u003c")}</script>` +
     (useTailwind ? `<script src="https://cdn.tailwindcss.com"></script>` : "");
   const boot = `<script type="module">import(${JSON.stringify(PREFIX + entry)}).catch(function(e){parent.postMessage({type:"pellux-preview-error",message:"Preview: "+(e&&e.message||e)},"*")});</script>`;

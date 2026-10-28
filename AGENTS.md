@@ -17,3 +17,4 @@
 - Chat streams use a shared SSE reader and propagate cancellation to providers; completed replies are saved server-side, interrupted partial replies client-side, so Stop preserves received text.
 - Project editor saves acknowledge explicit file snapshots and reconcile refetches only into clean drafts, so in-flight saves cannot discard newer typing.
 - Stripe checkout validates secret credentials before use, permits a valid environment fallback, and never logs upstream error messages that may contain credentials.
+- Compiled project previews retain opaque iframe isolation; a preview-only compatibility script uses volatile storage when blocked and hides unavailable browser locks so libraries can use their own fallback.
