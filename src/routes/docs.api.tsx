@@ -31,11 +31,10 @@ const ENDPOINTS = [
     summary: "Send a conversation and get Pellux AI's reply.",
     body: `{
   "messages": [
-    { "role": "system", "content": "You are concise." },
     { "role": "user", "content": "Hello" }
   ]
 }`,
-    rules: "1–60 messages. role is system, user or assistant. content 1–16,000 characters.",
+    rules: "1–60 messages. role is user or assistant. content 1–16,000 characters.",
     response: `{ "reply": "Hi! How can I help?", "model": "pellux-chat-fast" }`,
   },
   {
