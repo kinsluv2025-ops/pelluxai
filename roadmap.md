@@ -1,6 +1,7 @@
 # Pellux AI roadmap
 
 ## Imported project preview
+- [ ] Switch ghdtrading frontend to authenticated native Pellux bot routes; preserve original Edge files and isolated demo preview.
 - [x] Fix and browser-verify ghdtrading startup when storage and browser locks are blocked.
 - [x] Open ghdtrading main pages in isolated demo preview and retain temporary data across reloads (dashboard, Admin, saved setting verified).
 
