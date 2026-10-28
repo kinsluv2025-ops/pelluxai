@@ -81,6 +81,7 @@ export const getProjectAuthSettings = createServerFn({ method: "POST" })
       apple: r?.apple_enabled ?? true,
       googleClientId: (r?.google_client_id as string | null) ?? "",
       hasGoogleSecret: Boolean(r?.google_client_secret),
+      requireEmailVerification: Boolean(r?.require_email_verification),
     };
   });
 
@@ -88,7 +89,7 @@ export const saveProjectAuthSettings = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: {
     projectId: string; email: boolean; phone: boolean; google: boolean; apple: boolean;
-    googleClientId: string; googleClientSecret?: string; clearGoogle?: boolean;
+    googleClientId: string; googleClientSecret?: string; clearGoogle?: boolean; requireEmailVerification?: boolean;
   }) =>
     z.object({
       projectId: z.string().uuid(),
@@ -96,6 +97,7 @@ export const saveProjectAuthSettings = createServerFn({ method: "POST" })
       googleClientId: z.string().trim().max(200).refine((v) => !v || /\.apps\.googleusercontent\.com$/.test(v), "Client ID must end with .apps.googleusercontent.com"),
       googleClientSecret: z.string().trim().max(200).optional(),
       clearGoogle: z.boolean().optional(),
+      requireEmailVerification: z.boolean().optional(),
     }).parse(i),
   )
   .handler(async ({ data, context }) => {
@@ -104,6 +106,7 @@ export const saveProjectAuthSettings = createServerFn({ method: "POST" })
       project_id: data.projectId,
       email_enabled: data.email, phone_enabled: data.phone, google_enabled: data.google, apple_enabled: data.apple,
       google_client_id: data.clearGoogle ? null : data.googleClientId || null,
+      require_email_verification: data.requireEmailVerification ?? false,
       updated_at: new Date().toISOString(),
     };
     if (data.clearGoogle) row["google_client_secret"] = null;

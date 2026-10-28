@@ -25,6 +25,7 @@ export function ProjectAuthSettings({ projectId }: { projectId: string }) {
   const [secret, setSecret] = useState("");
   const [hasSecret, setHasSecret] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [verify, setVerify] = useState(false);
   const redirect = `${SITE_URL}/api/public/project-auth/google/callback`;
 
   useEffect(() => {
@@ -33,6 +34,7 @@ export function ProjectAuthSettings({ projectId }: { projectId: string }) {
         setM({ email: r.email, phone: r.phone, google: r.google, apple: r.apple });
         setClientId(r.googleClientId);
         setHasSecret(r.hasGoogleSecret);
+        setVerify(r.requireEmailVerification);
         setMode(r.googleClientId ? "custom" : "quick");
       })
       .catch(() => toast.error("Could not load sign-in settings."))
@@ -53,6 +55,7 @@ export function ProjectAuthSettings({ projectId }: { projectId: string }) {
           googleClientId: mode === "custom" ? clientId.trim() : "",
           ...(mode === "custom" && secret.trim() ? { googleClientSecret: secret.trim() } : {}),
           clearGoogle: mode === "quick",
+          requireEmailVerification: verify,
         },
       });
       if (mode === "custom" && secret.trim()) setHasSecret(true);
@@ -81,6 +84,18 @@ export function ProjectAuthSettings({ projectId }: { projectId: string }) {
           ))}
         </div>
       </div>
+
+      {m.email && (
+        <label className="flex items-start justify-between gap-3 rounded-md border border-border px-3 py-2">
+          <span>
+            <span className="block font-medium">Require verified email</span>
+            <span className="block text-xs text-muted-foreground">
+              New users get a 6-digit code by email and must enter it before signing in. "Forgot password" also emails a reset code.
+            </span>
+          </span>
+          <Switch checked={verify} onCheckedChange={setVerify} aria-label="Require verified email" />
+        </label>
+      )}
 
       {m.google && (
         <div className="space-y-2">
