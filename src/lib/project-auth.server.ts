@@ -174,3 +174,42 @@ export async function claimHandoff(projectId: string, nonce: string) {
   if (new Date(data.expires_at) < new Date()) return null;
   return { token: await createSession(projectId, data.account_id), user: toPublic(data.project_accounts) };
 }
+
+export type AuthMethods = { email: boolean; phone: boolean; google: boolean; apple: boolean; googleCustom: boolean };
+
+export async function getAuthSettingsRow(projectId: string) {
+  const db = await admin();
+  const { data } = await db.from("project_auth_settings").select("*").eq("project_id", projectId).maybeSingle();
+  return data as any | null;
+}
+
+/** Public-safe: which sign-in methods a project's app offers. */
+export async function getAuthMethods(projectId: string): Promise<AuthMethods> {
+  const r = await getAuthSettingsRow(projectId);
+  return {
+    email: r?.email_enabled ?? true,
+    phone: r?.phone_enabled ?? true,
+    google: r?.google_enabled ?? true,
+    apple: r?.apple_enabled ?? true,
+    googleCustom: Boolean(r?.google_client_id && r?.google_client_secret),
+  };
+}
+
+export async function createOAuthState(projectId: string, nonce: string) {
+  const db = await admin();
+  const state = hex(crypto.getRandomValues(new Uint8Array(24)).buffer as ArrayBuffer);
+  await db.from("project_oauth_states").delete().lt("created_at", new Date(Date.now() - 15 * 60_000).toISOString());
+  const { error } = await db.from("project_oauth_states").insert({ state_hash: await sha256(state), project_id: projectId, nonce });
+  if (error) throw new Error("Could not start sign-in.");
+  return state;
+}
+
+export async function consumeOAuthState(state: string) {
+  const db = await admin();
+  const hash = await sha256(state);
+  const { data } = await db.from("project_oauth_states").select("*").eq("state_hash", hash).maybeSingle();
+  if (!data) return null;
+  await db.from("project_oauth_states").delete().eq("state_hash", hash);
+  if (Date.now() - new Date(data.created_at).getTime() > 15 * 60_000) return null;
+  return { projectId: data.project_id as string, nonce: data.nonce as string };
+}

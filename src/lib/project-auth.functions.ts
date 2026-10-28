@@ -66,3 +66,49 @@ export const signOutAllProjectAccounts = createServerFn({ method: "POST" })
     if (error) throw new Error("Could not sign users out.");
     return { ok: true };
   });
+
+/** Project settings → Auth: sign-in methods and the owner's own Google keys (secret never returned). */
+export const getProjectAuthSettings = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: { projectId: string }) => z.object({ projectId: z.string().uuid() }).parse(i))
+  .handler(async ({ data, context }) => {
+    const db = await ownerAdmin(context, data.projectId);
+    const { data: r } = await db.from("project_auth_settings").select("*").eq("project_id", data.projectId).maybeSingle();
+    return {
+      email: r?.email_enabled ?? true,
+      phone: r?.phone_enabled ?? true,
+      google: r?.google_enabled ?? true,
+      apple: r?.apple_enabled ?? true,
+      googleClientId: (r?.google_client_id as string | null) ?? "",
+      hasGoogleSecret: Boolean(r?.google_client_secret),
+    };
+  });
+
+export const saveProjectAuthSettings = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: {
+    projectId: string; email: boolean; phone: boolean; google: boolean; apple: boolean;
+    googleClientId: string; googleClientSecret?: string; clearGoogle?: boolean;
+  }) =>
+    z.object({
+      projectId: z.string().uuid(),
+      email: z.boolean(), phone: z.boolean(), google: z.boolean(), apple: z.boolean(),
+      googleClientId: z.string().trim().max(200).refine((v) => !v || /\.apps\.googleusercontent\.com$/.test(v), "Client ID must end with .apps.googleusercontent.com"),
+      googleClientSecret: z.string().trim().max(200).optional(),
+      clearGoogle: z.boolean().optional(),
+    }).parse(i),
+  )
+  .handler(async ({ data, context }) => {
+    const db = await ownerAdmin(context, data.projectId);
+    const row: Record<string, unknown> = {
+      project_id: data.projectId,
+      email_enabled: data.email, phone_enabled: data.phone, google_enabled: data.google, apple_enabled: data.apple,
+      google_client_id: data.clearGoogle ? null : data.googleClientId || null,
+      updated_at: new Date().toISOString(),
+    };
+    if (data.clearGoogle) row["google_client_secret"] = null;
+    else if (data.googleClientSecret) row["google_client_secret"] = data.googleClientSecret;
+    const { error } = await db.from("project_auth_settings").upsert(row, { onConflict: "project_id" });
+    if (error) throw new Error("Could not save sign-in settings.");
+    return { ok: true };
+  });
