@@ -9,6 +9,7 @@ import Editor from "@monaco-editor/react";
 import {
   AlertTriangle,
   Brain,
+  ChevronDown,
   Code2,
   X,
   ExternalLink,
@@ -170,6 +171,7 @@ function ProjectWorkspace() {
 
   const files = useMemo(() => project.data?.files ?? [], [project.data]);
   const [activePath, setActivePath] = useState<string | null>(null);
+  const [filesExpanded, setFilesExpanded] = useState(false);
   const [editorDraft, setEditorDraft] = useState<EditorDraft>({ path: null, content: "", baseline: "" });
   const draft = editorDraft.path === activePath ? editorDraft.content : "";
   const [instruction, setInstruction] = useState("");
@@ -351,11 +353,26 @@ function ProjectWorkspace() {
       />
 
       <div className="grid gap-4 lg:grid-cols-[220px_minmax(0,1fr)_320px]">
-        <aside className="rounded-xl border border-border bg-card p-2">
+        <aside aria-label="Project files" className="min-w-0 self-start rounded-lg border border-border bg-card p-2">
           <div className="flex items-center justify-between px-2 py-1">
-            <span className="text-xs font-medium uppercase text-muted-foreground">Files</span>
-            <button
+            <Button
+              variant="ghost"
+              size="sm"
+              className="min-w-0 flex-1 justify-start px-0 lg:hidden"
+              aria-expanded={filesExpanded}
+              aria-controls="project-file-list"
+              onClick={() => setFilesExpanded((expanded) => !expanded)}
+            >
+              <Code2 className="size-4" /> Files ({files.length})
+              <ChevronDown className={cn("ml-auto transition-transform", filesExpanded && "rotate-180")} />
+            </Button>
+            <span className="hidden text-xs font-medium uppercase text-muted-foreground lg:block">Files</span>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="ml-2 shrink-0"
               aria-label="New file"
+              title="New file"
               onClick={async () => {
                 const raw = window.prompt("New file path", "index.html");
                 if (raw === null) return;
@@ -376,29 +393,38 @@ function ProjectWorkspace() {
               }}
             >
               <FilePlus className="size-4" />
-            </button>
+            </Button>
           </div>
-          <ul className="space-y-0.5">
+          <p className="truncate px-2 pb-1 text-xs text-muted-foreground lg:hidden" title={activePath ?? undefined}>
+            {activePath ?? "No file selected"}
+          </p>
+          <ul id="project-file-list" className={cn("max-h-64 space-y-0.5 overflow-y-auto overscroll-contain lg:block lg:max-h-none lg:overflow-visible", !filesExpanded && "hidden")}>
             {files.map((file) => (
               <li key={file.id} className="group flex items-center gap-1">
-                <button
+                <Button
+                  variant="ghost"
+                  size="sm"
                   className={cn(
-                    "min-w-0 flex-1 truncate rounded px-2 py-1 text-left text-xs hover:bg-accent",
+                    "min-w-0 flex-1 justify-start px-2 text-left text-xs",
                     file.path === activePath && "bg-accent",
                   )}
-                  onClick={() => setActivePath(file.path)}
+                  title={file.path}
+                  onClick={() => { setActivePath(file.path); setFilesExpanded(false); }}
                 >
-                  {file.path}
-                </button>
-                <button
+                  <span className="truncate">{file.path}</span>
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
                   aria-label={`Delete ${file.path}`}
-                  className="opacity-0 group-hover:opacity-100"
+                  title={`Delete ${file.path}`}
+                  className="size-8 shrink-0 lg:opacity-0 lg:group-hover:opacity-100 lg:focus-visible:opacity-100"
                   onClick={() => {
                     if (window.confirm(`Delete ${file.path}?`)) removeFile.mutate(file.path);
                   }}
                 >
                   <Trash2 className="size-3.5 text-muted-foreground" />
-                </button>
+                </Button>
               </li>
             ))}
           </ul>
