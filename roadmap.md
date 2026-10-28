@@ -1,5 +1,8 @@
 # Pellux AI roadmap
 
+## New workspace
+- [ ] Connect Google Search Console fresh in this workspace.
+
 ## Imported project preview
 - [ ] Switch ghdtrading frontend to authenticated native Pellux bot routes; preserve original Edge files and isolated demo preview.
 - [x] Fix and browser-verify ghdtrading startup when storage and browser locks are blocked.
