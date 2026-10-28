@@ -11,10 +11,10 @@ const CORS = {
 const json = (b: unknown, status = 200) => Response.json(b, { status, headers: CORS });
 
 const NAMES = ["bot-control", "bot-tick", "lbank-balance"] as const;
-const SECRET_KEYS = new Set(["lbank_api_key", "lbank_secret_key"]);
+const SECRET_KEYS = new Set(["lbank_api_key", "lbank_secret_key", "api_key", "secret_key", "supabase_key", "vps_api_key"]);
 const body = z
   .object({
-    action: z.enum(["status", "start", "stop", "balance", "get-config", "set-config"]).optional(),
+    action: z.enum(["status", "start", "stop", "balance", "get-config", "set-config", "get-stats"]).optional(),
     config: z.record(z.string().regex(/^[a-z0-9_]{1,40}$/), z.string().max(500)).optional(),
     health: z.boolean().optional(),
   })
@@ -104,6 +104,11 @@ export const Route = createFileRoute("/api/public/project-fn/$projectId/$name")(
             if (action === "get-config") {
               const safe = Object.fromEntries(Object.entries(cfg).filter(([k]) => !SECRET_KEYS.has(k)));
               return json({ config: safe, hasKeys });
+            }
+            if (action === "get-stats") {
+              const { data, error } = await (db as any).from("project_fn_stats").select("id, created_at, data").match(scope).order("created_at", { ascending: false }).limit(100);
+              if (error) throw error;
+              return json({ stats: (data ?? []).map((row: any) => ({ id: row.id, timestamp: row.created_at, position: 0, pnl: 0, spread: 0, status: "tick", buy_price: row.data?.results?.find((r: any) => r.type === "buy")?.price ?? null, sell_price: row.data?.results?.find((r: any) => r.type === "sell")?.price ?? null })) });
             }
             if (action === "set-config") {
               await setCfg((input.config ?? {}) as Record<string, string>);

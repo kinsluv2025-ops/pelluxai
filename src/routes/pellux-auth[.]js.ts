@@ -31,6 +31,7 @@ resetPassword:function(email,code,password){return call({action:"reset",email:em
 getUser:function(){var t=tok();if(!t)return Promise.resolve(null);return call({action:"session",token:t}).then(function(r){user=r.user;if(!user)store(null);emit();return user}).catch(function(){return null})},
 onChange:function(f){L.push(f);return function(){L=L.filter(function(g){return g!==f})}}
 };
+window.PelluxAuth.invoke=function(name,body){if(["bot-control","bot-tick","lbank-balance"].indexOf(name)<0)return Promise.reject(new Error("Unknown Pellux function"));var t=tok();if(!t)return Promise.reject(new Error("Sign in to your project first"));return fetch(B+"/api/public/project-fn/"+P+"/"+name,{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+t},body:JSON.stringify(body||{})}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||"Pellux function failed");return j})})};
 window.PelluxAuth.methods=call({action:"config"}).then(function(c){C=c;return c}).catch(function(){return C});
 window.PelluxAuth.ready=window.PelluxAuth.getUser();
 })();`;
