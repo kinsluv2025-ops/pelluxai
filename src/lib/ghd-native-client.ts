@@ -46,8 +46,8 @@ function from(table){
  }catch(error){return resolve({data:null,error});}}};return q;
 }
 async function authenticate(method,values){try{
- const api=await sdk();const user=await api[method](values.email,values.password);
- if(user?.verificationRequired)throw new Error("Email verification required. Verify your account before signing in.");
+ const api=await sdk();let user=await api[method](values.email,values.password);
+ if(user?.verificationRequired){const code=window.prompt("Enter the 6-digit verification code sent to "+user.email);if(!code)throw new Error("Email verification required. Sign in again when you have your code.");user=await api.verifyEmail(user.email,code);}
  return {data:{user,session:user?{user}:null},error:null};
 }catch(error){return {data:null,error};}}
 const channel={on(){return channel},subscribe(){return channel}};
