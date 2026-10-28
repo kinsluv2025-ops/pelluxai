@@ -1,4 +1,5 @@
 import { transform } from "sucrase";
+import { PREVIEW_BROWSER_COMPAT } from "./preview-browser-compat";
 
 type File = { path: string; content: string };
 export type CompileResult = { html: string } | { error: string };
@@ -74,6 +75,7 @@ export function compileProject(files: File[]): CompileResult {
   }
 
   const reactVer = pkgVersion(deps, "react") || "@18";
+  const tailwindConfig = ["tailwind.config.ts", "tailwind.config.js"].find((p) => paths.has(p));
   const external = new Set<string>();
   const imports: Record<string, string> = {};
   const missing: string[] = [];
@@ -98,9 +100,10 @@ export function compileProject(files: File[]): CompileResult {
       },
     );
 
-  const queue: string[] = [entry];
+  const queue: string[] = tailwindConfig ? [entry, tailwindConfig] : [entry];
   while (queue.length) {
-    const p = queue.pop()!;
+    const p = queue.pop();
+    if (p === undefined) continue;
     if (visited.has(p)) continue;
     visited.add(p);
     const src = byPath.get(p) ?? "";
@@ -127,6 +130,10 @@ export function compileProject(files: File[]): CompileResult {
       }
       out = out.replace(/import\.meta\.env\.(\w+)/g, (_m, k) => (k === "DEV" ? "false" : k === "PROD" ? "true" : k === "MODE" ? '"production"' : "undefined"));
       out = out.replace(/import\.meta\.env/g, "({})");
+      if (p === tailwindConfig) {
+        // Build-time CommonJS plugins aren't available in a browser preview.
+        out = "const require = () => () => {};\n" + out;
+      }
     }
     imports[PREFIX + p] = toDataUrl(rewrite(out, p));
   }
@@ -143,6 +150,14 @@ export function compileProject(files: File[]): CompileResult {
   imports["react-dom"] = `https://esm.sh/react-dom${reactVer}`;
   imports["react-dom/"] = `https://esm.sh/react-dom${reactVer}/`;
   imports["react/jsx-runtime"] = `https://esm.sh/react${reactVer}/jsx-runtime`;
+  if (external.has("react-router-dom")) {
+    // BrowserRouter cannot navigate about:srcdoc in an opaque iframe.
+    // Keep project routes inside the preview rather than navigating the workspace.
+    const routerUrl = `https://esm.sh/react-router-dom${pkgVersion(deps, "react-router-dom")}?external=${extList}`;
+    imports["react-router-dom"] = toDataUrl(
+      `export * from ${JSON.stringify(routerUrl)};export { MemoryRouter as BrowserRouter } from ${JSON.stringify(routerUrl)};`,
+    );
+  }
 
   if (missing.length) {
     console.warn("Pellux compiler: missing files", missing);
@@ -150,9 +165,13 @@ export function compileProject(files: File[]): CompileResult {
 
   const useTailwind = paths.has("tailwind.config.ts") || paths.has("tailwind.config.js") || /"tailwindcss"/.test(byPath.get("package.json") ?? "");
   const head =
+    PREVIEW_BROWSER_COMPAT +
     `<script type="importmap">${JSON.stringify({ imports }).replace(/</g, "\\u003c")}</script>` +
     (useTailwind ? `<script src="https://cdn.tailwindcss.com"></script>` : "");
-  const boot = `<script type="module">import(${JSON.stringify(PREFIX + entry)}).catch(function(e){parent.postMessage({type:"pellux-preview-error",message:"Preview: "+(e&&e.message||e)},"*")});</script>`;
+  const setupTheme = tailwindConfig
+    ? `const theme=await import(${JSON.stringify(PREFIX + tailwindConfig)});if(window.tailwind)window.tailwind.config=theme.default;`
+    : "";
+  const boot = `<script type="module">(async function(){${setupTheme}await import(${JSON.stringify(PREFIX + entry)});})().catch(function(e){parent.postMessage({type:"pellux-preview-error",message:"Preview: "+(e&&e.message||e)},"*")});</script>`;
 
   let html = index.replace(/<script[^>]+src=["'][^"']+\.(?:tsx|ts|jsx)["'][^>]*>\s*<\/script>/gi, "");
   if (scriptMatch) html = html.replace(scriptMatch[0], "");

@@ -1,5 +1,8 @@
 # Pellux AI roadmap
 
+## Imported project preview
+- [x] Fix and browser-verify ghdtrading startup when storage and browser locks are blocked.
+
 ## Monitoring review
 - [x] Verify and fix editor auto-save losing in-flight typing.
 - [ ] Payment safeguards implemented; checkout remains blocked until the owner provides a valid Stripe secret credential.
