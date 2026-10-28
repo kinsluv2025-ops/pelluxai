@@ -213,3 +213,97 @@ export async function consumeOAuthState(state: string) {
   if (Date.now() - new Date(data.created_at).getTime() > 15 * 60_000) return null;
   return { projectId: data.project_id as string, nonce: data.nonce as string };
 }
+
+// ---- Email verification & password reset (6-digit codes) ----
+const CODE_MINUTES = 15;
+
+export async function requiresEmailVerification(projectId: string) {
+  const r = await getAuthSettingsRow(projectId);
+  return Boolean(r?.require_email_verification);
+}
+
+async function projectName(projectId: string) {
+  const db = await admin();
+  const { data } = await db.from("projects").select("name").eq("id", projectId).maybeSingle();
+  return (data?.name as string) || "your app";
+}
+
+export async function sendEmailCode(projectId: string, acct: any, purpose: "verify" | "reset") {
+  if (!acct?.email) return;
+  const db = await admin();
+  const code = String(crypto.getRandomValues(new Uint32Array(1))[0]! % 1_000_000).padStart(6, "0");
+  await db.from("project_email_codes").delete().eq("account_id", acct.id).eq("purpose", purpose);
+  const { data: row, error } = await db
+    .from("project_email_codes")
+    .insert({
+      project_id: projectId,
+      account_id: acct.id,
+      purpose,
+      code_hash: await sha256(`${acct.id}:${purpose}:${code}`),
+      expires_at: new Date(Date.now() + CODE_MINUTES * 60_000).toISOString(),
+    })
+    .select("id")
+    .single();
+  if (error) throw new Error("Could not create a code.");
+  const { sendTemplateEmail } = await import("@/lib/email-templates/send-email");
+  try {
+    await sendTemplateEmail("project-code", acct.email, {
+      templateData: { code, purpose, appName: await projectName(projectId), minutes: CODE_MINUTES },
+      idempotencyKey: `project-code-${row.id}`,
+    });
+  } catch (e) {
+    console.error("project code email failed", (e as any)?.code ?? "unknown");
+    throw new Error("We couldn't send the email right now. Try again in a minute.");
+  }
+}
+
+async function checkCode(projectId: string, acct: any, purpose: "verify" | "reset", code: string) {
+  const db = await admin();
+  const { data } = await db
+    .from("project_email_codes")
+    .select("*")
+    .eq("account_id", acct.id)
+    .eq("project_id", projectId)
+    .eq("purpose", purpose)
+    .maybeSingle();
+  if (!data || new Date(data.expires_at) < new Date() || data.attempts >= 5) {
+    throw new Error("This code has expired. Ask for a new one.");
+  }
+  if (data.code_hash !== (await sha256(`${acct.id}:${purpose}:${code}`))) {
+    await db.from("project_email_codes").update({ attempts: data.attempts + 1 }).eq("id", data.id);
+    throw new Error("Wrong code. Check the email and try again.");
+  }
+  await db.from("project_email_codes").delete().eq("id", data.id);
+}
+
+export async function verifyEmail(projectId: string, email: string, code: string) {
+  const acct = await findAccount(projectId, { email });
+  if (!acct) throw new Error("Wrong code. Check the email and try again.");
+  await checkCode(projectId, acct, "verify", code);
+  const db = await admin();
+  await db.from("project_accounts").update({ email_verified: true }).eq("id", acct.id);
+  return { token: await createSession(projectId, acct.id), user: toPublic(acct) };
+}
+
+export async function resendVerification(projectId: string, email: string) {
+  const acct = await findAccount(projectId, { email });
+  if (acct && !acct.email_verified) await sendEmailCode(projectId, acct, "verify");
+}
+
+export async function requestPasswordReset(projectId: string, email: string) {
+  const acct = await findAccount(projectId, { email });
+  if (acct?.password_hash) await sendEmailCode(projectId, acct, "reset");
+}
+
+export async function resetPassword(projectId: string, email: string, code: string, password: string) {
+  const acct = await findAccount(projectId, { email });
+  if (!acct) throw new Error("Wrong code. Check the email and try again.");
+  await checkCode(projectId, acct, "reset", code);
+  const db = await admin();
+  await db.from("project_sessions").delete().eq("account_id", acct.id);
+  await db
+    .from("project_accounts")
+    .update({ password_hash: await hashPassword(password), email_verified: true })
+    .eq("id", acct.id);
+  return { token: await createSession(projectId, acct.id), user: toPublic(acct) };
+}
