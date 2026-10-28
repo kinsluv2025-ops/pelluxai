@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { AppShell } from "@/components/app-shell";
 import { getMyAdminRoles } from "@/lib/admin.functions";
+import { WelcomeDialog } from "@/components/welcome-dialog";
 
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
@@ -41,6 +42,7 @@ function AuthenticatedLayout() {
       adminRetrying={isFetching}
     >
       <Outlet />
+      <WelcomeDialog />
     </AppShell>
   );
 }
