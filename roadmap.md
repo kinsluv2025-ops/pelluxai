@@ -1,7 +1,7 @@
 # Pellux AI roadmap
 
 ## New workspace
-- [ ] Connect Google Search Console fresh in this workspace.
+- [ ] Connect Google Search Console fresh in this workspace — connection was declined; awaits user authorization.
 
 ## Imported project preview
 - [ ] Switch ghdtrading frontend to authenticated native Pellux bot routes; preserve original Edge files and isolated demo preview.
