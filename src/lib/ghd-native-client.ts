@@ -40,6 +40,7 @@ function from(table){
   }
   const result=await invoke("bot-control",{body:{action:table==="bot_config"?"get-config":"get-stats"}});
   if(result.error)return resolve(result);
+  if(table==="bot_config")result.data.config.bot_status=result.data.config.is_running==="true"?"running":"stopped";
   const account=await (await sdk()).getUser();
   let data=table==="bot_config"?Object.entries(result.data.config).map(([config_key,config_value])=>({user_id:account?.id,config_key,config_value})):result.data.stats;
   return resolve({data:data.filter(r=>filters.every(f=>f(r))).slice(0,count),error:null});
