@@ -4,6 +4,8 @@ export function buildGhdNativeClient(projectId: string) {
 const PROJECT=${JSON.stringify(projectId)};
 const BASE="https://pelluxai.com";
 let ready;
+let cachedUser=null;
+function stableUser(user){if(user&&cachedUser&&JSON.stringify(user)===JSON.stringify(cachedUser))return cachedUser;cachedUser=user;return user;}
 function sdk(){
  if(!ready)ready=new Promise((resolve,reject)=>{
   if(window.PelluxAuth)return resolve(window.PelluxAuth);
@@ -41,7 +43,7 @@ function from(table){
   const result=await invoke("bot-control",{body:{action:table==="bot_config"?"get-config":"get-stats"}});
   if(result.error)return resolve(result);
   if(table==="bot_config")result.data.config.bot_status=result.data.config.is_running==="true"?"running":"stopped";
-  const account=await (await sdk()).getUser();
+  const account=cachedUser;
   let data=table==="bot_config"?Object.entries(result.data.config).map(([config_key,config_value])=>({user_id:account?.id,config_key,config_value})):result.data.stats;
   return resolve({data:data.filter(r=>filters.every(f=>f(r))).slice(0,count),error:null});
  }catch(error){return resolve({data:null,error});}}};return q;
@@ -55,9 +57,9 @@ const channel={on(){return channel},subscribe(){return channel}};
 export const supabase={from,functions:{invoke},channel:()=>channel,removeChannel(){},
  rpc:async()=>({data:[],error:new Error("Volume history is not connected to Pellux yet.")}),
  auth:{
-  getSession:async()=>{const user=await (await sdk()).getUser();return {data:{session:user?{user}:null},error:null}},
-  getUser:async()=>({data:{user:await (await sdk()).getUser()},error:null}),
-  onAuthStateChange(cb){let off,active=true;sdk().then(async api=>{await api.ready;if(!active)return;off=api.onChange(user=>cb(user?"SIGNED_IN":"SIGNED_OUT",user?{user}:null));const user=await api.getUser();if(active)cb("INITIAL_SESSION",user?{user}:null)}).catch(()=>{if(active)cb("SIGNED_OUT",null)});return {data:{subscription:{unsubscribe(){active=false;off?.()}}}}},
+  getSession:async()=>{const user=stableUser(await (await sdk()).getUser());return {data:{session:user?{user}:null},error:null}},
+  getUser:async()=>({data:{user:stableUser(await (await sdk()).getUser())},error:null}),
+  onAuthStateChange(cb){let off,active=true;sdk().then(async api=>{await api.ready;if(!active)return;off=api.onChange(value=>{const user=stableUser(value);cb(user?"SIGNED_IN":"SIGNED_OUT",user?{user}:null)});const user=stableUser(await api.getUser());if(active)cb("INITIAL_SESSION",user?{user}:null)}).catch(()=>{if(active)cb("SIGNED_OUT",null)});return {data:{subscription:{unsubscribe(){active=false;off?.()}}}}},
   signInWithPassword:values=>authenticate("signIn",values),signUp:values=>authenticate("signUp",values),
   signOut:async()=>{await (await sdk()).signOut();return {error:null}},
   resetPasswordForEmail:async email=>{try{await (await sdk()).requestPasswordReset(email);return {error:null}}catch(error){return {error}}},
