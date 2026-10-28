@@ -1,0 +1,148 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { z } from "zod";
+
+// Native Pellux versions of a project's bot functions (bot-control, bot-tick, lbank-balance).
+// Callers authenticate with their PelluxAuth project session token; data is scoped to that account.
+const CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type, Authorization",
+};
+const json = (b: unknown, status = 200) => Response.json(b, { status, headers: CORS });
+
+const NAMES = ["bot-control", "bot-tick", "lbank-balance"] as const;
+const SECRET_KEYS = new Set(["lbank_api_key", "lbank_secret_key"]);
+const body = z
+  .object({
+    action: z.enum(["status", "start", "stop", "balance", "get-config", "set-config"]).optional(),
+    config: z.record(z.string().regex(/^[a-z0-9_]{1,40}$/), z.string().max(500)).optional(),
+    health: z.boolean().optional(),
+  })
+  .passthrough();
+
+const hits = new Map<string, number[]>();
+function limited(key: string) {
+  const now = Date.now();
+  const arr = (hits.get(key) ?? []).filter((t) => now - t < 60_000);
+  arr.push(now);
+  hits.set(key, arr);
+  return arr.length > 30;
+}
+
+export const Route = createFileRoute("/api/public/project-fn/$projectId/$name")({
+  server: {
+    handlers: {
+      OPTIONS: async () => new Response(null, { status: 204, headers: CORS }),
+      POST: async ({ request, params }) => {
+        const { projectId, name } = params;
+        if (!z.string().uuid().safeParse(projectId).success || !(NAMES as readonly string[]).includes(name)) {
+          return json({ error: "not_found" }, 404);
+        }
+        const parsed = body.safeParse(await request.json().catch(() => ({})));
+        if (!parsed.success) return json({ error: "invalid_body" }, 400);
+        const input = parsed.data;
+        if (input.health) return json({ status: "ok", function: name, host: "pellux" });
+
+        const token = (request.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
+        if (!token) return json({ error: "unauthorized" }, 401);
+        const { getSessionUser } = await import("@/lib/project-auth.server");
+        const user = await getSessionUser(projectId, token).catch(() => null);
+        if (!user?.id) return json({ error: "unauthorized" }, 401);
+        if (limited(`${projectId}:${user.id}`)) return json({ error: "rate_limited" }, 429);
+
+        const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+        const lb = await import("@/lib/lbank.server");
+        const scope = { project_id: projectId, account_id: user.id as string };
+
+        const loadCfg = async () => {
+          const { data } = await (db as any).from("project_fn_config").select("config_key, config_value").match(scope);
+          const cfg: Record<string, string> = {};
+          (data ?? []).forEach((r: any) => (cfg[r.config_key] = r.config_value));
+          return cfg;
+        };
+        const setCfg = async (vals: Record<string, string>) => {
+          const rows = Object.entries(vals).map(([config_key, config_value]) => ({ ...scope, config_key, config_value, updated_at: new Date().toISOString() }));
+          if (rows.length) {
+            const { error } = await (db as any).from("project_fn_config").upsert(rows, { onConflict: "project_id,account_id,config_key" });
+            if (error) throw error;
+          }
+        };
+        const balances = async (cfg: Record<string, string>) => {
+          const r = await lb.lbankSignedPost("/v2/user_info.do", cfg.lbank_api_key, cfg.lbank_secret_key);
+          if (r?.result === false || r?.error_code) return { error: "lbank_error", code: r?.error_code ?? null };
+          const out: Record<string, number> = {};
+          for (const [k, v] of Object.entries(r?.data?.free ?? r?.info?.free ?? {})) {
+            const n = parseFloat(String(v)) || 0;
+            if (n > 0) out[k.toLowerCase()] = n;
+          }
+          return { balances: out };
+        };
+
+        try {
+          const cfg = await loadCfg();
+          const hasKeys = !!(cfg.lbank_api_key && cfg.lbank_secret_key);
+          const symbol = (cfg.symbol || "btc_usdt").toLowerCase();
+
+          if (name === "lbank-balance") {
+            const [base, quote] = symbol.split("_");
+            const price = await lb.lbankPrice(symbol);
+            if (!hasKeys) return json({ error: "missing_api_keys", symbol, base, quote, price });
+            const b = await balances(cfg);
+            if ("error" in b) return json({ ...b, symbol, price });
+            const qty = parseFloat(cfg.qty || cfg.order_size || "0");
+            const baseFree = b.balances[base] ?? 0;
+            const quoteFree = b.balances[quote] ?? 0;
+            return json({
+              ok: true, symbol, base, quote, price, qty, baseFree, quoteFree,
+              canBuy: !!price && quoteFree >= qty * price, canSell: baseFree >= qty, priceSource: "ticker",
+            });
+          }
+
+          if (name === "bot-control") {
+            const action = input.action ?? "status";
+            if (action === "status") return json({ running: cfg.is_running === "true" });
+            if (action === "get-config") {
+              const safe = Object.fromEntries(Object.entries(cfg).filter(([k]) => !SECRET_KEYS.has(k)));
+              return json({ config: safe, hasKeys });
+            }
+            if (action === "set-config") {
+              await setCfg(input.config ?? {});
+              return json({ ok: true });
+            }
+            if (action === "balance") return hasKeys ? json(await balances(cfg)) : json({ error: "missing_api_keys" }, 400);
+            await setCfg({ is_running: action === "start" ? "true" : "false" });
+            return json({ running: action === "start", message: `Bot ${action === "start" ? "started" : "stopped"}.` });
+          }
+
+          // bot-tick: one market-making step for this account only.
+          if (cfg.is_running !== "true") return json({ results: [{ skipped: "bot_not_running" }] });
+          if (!hasKeys) return json({ results: [{ skipped: "missing_api_keys" }] });
+          const price = await lb.lbankPrice(symbol);
+          const qty = parseFloat(cfg.qty || cfg.order_size || "0");
+          if (!price || !(qty > 0)) return json({ results: [{ skipped: !price ? "no_price" : "no_qty" }] });
+          const spread = Math.min(Math.max(parseFloat(cfg.spread_pct || "0.2") / 100, 0.0005), 0.05);
+          const dp = Math.max(0, Math.min(10, parseInt(cfg.price_decimals || "6", 10) || 6));
+          const dryRun = (input as any).dryRun === true;
+          const orders = [
+            { type: "buy", price: (price * (1 - spread)).toFixed(dp) },
+            { type: "sell", price: (price * (1 + spread)).toFixed(dp) },
+          ];
+          const results = [];
+          for (const o of orders) {
+            const r = dryRun
+              ? { dryRun: true }
+              : await lb.lbankSignedPost("/v2/supplement/create_order.do", cfg.lbank_api_key, cfg.lbank_secret_key, {
+                  symbol, type: o.type, price: o.price, amount: String(qty),
+                });
+            results.push({ ...o, amount: qty, ok: dryRun || r?.result === true || r?.result === "true", code: (r as any)?.error_code ?? null });
+          }
+          await (db as any).from("project_fn_stats").insert({ ...scope, kind: "tick", data: { symbol, price, results } });
+          return json({ results });
+        } catch (e) {
+          console.error("[project-fn]", name, e instanceof Error ? e.name : "error");
+          return json({ error: "internal_error" }, 500);
+        }
+      },
+    },
+  },
+});
