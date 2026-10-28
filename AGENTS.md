@@ -21,3 +21,4 @@
 - ghdtrading demo preview uses a virtual local-only client replacement, never modifying source files, backend authorization, published projects, or placing real trades.
 - Imported React previews map browser-history routing to in-frame memory routing and load the project's Tailwind configuration before entry execution; this keeps srcdoc navigation and theme utilities working without changing source files.
 - Per-project sign-in methods and owner Google OAuth keys live in a service-role-only table; secrets are never returned to the browser, and the SDK switches to the owner's Google flow only when both keys are saved.
+- Project bot functions (bot-control, bot-tick, lbank-balance) are natively hosted at /api/public/project-fn/$projectId/$name, authenticated by PelluxAuth session tokens, with per-account data in service-role-only tables; original supabase/functions files in projects stay untouched so they can still be deployed as Edge functions.
