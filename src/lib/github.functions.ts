@@ -52,7 +52,9 @@ export const startGithubConnect = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => z.object({ origin: z.string().url() }).parse(input))
   .handler(async ({ data, context }) => {
     const { safeReturnBase } = await import("@/lib/site");
-    const origin = data.origin.startsWith("http://localhost") ? new URL(data.origin).origin : safeReturnBase(data.origin);
+    const u = new URL(data.origin);
+    const isLocal = u.protocol === "http:" && (u.hostname === "localhost" || u.hostname === "127.0.0.1");
+    const origin = isLocal ? u.origin : safeReturnBase(data.origin);
     const { githubOAuthConfig } = await import("@/lib/github.server");
     const { clientId } = await githubOAuthConfig();
     if (!clientId) throw new Error("GitHub connect is not set up yet. Ask the admin to add the GitHub keys.");
