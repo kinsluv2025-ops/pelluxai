@@ -56,7 +56,7 @@ export const Route = createFileRoute("/api/public/project-fn/$projectId/$name")(
 
         const loadCfg = async () => {
           const { data } = await (db as any).from("project_fn_config").select("config_key, config_value").match(scope);
-          const cfg: Record<string, string> = {};
+          const cfg: any = {};
           (data ?? []).forEach((r: any) => (cfg[r.config_key] = r.config_value));
           return cfg;
         };
@@ -67,7 +67,7 @@ export const Route = createFileRoute("/api/public/project-fn/$projectId/$name")(
             if (error) throw error;
           }
         };
-        const balances = async (cfg: Record<string, string>) => {
+        const balances = async (cfg: any) => {
           const r = await lb.lbankSignedPost("/v2/user_info.do", cfg.lbank_api_key, cfg.lbank_secret_key);
           if (r?.result === false || r?.error_code) return { error: "lbank_error", code: r?.error_code ?? null };
           const out: Record<string, number> = {};
@@ -106,7 +106,7 @@ export const Route = createFileRoute("/api/public/project-fn/$projectId/$name")(
               return json({ config: safe, hasKeys });
             }
             if (action === "set-config") {
-              await setCfg(input.config ?? {});
+              await setCfg((input.config ?? {}) as Record<string, string>);
               return json({ ok: true });
             }
             if (action === "balance") return hasKeys ? json(await balances(cfg)) : json({ error: "missing_api_keys" }, 400);
