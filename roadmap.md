@@ -1,7 +1,8 @@
 # Pellux AI roadmap
 
 ## New workspace
-- [ ] Connect GitHub API fresh in this workspace, then import kinsluv2025-ops/giftedone and verify its preview.
+- [x] Connect GitHub API fresh in this workspace and import kinsluv2025-ops/giftedone via its source ZIP; saved as giftedone.
+- [ ] giftedone preview needs its project backend URL/key — browser reports missing backend URL; GitHub import button still uses the previous per-user connection.
 - [ ] Connect Google Search Console fresh in this workspace — connection was declined; awaits user authorization.
 
 ## Imported project preview
