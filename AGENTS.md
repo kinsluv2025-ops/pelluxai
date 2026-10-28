@@ -20,3 +20,4 @@
 - Compiled project previews retain opaque iframe isolation; blocked storage is bridged only from the current iframe to project-scoped workspace tab storage, surviving reloads without exposing workspace credentials, and unavailable browser locks are hidden.
 - ghdtrading demo preview uses a virtual local-only client replacement, never modifying source files, backend authorization, published projects, or placing real trades.
 - Imported React previews map browser-history routing to in-frame memory routing and load the project's Tailwind configuration before entry execution; this keeps srcdoc navigation and theme utilities working without changing source files.
+- Per-project sign-in methods and owner Google OAuth keys live in a service-role-only table; secrets are never returned to the browser, and the SDK switches to the owner's Google flow only when both keys are saved.
