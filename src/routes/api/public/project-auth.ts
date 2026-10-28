@@ -26,6 +26,7 @@ const schema = z.discriminatedUnion("action", [
   }),
   z.object({ action: z.literal("session"), projectId: z.string().uuid(), token: z.string().min(10).max(200) }),
   z.object({ action: z.literal("signout"), projectId: z.string().uuid(), token: z.string().min(10).max(200) }),
+  z.object({ action: z.literal("config"), projectId: z.string().uuid() }),
   z.object({ action: z.literal("claim"), projectId: z.string().uuid(), nonce: z.string().regex(/^[a-f0-9]{32,64}$/) }),
 ]);
 
@@ -42,8 +43,12 @@ export const Route = createFileRoute("/api/public/project-auth")({
         const auth = await import("@/lib/project-auth.server");
         try {
           if (!(await auth.projectExists(d.projectId))) return json({ error: "Unknown project" }, 404);
+          if (d.action === "config") return json(await auth.getAuthMethods(d.projectId));
           if (d.action === "signup" || d.action === "signin") {
             if (!d.email === !d.phone) return json({ error: "Provide an email or a phone number." }, 400);
+            const m = await auth.getAuthMethods(d.projectId);
+            if (d.email && !m.email) return json({ error: "Email sign-in is turned off for this app." }, 403);
+            if (d.phone && !m.phone) return json({ error: "Phone sign-in is turned off for this app." }, 403);
             const ip = request.headers.get("cf-connecting-ip") ?? "anon";
             const { enforceRateLimit } = await import("@/lib/api-guard.server");
             enforceRateLimit("project-auth", `${ip}:${d.projectId}`);
