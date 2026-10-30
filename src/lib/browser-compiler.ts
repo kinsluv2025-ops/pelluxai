@@ -144,7 +144,8 @@ export function compileProject(files: File[], options?: { storage?: PreviewStora
   const extList = "react,react-dom";
   for (const name of external) {
     const ver = name === "react" || name === "react-dom" ? reactVer : pkgVersion(deps, name);
-    const ext = name === "react" || name === "react-dom" ? "" : `?external=${extList}`;
+    // Pin tslib: esm.sh can hang resolving the "^2" ranges that UI libraries request.
+    const ext = name === "react" || name === "react-dom" ? "" : `?external=${extList}&deps=tslib@2.8.1`;
     const url = `https://esm.sh/${name}${ver}`;
     imports[name] = url + ext;
     imports[name + "/"] = url + "/";
