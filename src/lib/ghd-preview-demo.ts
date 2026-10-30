@@ -1,7 +1,7 @@
 /** Virtual replacement only: never saved to the imported source or used when publishing. */
 export const GHD_PREVIEW_PROJECT_ID = "f36f23f3-9d18-4a2f-afd3-97bc311a6938";
 /** Imported trading-bot projects without their own backend address use the same local-only demo client. */
-export const DEMO_PREVIEW_PROJECT_IDS = new Set([GHD_PREVIEW_PROJECT_ID, "25b933fd-b34d-4c83-a659-3622dbf202e1"]);
+export const DEMO_PREVIEW_PROJECT_IDS = new Set([GHD_PREVIEW_PROJECT_ID]);
 export const GHD_PREVIEW_CLIENT = `
 const key="ghdtrading-demo";
 const defaults={symbol:"ghd_usdt",spread:"0.002",qty:"10",is_running:"false",tick_interval:"10"};
