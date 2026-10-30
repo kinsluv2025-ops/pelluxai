@@ -144,10 +144,17 @@ export function compileProject(files: File[], options?: { storage?: PreviewStora
   const extList = "react,react-dom";
   for (const name of external) {
     const ver = name === "react" || name === "react-dom" ? reactVer : pkgVersion(deps, name);
+    // Pin tslib: esm.sh can hang resolving the "^2" ranges that UI libraries request.
     const ext = name === "react" || name === "react-dom" ? "" : `?external=${extList}`;
     const url = `https://esm.sh/${name}${ver}`;
     imports[name] = url + ext;
     imports[name + "/"] = url + "/";
+  }
+  // esm.sh can hang resolving tslib's "^2.x" ranges requested by UI libraries; remap them to a pinned build.
+  for (const range of ["2.0.0", "2.1.0", "2.3.0", "2.4.0", "2.6.0", "2.8.0"]) {
+    for (const key of [`https://esm.sh/tslib@%5E${range}?target=es2022`, `https://esm.sh/tslib@^${range}?target=es2022`]) {
+      imports[key] = "https://esm.sh/tslib@2.8.1?target=es2022";
+    }
   }
   imports["react-dom"] = `https://esm.sh/react-dom${reactVer}`;
   imports["react-dom/"] = `https://esm.sh/react-dom${reactVer}/`;
