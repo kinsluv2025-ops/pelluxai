@@ -33,6 +33,7 @@ import { Route as AuthenticatedUsageRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedVideosRouteImport } from './routes/_authenticated/videos'
 import { Route as ApiChatRouteImport } from './routes/api/chat'
 import { Route as ApiEditImageRouteImport } from './routes/api/edit-image'
+import { Route as DocsIndexRouteImport } from './routes/docs.index'
 import { Route as DocsApiRouteImport } from './routes/docs.api'
 import { Route as PSlugRouteImport } from './routes/p.$slug'
 import { Route as ProjectAuthConnectRouteImport } from './routes/project-auth.connect'
@@ -171,6 +172,11 @@ const ApiEditImageRoute = ApiEditImageRouteImport.update({
   path: '/api/edit-image',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DocsIndexRoute = DocsIndexRouteImport.update({
+  id: '/docs/',
+  path: '/docs/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DocsApiRoute = DocsApiRouteImport.update({
   id: '/docs/api',
   path: '/docs/api',
@@ -289,6 +295,7 @@ export interface FileRoutesByFullPath {
   '/docs/api': typeof DocsApiRoute
   '/p/$slug': typeof PSlugRoute
   '/project-auth/connect': typeof ProjectAuthConnectRoute
+  '/docs/': typeof DocsIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/projects/$id': typeof AuthenticatedProjectsIdRoute
   '/api/public/project-auth': typeof ApiPublicProjectAuthRouteWithChildren
@@ -331,6 +338,7 @@ export interface FileRoutesByTo {
   '/docs/api': typeof DocsApiRoute
   '/p/$slug': typeof PSlugRoute
   '/project-auth/connect': typeof ProjectAuthConnectRoute
+  '/docs': typeof DocsIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/projects/$id': typeof AuthenticatedProjectsIdRoute
   '/api/public/project-auth': typeof ApiPublicProjectAuthRouteWithChildren
@@ -375,6 +383,7 @@ export interface FileRoutesById {
   '/docs/api': typeof DocsApiRoute
   '/p/$slug': typeof PSlugRoute
   '/project-auth/connect': typeof ProjectAuthConnectRoute
+  '/docs/': typeof DocsIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/_authenticated/projects/$id': typeof AuthenticatedProjectsIdRoute
   '/api/public/project-auth': typeof ApiPublicProjectAuthRouteWithChildren
@@ -419,6 +428,7 @@ export interface FileRouteTypes {
     | '/docs/api'
     | '/p/$slug'
     | '/project-auth/connect'
+    | '/docs/'
     | '/.lovable/oauth/consent'
     | '/projects/$id'
     | '/api/public/project-auth'
@@ -461,6 +471,7 @@ export interface FileRouteTypes {
     | '/docs/api'
     | '/p/$slug'
     | '/project-auth/connect'
+    | '/docs'
     | '/.lovable/oauth/consent'
     | '/projects/$id'
     | '/api/public/project-auth'
@@ -504,6 +515,7 @@ export interface FileRouteTypes {
     | '/docs/api'
     | '/p/$slug'
     | '/project-auth/connect'
+    | '/docs/'
     | '/.lovable/oauth/consent'
     | '/_authenticated/projects/$id'
     | '/api/public/project-auth'
@@ -538,6 +550,7 @@ export interface RootRouteChildren {
   DocsApiRoute: typeof DocsApiRoute
   PSlugRoute: typeof PSlugRoute
   ProjectAuthConnectRoute: typeof ProjectAuthConnectRoute
+  DocsIndexRoute: typeof DocsIndexRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
   ApiPublicProjectAuthRoute: typeof ApiPublicProjectAuthRouteWithChildren
   ApiPublicStripeWebhookRoute: typeof ApiPublicStripeWebhookRoute
@@ -718,6 +731,13 @@ declare module '@tanstack/react-router' {
       path: '/api/edit-image'
       fullPath: '/api/edit-image'
       preLoaderRoute: typeof ApiEditImageRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/docs/': {
+      id: '/docs/'
+      path: '/docs'
+      fullPath: '/docs/'
+      preLoaderRoute: typeof DocsIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/docs/api': {
@@ -908,6 +928,7 @@ const rootRouteChildren: RootRouteChildren = {
   DocsApiRoute: DocsApiRoute,
   PSlugRoute: PSlugRoute,
   ProjectAuthConnectRoute: ProjectAuthConnectRoute,
+  DocsIndexRoute: DocsIndexRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
   ApiPublicProjectAuthRoute: ApiPublicProjectAuthRouteWithChildren,
   ApiPublicStripeWebhookRoute: ApiPublicStripeWebhookRoute,
