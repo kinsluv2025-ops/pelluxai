@@ -48,10 +48,13 @@ const GUIDES: Guide[] = [
     ],
     code: `<script src="https://pelluxai.com/pellux-auth.js" data-project="YOUR_PROJECT_ID"></script>
 <script>
-  await PelluxAuth.signUp({ email, password });
-  await PelluxAuth.verifyEmailCode({ email, code });
-  await PelluxAuth.signInWithPassword({ email, password });
-  await PelluxAuth.signInWithGoogle();
+  await PelluxAuth.signUp(email, password, name);
+  await PelluxAuth.verifyEmail(email, code);      // 6-digit code
+  await PelluxAuth.signIn(email, password);       // or a +phone number
+  await PelluxAuth.requestPasswordReset(email);
+  await PelluxAuth.resetPassword(email, code, newPassword);
+  await PelluxAuth.signInWithGoogle();           // or signInWithApple()
+  PelluxAuth.onChange((user) => console.log(user));
   const user = await PelluxAuth.getUser();
   await PelluxAuth.signOut();
 </script>`,
