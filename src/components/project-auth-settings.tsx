@@ -102,14 +102,14 @@ export function ProjectAuthSettings({ projectId }: { projectId: string }) {
           <div className="font-medium">Google keys</div>
           <div className="grid grid-cols-2 gap-2">
             <Button size="sm" variant={mode === "quick" ? "default" : "outline"} onClick={() => setMode("quick")}>
-              Quick (built-in)
+              Pellux AI (default)
             </Button>
             <Button size="sm" variant={mode === "custom" ? "default" : "outline"} onClick={() => setMode("custom")}>
               My own Google keys
             </Button>
           </div>
           {mode === "quick" ? (
-            <p className="text-xs text-muted-foreground">Works right away, no setup. Google shows Pellux AI on its sign-in screen.</p>
+            <p className="text-xs text-muted-foreground">Pellux AI sign-in is on by default and works right away. Switch to your own Google keys any time.</p>
           ) : (
             <div className="space-y-2 rounded-md border border-border p-3">
               <ol className="list-decimal space-y-1 pl-4 text-xs text-muted-foreground">
