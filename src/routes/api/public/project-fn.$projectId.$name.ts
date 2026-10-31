@@ -14,7 +14,7 @@ const NAMES = ["bot-control", "bot-tick", "lbank-balance"] as const;
 const SECRET_KEYS = new Set(["lbank_api_key", "lbank_secret_key", "api_key", "secret_key", "supabase_key", "vps_api_key"]);
 const body = z
   .object({
-    action: z.enum(["status", "start", "stop", "balance", "get-config", "set-config", "get-stats"]).optional(),
+    action: z.enum(["status", "start", "stop", "balance", "get-config", "set-config", "get-stats", "test-keys"]).optional(),
     config: z.record(z.string().regex(/^[a-z0-9_]{1,40}$/), z.string().max(500)).optional(),
     health: z.boolean().optional(),
   })
@@ -113,6 +113,20 @@ export const Route = createFileRoute("/api/public/project-fn/$projectId/$name")(
             if (action === "set-config") {
               await setCfg((input.config ?? {}) as Record<string, string>);
               return json({ ok: true });
+            }
+            if (action === "test-keys") {
+              if (!hasKeys) return json({ ok: false, error: "No LBank API key and secret are saved yet." });
+              try {
+                const r = await lb.lbankSignedPost("/v2/user_info.do", cfg.lbank_api_key, cfg.lbank_secret_key);
+                if (r?.result === false || r?.error_code) {
+                  const code = r?.error_code ?? null;
+                  const msg = String(r?.msg ?? r?.message ?? "").slice(0, 200);
+                  return json({ ok: false, code, error: `LBank rejected the keys (error ${code ?? "unknown"})${msg ? `: ${msg}` : ""}` });
+                }
+                return json({ ok: true, message: "Connected" });
+              } catch (e: any) {
+                return json({ ok: false, error: `Could not reach LBank: ${String(e?.name === "TimeoutError" ? "request timed out" : e?.message ?? "network error").slice(0, 200)}` });
+              }
             }
             if (action === "balance") return hasKeys ? json(await balances(cfg)) : json({ error: "missing_api_keys" }, 400);
             await setCfg({ is_running: action === "start" ? "true" : "false" });
