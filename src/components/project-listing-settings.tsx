@@ -7,7 +7,44 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { getProjectListing, MARKETPLACE_CATEGORIES, saveProjectListing } from "@/lib/marketplace.functions";
+import {
+  getProjectListing,
+  MARKETPLACE_CATEGORIES,
+  MARKETPLACE_CURRENCIES,
+  saveProjectListing,
+  transferProject,
+} from "@/lib/marketplace.functions";
+
+function TransferProject({ projectId }: { projectId: string }) {
+  const [email, setEmail] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const transfer = useMutation({
+    mutationFn: () => transferProject({ data: { projectId, email } }),
+    onSuccess: () => {
+      toast.success(`Project transferred to ${email}`);
+      window.location.href = "/projects";
+    },
+    onError: (e) => toast.error(e instanceof Error ? e.message : "Transfer failed."),
+  });
+  return (
+    <div className="space-y-2 rounded-md border border-destructive/40 p-3">
+      <p className="font-medium">Transfer ownership</p>
+      <p className="text-xs text-muted-foreground">
+        Only you can open and edit this project. After you agree a deal, hand it to the buyer's Pellux account. You lose access and it leaves the Marketplace.
+      </p>
+      <Input type="email" placeholder="buyer@email.com" value={email} onChange={(e) => setEmail(e.target.value)} />
+      <Input placeholder='Type "TRANSFER" to confirm' value={confirm} onChange={(e) => setConfirm(e.target.value)} />
+      <Button
+        variant="destructive"
+        className="w-full"
+        disabled={transfer.isPending || confirm !== "TRANSFER" || !email.includes("@")}
+        onClick={() => transfer.mutate()}
+      >
+        {transfer.isPending && <Loader2 className="mr-2 size-4 animate-spin" />}Transfer project
+      </Button>
+    </div>
+  );
+}
 
 /** Resize an uploaded image in the browser so it is stored small. */
 async function resizeImage(file: File, maxW: number, maxH: number): Promise<string> {
@@ -102,6 +139,9 @@ export function ProjectListingSettings({ projectId }: { projectId: string }) {
   const [category, setCategory] = useState<string>("");
   const [tags, setTags] = useState("");
   const [content, setContent] = useState("");
+  const [price, setPrice] = useState("");
+  const [currency, setCurrency] = useState<string>("USD");
+  const [contact, setContact] = useState("");
 
   useEffect(() => {
     const d = listing.data;
@@ -113,11 +153,16 @@ export function ProjectListingSettings({ projectId }: { projectId: string }) {
     setCategory(d.category ?? "");
     setTags(d.tags.join(", "));
     setContent(d.content);
+    setPrice(d.priceCents === null ? "" : String(d.priceCents / 100));
+    setCurrency(d.currency);
+    setContact(d.contact);
   }, [listing.data]);
 
   const save = useMutation({
-    mutationFn: () =>
-      saveProjectListing({
+    mutationFn: () => {
+      const p = price.trim() === "" ? null : Math.round(Number(price) * 100);
+      if (p !== null && (!Number.isFinite(p) || p < 0)) throw new Error("Enter a valid price.");
+      return saveProjectListing({
         data: {
           projectId,
           iconUrl: icon,
@@ -127,8 +172,12 @@ export function ProjectListingSettings({ projectId }: { projectId: string }) {
           category: (category || null) as (typeof MARKETPLACE_CATEGORIES)[number] | null,
           tags: tags.split(",").map((t) => t.trim()).filter(Boolean).slice(0, 8),
           content,
+          priceCents: p,
+          currency: currency as (typeof MARKETPLACE_CURRENCIES)[number],
+          contact,
         },
-      }),
+      });
+    },
     onSuccess: async () => {
       toast.success(listed ? "Saved — your project is in the Marketplace" : "Saved");
       await qc.invalidateQueries({ queryKey: ["project-listing", projectId] });
