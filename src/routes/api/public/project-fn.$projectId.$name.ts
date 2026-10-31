@@ -100,7 +100,7 @@ export const Route = createFileRoute("/api/public/project-fn/$projectId/$name")(
 
           if (name === "bot-control") {
             const action = input.action ?? "status";
-            if (action === "status") return json({ running: cfg.is_running === "true" });
+            if (action === "status") return json({ running: cfg.is_running === "true", cloudRunner: true, lastCloudTick: cfg.last_cloud_tick ?? null });
             if (action === "get-config") {
               const safe = Object.fromEntries(Object.entries(cfg).filter(([k]) => !SECRET_KEYS.has(k)));
               return json({ config: safe, hasKeys });

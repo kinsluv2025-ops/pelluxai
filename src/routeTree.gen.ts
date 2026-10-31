@@ -41,6 +41,7 @@ import { Route as ProjectAuthConnectRouteImport } from './routes/project-auth.co
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
 import { Route as AuthenticatedProjectsIndexRouteImport } from './routes/_authenticated/projects/index'
 import { Route as AuthenticatedProjectsIdRouteImport } from './routes/_authenticated/projects/$id'
+import { Route as ApiPublicBotRunnerRouteImport } from './routes/api/public/bot-runner'
 import { Route as ApiPublicProjectAuthRouteImport } from './routes/api/public/project-auth'
 import { Route as ApiPublicStripeWebhookRouteImport } from './routes/api/public/stripe-webhook'
 import { Route as ApiGenerationsIdMediaRouteImport } from './routes/api/generations/$id/media'
@@ -214,6 +215,11 @@ const AuthenticatedProjectsIdRoute = AuthenticatedProjectsIdRouteImport.update({
   path: '/projects/$id',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const ApiPublicBotRunnerRoute = ApiPublicBotRunnerRouteImport.update({
+  id: '/api/public/bot-runner',
+  path: '/api/public/bot-runner',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicProjectAuthRoute = ApiPublicProjectAuthRouteImport.update({
   id: '/api/public/project-auth',
   path: '/api/public/project-auth',
@@ -305,6 +311,7 @@ export interface FileRoutesByFullPath {
   '/docs/': typeof DocsIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/projects/$id': typeof AuthenticatedProjectsIdRoute
+  '/api/public/bot-runner': typeof ApiPublicBotRunnerRoute
   '/api/public/project-auth': typeof ApiPublicProjectAuthRouteWithChildren
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
   '/projects/': typeof AuthenticatedProjectsIndexRoute
@@ -349,6 +356,7 @@ export interface FileRoutesByTo {
   '/docs': typeof DocsIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/projects/$id': typeof AuthenticatedProjectsIdRoute
+  '/api/public/bot-runner': typeof ApiPublicBotRunnerRoute
   '/api/public/project-auth': typeof ApiPublicProjectAuthRouteWithChildren
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
   '/projects': typeof AuthenticatedProjectsIndexRoute
@@ -395,6 +403,7 @@ export interface FileRoutesById {
   '/docs/': typeof DocsIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/_authenticated/projects/$id': typeof AuthenticatedProjectsIdRoute
+  '/api/public/bot-runner': typeof ApiPublicBotRunnerRoute
   '/api/public/project-auth': typeof ApiPublicProjectAuthRouteWithChildren
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
   '/_authenticated/projects/': typeof AuthenticatedProjectsIndexRoute
@@ -441,6 +450,7 @@ export interface FileRouteTypes {
     | '/docs/'
     | '/.lovable/oauth/consent'
     | '/projects/$id'
+    | '/api/public/bot-runner'
     | '/api/public/project-auth'
     | '/api/public/stripe-webhook'
     | '/projects/'
@@ -485,6 +495,7 @@ export interface FileRouteTypes {
     | '/docs'
     | '/.lovable/oauth/consent'
     | '/projects/$id'
+    | '/api/public/bot-runner'
     | '/api/public/project-auth'
     | '/api/public/stripe-webhook'
     | '/projects'
@@ -530,6 +541,7 @@ export interface FileRouteTypes {
     | '/docs/'
     | '/.lovable/oauth/consent'
     | '/_authenticated/projects/$id'
+    | '/api/public/bot-runner'
     | '/api/public/project-auth'
     | '/api/public/stripe-webhook'
     | '/_authenticated/projects/'
@@ -565,6 +577,7 @@ export interface RootRouteChildren {
   ProjectAuthConnectRoute: typeof ProjectAuthConnectRoute
   DocsIndexRoute: typeof DocsIndexRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
+  ApiPublicBotRunnerRoute: typeof ApiPublicBotRunnerRoute
   ApiPublicProjectAuthRoute: typeof ApiPublicProjectAuthRouteWithChildren
   ApiPublicStripeWebhookRoute: typeof ApiPublicStripeWebhookRoute
   ApiGenerationsIdMediaRoute: typeof ApiGenerationsIdMediaRoute
@@ -802,6 +815,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedProjectsIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/api/public/bot-runner': {
+      id: '/api/public/bot-runner'
+      path: '/api/public/bot-runner'
+      fullPath: '/api/public/bot-runner'
+      preLoaderRoute: typeof ApiPublicBotRunnerRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/project-auth': {
       id: '/api/public/project-auth'
       path: '/api/public/project-auth'
@@ -951,6 +971,7 @@ const rootRouteChildren: RootRouteChildren = {
   ProjectAuthConnectRoute: ProjectAuthConnectRoute,
   DocsIndexRoute: DocsIndexRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
+  ApiPublicBotRunnerRoute: ApiPublicBotRunnerRoute,
   ApiPublicProjectAuthRoute: ApiPublicProjectAuthRouteWithChildren,
   ApiPublicStripeWebhookRoute: ApiPublicStripeWebhookRoute,
   ApiGenerationsIdMediaRoute: ApiGenerationsIdMediaRoute,
