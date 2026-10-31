@@ -224,6 +224,26 @@ export function ProjectListingSettings({ projectId }: { projectId: string }) {
         />
       </div>
 
+      <div className="space-y-1">
+        <span className="text-xs font-medium">Price (leave empty for no price, 0 for free)</span>
+        <div className="flex gap-2">
+          <Input type="number" min={0} step="0.01" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="e.g. 250" />
+          <select
+            value={currency}
+            onChange={(e) => setCurrency(e.target.value)}
+            className="h-9 w-28 rounded-md border border-input bg-background px-2 text-sm"
+          >
+            {MARKETPLACE_CURRENCIES.map((c) => (
+              <option key={c} value={c}>{c}</option>
+            ))}
+          </select>
+        </div>
+      </div>
+      <div className="space-y-1">
+        <span className="text-xs font-medium">How buyers contact you</span>
+        <Input value={contact} maxLength={200} onChange={(e) => setContact(e.target.value)} placeholder="Email, WhatsApp, Telegram…" />
+      </div>
+
       <div className="flex items-center justify-between rounded-md border border-border p-3">
         <div className="flex items-start gap-2">
           <Store className="mt-0.5 size-4 text-primary" />
@@ -240,6 +260,8 @@ export function ProjectListingSettings({ projectId }: { projectId: string }) {
       <Button className="w-full" onClick={() => save.mutate()} disabled={save.isPending}>
         {save.isPending && <Loader2 className="mr-2 size-4 animate-spin" />}Save listing
       </Button>
+
+      <TransferProject projectId={projectId} />
     </div>
   );
 }
