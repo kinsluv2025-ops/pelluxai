@@ -1,4 +1,5 @@
 import { AuthConnectorCard } from "@/components/auth-connector-card";
+import { ImportGuideDialog } from "@/components/import-guide-dialog";
 import { useMemo, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -155,10 +156,13 @@ function ProjectsPage() {
 
   return (
     <div className="mx-auto max-w-6xl p-4 sm:p-6">
-      <PageHeader
-        title="Projects"
-        description="Create with AI, import your code, and connect your tools."
-      />
+      <div className="flex items-start justify-between gap-3">
+        <PageHeader
+          title="Projects"
+          description="Create with AI, import your code, and connect your tools."
+        />
+        <ImportGuideDialog />
+      </div>
 
       <div className="rounded-2xl border border-border bg-card">
         <div className="flex gap-1 border-b border-border p-2">
