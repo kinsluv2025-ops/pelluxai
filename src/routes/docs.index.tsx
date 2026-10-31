@@ -47,16 +47,26 @@ const GUIDES: Guide[] = [
       "See, search, export or remove users in Settings → Admin.",
     ],
     code: `<script src="https://pelluxai.com/pellux-auth.js" data-project="YOUR_PROJECT_ID"></script>
-<script>
-  await PelluxAuth.signUp(email, password, name);
-  await PelluxAuth.verifyEmail(email, code);      // 6-digit code
-  await PelluxAuth.signIn(email, password);       // or a +phone number
-  await PelluxAuth.requestPasswordReset(email);
-  await PelluxAuth.resetPassword(email, code, newPassword);
-  await PelluxAuth.signInWithGoogle();           // or signInWithApple()
-  PelluxAuth.onChange((user) => console.log(user));
-  const user = await PelluxAuth.getUser();
-  await PelluxAuth.signOut();
+<script type="module">
+  const auth = window.PelluxAuth;
+  auth.onChange((user) => console.log("user:", user));
+  const current = await auth.ready;               // signed-in user or null
+
+  // Sign up (email or "+15551234567" phone)
+  const r = await auth.signUp("me@example.com", "password123", "My Name");
+  if (r.verificationRequired) {
+    await auth.verifyEmail("me@example.com", "123456");  // 6-digit code
+    // await auth.resendCode("me@example.com");
+  }
+
+  await auth.signIn("me@example.com", "password123");
+  await auth.signInWithGoogle();                  // or auth.signInWithApple()
+
+  await auth.requestPasswordReset("me@example.com");
+  await auth.resetPassword("me@example.com", "123456", "newPassword123");
+
+  const user = await auth.getUser();
+  await auth.signOut();
 </script>`,
   },
   {
@@ -85,14 +95,19 @@ const GUIDES: Guide[] = [
     title: "Project functions (server code)",
     intro: "Run private logic — bots, balances, trading — without exposing secret keys.",
     steps: [
-      "Call your function at the address below, sending the signed-in user's PelluxAuth session.",
+      "Available functions: bot-control, bot-tick and lbank-balance.",
+      "Call them from a signed-in page with PelluxAuth.invoke, or over HTTP with the user's session token.",
       "Each signed-in account has its own saved settings and stats.",
       "Keep exchange or payment secrets on the server — never in the app's code.",
     ],
-    code: `const res = await PelluxAuth.invoke("bot-control", { action: "status" });
-// or directly:
-POST https://pelluxai.com/api/public/project-fn/YOUR_PROJECT_ID/bot-control
-Authorization: Bearer <PelluxAuth session token>`,
+    code: `// In the browser (after PelluxAuth sign-in)
+const status = await PelluxAuth.invoke("bot-control", { action: "status" });
+
+# From a terminal
+curl -X POST https://pelluxai.com/api/public/project-fn/YOUR_PROJECT_ID/bot-control \\
+  -H "Content-Type: application/json" \\
+  -H "Authorization: Bearer YOUR_SESSION_TOKEN" \\
+  -d '{"action":"status"}'`,
   },
   {
     id: "other",
