@@ -757,8 +757,11 @@ export type Database = {
           is_published: boolean
           logo_url: string | null
           marketplace_category: string | null
+          marketplace_contact: string | null
           marketplace_content: string | null
+          marketplace_currency: string
           marketplace_listed_at: string | null
+          marketplace_price_cents: number | null
           marketplace_tags: string[]
           name: string
           published_at: string | null
@@ -778,8 +781,11 @@ export type Database = {
           is_published?: boolean
           logo_url?: string | null
           marketplace_category?: string | null
+          marketplace_contact?: string | null
           marketplace_content?: string | null
+          marketplace_currency?: string
           marketplace_listed_at?: string | null
+          marketplace_price_cents?: number | null
           marketplace_tags?: string[]
           name: string
           published_at?: string | null
@@ -799,8 +805,11 @@ export type Database = {
           is_published?: boolean
           logo_url?: string | null
           marketplace_category?: string | null
+          marketplace_contact?: string | null
           marketplace_content?: string | null
+          marketplace_currency?: string
           marketplace_listed_at?: string | null
+          marketplace_price_cents?: number | null
           marketplace_tags?: string[]
           name?: string
           published_at?: string | null
