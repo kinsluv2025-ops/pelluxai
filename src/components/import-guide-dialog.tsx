@@ -81,6 +81,9 @@ export function ImportGuideDialog({ size = "sm" }: { size?: "sm" | "default" }) 
             </section>
           ))}
         </div>
+        <a href="/docs" target="_blank" rel="noreferrer" className="text-sm font-medium text-primary hover:underline">
+          Open full docs: sign-in, domains, functions, MCP and more →
+        </a>
       </DialogContent>
     </Dialog>
   );
