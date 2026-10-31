@@ -7,7 +7,7 @@ import { BrandLogo } from "@/components/brand-logo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { listMarketplace, MARKETPLACE_CATEGORIES } from "@/lib/marketplace.functions";
+import { formatPrice, listMarketplace, MARKETPLACE_CATEGORIES } from "@/lib/marketplace.functions";
 
 const marketQuery = queryOptions({ queryKey: ["marketplace"], queryFn: () => listMarketplace() });
 type Item = Awaited<ReturnType<typeof listMarketplace>>[number];
@@ -92,6 +92,9 @@ function MarketplacePage() {
                   <div className="min-w-0">
                     <p className="truncate font-semibold">{p.name}</p>
                     {p.category && <p className="text-xs text-primary">{p.category}</p>}
+                    {formatPrice(p.priceCents, p.currency) && (
+                      <p className="text-sm font-semibold">{formatPrice(p.priceCents, p.currency)}</p>
+                    )}
                     <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{p.description}</p>
                   </div>
                 </div>
@@ -122,6 +125,15 @@ function MarketplacePage() {
                   {open.tags.map((t) => (
                     <span key={t} className="rounded-full bg-muted px-2 py-0.5 text-xs">#{t}</span>
                   ))}
+                </div>
+              )}
+              {formatPrice(open.priceCents, open.currency) && (
+                <div className="rounded-md border border-border p-3 text-sm">
+                  <p className="text-lg font-semibold text-primary">{formatPrice(open.priceCents, open.currency)}</p>
+                  <p className="text-xs text-muted-foreground">
+                    Only the owner can access the project code. Contact them to agree a deal; they transfer the project to your Pellux account.
+                  </p>
+                  {open.contact && <p className="mt-2 break-words font-medium">Contact: {open.contact}</p>}
                 </div>
               )}
               {open.slug && (
