@@ -77,6 +77,27 @@ export type Database = {
         }
         Relationships: []
       }
+      bot_runner_token: {
+        Row: {
+          id: number
+          last_run_at: string | null
+          last_summary: Json | null
+          token: string
+        }
+        Insert: {
+          id?: number
+          last_run_at?: string | null
+          last_summary?: Json | null
+          token?: string
+        }
+        Update: {
+          id?: number
+          last_run_at?: string | null
+          last_summary?: Json | null
+          token?: string
+        }
+        Relationships: []
+      }
       conversations: {
         Row: {
           created_at: string
