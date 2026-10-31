@@ -16,6 +16,7 @@ import {
   LogOut,
   Menu,
   X,
+  Store,
 } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
@@ -31,6 +32,7 @@ const NAV = [
   { to: "/code", label: "Code", icon: Code2 },
   { to: "/run", label: "Run", icon: Play },
   { to: "/projects", label: "Projects", icon: FolderKanban },
+  { to: "/marketplace", label: "Marketplace", icon: Store },
   { to: "/usage", label: "AI usage", icon: Gauge },
   { to: "/developer", label: "Developer API key", icon: KeyRound },
   { to: "/history", label: "History", icon: History },

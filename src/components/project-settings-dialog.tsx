@@ -14,6 +14,7 @@ import { ProjectAuthSettings } from "@/components/project-auth-settings";
 import { Textarea } from "@/components/ui/textarea";
 import { updateProject } from "@/lib/app.functions";
 import { ProjectAdminPanel } from "@/components/project-admin-panel";
+import { ProjectListingSettings } from "@/components/project-listing-settings";
 
 function CopyCell({ value }: { value: string }) {
   return (
@@ -108,6 +109,7 @@ export function ProjectSettingsDialog({
             <TabsTrigger value="auth" className="flex-1">Auth</TabsTrigger>
             <TabsTrigger value="supabase" className="flex-1">Supabase</TabsTrigger>
             <TabsTrigger value="admin" className="flex-1">Admin</TabsTrigger>
+            <TabsTrigger value="listing" className="flex-1">Market</TabsTrigger>
           </TabsList>
 
           <TabsContent value="general" className="space-y-2 pt-3 text-sm">
@@ -190,6 +192,7 @@ export function ProjectSettingsDialog({
           </TabsContent>
 
           <TabsContent value="admin"><ProjectAdminPanel projectId={projectId} /></TabsContent>
+          <TabsContent value="listing" className="pt-3"><ProjectListingSettings projectId={projectId} /></TabsContent>
 
           <TabsContent value="supabase" className="pt-3">
             <SupabaseConnect projectId={projectId} />
