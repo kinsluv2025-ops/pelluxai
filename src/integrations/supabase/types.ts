@@ -746,12 +746,20 @@ export type Database = {
       }
       projects: {
         Row: {
+          banner_url: string | null
           created_at: string
           custom_domain: string | null
           custom_domain_verified: boolean
           description: string | null
+          icon_url: string | null
           id: string
+          in_marketplace: boolean
           is_published: boolean
+          logo_url: string | null
+          marketplace_category: string | null
+          marketplace_content: string | null
+          marketplace_listed_at: string | null
+          marketplace_tags: string[]
           name: string
           published_at: string | null
           published_slug: string | null
@@ -759,12 +767,20 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          banner_url?: string | null
           created_at?: string
           custom_domain?: string | null
           custom_domain_verified?: boolean
           description?: string | null
+          icon_url?: string | null
           id?: string
+          in_marketplace?: boolean
           is_published?: boolean
+          logo_url?: string | null
+          marketplace_category?: string | null
+          marketplace_content?: string | null
+          marketplace_listed_at?: string | null
+          marketplace_tags?: string[]
           name: string
           published_at?: string | null
           published_slug?: string | null
@@ -772,12 +788,20 @@ export type Database = {
           user_id: string
         }
         Update: {
+          banner_url?: string | null
           created_at?: string
           custom_domain?: string | null
           custom_domain_verified?: boolean
           description?: string | null
+          icon_url?: string | null
           id?: string
+          in_marketplace?: boolean
           is_published?: boolean
+          logo_url?: string | null
+          marketplace_category?: string | null
+          marketplace_content?: string | null
+          marketplace_listed_at?: string | null
+          marketplace_tags?: string[]
           name?: string
           published_at?: string | null
           published_slug?: string | null

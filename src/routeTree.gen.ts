@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AiCodeAssistantRouteImport } from './routes/ai-code-assistant'
 import { Route as AuthRouteImport } from './routes/auth'
+import { Route as MarketplaceRouteImport } from './routes/marketplace'
 import { Route as McpRouteImport } from './routes/mcp'
 import { Route as PelluxAuthDotjsRouteImport } from './routes/pellux-auth[.]js'
 import { Route as PlaygroundRouteImport } from './routes/playground'
@@ -69,6 +70,11 @@ const AiCodeAssistantRoute = AiCodeAssistantRouteImport.update({
 const AuthRoute = AuthRouteImport.update({
   id: '/auth',
   path: '/auth',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MarketplaceRoute = MarketplaceRouteImport.update({
+  id: '/marketplace',
+  path: '/marketplace',
   getParentRoute: () => rootRouteImport,
 } as any)
 const McpRoute = McpRouteImport.update({
@@ -272,6 +278,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/ai-code-assistant': typeof AiCodeAssistantRoute
   '/auth': typeof AuthRoute
+  '/marketplace': typeof MarketplaceRoute
   '/mcp': typeof McpRoute
   '/pellux-auth.js': typeof PelluxAuthDotjsRoute
   '/playground': typeof PlaygroundRoute
@@ -315,6 +322,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/ai-code-assistant': typeof AiCodeAssistantRoute
   '/auth': typeof AuthRoute
+  '/marketplace': typeof MarketplaceRoute
   '/mcp': typeof McpRoute
   '/pellux-auth.js': typeof PelluxAuthDotjsRoute
   '/playground': typeof PlaygroundRoute
@@ -360,6 +368,7 @@ export interface FileRoutesById {
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/ai-code-assistant': typeof AiCodeAssistantRoute
   '/auth': typeof AuthRoute
+  '/marketplace': typeof MarketplaceRoute
   '/mcp': typeof McpRoute
   '/pellux-auth.js': typeof PelluxAuthDotjsRoute
   '/playground': typeof PlaygroundRoute
@@ -405,6 +414,7 @@ export interface FileRouteTypes {
     | '/'
     | '/ai-code-assistant'
     | '/auth'
+    | '/marketplace'
     | '/mcp'
     | '/pellux-auth.js'
     | '/playground'
@@ -448,6 +458,7 @@ export interface FileRouteTypes {
     | '/'
     | '/ai-code-assistant'
     | '/auth'
+    | '/marketplace'
     | '/mcp'
     | '/pellux-auth.js'
     | '/playground'
@@ -492,6 +503,7 @@ export interface FileRouteTypes {
     | '/_authenticated'
     | '/ai-code-assistant'
     | '/auth'
+    | '/marketplace'
     | '/mcp'
     | '/pellux-auth.js'
     | '/playground'
@@ -537,6 +549,7 @@ export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AiCodeAssistantRoute: typeof AiCodeAssistantRoute
   AuthRoute: typeof AuthRoute
+  MarketplaceRoute: typeof MarketplaceRoute
   McpRoute: typeof McpRoute
   PelluxAuthDotjsRoute: typeof PelluxAuthDotjsRoute
   PlaygroundRoute: typeof PlaygroundRoute
@@ -591,6 +604,13 @@ declare module '@tanstack/react-router' {
       path: '/auth'
       fullPath: '/auth'
       preLoaderRoute: typeof AuthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/marketplace': {
+      id: '/marketplace'
+      path: '/marketplace'
+      fullPath: '/marketplace'
+      preLoaderRoute: typeof MarketplaceRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/mcp': {
@@ -914,6 +934,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AiCodeAssistantRoute: AiCodeAssistantRoute,
   AuthRoute: AuthRoute,
+  MarketplaceRoute: MarketplaceRoute,
   McpRoute: McpRoute,
   PelluxAuthDotjsRoute: PelluxAuthDotjsRoute,
   PlaygroundRoute: PlaygroundRoute,
