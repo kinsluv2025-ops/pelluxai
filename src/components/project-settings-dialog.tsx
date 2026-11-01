@@ -15,6 +15,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { updateProject } from "@/lib/app.functions";
 import { ProjectAdminPanel } from "@/components/project-admin-panel";
 import { ProjectListingSettings } from "@/components/project-listing-settings";
+import { BuildPanel, DatabasePanel, SecurityPanel, SeoPanel, StoragePanel } from "@/components/project-health-panels";
 
 function CopyCell({ value }: { value: string }) {
   return (
@@ -103,14 +104,24 @@ export function ProjectSettingsDialog({
           <DialogDescription>{projectName}</DialogDescription>
         </DialogHeader>
         <Tabs defaultValue="domains">
-          <TabsList className="w-full">
-            <TabsTrigger value="general" className="flex-1">General</TabsTrigger>
-            <TabsTrigger value="domains" className="flex-1">Domains</TabsTrigger>
-            <TabsTrigger value="auth" className="flex-1">Auth</TabsTrigger>
-            <TabsTrigger value="supabase" className="flex-1">Supabase</TabsTrigger>
-            <TabsTrigger value="admin" className="flex-1">Admin</TabsTrigger>
-            <TabsTrigger value="listing" className="flex-1">Market</TabsTrigger>
+          <TabsList className="flex h-auto w-full flex-wrap justify-start">
+            <TabsTrigger value="general">General</TabsTrigger>
+            <TabsTrigger value="build">Build</TabsTrigger>
+            <TabsTrigger value="domains">Domains</TabsTrigger>
+            <TabsTrigger value="seo">SEO & AI search</TabsTrigger>
+            <TabsTrigger value="auth">Auth</TabsTrigger>
+            <TabsTrigger value="database">Database & Cloud</TabsTrigger>
+            <TabsTrigger value="storage">Storage</TabsTrigger>
+            <TabsTrigger value="security">Security</TabsTrigger>
+            <TabsTrigger value="supabase">Supabase</TabsTrigger>
+            <TabsTrigger value="admin">Admin</TabsTrigger>
+            <TabsTrigger value="listing">Market</TabsTrigger>
           </TabsList>
+          <TabsContent value="build"><BuildPanel projectId={projectId} /></TabsContent>
+          <TabsContent value="seo"><SeoPanel projectId={projectId} /></TabsContent>
+          <TabsContent value="database"><DatabasePanel projectId={projectId} /></TabsContent>
+          <TabsContent value="storage"><StoragePanel projectId={projectId} /></TabsContent>
+          <TabsContent value="security"><SecurityPanel projectId={projectId} /></TabsContent>
 
           <TabsContent value="general" className="space-y-2 pt-3 text-sm">
             <label className="block space-y-1">
