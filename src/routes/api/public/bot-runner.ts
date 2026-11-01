@@ -36,7 +36,7 @@ export const Route = createFileRoute("/api/public/bot-runner")({
             ]) {
               const r = await lb.lbankSignedPost("/v2/supplement/create_order.do", cfg.lbank_api_key, cfg.lbank_secret_key, {
                 symbol, type: o.type, price: o.price, amount: String(qty),
-              });
+              }, lb.proxyFromConfig(cfg));
               results.push({ ...o, amount: qty, ok: r?.result === true || r?.result === "true", code: (r as any)?.error_code ?? null });
             }
             await db.from("project_fn_stats").insert({ ...scope, kind: "tick", data: { symbol, price, results, source: "cloud" } });
