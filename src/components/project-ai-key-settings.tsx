@@ -13,11 +13,12 @@ const reply = await window.pelluxAI.chat([
 ]);
 console.log(reply);`;
 
-type Provider = "lovable" | "openai" | "gemini";
+type Provider = "lovable" | "openai" | "gemini" | "grok";
 const PROVIDERS: { id: Provider; label: string; hint: string; placeholder: string }[] = [
   { id: "lovable", label: "Lovable API key", hint: "Used by default for AI chat in this project's app.", placeholder: "Paste your Lovable API key" },
   { id: "openai", label: "OpenAI API key", hint: "From platform.openai.com → API keys. Starts with sk-.", placeholder: "sk-..." },
   { id: "gemini", label: "Google Gemini API key", hint: "From aistudio.google.com → Get API key.", placeholder: "AIza..." },
+  { id: "grok", label: "Grok (xAI) API key", hint: "From console.x.ai → API keys. Starts with xai-.", placeholder: "xai-..." },
 ];
 
 /** Project owner saves AI provider keys; the project's app uses them through Pellux without seeing them. */
@@ -46,7 +47,7 @@ export function ProjectAiKeySettings({ projectId }: { projectId: string }) {
           </button>
         </div>
         <pre className="overflow-x-auto whitespace-pre font-mono text-muted-foreground">{SNIPPET}</pre>
-        <p className="text-muted-foreground">To pick a provider, add {"{ provider: \"openai\" }"} or {"{ provider: \"gemini\" }"} as the second argument.</p>
+        <p className="text-muted-foreground">To pick a provider, add {"{ provider: \"openai\" }"} , {"{ provider: \"gemini\" }"} or {"{ provider: \"grok\" }"} as the second argument.</p>
         <p className="text-muted-foreground">Only people signed in to this project's app can use it. Usage is billed to the account of the key that is used.</p>
       </div>
     </div>

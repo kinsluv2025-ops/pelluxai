@@ -3,15 +3,16 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 const idInput = z.object({ projectId: z.string().uuid() });
-const providerSchema = z.enum(["lovable", "openai", "gemini"]);
+const providerSchema = z.enum(["lovable", "openai", "gemini", "grok"]);
 export type ProjectAiProvider = z.infer<typeof providerSchema>;
 
 const COLUMN: Record<ProjectAiProvider, string> = {
   lovable: "lovable_api_key",
   openai: "openai_api_key",
   gemini: "gemini_api_key",
+  grok: "grok_api_key",
 };
-const LABEL: Record<ProjectAiProvider, string> = { lovable: "Lovable", openai: "OpenAI", gemini: "Google Gemini" };
+const LABEL: Record<ProjectAiProvider, string> = { lovable: "Lovable", openai: "OpenAI", gemini: "Google Gemini", grok: "Grok (xAI)" };
 
 async function ownerDb(context: any, projectId: string) {
   const { data } = await context.supabase.from("projects").select("id").eq("id", projectId).eq("user_id", context.userId).maybeSingle();
@@ -28,7 +29,7 @@ export const getProjectAiKeyStatus = createServerFn({ method: "POST" })
     const db = await ownerDb(context, data.projectId);
     const { data: row } = await db
       .from("project_ai_keys")
-      .select("lovable_api_key, openai_api_key, gemini_api_key, updated_at")
+      .select("lovable_api_key, openai_api_key, gemini_api_key, grok_api_key, updated_at")
       .eq("project_id", data.projectId)
       .maybeSingle();
     return {
@@ -36,6 +37,7 @@ export const getProjectAiKeyStatus = createServerFn({ method: "POST" })
       lovable: Boolean(row?.lovable_api_key),
       openai: Boolean(row?.openai_api_key),
       gemini: Boolean(row?.gemini_api_key),
+      grok: Boolean(row?.grok_api_key),
       updatedAt: (row?.updated_at as string | undefined) ?? null,
     };
   });
@@ -46,7 +48,9 @@ async function checkKey(provider: ProjectAiProvider, key: string) {
       ? fetch("https://ai.gateway.lovable.dev/v1/models", { headers: { Authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(20_000) })
       : provider === "openai"
         ? fetch("https://api.openai.com/v1/models", { headers: { Authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(20_000) })
-        : fetch("https://generativelanguage.googleapis.com/v1beta/models", { headers: { "x-goog-api-key": key }, signal: AbortSignal.timeout(20_000) });
+        : provider === "grok"
+          ? fetch("https://api.x.ai/v1/models", { headers: { Authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(20_000) })
+          : fetch("https://generativelanguage.googleapis.com/v1beta/models", { headers: { "x-goog-api-key": key }, signal: AbortSignal.timeout(20_000) });
   const res = await req.catch(() => null);
   if (!res) throw new Error(`Could not reach ${LABEL[provider]} to check the key. Try again.`);
   await res.body?.cancel();

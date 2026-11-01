@@ -459,6 +459,7 @@ export type Database = {
       project_ai_keys: {
         Row: {
           gemini_api_key: string | null
+          grok_api_key: string | null
           lovable_api_key: string | null
           openai_api_key: string | null
           project_id: string
@@ -466,6 +467,7 @@ export type Database = {
         }
         Insert: {
           gemini_api_key?: string | null
+          grok_api_key?: string | null
           lovable_api_key?: string | null
           openai_api_key?: string | null
           project_id: string
@@ -473,6 +475,7 @@ export type Database = {
         }
         Update: {
           gemini_api_key?: string | null
+          grok_api_key?: string | null
           lovable_api_key?: string | null
           openai_api_key?: string | null
           project_id?: string
