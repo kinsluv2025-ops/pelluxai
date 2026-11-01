@@ -110,6 +110,14 @@ export const Route = createFileRoute("/api/public/project-fn/$projectId/$name")(
               if (error) throw error;
               return json({ stats: (data ?? []).map((row: any) => ({ id: row.id, timestamp: row.created_at, position: 0, pnl: 0, spread: 0, status: "tick", buy_price: Number(row.data?.results?.find((r: any) => r.type === "buy")?.price) || null, sell_price: Number(row.data?.results?.find((r: any) => r.type === "sell")?.price) || null })) });
             }
+            if (action === "volume-hourly") {
+              const hours = Math.max(1, Math.min(720, Number((input as any).hours) || 24));
+              const { data, error } = await (db as any).rpc("project_fn_volume_hourly", {
+                _project_id: scope.project_id, _account_id: scope.account_id, _hours: hours, _filled: (input as any).filled === true,
+              });
+              if (error) throw error;
+              return json({ rows: (data ?? []).map((r: any) => ({ hour: r.hour, side: r.side, qty: Number(r.qty), notional: Number(r.notional), trade_count: Number(r.trade_count) })) });
+            }
             if (action === "set-config") {
               await setCfg((input.config ?? {}) as Record<string, string>);
               return json({ ok: true });
