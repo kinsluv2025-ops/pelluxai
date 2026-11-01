@@ -47,7 +47,7 @@ export function ProjectAiKeySettings({ projectId }: { projectId: string }) {
           </button>
         </div>
         <pre className="overflow-x-auto whitespace-pre font-mono text-muted-foreground">{SNIPPET}</pre>
-        <p className="text-muted-foreground">To pick a provider, add {"{ provider: \"openai\" }"} , {"{ provider: \"gemini\" }"} or {"{ provider: \"grok\" }"} as the second argument.</p>
+        <p className="text-muted-foreground">To pick a provider, add {"{ provider: \"openai\" }"}, {"{ provider: \"gemini\" }"} or {"{ provider: \"grok\" }"} as the second argument.</p>
         <p className="text-muted-foreground">Only people signed in to this project's app can use it. Usage is billed to the account of the key that is used.</p>
       </div>
     </div>
