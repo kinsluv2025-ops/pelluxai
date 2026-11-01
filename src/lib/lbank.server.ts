@@ -19,8 +19,8 @@ function echostr(len = 35) {
 
 /** Proxy from a project's saved settings, or null for a direct connection. Throws if enabled but incomplete. */
 export function proxyFromConfig(cfg: Record<string, string | undefined>) {
-  if (cfg.proxy_enabled !== "true" || !cfg.proxy_ip?.trim()) return null;
-  const p = parseProxy(cfg.proxy_ip);
+  if (cfg["proxy_enabled"] !== "true" || !cfg["proxy_ip"]?.trim()) return null;
+  const p = parseProxy(cfg["proxy_ip"]);
   if (!p) throw new Error("Proxy needs the full address, e.g. http://username:password@host:port");
   return p;
 }

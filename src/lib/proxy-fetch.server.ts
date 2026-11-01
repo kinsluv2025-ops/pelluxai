@@ -1,15 +1,15 @@
 // Minimal HTTPS-over-HTTP-proxy (CONNECT) client so LBank calls can leave from a
 // whitelisted static IP. Uses Cloudflare sockets in production and Node net/tls in dev.
 
-export type ProxyConfig = { host: string; port: number; user?: string; pass?: string };
+export type ProxyConfig = { host: string; port: number; user?: string | undefined; pass?: string | undefined };
 
 /** Parses "http://user:pass@host:port", "user:pass@host:port", "host:port" or "host:port:user:pass". */
 export function parseProxy(raw: string | undefined | null): ProxyConfig | null {
   const s = (raw ?? "").trim();
   if (!s) return null;
   const parts = s.replace(/^https?:\/\//i, "").split(":");
-  if (!s.includes("@") && parts.length === 4 && /^\d+$/.test(parts[1])) {
-    return { host: parts[0], port: Number(parts[1]), user: parts[2], pass: parts[3] };
+  if (!s.includes("@") && parts.length === 4 && /^\d+$/.test(parts[1] ?? "")) {
+    return { host: parts[0]!, port: Number(parts[1]), user: parts[2], pass: parts[3] };
   }
   try {
     const u = new URL(/^[a-z]+:\/\//i.test(s) ? s : `http://${s}`);
@@ -88,13 +88,14 @@ function connectRequest(p: ProxyConfig, host: string, port: number) {
 function checkConnect(head: string) {
   const code = head.match(/^HTTP\/\d\.\d\s+(\d+)/)?.[1];
   if (code === "407") throw new Error("proxy rejected the username or password (407)");
-  if (code !== "200") throw new Error(`proxy refused the tunnel (${head.split("\r\n")[0].slice(0, 80)})`);
+  if (code !== "200") throw new Error(`proxy refused the tunnel (${(head.split("\r\n")[0] ?? "").slice(0, 80)})`);
 }
 
 async function openTunnel(p: ProxyConfig, host: string, port: number): Promise<Duplex> {
   let cf: any = null;
   try {
-    cf = await import(/* @vite-ignore */ "cloudflare:sockets");
+    const mod = "cloudflare:sockets";
+    cf = await import(/* @vite-ignore */ mod);
   } catch { /* not on workerd */ }
   if (cf?.connect) {
     const sock = cf.connect({ hostname: p.host, port: p.port }, { secureTransport: "starttls" });
@@ -129,7 +130,7 @@ function dechunk(b: Uint8Array) {
   while (i < b.length) {
     let e = i;
     while (e + 1 < b.length && !(b[e] === 13 && b[e + 1] === 10)) e++;
-    const size = parseInt(dec.decode(b.slice(i, e)).split(";")[0].trim(), 16);
+    const size = parseInt((dec.decode(b.slice(i, e)).split(";")[0] ?? "").trim(), 16);
     if (!Number.isFinite(size) || size === 0) break;
     out = concat(out, b.slice(e + 2, e + 2 + size));
     i = e + 2 + size + 2;
