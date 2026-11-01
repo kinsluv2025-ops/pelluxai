@@ -104,26 +104,44 @@ export function ProjectSettingsDialog({
           <DialogTitle>Project settings</DialogTitle>
           <DialogDescription>{projectName}</DialogDescription>
         </DialogHeader>
-        <Tabs defaultValue="domains">
+        <Tabs defaultValue="general">
           <TabsList className="flex h-auto w-full flex-wrap justify-start">
             <TabsTrigger value="general">General</TabsTrigger>
-            <TabsTrigger value="build">Build</TabsTrigger>
             <TabsTrigger value="domains">Domains</TabsTrigger>
-            <TabsTrigger value="seo">SEO & AI search</TabsTrigger>
-            <TabsTrigger value="auth">Auth</TabsTrigger>
-            <TabsTrigger value="ai-keys">API Keys</TabsTrigger>
-            <TabsTrigger value="database">Database & Cloud</TabsTrigger>
-            <TabsTrigger value="storage">Storage</TabsTrigger>
-            <TabsTrigger value="security">Security</TabsTrigger>
-            <TabsTrigger value="supabase">Supabase</TabsTrigger>
-            <TabsTrigger value="admin">Admin</TabsTrigger>
-            <TabsTrigger value="listing">Market</TabsTrigger>
+            <TabsTrigger value="auth">Sign-in</TabsTrigger>
+            <TabsTrigger value="backend">Data</TabsTrigger>
+            <TabsTrigger value="checks">Checks</TabsTrigger>
+            <TabsTrigger value="advanced">Advanced</TabsTrigger>
           </TabsList>
-          <TabsContent value="build"><BuildPanel projectId={projectId} /></TabsContent>
-          <TabsContent value="seo"><SeoPanel projectId={projectId} /></TabsContent>
-          <TabsContent value="database"><DatabasePanel projectId={projectId} /></TabsContent>
-          <TabsContent value="storage"><StoragePanel projectId={projectId} /></TabsContent>
-          <TabsContent value="security"><SecurityPanel projectId={projectId} /></TabsContent>
+          <TabsContent value="backend" className="space-y-6">
+            <DatabasePanel projectId={projectId} />
+            <StoragePanel projectId={projectId} />
+            <details className="rounded-md border border-border p-3 text-sm">
+              <summary className="cursor-pointer font-medium">Connect your own Supabase (optional)</summary>
+              <div className="pt-3"><SupabaseConnect projectId={projectId} /></div>
+            </details>
+          </TabsContent>
+          <TabsContent value="checks" className="space-y-6">
+            <BuildPanel projectId={projectId} />
+            <SeoPanel projectId={projectId} />
+            <SecurityPanel projectId={projectId} />
+          </TabsContent>
+          <TabsContent value="advanced" className="space-y-4 pt-3 text-sm">
+            <p className="text-xs text-muted-foreground">Optional. Most projects work without changing anything here.</p>
+            <details className="rounded-md border border-border p-3">
+              <summary className="cursor-pointer font-medium">Use your own AI keys</summary>
+              <ProjectAiKeySettings projectId={projectId} />
+            </details>
+            <details className="rounded-md border border-border p-3">
+              <summary className="cursor-pointer font-medium">Project admin</summary>
+              <ProjectAdminPanel projectId={projectId} />
+            </details>
+            <details className="rounded-md border border-border p-3">
+              <summary className="cursor-pointer font-medium">Marketplace listing</summary>
+              <div className="pt-3"><ProjectListingSettings projectId={projectId} /></div>
+            </details>
+          </TabsContent>
+
 
           <TabsContent value="general" className="space-y-2 pt-3 text-sm">
             <label className="block space-y-1">
@@ -204,13 +222,6 @@ export function ProjectSettingsDialog({
             <ProjectAuthSettings projectId={projectId} />
           </TabsContent>
 
-          <TabsContent value="ai-keys" className="pt-3"><ProjectAiKeySettings projectId={projectId} /></TabsContent>
-          <TabsContent value="admin"><ProjectAdminPanel projectId={projectId} /></TabsContent>
-          <TabsContent value="listing" className="pt-3"><ProjectListingSettings projectId={projectId} /></TabsContent>
-
-          <TabsContent value="supabase" className="pt-3">
-            <SupabaseConnect projectId={projectId} />
-          </TabsContent>
         </Tabs>
       </DialogContent>
     </Dialog>
