@@ -458,17 +458,23 @@ export type Database = {
       }
       project_ai_keys: {
         Row: {
-          lovable_api_key: string
+          gemini_api_key: string | null
+          lovable_api_key: string | null
+          openai_api_key: string | null
           project_id: string
           updated_at: string
         }
         Insert: {
-          lovable_api_key: string
+          gemini_api_key?: string | null
+          lovable_api_key?: string | null
+          openai_api_key?: string | null
           project_id: string
           updated_at?: string
         }
         Update: {
-          lovable_api_key?: string
+          gemini_api_key?: string | null
+          lovable_api_key?: string | null
+          openai_api_key?: string | null
           project_id?: string
           updated_at?: string
         }

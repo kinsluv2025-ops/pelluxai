@@ -13,39 +13,72 @@ const reply = await window.pelluxAI.chat([
 ]);
 console.log(reply);`;
 
-/** Project owner saves a Lovable API key; the project's app uses it through Pellux without seeing it. */
+type Provider = "lovable" | "openai" | "gemini";
+const PROVIDERS: { id: Provider; label: string; hint: string; placeholder: string }[] = [
+  { id: "lovable", label: "Lovable API key", hint: "Used by default for AI chat in this project's app.", placeholder: "Paste your Lovable API key" },
+  { id: "openai", label: "OpenAI API key", hint: "From platform.openai.com → API keys. Starts with sk-.", placeholder: "sk-..." },
+  { id: "gemini", label: "Google Gemini API key", hint: "From aistudio.google.com → Get API key.", placeholder: "AIza..." },
+];
+
+/** Project owner saves AI provider keys; the project's app uses them through Pellux without seeing them. */
 export function ProjectAiKeySettings({ projectId }: { projectId: string }) {
+  const status = useQuery({ queryKey: ["project-ai-key", projectId], queryFn: () => getProjectAiKeyStatus({ data: { projectId } }) });
+  return (
+    <div className="space-y-4 pt-3 text-sm">
+      <p className="text-xs text-muted-foreground">
+        Keys stay private on Pellux and are never sent to visitors. Each one is checked before it is saved.
+      </p>
+      {PROVIDERS.map((p) => (
+        <KeyRow key={p.id} projectId={projectId} provider={p} configured={Boolean(status.data?.[p.id])} />
+      ))}
+      <div className="space-y-1 rounded-lg border border-border bg-background p-3 text-xs">
+        <div className="flex items-center justify-between">
+          <span className="font-medium">Use it in your app</span>
+          <button
+            type="button"
+            className="flex items-center gap-1 text-muted-foreground hover:text-primary"
+            onClick={() => {
+              void navigator.clipboard.writeText(SNIPPET);
+              toast.success("Copied");
+            }}
+          >
+            <Copy className="size-3" /> Copy
+          </button>
+        </div>
+        <pre className="overflow-x-auto whitespace-pre font-mono text-muted-foreground">{SNIPPET}</pre>
+        <p className="text-muted-foreground">To pick a provider, add {"{ provider: \"openai\" }"} or {"{ provider: \"gemini\" }"} as the second argument.</p>
+        <p className="text-muted-foreground">Only people signed in to this project's app can use it. Usage is billed to the account of the key that is used.</p>
+      </div>
+    </div>
+  );
+}
+
+function KeyRow({ projectId, provider, configured }: { projectId: string; provider: (typeof PROVIDERS)[number]; configured: boolean }) {
   const qc = useQueryClient();
   const [key, setKey] = useState("");
   const [show, setShow] = useState(false);
-  const status = useQuery({ queryKey: ["project-ai-key", projectId], queryFn: () => getProjectAiKeyStatus({ data: { projectId } }) });
   const save = useMutation({
-    mutationFn: (apiKey: string | null) => saveProjectAiKey({ data: { projectId, apiKey } }),
+    mutationFn: (apiKey: string | null) => saveProjectAiKey({ data: { projectId, apiKey, provider: provider.id } }),
     onSuccess: async (r) => {
       setKey("");
-      toast.success(r.configured ? "Lovable key saved and checked" : "Lovable key removed");
+      toast.success(r.configured ? `${provider.label} saved and checked` : `${provider.label} removed`);
       await qc.invalidateQueries({ queryKey: ["project-ai-key", projectId] });
     },
     onError: (e) => toast.error(e instanceof Error ? e.message : "Could not save the key."),
   });
-  const configured = Boolean(status.data?.configured);
-
   return (
-    <div className="space-y-3 pt-3 text-sm">
+    <div className="space-y-2 rounded-lg border border-border p-3">
       <div>
         <p className="flex items-center gap-2 font-medium">
-          <KeyRound className="size-4" /> Lovable API key
+          <KeyRound className="size-4" /> {provider.label}
           {configured && (
             <span className="flex items-center gap-1 text-xs text-primary">
               <CheckCircle2 className="size-3.5" /> Saved
             </span>
           )}
         </p>
-        <p className="text-xs text-muted-foreground">
-          Lets this project's app use AI chat with your own Lovable key. The key stays private and is never sent to visitors.
-        </p>
+        <p className="text-xs text-muted-foreground">{provider.hint}</p>
       </div>
-
       <form
         className="flex gap-2"
         onSubmit={(e) => {
@@ -56,11 +89,11 @@ export function ProjectAiKeySettings({ projectId }: { projectId: string }) {
         <div className="relative flex-1">
           <Input
             type={show ? "text" : "password"}
-            placeholder={configured ? "Enter a new key to replace it" : "Paste your Lovable API key"}
+            placeholder={configured ? "Enter a new key to replace it" : provider.placeholder}
             value={key}
             onChange={(e) => setKey(e.target.value)}
             autoComplete="off"
-            aria-label="Lovable API key"
+            aria-label={provider.label}
             className="pr-9"
           />
           <button
@@ -81,24 +114,6 @@ export function ProjectAiKeySettings({ projectId }: { projectId: string }) {
           Remove key
         </Button>
       )}
-
-      <div className="space-y-1 rounded-lg border border-border bg-background p-3 text-xs">
-        <div className="flex items-center justify-between">
-          <span className="font-medium">Use it in your app</span>
-          <button
-            type="button"
-            className="flex items-center gap-1 text-muted-foreground hover:text-primary"
-            onClick={() => {
-              void navigator.clipboard.writeText(SNIPPET);
-              toast.success("Copied");
-            }}
-          >
-            <Copy className="size-3" /> Copy
-          </button>
-        </div>
-        <pre className="overflow-x-auto whitespace-pre font-mono text-muted-foreground">{SNIPPET}</pre>
-        <p className="text-muted-foreground">Only people signed in to this project's app can use it. Usage is billed to your Lovable account.</p>
-      </div>
     </div>
   );
 }
