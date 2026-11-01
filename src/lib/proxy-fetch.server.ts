@@ -94,8 +94,7 @@ function checkConnect(head: string) {
 async function openTunnel(p: ProxyConfig, host: string, port: number): Promise<Duplex> {
   let cf: any = null;
   try {
-    const mod = "cloudflare:sockets";
-    cf = await import(/* @vite-ignore */ mod);
+    cf = await import("cloudflare:sockets");
   } catch { /* not on workerd */ }
   if (cf?.connect) {
     const sock = cf.connect({ hostname: p.host, port: p.port }, { secureTransport: "starttls" });
