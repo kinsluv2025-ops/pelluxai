@@ -60,7 +60,7 @@ async function authenticate(method,values){try{
 }catch(error){return {data:null,error};}}
 const channel={on(){return channel},subscribe(){return channel}};
 export const supabase={from,functions:{invoke},channel:()=>channel,removeChannel(){},
- rpc:async()=>({data:[],error:new Error("Volume history is not connected to Pellux yet.")}),
+ rpc:async(fn,args={})=>{const r=await invoke("bot-control",{body:{action:"volume-hourly",hours:args.p_hours??args.hours??24,filled:args._filled===true}});if(r.error)return {data:[],error:r.error};const rows=r.data.rows||[];if(fn==="get_hourly_volume"||fn==="get_volume_hourly"){const m={};for(const x of rows){const k=x.hour;m[k]=m[k]||{hour:k,volume:0,trade_count:0};m[k].volume+=x.qty;m[k].trade_count+=x.trade_count;}return {data:Object.values(m),error:null};}return {data:rows,error:null};},
  auth:{
   getSession:async()=>{const user=stableUser(await (await sdk()).getUser());return {data:{session:user?{user}:null},error:null}},
   getUser:async()=>({data:{user:stableUser(await (await sdk()).getUser())},error:null}),
