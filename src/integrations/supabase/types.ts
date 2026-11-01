@@ -1013,6 +1013,21 @@ export type Database = {
         Args: { _amount: number; _user_id: string }
         Returns: number
       }
+      project_fn_volume_hourly: {
+        Args: {
+          _account_id: string
+          _filled?: boolean
+          _hours?: number
+          _project_id: string
+        }
+        Returns: {
+          hour: string
+          notional: number
+          qty: number
+          side: string
+          trade_count: number
+        }[]
+      }
       spend_credits: {
         Args: { _allow_free?: boolean; _amount: number; _user_id: string }
         Returns: {
