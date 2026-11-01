@@ -12,7 +12,14 @@ export const linkProjectSocialAccount = createServerFn({ method: "POST" })
     const claims = context.claims as any;
     const email = typeof claims.email === "string" ? claims.email : null;
     if (!email) throw new Error("This account has no email address.");
-    const provider = String(claims.app_metadata?.provider ?? "google");
+    const provider = String(claims.app_metadata?.provider ?? "");
+    // Only accept identities whose email was proven by an OAuth provider; never email/password claims.
+    if (!provider || provider === "email" || provider === "phone") throw new Error("Use Google or Apple sign-in to link this project account.");
+    const { data: u } = await context.supabase.auth.getUser();
+    const user = u?.user;
+    if (!user || user.email?.toLowerCase() !== email.toLowerCase() || !user.email_confirmed_at) {
+      throw new Error("This sign-in email is not verified.");
+    }
     const name = claims.user_metadata?.full_name ?? claims.user_metadata?.name ?? null;
     const auth = await import("@/lib/project-auth.server");
     if (!(await auth.projectExists(data.projectId))) throw new Error("Unknown project");

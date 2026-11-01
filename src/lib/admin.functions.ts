@@ -249,6 +249,15 @@ export const adminInviteUser = createServerFn({ method: "POST" })
     let invited = false;
 
     if (!userId) {
+      // Bound outbound invitation emails: at most 20 per admin per 24 hours.
+      const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
+      const { count } = await db
+        .from("admin_audit_logs")
+        .select("id", { count: "exact", head: true })
+        .eq("admin_user_id", context.userId)
+        .eq("action", "USER_INVITED")
+        .gte("created_at", since);
+      if ((count ?? 0) >= 20) throw new Error("Invitation limit reached (20 per day). Try again later.");
       const { data: created, error } = await db.auth.admin.inviteUserByEmail(email);
       if (error || !created?.user) throw new Error(error?.message ?? "Could not invite user.");
       userId = created.user.id;

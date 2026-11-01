@@ -4,7 +4,35 @@
 export type ProxyConfig = { host: string; port: number; user?: string | undefined; pass?: string | undefined };
 
 /** Parses "http://user:pass@host:port", "user:pass@host:port", "host:port" or "host:port:user:pass". */
+/** Blocks internal/private destinations so a saved proxy can only point at a public proxy server. */
+export function isPublicProxyHost(host: string, port: number): boolean {
+  const h = host.toLowerCase().replace(/^\[|\]$/g, "");
+  if (!Number.isInteger(port) || port < 1 || port > 65535) return false;
+  if (!h || h.length > 253 || !/^[a-z0-9.\-:]+$/.test(h)) return false;
+  if (h === "localhost" || h.endsWith(".localhost") || h.endsWith(".local") || h.endsWith(".internal")) return false;
+  if (h.includes(":")) return false; // no raw IPv6 literals (covers ::1, fc00::/7, fe80::/10, mapped v4)
+  const m = h.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (m) {
+    const [a, b] = [Number(m[1]), Number(m[2])];
+    if ([m[1], m[2], m[3], m[4]].some((x) => Number(x) > 255)) return false;
+    if (a === 0 || a === 10 || a === 127 || a >= 224) return false;
+    if (a === 169 && b === 254) return false;
+    if (a === 172 && b >= 16 && b <= 31) return false;
+    if (a === 192 && b === 168) return false;
+    if (a === 100 && b >= 64 && b <= 127) return false;
+    if (a === 198 && (b === 18 || b === 19)) return false;
+    return true;
+  }
+  if (/^\d+$/.test(h.replace(/\./g, ""))) return false; // odd numeric forms
+  return h.includes(".");
+}
+
 export function parseProxy(raw: string | undefined | null): ProxyConfig | null {
+  const cfg = parseProxyRaw(raw);
+  return cfg && isPublicProxyHost(cfg.host, cfg.port) ? cfg : null;
+}
+
+function parseProxyRaw(raw: string | undefined | null): ProxyConfig | null {
   const s = (raw ?? "").trim();
   if (!s) return null;
   const parts = s.replace(/^https?:\/\//i, "").split(":");
