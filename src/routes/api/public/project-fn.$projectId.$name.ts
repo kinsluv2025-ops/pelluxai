@@ -68,7 +68,7 @@ export const Route = createFileRoute("/api/public/project-fn/$projectId/$name")(
           }
         };
         const balances = async (cfg: any) => {
-          const r = await lb.lbankSignedPost("/v2/user_info.do", cfg.lbank_api_key, cfg.lbank_secret_key);
+          const r = await lb.lbankSignedPost("/v2/user_info.do", cfg.lbank_api_key, cfg.lbank_secret_key, {}, lb.proxyFromConfig(cfg));
           if (r?.result === false || r?.error_code) return { error: "lbank_error", code: r?.error_code ?? null };
           const out: Record<string, number> = {};
           for (const [k, v] of Object.entries(r?.data?.free ?? r?.info?.free ?? {})) {
@@ -117,7 +117,7 @@ export const Route = createFileRoute("/api/public/project-fn/$projectId/$name")(
             if (action === "test-keys") {
               if (!hasKeys) return json({ ok: false, error: "No LBank API key and secret are saved yet." });
               try {
-                const r = await lb.lbankSignedPost("/v2/user_info.do", cfg.lbank_api_key, cfg.lbank_secret_key);
+                const r = await lb.lbankSignedPost("/v2/user_info.do", cfg.lbank_api_key, cfg.lbank_secret_key, {}, lb.proxyFromConfig(cfg));
                 if (r?.result === false || r?.error_code) {
                   const code = r?.error_code ?? null;
                   const msg = String(r?.msg ?? r?.message ?? "").slice(0, 200);
@@ -152,7 +152,7 @@ export const Route = createFileRoute("/api/public/project-fn/$projectId/$name")(
               ? { dryRun: true }
               : await lb.lbankSignedPost("/v2/supplement/create_order.do", cfg.lbank_api_key, cfg.lbank_secret_key, {
                   symbol, type: o.type, price: o.price, amount: String(qty),
-                });
+                }, lb.proxyFromConfig(cfg));
             results.push({ ...o, amount: qty, ok: dryRun || r?.result === true || r?.result === "true", code: (r as any)?.error_code ?? null });
           }
           await (db as any).from("project_fn_stats").insert({ ...scope, kind: "tick", data: { symbol, price, results } });
