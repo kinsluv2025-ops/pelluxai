@@ -97,13 +97,11 @@ async function openTunnel(p: ProxyConfig, host: string, port: number): Promise<D
   } catch { /* not on workerd */ }
   if (cf?.connect) {
     const sock = cf.connect({ hostname: p.host, port: p.port }, { secureTransport: "starttls" });
-    const plain = fromStreams(sock.readable, sock.writable, () => sock.close());
+    const plain = fromStreams(sock.readable, sock.writable, () => {});
     await plain.write(connectRequest(p, host, port));
     const { head } = await readHead(plain, new Uint8Array());
-    checkConnect(head);
-    try { (plain as any); } finally { /* release locks before upgrading */ }
-    plain.close = () => {};
-    // release reader/writer locks so startTls can take over the socket
+    try { checkConnect(head); } catch (e) { sock.close(); throw e; }
+    plain.close(); // releases reader/writer locks so startTls can take over
     const tls = sock.startTls({ expectedServerHostname: host });
     return fromStreams(tls.readable, tls.writable, () => tls.close());
   }
