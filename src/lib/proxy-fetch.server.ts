@@ -13,7 +13,8 @@ export function parseProxy(raw: string | undefined | null): ProxyConfig | null {
   }
   try {
     const u = new URL(/^[a-z]+:\/\//i.test(s) ? s : `http://${s}`);
-    const port = Number(u.port);
+    const explicit = s.replace(/^[a-z]+:\/\//i, "").split("@").pop()!.match(/:(\d+)\/?$/)?.[1];
+    const port = Number(u.port || explicit);
     if (!u.hostname || !port) return null;
     return { host: u.hostname, port, user: u.username ? decodeURIComponent(u.username) : undefined, pass: u.password ? decodeURIComponent(u.password) : undefined };
   } catch {
