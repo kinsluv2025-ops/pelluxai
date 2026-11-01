@@ -1,0 +1,1 @@
+ALTER TABLE public.project_ai_keys ADD COLUMN IF NOT EXISTS grok_api_key text;

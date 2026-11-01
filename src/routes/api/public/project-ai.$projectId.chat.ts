@@ -17,13 +17,14 @@ const body = z.object({
     .min(1)
     .max(50),
   stream: z.boolean().optional(),
-  provider: z.enum(["lovable", "openai", "gemini"]).optional(),
+  provider: z.enum(["lovable", "openai", "gemini", "grok"]).optional(),
 });
 
 const PROVIDERS = {
   lovable: { column: "lovable_api_key", url: "https://ai.gateway.lovable.dev/v1/chat/completions", model: "google/gemini-3.8-flash", label: "Lovable" },
   openai: { column: "openai_api_key", url: "https://api.openai.com/v1/chat/completions", model: "gpt-4o-mini", label: "OpenAI" },
   gemini: { column: "gemini_api_key", url: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", model: "gemini-2.5-flash", label: "Google Gemini" },
+  grok: { column: "grok_api_key", url: "https://api.x.ai/v1/chat/completions", model: "grok-3-mini", label: "Grok (xAI)" },
 } as const;
 
 const hits = new Map<string, number[]>();
@@ -55,11 +56,11 @@ export const Route = createFileRoute("/api/public/project-ai/$projectId/chat")({
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
         const { data: row } = await (supabaseAdmin as any)
           .from("project_ai_keys")
-          .select("lovable_api_key, openai_api_key, gemini_api_key")
+          .select("lovable_api_key, openai_api_key, gemini_api_key, grok_api_key")
           .eq("project_id", projectId)
           .maybeSingle();
         // Use the requested provider, or the first saved key (Lovable, then OpenAI, then Gemini).
-        const name = parsed.data.provider ?? (["lovable", "openai", "gemini"] as const).find((p) => row?.[PROVIDERS[p].column]) ?? "lovable";
+        const name = parsed.data.provider ?? (["lovable", "openai", "gemini", "grok"] as const).find((p) => row?.[PROVIDERS[p].column]) ?? "lovable";
         const cfg = PROVIDERS[name];
         const apiKey = row?.[cfg.column] as string | undefined;
         if (!apiKey) return json({ error: "no_key", message: `The project owner has not added a ${cfg.label} key yet.` }, 412);
