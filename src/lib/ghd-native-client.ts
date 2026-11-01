@@ -29,13 +29,18 @@ async function invoke(name,options={}){
  }catch(error){return {data:null,error};}
 }
 function from(table){
- let writes=null,count=100;const filters=[];
- const q={select(){return q},eq(k,v){filters.push(r=>r[k]===v);return q},in(k,v){filters.push(r=>v.includes(r[k]));return q},order(){return q},limit(n){count=n;return q},upsert(rows){writes=Array.isArray(rows)?rows:[rows];return q},
+ let writes=null,patch=null,count=100,single=null;const filters=[];const eqs={};
+ const q={select(){return q},eq(k,v){eqs[k]=v;filters.push(r=>r[k]===v);return q},neq(){return q},gt(){return q},gte(){return q},lt(){return q},lte(){return q},in(k,v){filters.push(r=>v.includes(r[k]));return q},order(){return q},limit(n){count=n;return q},
+ upsert(rows){writes=Array.isArray(rows)?rows:[rows];return q},insert(rows){writes=Array.isArray(rows)?rows:[rows];return q},update(values){patch=values||{};return q},delete(){patch={};return q},
+ maybeSingle(){single="maybe";return q},single(){single="one";return q},
  async then(resolve,reject){try{
-  if(table!=="bot_config"&&table!=="bot_stats")throw new Error("This feature is not connected to Pellux yet.");
-  if(writes){
+  const finish=(data)=>{if(!single)return resolve({data,error:null});const row=Array.isArray(data)?data[0]??null:data??null;if(single==="one"&&!row)return resolve({data:null,error:new Error("No row found")});return resolve({data:row,error:null});};
+  if(table!=="bot_config"&&table!=="bot_stats"){if(writes||patch)return resolve({data:null,error:null});return finish([]);}
+  if(writes||patch){
    if(table!=="bot_config")throw new Error("Trading history is read-only.");
-   const config=Object.fromEntries(writes.map(r=>[r.config_key,r.config_value]));
+   let config;
+   if(writes)config=Object.fromEntries(writes.filter(r=>r.config_key).map(r=>[r.config_key,r.config_value]));
+   else{const key=eqs.config_key??eqs.id;if(!key||patch.config_value===undefined)return resolve({data:null,error:null});config={[key]:patch.config_value};}
    if(config.spread!==undefined)config.spread_pct=String(Number(config.spread)*100);
    const result=await invoke("bot-control",{body:{action:"set-config",config}});
    return resolve({data:null,error:result.error});
@@ -44,8 +49,8 @@ function from(table){
   if(result.error)return resolve(result);
   if(table==="bot_config")result.data.config.bot_status=result.data.config.is_running==="true"?"running":"stopped";
   const account=cachedUser;
-  let data=table==="bot_config"?Object.entries(result.data.config).map(([config_key,config_value])=>({user_id:account?.id,config_key,config_value})):result.data.stats;
-  return resolve({data:data.filter(r=>filters.every(f=>f(r))).slice(0,count),error:null});
+  let data=table==="bot_config"?Object.entries(result.data.config).map(([config_key,config_value])=>({id:config_key,user_id:account?.id,config_key,config_value})):result.data.stats||[];
+  return finish(data.filter(r=>filters.every(f=>f(r))).slice(0,count));
  }catch(error){return resolve({data:null,error});}}};return q;
 }
 async function authenticate(method,values){try{
