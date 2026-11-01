@@ -23,3 +23,4 @@
 - Per-project sign-in methods and owner Google OAuth keys live in a service-role-only table; secrets are never returned to the browser, and the SDK switches to the owner's Google flow only when both keys are saved.
 - Project bot functions (bot-control, bot-tick, lbank-balance) are natively hosted at /api/public/project-fn/$projectId/$name, authenticated by PelluxAuth session tokens, with per-account data in service-role-only tables; original supabase/functions files in projects stay untouched so they can still be deployed as Edge functions.
 - ghdtrading's saved frontend uses the PelluxAuth SDK invocation adapter for project-scoped bot calls, configuration and history; preview replaces that client with the existing isolated demo, so no workspace credentials or live orders enter demo mode.
+- Imported project proxy displays use a display-only masking helper and password-type edit fields; masked addresses must never replace stored connection credentials.
