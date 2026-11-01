@@ -456,6 +456,32 @@ export type Database = {
           },
         ]
       }
+      project_ai_keys: {
+        Row: {
+          lovable_api_key: string
+          project_id: string
+          updated_at: string
+        }
+        Insert: {
+          lovable_api_key: string
+          project_id: string
+          updated_at?: string
+        }
+        Update: {
+          lovable_api_key?: string
+          project_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "project_ai_keys_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: true
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       project_auth_settings: {
         Row: {
           apple_enabled: boolean
