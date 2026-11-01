@@ -1,0 +1,2 @@
+ALTER TABLE public.project_ai_keys ADD COLUMN IF NOT EXISTS openai_api_key text, ADD COLUMN IF NOT EXISTS gemini_api_key text;
+ALTER TABLE public.project_ai_keys ALTER COLUMN lovable_api_key DROP NOT NULL;
