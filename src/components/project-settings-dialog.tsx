@@ -11,6 +11,7 @@ import { getPublishState, setProjectDomain, verifyProjectDomain } from "@/lib/pr
 import { SITE_URL } from "@/lib/site";
 import { SupabaseConnect } from "@/components/supabase-connect";
 import { ProjectAuthSettings } from "@/components/project-auth-settings";
+import { ProjectAiKeySettings } from "@/components/project-ai-key-settings";
 import { Textarea } from "@/components/ui/textarea";
 import { updateProject } from "@/lib/app.functions";
 import { ProjectAdminPanel } from "@/components/project-admin-panel";
@@ -110,6 +111,7 @@ export function ProjectSettingsDialog({
             <TabsTrigger value="domains">Domains</TabsTrigger>
             <TabsTrigger value="seo">SEO & AI search</TabsTrigger>
             <TabsTrigger value="auth">Auth</TabsTrigger>
+            <TabsTrigger value="ai-keys">API Keys</TabsTrigger>
             <TabsTrigger value="database">Database & Cloud</TabsTrigger>
             <TabsTrigger value="storage">Storage</TabsTrigger>
             <TabsTrigger value="security">Security</TabsTrigger>
@@ -202,6 +204,7 @@ export function ProjectSettingsDialog({
             <ProjectAuthSettings projectId={projectId} />
           </TabsContent>
 
+          <TabsContent value="ai-keys" className="pt-3"><ProjectAiKeySettings projectId={projectId} /></TabsContent>
           <TabsContent value="admin"><ProjectAdminPanel projectId={projectId} /></TabsContent>
           <TabsContent value="listing" className="pt-3"><ProjectListingSettings projectId={projectId} /></TabsContent>
 
