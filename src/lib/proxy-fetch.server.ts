@@ -1,0 +1,174 @@
+// Minimal HTTPS-over-HTTP-proxy (CONNECT) client so LBank calls can leave from a
+// whitelisted static IP. Uses Cloudflare sockets in production and Node net/tls in dev.
+
+export type ProxyConfig = { host: string; port: number; user?: string | undefined; pass?: string | undefined };
+
+/** Parses "http://user:pass@host:port", "user:pass@host:port", "host:port" or "host:port:user:pass". */
+export function parseProxy(raw: string | undefined | null): ProxyConfig | null {
+  const s = (raw ?? "").trim();
+  if (!s) return null;
+  const parts = s.replace(/^https?:\/\//i, "").split(":");
+  if (!s.includes("@") && parts.length === 4 && /^\d+$/.test(parts[1] ?? "")) {
+    return { host: parts[0]!, port: Number(parts[1]), user: parts[2], pass: parts[3] };
+  }
+  try {
+    const u = new URL(/^[a-z]+:\/\//i.test(s) ? s : `http://${s}`);
+    const explicit = s.replace(/^[a-z]+:\/\//i, "").split("@").pop()!.match(/:(\d+)\/?$/)?.[1];
+    const port = Number(u.port || explicit);
+    if (!u.hostname || !port) return null;
+    return { host: u.hostname, port, user: u.username ? decodeURIComponent(u.username) : undefined, pass: u.password ? decodeURIComponent(u.password) : undefined };
+  } catch {
+    return null;
+  }
+}
+
+type Duplex = { write(b: Uint8Array): Promise<void>; read(): Promise<Uint8Array | null>; close(): void };
+
+const enc = new TextEncoder();
+const dec = new TextDecoder();
+
+function concat(a: Uint8Array, b: Uint8Array) {
+  const m = new Uint8Array(a.length + b.length);
+  m.set(a);
+  m.set(b, a.length);
+  return m;
+}
+function headerEnd(b: Uint8Array) {
+  for (let i = 0; i + 3 < b.length; i++) if (b[i] === 13 && b[i + 1] === 10 && b[i + 2] === 13 && b[i + 3] === 10) return i;
+  return -1;
+}
+
+function fromStreams(readable: ReadableStream<Uint8Array>, writable: WritableStream<Uint8Array>, close: () => void): Duplex {
+  const r = readable.getReader();
+  const w = writable.getWriter();
+  return {
+    write: (b) => w.write(b),
+    read: async () => {
+      const { value, done } = await r.read();
+      return done ? null : value;
+    },
+    close: () => {
+      try { r.releaseLock(); w.releaseLock(); } catch { /* ignore */ }
+      close();
+    },
+  };
+}
+
+function nodeDuplex(sock: any): Duplex {
+  const queue: (Uint8Array | null)[] = [];
+  let waiter: ((v: Uint8Array | null) => void) | null = null;
+  const push = (v: Uint8Array | null) => (waiter ? (waiter(v), (waiter = null)) : queue.push(v));
+  sock.on("data", (d: Uint8Array) => push(new Uint8Array(d)));
+  sock.on("end", () => push(null));
+  sock.on("close", () => push(null));
+  sock.on("error", () => push(null));
+  return {
+    write: (b) => new Promise((res, rej) => sock.write(b, (e: unknown) => (e ? rej(e) : res()))),
+    read: () => (queue.length ? Promise.resolve(queue.shift()!) : new Promise((res) => (waiter = res))),
+    close: () => sock.destroy(),
+  };
+}
+
+async function readHead(d: Duplex, buf: Uint8Array) {
+  while (headerEnd(buf) < 0) {
+    const c = await d.read();
+    if (!c) throw new Error("proxy closed the connection");
+    buf = concat(buf, c);
+    if (buf.length > 65536) throw new Error("proxy header too large");
+  }
+  const i = headerEnd(buf);
+  return { head: dec.decode(buf.slice(0, i)), rest: buf.slice(i + 4) };
+}
+
+function connectRequest(p: ProxyConfig, host: string, port: number) {
+  const auth = p.user ? `Proxy-Authorization: Basic ${btoa(`${p.user}:${p.pass ?? ""}`)}\r\n` : "";
+  return enc.encode(`CONNECT ${host}:${port} HTTP/1.1\r\nHost: ${host}:${port}\r\n${auth}\r\n`);
+}
+
+function checkConnect(head: string) {
+  const code = head.match(/^HTTP\/\d\.\d\s+(\d+)/)?.[1];
+  if (code === "407") throw new Error("proxy rejected the username or password (407)");
+  if (code !== "200") throw new Error(`proxy refused the tunnel (${(head.split("\r\n")[0] ?? "").slice(0, 80)})`);
+}
+
+async function openTunnel(p: ProxyConfig, host: string, port: number): Promise<Duplex> {
+  let cf: any = null;
+  try {
+    cf = await import("cloudflare:sockets");
+  } catch { /* not on workerd */ }
+  if (cf?.connect) {
+    const sock = cf.connect({ hostname: p.host, port: p.port }, { secureTransport: "starttls" });
+    const plain = fromStreams(sock.readable, sock.writable, () => {});
+    await plain.write(connectRequest(p, host, port));
+    const { head } = await readHead(plain, new Uint8Array());
+    try { checkConnect(head); } catch (e) { sock.close(); throw e; }
+    plain.close(); // releases reader/writer locks so startTls can take over
+    const tls = sock.startTls({ expectedServerHostname: host });
+    return fromStreams(tls.readable, tls.writable, () => tls.close());
+  }
+  const net: any = await import("node:net");
+  const tlsMod: any = await import("node:tls");
+  const raw = net.connect({ host: p.host, port: p.port });
+  await new Promise<void>((res, rej) => { raw.once("connect", res); raw.once("error", rej); });
+  let buf = new Uint8Array();
+  raw.write(connectRequest(p, host, port));
+  while (headerEnd(buf) < 0) {
+    const chunk: Uint8Array = await new Promise((res, rej) => { raw.once("data", (d: Uint8Array) => res(new Uint8Array(d))); raw.once("error", rej); raw.once("close", () => rej(new Error("proxy closed the connection"))); });
+    buf = concat(buf, chunk);
+  }
+  checkConnect(dec.decode(buf.slice(0, headerEnd(buf))));
+  raw.removeAllListeners();
+  const tls = tlsMod.connect({ socket: raw, servername: host });
+  await new Promise<void>((res, rej) => { tls.once("secureConnect", res); tls.once("error", rej); });
+  return nodeDuplex(tls);
+}
+
+function dechunk(b: Uint8Array) {
+  let out = new Uint8Array();
+  let i = 0;
+  while (i < b.length) {
+    let e = i;
+    while (e + 1 < b.length && !(b[e] === 13 && b[e + 1] === 10)) e++;
+    const size = parseInt((dec.decode(b.slice(i, e)).split(";")[0] ?? "").trim(), 16);
+    if (!Number.isFinite(size) || size === 0) break;
+    out = concat(out, b.slice(e + 2, e + 2 + size));
+    i = e + 2 + size + 2;
+  }
+  return out;
+}
+
+/** Sends one HTTPS request through the proxy and returns status + body text. */
+export async function proxyRequest(proxy: ProxyConfig, url: string, init: { method?: string; headers?: Record<string, string>; body?: string } = {}, timeoutMs = 15000) {
+  const u = new URL(url);
+  const port = u.port ? Number(u.port) : 443;
+  const run = async () => {
+    const d = await openTunnel(proxy, u.hostname, port);
+    try {
+      const body = init.body ?? "";
+      const headers: Record<string, string> = { Host: u.hostname, "User-Agent": "pellux/1.0", Accept: "*/*", Connection: "close", ...(init.headers ?? {}) };
+      if (body) headers["Content-Length"] = String(enc.encode(body).length);
+      let req = `${(init.method ?? "GET").toUpperCase()} ${u.pathname}${u.search} HTTP/1.1\r\n`;
+      for (const [k, v] of Object.entries(headers)) req += `${k}: ${v}\r\n`;
+      await d.write(enc.encode(`${req}\r\n${body}`));
+      const { head, rest } = await readHead(d, new Uint8Array());
+      const status = Number(head.match(/^HTTP\/\d\.\d\s+(\d+)/)?.[1] ?? 0);
+      const len = Number(head.match(/\r\ncontent-length:\s*(\d+)/i)?.[1] ?? NaN);
+      const chunked = /\r\ntransfer-encoding:[^\r]*chunked/i.test(head);
+      let buf = rest;
+      while (!(Number.isFinite(len) && buf.length >= len)) {
+        const c = await d.read();
+        if (!c) break;
+        buf = concat(buf, c);
+        if (chunked && dec.decode(buf.slice(-7)).includes("0\r\n\r\n")) break;
+      }
+      const bytes = chunked ? dechunk(buf) : Number.isFinite(len) ? buf.slice(0, len) : buf;
+      return { status, text: dec.decode(bytes) };
+    } finally {
+      d.close();
+    }
+  };
+  return await Promise.race([
+    run(),
+    new Promise<never>((_, rej) => setTimeout(() => rej(Object.assign(new Error("request timed out"), { name: "TimeoutError" })), timeoutMs)),
+  ]);
+}

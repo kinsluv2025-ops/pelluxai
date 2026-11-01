@@ -1,4 +1,5 @@
 import { createHash, createHmac } from "node:crypto";
+import { parseProxy, proxyRequest, type ProxyConfig } from "@/lib/proxy-fetch.server";
 
 export const LBANK_BASE = "https://api.lbkex.com";
 
@@ -16,7 +17,15 @@ function echostr(len = 35) {
   return Array.from(bytes, (b) => c[b % c.length]).join("");
 }
 
-export async function lbankSignedPost(path: string, apiKey: string, secretKey: string, biz: Record<string, string> = {}) {
+/** Proxy from a project's saved settings, or null for a direct connection. Throws if enabled but incomplete. */
+export function proxyFromConfig(cfg: Record<string, string | undefined>) {
+  if (cfg["proxy_enabled"] !== "true" || !cfg["proxy_ip"]?.trim()) return null;
+  const p = parseProxy(cfg["proxy_ip"]);
+  if (!p) throw new Error("Proxy needs the full address, e.g. http://username:password@host:port");
+  return p;
+}
+
+export async function lbankSignedPost(path: string, apiKey: string, secretKey: string, biz: Record<string, string> = {}, proxy: ProxyConfig | null = null) {
   const base: Record<string, string> = {
     api_key: apiKey,
     signature_method: "HmacSHA256",
@@ -25,6 +34,10 @@ export async function lbankSignedPost(path: string, apiKey: string, secretKey: s
     ...biz,
   };
   const body = new URLSearchParams({ ...base, sign: lbankSign(base, secretKey) }).toString();
+  if (proxy) {
+    const r = await proxyRequest(proxy, `${LBANK_BASE}${path}`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body });
+    try { return JSON.parse(r.text) as any; } catch { return { error_code: r.status } as any; }
+  }
   const res = await fetch(`${LBANK_BASE}${path}`, {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
