@@ -222,13 +222,6 @@ export function ProjectSettingsDialog({
             <ProjectAuthSettings projectId={projectId} />
           </TabsContent>
 
-          <TabsContent value="ai-keys" className="pt-3"><ProjectAiKeySettings projectId={projectId} /></TabsContent>
-          <TabsContent value="admin"><ProjectAdminPanel projectId={projectId} /></TabsContent>
-          <TabsContent value="listing" className="pt-3"><ProjectListingSettings projectId={projectId} /></TabsContent>
-
-          <TabsContent value="supabase" className="pt-3">
-            <SupabaseConnect projectId={projectId} />
-          </TabsContent>
         </Tabs>
       </DialogContent>
     </Dialog>
