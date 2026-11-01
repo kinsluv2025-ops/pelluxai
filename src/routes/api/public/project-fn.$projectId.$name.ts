@@ -14,7 +14,9 @@ const NAMES = ["bot-control", "bot-tick", "lbank-balance"] as const;
 const SECRET_KEYS = new Set(["lbank_api_key", "lbank_secret_key", "api_key", "secret_key", "supabase_key", "vps_api_key"]);
 const body = z
   .object({
-    action: z.enum(["status", "start", "stop", "balance", "get-config", "set-config", "get-stats", "test-keys"]).optional(),
+    action: z.enum(["status", "start", "stop", "balance", "get-config", "set-config", "get-stats", "test-keys", "volume-hourly"]).optional(),
+    hours: z.number().int().min(1).max(720).optional(),
+    filled: z.boolean().optional(),
     config: z.record(z.string().regex(/^[a-z0-9_]{1,40}$/), z.string().max(500)).optional(),
     health: z.boolean().optional(),
   })
@@ -109,6 +111,14 @@ export const Route = createFileRoute("/api/public/project-fn/$projectId/$name")(
               const { data, error } = await (db as any).from("project_fn_stats").select("id, created_at, data").match(scope).order("created_at", { ascending: false }).limit(100);
               if (error) throw error;
               return json({ stats: (data ?? []).map((row: any) => ({ id: row.id, timestamp: row.created_at, position: 0, pnl: 0, spread: 0, status: "tick", buy_price: Number(row.data?.results?.find((r: any) => r.type === "buy")?.price) || null, sell_price: Number(row.data?.results?.find((r: any) => r.type === "sell")?.price) || null })) });
+            }
+            if (action === "volume-hourly") {
+              const hours = Math.max(1, Math.min(720, Number((input as any).hours) || 24));
+              const { data, error } = await (db as any).rpc("project_fn_volume_hourly", {
+                _project_id: scope.project_id, _account_id: scope.account_id, _hours: hours, _filled: (input as any).filled === true,
+              });
+              if (error) throw error;
+              return json({ rows: (data ?? []).map((r: any) => ({ hour: r.hour, side: r.side, qty: Number(r.qty), notional: Number(r.notional), trade_count: Number(r.trade_count) })) });
             }
             if (action === "set-config") {
               await setCfg((input.config ?? {}) as Record<string, string>);

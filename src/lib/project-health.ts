@@ -84,7 +84,7 @@ export function databaseInfo(files: HealthFile[]) {
   return {
     usesSupabase: /@supabase\/supabase-js|createClient\(/.test(all),
     usesPelluxAuth: /PelluxAuth|pellux-auth\.js/.test(all),
-    migrations: files.filter((f) => /supabase\/migrations\/.*\.sql$/.test(f.path)).length,
+    migrations: files.filter((f) => /\.sql$/i.test(f.path) && !f.path.includes("node_modules/")).length,
     functions: new Set(files.filter((f) => f.path.startsWith("supabase/functions/")).map((f) => f.path.split("/")[2])).size,
     tables: [...new Set([...all.matchAll(/\.from\(["']([a-z_][a-z0-9_]*)["']\)/gi)].map((m) => m[1]!))].slice(0, 30),
   };
