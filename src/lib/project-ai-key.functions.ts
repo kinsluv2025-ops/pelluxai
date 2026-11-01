@@ -33,10 +33,8 @@ export const saveProjectAiKey = createServerFn({ method: "POST" })
       return { configured: false };
     }
     // Check the key against the gateway before saving so typos are caught right away.
-    const test = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${data.apiKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ model: "google/gemini-2.5-flash-lite", messages: [{ role: "user", content: "ok" }], max_tokens: 1 }),
+    const test = await fetch("https://ai.gateway.lovable.dev/v1/models", {
+      headers: { Authorization: `Bearer ${data.apiKey}` },
       signal: AbortSignal.timeout(20_000),
     }).catch(() => null);
     if (!test) throw new Error("Could not reach Lovable to check the key. Try again.");

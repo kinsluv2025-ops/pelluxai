@@ -57,7 +57,7 @@ export const Route = createFileRoute("/api/public/project-ai/$projectId/chat")({
           method: "POST",
           headers: { Authorization: `Bearer ${row.lovable_api_key}`, "Content-Type": "application/json" },
           body: JSON.stringify({
-            model: parsed.data.model ?? "google/gemini-2.5-flash",
+            model: parsed.data.model ?? "google/gemini-3.8-flash",
             messages: parsed.data.messages,
             stream: Boolean(parsed.data.stream),
           }),
