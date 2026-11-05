@@ -224,6 +224,14 @@ function ProjectWorkspace() {
 
   useEffect(() => setRuntimeErrors([]), [reloadKey]);
 
+  useEffect(() => {
+    if (pendingBuild && plan) {
+      setPendingBuild(false);
+      propose.mutate(undefined);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingBuild, plan]);
+
   const connectToBuild = (problem: string) => {
     setInstruction(`Fix this error:\n${problem.slice(0, 1500)}`);
     setMode((m) => (m === "plan" ? "instant" : m));
