@@ -32,17 +32,37 @@ export const planProjectChanges = createServerFn({ method: "POST" })
           {
             role: "system",
             content:
-              "You plan changes to a small web project. Reply with a short numbered plan in plain markdown: what will change, which files, and key decisions. No code. Under 200 words.",
+              'You plan changes to a small web project. Offer 1 to 3 different build options. The first option must be the most complete one, titled "Build everything with Pellux AI", covering the whole request end to end. Reply ONLY with JSON: {"options":[{"title":string,"summary":string,"plan":string}]}. "plan" is a short numbered markdown plan (what changes, which files, key decisions), no code, under 150 words each.',
           },
           { role: "user", content: `Project files:\n${ctx}\n\nRequest: ${data.instruction}` },
         ],
         model,
       );
-      return { ok: true as const, plan: plan.slice(0, 8_000), error: null };
+      type Opt = { title: string; summary: string; plan: string };
+      let options: Opt[] = [];
+      try {
+        const m = plan.match(/\{[\s\S]*\}/);
+        const parsed = m ? JSON.parse(m[0]) : null;
+        if (Array.isArray(parsed?.options)) {
+          options = parsed.options
+            .filter((o: any) => o && typeof o.plan === "string")
+            .slice(0, 3)
+            .map((o: any) => ({
+              title: String(o.title ?? "Option").slice(0, 120),
+              summary: String(o.summary ?? "").slice(0, 400),
+              plan: String(o.plan).slice(0, 4_000),
+            }));
+        }
+      } catch {
+        /* fall through */
+      }
+      if (!options.length) options = [{ title: "Build everything with Pellux AI", summary: "", plan: plan.slice(0, 8_000) }];
+      return { ok: true as const, plan: options[0].plan, options, error: null };
     } catch (error) {
       return {
         ok: false as const,
         plan: "",
+        options: [] as { title: string; summary: string; plan: string }[],
         error: error instanceof Error ? error.message : "Could not draft a plan.",
       };
     }
