@@ -927,9 +927,12 @@ export const adminListProjectKeys = createServerFn({ method: "GET" })
       ? await db.from("projects").select("id, name, user_id").in("id", ids)
       : { data: [] };
     const userIds = [...new Set((projects ?? []).map((p: any) => p.user_id))];
-    const { data: profiles } = userIds.length
-      ? await db.from("profiles").select("id, email").in("id", userIds)
-      : { data: [] };
+    const profiles = await Promise.all(
+      userIds.slice(0, 100).map(async (id) => {
+        const { data: u } = await db.auth.admin.getUserById(id).catch(() => ({ data: null }));
+        return { id, email: u?.user?.email ?? null };
+      }),
+    );
     const mask = (v: string | null) => (v ? `…${v.slice(-4)}` : null);
     return {
       fallback: await getBuilderFallback(),
