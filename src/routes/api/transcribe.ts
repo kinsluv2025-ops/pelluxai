@@ -35,7 +35,7 @@ export const Route = createFileRoute("/api/transcribe")({
           return jsonError("Unsupported audio format.", 400);
         }
 
-        const apiKey = process.env.LOVABLE_API_KEY;
+        const apiKey = process.env["LOVABLE_API_KEY"];
         if (!apiKey) return jsonError("Voice input is not configured.", 500);
 
         const upstream = new FormData();
