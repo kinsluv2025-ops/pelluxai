@@ -278,12 +278,18 @@ function ProjectWorkspace() {
   const [mode, setMode] = useState<"instant" | "review" | "plan">("instant");
   const [tier, setTier] = useState<"fast" | "deep">("fast");
   const [plan, setPlan] = useState<string | null>(null);
+  const [planOptions, setPlanOptions] = useState<{ title: string; summary: string; plan: string }[]>([]);
+  const [pendingBuild, setPendingBuild] = useState(false);
   const autoRoll = mode !== "review";
   const [lastBuild, setLastBuild] = useState<{ summary: string; operations: Operation[] } | null>(null);
 
   const draftPlan = useMutation({
     mutationFn: () => planProjectChanges({ data: { projectId: id, instruction, tier } }),
-    onSuccess: (res) => (res.ok ? setPlan(res.plan) : toast.error(res.error)),
+    onSuccess: (res) => {
+      if (!res.ok) return toast.error(res.error);
+      setPlanOptions(res.options ?? []);
+      setPlan(res.plan);
+    },
     onError: (e) => toast.error(e instanceof Error ? e.message : "Could not draft a plan."),
   });
 
@@ -763,13 +769,60 @@ function ProjectWorkspace() {
                 {propose.isPending ? "Building…" : plan ? "Approve & build" : autoRoll ? "Build changes" : "Propose changes"}
               </Button>
             )}
-            {plan && (
+            {plan && planOptions.length > 1 && (
+              <div className="space-y-2 text-xs">
+                <p className="font-medium">Choose how to build ({planOptions.length} options)</p>
+                {planOptions.map((o, i) => (
+                  <div
+                    key={i}
+                    className={cn(
+                      "space-y-2 rounded-lg border p-3",
+                      i === 0 ? "border-primary bg-primary/5" : "border-border",
+                    )}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="font-medium">{o.title}</p>
+                      {i === 0 && (
+                        <span className="rounded bg-primary px-1.5 py-0.5 text-[10px] text-primary-foreground">Best</span>
+                      )}
+                    </div>
+                    {o.summary && <p className="text-muted-foreground">{o.summary}</p>}
+                    <details>
+                      <summary className="cursor-pointer text-muted-foreground">See steps</summary>
+                      <p className="mt-1 whitespace-pre-wrap text-muted-foreground">{o.plan}</p>
+                    </details>
+                    <Button
+                      size="sm"
+                      className="w-full"
+                      variant={i === 0 ? "default" : "outline"}
+                      disabled={propose.isPending}
+                      onClick={() => {
+                        setPlan(o.plan);
+                        setPlanOptions([]);
+                        setPendingBuild(true);
+                      }}
+                    >
+                      <Wand2 className="size-4" /> Build this & close plan
+                    </Button>
+                  </div>
+                ))}
+                <Button size="sm" variant="ghost" onClick={() => { setPlan(null); setPlanOptions([]); }}>
+                  Discard plan
+                </Button>
+              </div>
+            )}
+            {plan && planOptions.length <= 1 && (
               <div className="space-y-2 rounded-lg border border-border p-3 text-xs">
                 <p className="font-medium">Plan</p>
                 <p className="whitespace-pre-wrap text-muted-foreground">{plan}</p>
-                <Button size="sm" variant="outline" onClick={() => setPlan(null)}>
-                  Discard plan
-                </Button>
+                <div className="flex gap-2">
+                  <Button size="sm" disabled={propose.isPending} onClick={() => propose.mutate(undefined)}>
+                    <Wand2 className="size-4" /> Build everything with Pellux AI
+                  </Button>
+                  <Button size="sm" variant="outline" onClick={() => { setPlan(null); setPlanOptions([]); }}>
+                    Discard plan
+                  </Button>
+                </div>
               </div>
             )}
             {buildError && (
