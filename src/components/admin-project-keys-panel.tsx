@@ -1,0 +1,156 @@
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
+import {
+  adminListProjectKeys,
+  adminSetBuilderFallback,
+  adminSetProjectKey,
+  adminTestProjectKey,
+} from "@/lib/admin.functions";
+
+const PROVIDERS = [
+  { id: "openai", label: "OpenAI" },
+  { id: "gemini", label: "Gemini" },
+  { id: "grok", label: "Grok" },
+  { id: "lovable", label: "Lovable" },
+] as const;
+type Provider = (typeof PROVIDERS)[number]["id"];
+type Row = { projectId: string; name: string; ownerEmail: string | null; keys: Record<Provider, string | null> };
+
+const HEALTH: Record<string, { label: string; cls: string }> = {
+  active: { label: "Active", cls: "text-primary" },
+  invalid: { label: "Invalid", cls: "text-destructive" },
+  quota: { label: "Quota exceeded", cls: "text-destructive" },
+  unreachable: { label: "Unreachable", cls: "text-muted-foreground" },
+  unset: { label: "Unset", cls: "text-muted-foreground" },
+};
+
+export function AdminProjectKeysPanel() {
+  const qc = useQueryClient();
+  const [search, setSearch] = useState("");
+  const [health, setHealth] = useState<Record<string, string>>({});
+  const [editing, setEditing] = useState<{ projectId: string; provider: Provider } | null>(null);
+  const [value, setValue] = useState("");
+
+  const list = useQuery({ queryKey: ["admin", "project-keys"], queryFn: () => adminListProjectKeys() });
+  const refresh = () => qc.invalidateQueries({ queryKey: ["admin", "project-keys"] });
+
+  const fallback = useMutation({
+    mutationFn: (enabled: boolean) => adminSetBuilderFallback({ data: { enabled } }),
+    onSuccess: () => { toast.success("Builder setting saved"); void refresh(); },
+    onError: (e) => toast.error(e instanceof Error ? e.message : "Not permitted."),
+  });
+  const test = useMutation({
+    mutationFn: (i: { projectId: string; provider: Provider }) => adminTestProjectKey({ data: i }),
+    onSuccess: (r, i) => setHealth((h) => ({ ...h, [`${i.projectId}:${i.provider}`]: r.health })),
+    onError: (e) => toast.error(e instanceof Error ? e.message : "Test failed."),
+  });
+  const save = useMutation({
+    mutationFn: (i: { projectId: string; provider: Provider; apiKey: string | null }) => adminSetProjectKey({ data: i }),
+    onSuccess: (_r, i) => {
+      toast.success(i.apiKey ? "Key saved" : "Key cleared");
+      setEditing(null);
+      setValue("");
+      setHealth((h) => { const n = { ...h }; delete n[`${i.projectId}:${i.provider}`]; return n; });
+      void refresh();
+    },
+    onError: (e) => toast.error(e instanceof Error ? e.message : "Not permitted."),
+  });
+
+  const rows = ((list.data?.projects ?? []) as Row[]).filter((p: Row) =>
+    `${p.name} ${p.ownerEmail ?? ""}`.toLowerCase().includes(search.toLowerCase()),
+  );
+
+  return (
+    <section className="space-y-4">
+      <div className="flex items-start justify-between gap-4 rounded-xl border border-border bg-card p-4">
+        <div>
+          <p className="text-sm font-semibold">Use platform keys for project builds</p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Builds try the project's own key first (OpenAI → Gemini → Grok → Lovable). When none works, your
+            platform keys from Providers take over. Turn off to require projects to bring their own key.
+          </p>
+        </div>
+        <Switch
+          aria-label="Use platform keys for project builds"
+          checked={list.data?.fallback ?? true}
+          disabled={!list.data || fallback.isPending}
+          onCheckedChange={(v) => fallback.mutate(v)}
+        />
+      </div>
+
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-sm font-semibold">Saved project keys ({list.data?.projects.length ?? 0})</h2>
+        <Input className="max-w-xs" placeholder="Search project or owner" value={search} onChange={(e) => setSearch(e.target.value)} />
+      </div>
+
+      {list.isLoading && <p className="text-sm text-muted-foreground">Loading…</p>}
+      {list.isError && <p className="text-sm text-destructive">Could not load project keys.</p>}
+      {list.data && rows.length === 0 && (
+        <p className="rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground">No projects have saved their own keys yet.</p>
+      )}
+
+      <div className="space-y-3">
+        {rows.map((p: Row) => (
+          <div key={p.projectId} className="rounded-xl border border-border bg-card p-4">
+            <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+              <p className="font-medium">{p.name}</p>
+              <p className="text-xs text-muted-foreground">{p.ownerEmail ?? "Unknown owner"}</p>
+            </div>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {PROVIDERS.map((prov) => {
+                const masked = p.keys[prov.id];
+                const h = health[`${p.projectId}:${prov.id}`] ?? (masked ? undefined : "unset");
+                const isEditing = editing?.projectId === p.projectId && editing?.provider === prov.id;
+                return (
+                  <div key={prov.id} className="rounded-lg border border-border p-2 text-sm">
+                    <div className="flex items-center justify-between gap-2">
+                      <span>
+                        {prov.label} <span className="font-mono text-xs text-muted-foreground">{masked ?? "—"}</span>
+                      </span>
+                      {h && <span className={`text-xs ${HEALTH[h]?.cls ?? ""}`}>{HEALTH[h]?.label ?? h}</span>}
+                    </div>
+                    {isEditing ? (
+                      <form
+                        className="mt-2 flex gap-2"
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          save.mutate({ projectId: p.projectId, provider: prov.id, apiKey: value.trim() });
+                        }}
+                      >
+                        <Input type="password" autoComplete="off" placeholder="New key" value={value} onChange={(e) => setValue(e.target.value)} />
+                        <Button size="sm" type="submit" disabled={save.isPending || value.trim().length < 20}>Save</Button>
+                        <Button size="sm" type="button" variant="ghost" onClick={() => setEditing(null)}>Cancel</Button>
+                      </form>
+                    ) : (
+                      <div className="mt-2 flex flex-wrap gap-1">
+                        {masked && (
+                          <Button size="sm" variant="outline" disabled={test.isPending} onClick={() => test.mutate({ projectId: p.projectId, provider: prov.id })}>
+                            Test
+                          </Button>
+                        )}
+                        <Button size="sm" variant="outline" onClick={() => { setEditing({ projectId: p.projectId, provider: prov.id }); setValue(""); }}>
+                          {masked ? "Replace" : "Add"}
+                        </Button>
+                        {masked && (
+                          <Button size="sm" variant="ghost" disabled={save.isPending} onClick={() => save.mutate({ projectId: p.projectId, provider: prov.id, apiKey: null })}>
+                            Clear
+                          </Button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+      </div>
+      <p className="text-xs text-muted-foreground">Keys never leave the server — only the last four characters are shown. Every change is written to the audit log.</p>
+    </section>
+  );
+}
