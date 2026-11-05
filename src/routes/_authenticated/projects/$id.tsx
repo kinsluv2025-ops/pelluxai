@@ -14,7 +14,6 @@ import {
   X,
   ExternalLink,
   FilePlus,
-  History,
   Loader2,
   Monitor,
   Play,
