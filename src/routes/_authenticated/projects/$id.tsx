@@ -111,6 +111,7 @@ function ErrorCard(props: {
   onFix: () => void;
   onEdit: () => void;
   onDismiss: () => void;
+  onConnect?: () => void;
   busy: boolean;
 }) {
   return (
@@ -136,6 +137,11 @@ function ErrorCard(props: {
         <Button size="sm" onClick={props.onFix} disabled={props.busy}>
           {props.busy ? <Loader2 className="size-3.5 animate-spin" /> : <Wand2 className="size-3.5" />} Fix with AI
         </Button>
+        {props.onConnect && (
+          <Button size="sm" variant="outline" onClick={props.onConnect}>
+            <Wand2 className="size-3.5" /> Connect to build
+          </Button>
+        )}
         <Button size="sm" variant="outline" onClick={props.onEdit}>
           <Code2 className="size-3.5" /> Edit code
         </Button>
@@ -217,6 +223,18 @@ function ProjectWorkspace() {
   }, [id]);
 
   useEffect(() => setRuntimeErrors([]), [reloadKey]);
+
+  const connectToBuild = (problem: string) => {
+    setInstruction(`Fix this error:\n${problem.slice(0, 1500)}`);
+    setMode((m) => (m === "plan" ? "instant" : m));
+    setPlan(null);
+    setMobileTab("chat");
+    setTimeout(() => {
+      const el = document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Change instruction"]');
+      el?.scrollIntoView({ behavior: "smooth", block: "center" });
+      el?.focus();
+    }, 50);
+  };
 
   const openEditor = () => {
     setShowPreview(false);
@@ -609,8 +627,32 @@ function ProjectWorkspace() {
                       ? compiled.error
                       : <>It needs a build step. Run <code className="rounded bg-muted px-1">npm run build</code> and import the <code className="rounded bg-muted px-1">dist</code> folder.</>}
                   </p>
+                  {compiled && "error" in compiled && (
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      <Button size="sm" onClick={() => fixWithAi(`The preview failed to compile: ${compiled.error}`)} disabled={propose.isPending}>
+                        <Wand2 className="size-3.5" /> Fix with AI
+                      </Button>
+                      <Button size="sm" variant="outline" onClick={() => connectToBuild(`The preview failed to compile: ${compiled.error}`)}>
+                        Connect to build
+                      </Button>
+                    </div>
+                  )}
                 </div>
               ))}
+              {runtimeErrors.length > 0 && (
+                <div role="alert" className="flex flex-wrap items-center gap-2 rounded-lg border border-destructive/50 bg-destructive/10 p-2 text-xs">
+                  <AlertTriangle className="size-3.5 text-destructive" />
+                  <span className="min-w-0 flex-1 truncate">
+                    {runtimeErrors.length} preview error{runtimeErrors.length > 1 ? "s" : ""}: {runtimeErrors[runtimeErrors.length - 1]}
+                  </span>
+                  <Button size="sm" variant="outline" onClick={() => connectToBuild(`The preview shows these JavaScript errors:\n${runtimeErrors.slice(-5).join("\n")}`)}>
+                    Connect to build
+                  </Button>
+                  <Button size="sm" onClick={() => fixWithAi(`The preview shows these JavaScript errors:\n${runtimeErrors.slice(-5).join("\n")}`)} disabled={propose.isPending}>
+                    <Wand2 className="size-3.5" /> Fix with AI
+                  </Button>
+                </div>
+              )}
               <div className="flex justify-center overflow-auto rounded-xl border border-border bg-muted/30 p-2">
                 <iframe
                   ref={previewRef}
@@ -737,6 +779,7 @@ function ProjectWorkspace() {
                 onFix={() => fixWithAi(`The last build failed with: ${buildError}`)}
                 onEdit={openEditor}
                 onDismiss={() => setBuildError(null)}
+                onConnect={() => connectToBuild(`The last build failed with: ${buildError}`)}
                 busy={propose.isPending}
               />
             )}
@@ -747,6 +790,7 @@ function ProjectWorkspace() {
                 onFix={() => fixWithAi(`The preview shows these JavaScript errors:\n${runtimeErrors.slice(-5).join("\n")}`)}
                 onEdit={openEditor}
                 onDismiss={() => setRuntimeErrors([])}
+                onConnect={() => connectToBuild(`The preview shows these JavaScript errors:\n${runtimeErrors.slice(-5).join("\n")}`)}
                 busy={propose.isPending}
               />
             )}
