@@ -19,6 +19,7 @@ const PROVIDERS = [
   { id: "lovable", label: "Lovable" },
 ] as const;
 type Provider = (typeof PROVIDERS)[number]["id"];
+type Row = { projectId: string; name: string; ownerEmail: string | null; keys: Record<Provider, string | null> };
 
 const HEALTH: Record<string, { label: string; cls: string }> = {
   active: { label: "Active", cls: "text-primary" },
@@ -60,7 +61,7 @@ export function AdminProjectKeysPanel() {
     onError: (e) => toast.error(e instanceof Error ? e.message : "Not permitted."),
   });
 
-  const rows = (list.data?.projects ?? []).filter((p) =>
+  const rows = ((list.data?.projects ?? []) as Row[]).filter((p: Row) =>
     `${p.name} ${p.ownerEmail ?? ""}`.toLowerCase().includes(search.toLowerCase()),
   );
 
@@ -94,7 +95,7 @@ export function AdminProjectKeysPanel() {
       )}
 
       <div className="space-y-3">
-        {rows.map((p) => (
+        {rows.map((p: Row) => (
           <div key={p.projectId} className="rounded-xl border border-border bg-card p-4">
             <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
               <p className="font-medium">{p.name}</p>
@@ -104,7 +105,7 @@ export function AdminProjectKeysPanel() {
               {PROVIDERS.map((prov) => {
                 const masked = p.keys[prov.id];
                 const h = health[`${p.projectId}:${prov.id}`] ?? (masked ? undefined : "unset");
-                const isEditing = editing?.projectId === p.projectId && editing.provider === prov.id;
+                const isEditing = editing?.projectId === p.projectId && editing?.provider === prov.id;
                 return (
                   <div key={prov.id} className="rounded-lg border border-border p-2 text-sm">
                     <div className="flex items-center justify-between gap-2">
