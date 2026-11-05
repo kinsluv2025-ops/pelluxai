@@ -1,6 +1,8 @@
+import { useState } from "react";
 import { History, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { cn } from "@/lib/utils";
 
 type Version = { id: string; version_number: number; description: string | null; created_at: string };
 
@@ -22,49 +24,78 @@ export function ProjectHistoryDialog({
   restoring: boolean;
   onRestore: (id: string) => void;
 }) {
+  const [open, setOpen] = useState(false);
+  const [confirmId, setConfirmId] = useState<string | null>(null);
+
   return (
-    <Dialog>
+    <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) setConfirmId(null); }}>
       <DialogTrigger asChild>
-        <Button variant="outline" size="sm">
-          <History className="size-3.5" /> History{versions.length ? ` (${versions.length})` : ""}
+        <Button variant="outline" size="sm" className="h-9 sm:h-8">
+          <History className="size-4 sm:size-3.5" /> History{versions.length ? ` (${versions.length})` : ""}
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-h-[80vh] overflow-y-auto">
-        <DialogHeader>
+      <DialogContent className="flex max-h-[85dvh] w-[calc(100vw-1.5rem)] max-w-lg flex-col gap-0 p-0">
+        <DialogHeader className="border-b border-border px-4 py-3 text-left">
           <DialogTitle>Version history</DialogTitle>
         </DialogHeader>
-        {versions.length ? (
-          <ol className="relative space-y-3 border-l border-border pl-4">
-            {versions.map((v, i) => (
-              <li key={v.id} className="rounded-lg border border-border bg-card p-3">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-medium">
-                    v{v.version_number}
-                    {i === 0 && (
-                      <span className="ml-2 rounded bg-primary/15 px-1.5 py-0.5 text-[10px] text-primary">Latest</span>
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3 [-webkit-overflow-scrolling:touch]">
+          {versions.length ? (
+            <ol className="space-y-2">
+              {versions.map((v, i) => {
+                const confirming = confirmId === v.id;
+                return (
+                  <li
+                    key={v.id}
+                    className={cn("rounded-lg border bg-card p-3", confirming ? "border-primary" : "border-border")}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-sm font-medium">
+                        v{v.version_number}
+                        {i === 0 && (
+                          <span className="ml-2 rounded bg-primary/15 px-1.5 py-0.5 text-[10px] text-primary">Latest</span>
+                        )}
+                      </span>
+                      <span className="text-xs text-muted-foreground">{ago(v.created_at)}</span>
+                    </div>
+                    <p className="mt-1 line-clamp-2 break-words text-xs text-muted-foreground">{v.description ?? "Snapshot"}</p>
+                    {confirming ? (
+                      <div className="mt-2 space-y-2">
+                        <p className="text-xs">Replace current files with v{v.version_number}? Your current work is saved as a new version first.</p>
+                        <div className="grid grid-cols-2 gap-2">
+                          <Button variant="outline" className="h-11" onClick={() => setConfirmId(null)}>
+                            Cancel
+                          </Button>
+                          <Button
+                            className="h-11"
+                            disabled={restoring}
+                            onClick={() => {
+                              onRestore(v.id);
+                              setConfirmId(null);
+                              setOpen(false);
+                            }}
+                          >
+                            <RotateCcw className="size-4" /> Restore
+                          </Button>
+                        </div>
+                      </div>
+                    ) : (
+                      <Button
+                        variant="outline"
+                        className="mt-2 h-11 w-full sm:h-9 sm:w-auto"
+                        disabled={restoring}
+                        onClick={() => setConfirmId(v.id)}
+                      >
+                        <RotateCcw className="size-4" /> Restore this version
+                      </Button>
                     )}
-                  </span>
-                  <span className="text-xs text-muted-foreground">{ago(v.created_at)}</span>
-                </div>
-                <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{v.description ?? "Snapshot"}</p>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  className="mt-2 h-7 px-2 text-xs"
-                  disabled={restoring}
-                  onClick={() => {
-                    if (window.confirm(`Restore v${v.version_number}? Current files will be replaced (saved as a new version first).`))
-                      onRestore(v.id);
-                  }}
-                >
-                  <RotateCcw className="size-3.5" /> Restore
-                </Button>
-              </li>
-            ))}
-          </ol>
-        ) : (
-          <p className="text-sm text-muted-foreground">No versions yet. Each build saves one automatically.</p>
-        )}
+                  </li>
+                );
+              })}
+            </ol>
+          ) : (
+            <p className="p-2 text-sm text-muted-foreground">No versions yet. Each build saves one automatically.</p>
+          )}
+        </div>
       </DialogContent>
     </Dialog>
   );

@@ -262,7 +262,13 @@ export async function sendEmailCode(projectId: string, acct: any, purpose: "veri
       idempotencyKey: `project-code-${row.id}`,
     });
   } catch (e) {
-    console.error("project code email failed", (e as any)?.code ?? "unknown");
+    const code_ = (e as any)?.code ?? "unknown";
+    console.error("project code email failed", code_);
+    // Remove the unusable code so it can't be guessed or count against limits.
+    await db.from("project_email_codes").delete().eq("id", row.id).then(() => {}, () => {});
+    if (code_ === "no_matching_sender" || code_ === "domain_not_verified" || code_ === "emails_disabled") {
+      throw new Error("Email sending isn't set up for this app yet. Ask the app owner to finish email setup, then try again.");
+    }
     throw new Error("We couldn't send the email right now. Try again in a minute.");
   }
 }
