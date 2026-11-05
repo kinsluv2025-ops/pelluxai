@@ -19,7 +19,7 @@ const ENDPOINTS: Record<ProjectKeyProvider, { chat: string; models: string; mode
   lovable: {
     chat: "https://ai.gateway.lovable.dev/v1/chat/completions",
     models: "https://ai.gateway.lovable.dev/v1/models",
-    model: "google/gemini-2.5-flash",
+    model: "google/gemini-3.8-flash",
   },
 };
 

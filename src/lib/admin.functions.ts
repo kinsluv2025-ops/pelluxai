@@ -907,3 +907,105 @@ export const adminDeleteConnector = createServerFn({ method: "POST" })
     await audit(context.userId, "CONNECTOR_DELETED", "connector", data.id, {});
     return { ok: true };
   });
+
+const projectKeyProvider = z.enum(["openai", "gemini", "grok", "lovable"]);
+
+/** All projects with saved AI keys. Only masked suffixes leave the server. */
+export const adminListProjectKeys = createServerFn({ method: "GET" })
+  .middleware([requireActiveUser])
+  .handler(async ({ context }) => {
+    await requireAdmin(context as never);
+    const db = (await admin()) as any;
+    const { getBuilderFallback } = await import("@/lib/project-ai-keys.server");
+    const { data: rows } = await db
+      .from("project_ai_keys")
+      .select("project_id, openai_api_key, gemini_api_key, grok_api_key, lovable_api_key, updated_at")
+      .order("updated_at", { ascending: false })
+      .limit(500);
+    const ids = (rows ?? []).map((r: any) => r.project_id);
+    const { data: projects } = ids.length
+      ? await db.from("projects").select("id, name, user_id").in("id", ids)
+      : { data: [] };
+    const userIds = [...new Set((projects ?? []).map((p: any) => p.user_id))];
+    const { data: profiles } = userIds.length
+      ? await db.from("profiles").select("id, email").in("id", userIds)
+      : { data: [] };
+    const mask = (v: string | null) => (v ? `…${v.slice(-4)}` : null);
+    return {
+      fallback: await getBuilderFallback(),
+      projects: (rows ?? []).map((r: any) => {
+        const p = (projects ?? []).find((x: any) => x.id === r.project_id);
+        const owner = (profiles ?? []).find((x: any) => x.id === p?.user_id);
+        return {
+          projectId: r.project_id as string,
+          name: (p?.name as string) ?? "Deleted project",
+          ownerEmail: (owner?.email as string) ?? null,
+          updatedAt: r.updated_at as string | null,
+          keys: {
+            openai: mask(r.openai_api_key),
+            gemini: mask(r.gemini_api_key),
+            grok: mask(r.grok_api_key),
+            lovable: mask(r.lovable_api_key),
+          },
+        };
+      }),
+    };
+  });
+
+export const adminSetBuilderFallback = createServerFn({ method: "POST" })
+  .middleware([requireActiveUser])
+  .inputValidator((i: { enabled: boolean }) => z.object({ enabled: z.boolean() }).parse(i))
+  .handler(async ({ data, context }) => {
+    await requireAdmin(context as never, WRITE_ROLES);
+    const { readSettingsBlob, writeSettingsBlob } = await import("@/lib/pricing.server");
+    await writeSettingsBlob({ ...(await readSettingsBlob()), builderPlatformFallback: data.enabled });
+    await audit(context.userId, "BUILDER_FALLBACK_UPDATED", "settings", null, { enabled: data.enabled });
+    return { ok: true };
+  });
+
+export const adminTestProjectKey = createServerFn({ method: "POST" })
+  .middleware([requireActiveUser])
+  .inputValidator((i: { projectId: string; provider: string }) =>
+    z.object({ projectId: z.string().uuid(), provider: projectKeyProvider }).parse(i),
+  )
+  .handler(async ({ data, context }) => {
+    await requireAdmin(context as never);
+    const keys = await import("@/lib/project-ai-keys.server");
+    const db = (await admin()) as any;
+    const col = keys.PROJECT_KEY_COLUMNS[data.provider];
+    const { data: row } = await db.from("project_ai_keys").select(col).eq("project_id", data.projectId).maybeSingle();
+    const key = row?.[col] as string | undefined;
+    if (!key) return { health: "unset" as const };
+    return { health: await keys.testProjectKey(data.provider, key) };
+  });
+
+export const adminSetProjectKey = createServerFn({ method: "POST" })
+  .middleware([requireActiveUser])
+  .inputValidator((i: { projectId: string; provider: string; apiKey: string | null }) =>
+    z
+      .object({
+        projectId: z.string().uuid(),
+        provider: projectKeyProvider,
+        apiKey: z.string().trim().min(20).max(500).regex(/^\S+$/).nullable(),
+      })
+      .parse(i),
+  )
+  .handler(async ({ data, context }) => {
+    await requireAdmin(context as never, ["SUPER_ADMIN"]);
+    const keys = await import("@/lib/project-ai-keys.server");
+    if (data.apiKey) {
+      const health = await keys.testProjectKey(data.provider, data.apiKey);
+      if (health === "invalid") throw new Error("That key was rejected by the provider.");
+    }
+    const db = (await admin()) as any;
+    const { error } = await db
+      .from("project_ai_keys")
+      .update({ [keys.PROJECT_KEY_COLUMNS[data.provider]]: data.apiKey, updated_at: new Date().toISOString() })
+      .eq("project_id", data.projectId);
+    if (error) throw new Error("Could not save the key.");
+    await audit(context.userId, data.apiKey ? "PROJECT_KEY_UPDATED" : "PROJECT_KEY_CLEARED", "project", data.projectId, {
+      provider: data.provider,
+      ...(data.apiKey ? { last_four: data.apiKey.slice(-4) } : {}),
+    });
+    return { ok: true };
+  });
