@@ -279,16 +279,16 @@ function ProjectWorkspace() {
       setBuildError(null);
       const runId = crypto.randomUUID();
       const willApply = autoRoll;
-      setRuns((all) => [
+      setRuns((all): BuildRun[] => [
         {
           id: runId,
           prompt: text.slice(0, 120),
           tier,
           startedAt: Date.now(),
           steps: [
-            { label: "Reading project files", status: "running" },
-            { label: tier === "deep" ? "Thinking deeply & writing changes" : "Writing changes", status: "pending" },
-            { label: willApply ? "Applying to files" : "Waiting for your review", status: "pending" },
+            { label: "Reading project files", status: "running" as const },
+            { label: tier === "deep" ? "Thinking deeply & writing changes" : "Writing changes", status: "pending" as const },
+            { label: willApply ? "Applying to files" : "Waiting for your review", status: "pending" as const },
           ],
         },
         ...all,
