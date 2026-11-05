@@ -875,6 +875,30 @@ export const proposeProjectChanges = createServerFn({ method: "POST" })
       .join("\n\n");
 
     const model = data.tier === "deep" ? "google/gemini-3.1-pro-preview" : "google/gemini-3.8-flash";
+    // Builds cost credits: Fast uses the chat price, Deep thinking the sandbox price.
+    const { spendCredits, refundCredits, getCreditRules } = await import("@/lib/credits.server");
+    const creditAction = data.tier === "deep" ? ("sandbox" as const) : ("chat" as const);
+    const rules = await getCreditRules();
+    const creditsSpent = rules.costs[creditAction] ?? 1;
+    let balanceAfter: number | null = null;
+    try {
+      balanceAfter = (await spendCredits(context.userId, creditAction)).total;
+    } catch (error) {
+      return {
+        ok: false as const,
+        error: error instanceof Error ? error.message : "Not enough credits.",
+        summary: "",
+        operations: [],
+        creditsSpent: 0,
+        balanceAfter: null,
+        filesRead: (files ?? []).length,
+        model,
+      };
+    }
+    const fail_ = (error: string) => {
+      void refundCredits(context.userId, creditAction);
+      return { ok: false as const, error, summary: "", operations: [], creditsSpent: 0, balanceAfter, filesRead: (files ?? []).length, model };
+    };
     let raw: string;
     try {
       raw = await generateTextOnce([
@@ -889,12 +913,7 @@ export const proposeProjectChanges = createServerFn({ method: "POST" })
       },
       ], model);
     } catch (error) {
-      return {
-        ok: false as const,
-        error: error instanceof Error ? error.message : "The AI provider could not complete this request.",
-        summary: "",
-        operations: [],
-      };
+      return fail_(error instanceof Error ? error.message : "The AI provider could not complete this request.");
     }
 
     let parsed: { summary: string; operations: unknown[] };
@@ -903,14 +922,23 @@ export const proposeProjectChanges = createServerFn({ method: "POST" })
         .object({ summary: z.string().max(600).default(""), operations: z.array(z.unknown()).max(40) })
         .parse(extractJson(raw)) as { summary: string; operations: unknown[] };
     } catch {
-      return { ok: false as const, error: "Pellux AI returned changes in an unexpected format. Try again.", summary: "", operations: [] };
+      return fail_("Pellux AI returned changes in an unexpected format. Try again. Your credits were refunded.");
     }
 
     const operations = parsed.operations.flatMap((op) => {
       const r = fileOperationSchema.safeParse(op);
       return r.success ? [r.data] : [];
     });
-    return { ok: true as const, error: null, summary: parsed.summary, operations };
+    return {
+      ok: true as const,
+      error: null,
+      summary: parsed.summary,
+      operations,
+      creditsSpent,
+      balanceAfter,
+      filesRead: (files ?? []).length,
+      model,
+    };
   });
 
 export const applyProjectChanges = createServerFn({ method: "POST" })
