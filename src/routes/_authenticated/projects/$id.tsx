@@ -45,6 +45,7 @@ import {
   restoreProjectVersion,
   saveProjectFile,
 } from "@/lib/app.functions";
+import { ProjectHistoryDialog } from "@/components/project-history-dialog";
 import { planProjectChanges } from "@/lib/project-build.functions";
 import { cn } from "@/lib/utils";
 import { isSafePath, normalizeProjectPath } from "@/lib/validation";
@@ -336,6 +337,8 @@ function ProjectWorkspace() {
     onSuccess: async () => {
       toast.success("Version restored");
       await queryClient.invalidateQueries({ queryKey: ["project", id] });
+      await queryClient.invalidateQueries({ queryKey: ["project-versions", id] });
+      setReloadKey((k) => k + 1);
     },
   });
 
@@ -461,6 +464,7 @@ function ProjectWorkspace() {
             <div className="flex flex-wrap items-center gap-2">
               <ProjectZipButton name={project.data?.project.name ?? "project"} files={files} />
               <GithubExportDialog projectId={id} projectName={project.data?.project.name ?? "project"} />
+              <ProjectHistoryDialog versions={versions.data ?? []} restoring={restore.isPending} onRestore={(v) => restore.mutate(v)} />
               <PublishProjectDialog projectId={id} projectName={project.data?.project.name ?? "project"} />
               <ImportGuideDialog />
               <ProjectSettingsDialog
@@ -709,7 +713,7 @@ function ProjectWorkspace() {
                     </li>
                   ))}
                 </ul>
-                <p className="text-muted-foreground">Undo anytime from Versions below.</p>
+                <p className="text-muted-foreground">Undo anytime from History.</p>
               </div>
             )}
 
@@ -737,33 +741,6 @@ function ProjectWorkspace() {
             )}
           </div>
 
-          <div className="space-y-2 rounded-xl border border-border bg-card p-4">
-            <h2 className="flex items-center gap-2 text-sm font-medium">
-              <History className="size-4" /> Versions
-            </h2>
-            {versions.data?.length ? (
-              <ul className="space-y-1 text-xs">
-                {versions.data.map((version) => (
-                  <li key={version.id} className="flex items-center justify-between gap-2">
-                    <span className="truncate">
-                      v{version.version_number} · {version.description ?? "snapshot"}
-                    </span>
-                    <button
-                      className="text-primary hover:underline"
-                      onClick={() => {
-                        if (window.confirm("Restore this version? Current files will be replaced."))
-                          restore.mutate(version.id);
-                      }}
-                    >
-                      Restore
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="text-xs text-muted-foreground">No versions yet.</p>
-            )}
-          </div>
         </aside>
       </div>
     </div>
