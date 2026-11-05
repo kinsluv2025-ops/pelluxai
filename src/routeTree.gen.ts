@@ -34,6 +34,7 @@ import { Route as AuthenticatedUsageRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedVideosRouteImport } from './routes/_authenticated/videos'
 import { Route as ApiChatRouteImport } from './routes/api/chat'
 import { Route as ApiEditImageRouteImport } from './routes/api/edit-image'
+import { Route as ApiTranscribeRouteImport } from './routes/api/transcribe'
 import { Route as DocsIndexRouteImport } from './routes/docs.index'
 import { Route as DocsApiRouteImport } from './routes/docs.api'
 import { Route as PSlugRouteImport } from './routes/p.$slug'
@@ -180,6 +181,11 @@ const ApiEditImageRoute = ApiEditImageRouteImport.update({
   path: '/api/edit-image',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiTranscribeRoute = ApiTranscribeRouteImport.update({
+  id: '/api/transcribe',
+  path: '/api/transcribe',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DocsIndexRoute = DocsIndexRouteImport.update({
   id: '/docs/',
   path: '/docs/',
@@ -312,6 +318,7 @@ export interface FileRoutesByFullPath {
   '/videos': typeof AuthenticatedVideosRoute
   '/api/chat': typeof ApiChatRoute
   '/api/edit-image': typeof ApiEditImageRoute
+  '/api/transcribe': typeof ApiTranscribeRoute
   '/docs/api': typeof DocsApiRoute
   '/p/$slug': typeof PSlugRoute
   '/project-auth/connect': typeof ProjectAuthConnectRoute
@@ -358,6 +365,7 @@ export interface FileRoutesByTo {
   '/videos': typeof AuthenticatedVideosRoute
   '/api/chat': typeof ApiChatRoute
   '/api/edit-image': typeof ApiEditImageRoute
+  '/api/transcribe': typeof ApiTranscribeRoute
   '/docs/api': typeof DocsApiRoute
   '/p/$slug': typeof PSlugRoute
   '/project-auth/connect': typeof ProjectAuthConnectRoute
@@ -406,6 +414,7 @@ export interface FileRoutesById {
   '/_authenticated/videos': typeof AuthenticatedVideosRoute
   '/api/chat': typeof ApiChatRoute
   '/api/edit-image': typeof ApiEditImageRoute
+  '/api/transcribe': typeof ApiTranscribeRoute
   '/docs/api': typeof DocsApiRoute
   '/p/$slug': typeof PSlugRoute
   '/project-auth/connect': typeof ProjectAuthConnectRoute
@@ -454,6 +463,7 @@ export interface FileRouteTypes {
     | '/videos'
     | '/api/chat'
     | '/api/edit-image'
+    | '/api/transcribe'
     | '/docs/api'
     | '/p/$slug'
     | '/project-auth/connect'
@@ -500,6 +510,7 @@ export interface FileRouteTypes {
     | '/videos'
     | '/api/chat'
     | '/api/edit-image'
+    | '/api/transcribe'
     | '/docs/api'
     | '/p/$slug'
     | '/project-auth/connect'
@@ -547,6 +558,7 @@ export interface FileRouteTypes {
     | '/_authenticated/videos'
     | '/api/chat'
     | '/api/edit-image'
+    | '/api/transcribe'
     | '/docs/api'
     | '/p/$slug'
     | '/project-auth/connect'
@@ -585,6 +597,7 @@ export interface RootRouteChildren {
   Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   ApiChatRoute: typeof ApiChatRoute
   ApiEditImageRoute: typeof ApiEditImageRoute
+  ApiTranscribeRoute: typeof ApiTranscribeRoute
   DocsApiRoute: typeof DocsApiRoute
   PSlugRoute: typeof PSlugRoute
   ProjectAuthConnectRoute: typeof ProjectAuthConnectRoute
@@ -778,6 +791,13 @@ declare module '@tanstack/react-router' {
       path: '/api/edit-image'
       fullPath: '/api/edit-image'
       preLoaderRoute: typeof ApiEditImageRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/transcribe': {
+      id: '/api/transcribe'
+      path: '/api/transcribe'
+      fullPath: '/api/transcribe'
+      preLoaderRoute: typeof ApiTranscribeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/docs/': {
@@ -987,6 +1007,7 @@ const rootRouteChildren: RootRouteChildren = {
     Char91DotwellKnownChar93OauthProtectedResourceRoute,
   ApiChatRoute: ApiChatRoute,
   ApiEditImageRoute: ApiEditImageRoute,
+  ApiTranscribeRoute: ApiTranscribeRoute,
   DocsApiRoute: DocsApiRoute,
   PSlugRoute: PSlugRoute,
   ProjectAuthConnectRoute: ProjectAuthConnectRoute,
