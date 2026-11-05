@@ -900,8 +900,7 @@ export const proposeProjectChanges = createServerFn({ method: "POST" })
       return { ok: false as const, error, summary: "", operations: [], creditsSpent: 0, balanceAfter, filesRead: (files ?? []).length, model };
     };
     let raw: string;
-    try {
-      raw = await generateTextOnce([
+    const buildMessages = [
       {
         role: "system",
         content:
@@ -911,7 +910,36 @@ export const proposeProjectChanges = createServerFn({ method: "POST" })
         role: "user",
         content: `Project files:\n${context_}\n\nRequest: ${data.instruction}${data.plan ? `\n\nFollow this approved plan:\n${data.plan}` : ""}`,
       },
-      ], model);
+    ] as const;
+    try {
+      // Hybrid order: the project's own keys first, then platform keys if the admin allows it.
+      const keys = await import("@/lib/project-ai-keys.server");
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data: owned } = await context.supabase.from("projects").select("id").eq("id", data.projectId).maybeSingle();
+      const { data: row } = owned
+        ? await (supabaseAdmin as any)
+            .from("project_ai_keys")
+            .select("openai_api_key, gemini_api_key, grok_api_key, lovable_api_key")
+            .eq("project_id", data.projectId)
+            .maybeSingle()
+        : { data: null };
+      let result: string | null = null;
+      for (const provider of keys.BUILD_ORDER) {
+        const key = row?.[keys.PROJECT_KEY_COLUMNS[provider]] as string | null | undefined;
+        if (!key) continue;
+        try {
+          result = await keys.projectKeyText(provider, key, [...buildMessages], model);
+          break;
+        } catch (error) {
+          console.error("[build] project key failed over", provider, error instanceof Error ? error.message : "");
+        }
+      }
+      if (result === null) {
+        if (!(await keys.getBuilderFallback()))
+          throw new Error("This project has no working AI key and platform keys are turned off. Add a key in Settings → Advanced.");
+        result = await generateTextOnce([...buildMessages], model);
+      }
+      raw = result;
     } catch (error) {
       return fail_(error instanceof Error ? error.message : "The AI provider could not complete this request.");
     }
