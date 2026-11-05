@@ -57,7 +57,7 @@ export const planProjectChanges = createServerFn({ method: "POST" })
         /* fall through */
       }
       if (!options.length) options = [{ title: "Build everything with Pellux AI", summary: "", plan: plan.slice(0, 8_000) }];
-      return { ok: true as const, plan: options[0].plan, options, error: null };
+      return { ok: true as const, plan: options[0]!.plan, options, error: null };
     } catch (error) {
       return {
         ok: false as const,

@@ -287,7 +287,7 @@ function ProjectWorkspace() {
   const draftPlan = useMutation({
     mutationFn: () => planProjectChanges({ data: { projectId: id, instruction, tier } }),
     onSuccess: (res) => {
-      if (!res.ok) return toast.error(res.error);
+      if (!res.ok) { toast.error(res.error); return; }
       setPlanOptions(res.options ?? []);
       setPlan(res.plan);
     },
