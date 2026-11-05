@@ -30,7 +30,7 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { ErrorState, PageHeader } from "@/components/app-shell";
+import { ErrorState } from "@/components/app-shell";
 import { GithubExportDialog } from "@/components/github-export-dialog";
 import { PublishProjectDialog } from "@/components/publish-project-dialog";
 import { ProjectSettingsDialog } from "@/components/project-settings-dialog";
@@ -177,12 +177,13 @@ function ProjectWorkspace() {
   const draft = editorDraft.path === activePath ? editorDraft.content : "";
   const [instruction, setInstruction] = useState("");
   const [proposal, setProposal] = useState<{ summary: string; operations: Operation[] } | null>(null);
-  const [showPreview, setShowPreview] = useState(false);
+  const [showPreview, setShowPreview] = useState(true);
+  const [mobileTab, setMobileTab] = useState<"chat" | "canvas">("chat");
   const [device, setDevice] = useState<(typeof DEVICES)[number]["id"] | "phone">("desktop");
   const [phoneId, setPhoneId] = useState<(typeof PHONES)[number]["id"]>("iphone-15");
   const phone = PHONES.find((p) => p.id === phoneId)!;
   const frameWidth = device === "phone" ? `${phone.width}px` : DEVICES.find((d) => d.id === device)!.width;
-  const frameHeight = device === "phone" ? `${phone.height}px` : "520px";
+  const frameHeight = device === "phone" ? `${phone.height}px` : "calc(100vh - 220px)";
   const [reloadKey, setReloadKey] = useState(0);
   const previewRef = useRef<HTMLIFrameElement>(null);
 
@@ -218,6 +219,7 @@ function ProjectWorkspace() {
 
   const openEditor = () => {
     setShowPreview(false);
+    setMobileTab("canvas");
     if (!activePath && files[0]) setActivePath(files[0].path);
   };
 
@@ -347,14 +349,36 @@ function ProjectWorkspace() {
   const previewHtml = compiled && "html" in compiled ? compiled.html : (indexHtml?.content ?? "");
 
   return (
-    <div className="mx-auto max-w-7xl p-6">
-      <PageHeader
-        title={project.data?.project.name ?? "Project"}
-        description={project.data?.project.description ?? "Edit files and apply reviewed AI changes."}
-      />
+    <div className="mx-auto max-w-[1600px] p-3 lg:p-4">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div className="min-w-0">
+          <h1 className="truncate text-lg font-semibold">{project.data?.project.name ?? "Project"}</h1>
+          <p className="truncate text-xs text-muted-foreground">
+            {project.data?.project.description ?? "Describe a change, watch it build live."}
+          </p>
+        </div>
+        <div className="flex rounded-md border border-border p-0.5 text-xs lg:hidden" role="group" aria-label="Panel">
+          {(["chat", "canvas"] as const).map((t) => (
+            <button
+              key={t}
+              className={cn("rounded px-3 py-1", mobileTab === t && "bg-accent")}
+              onClick={() => setMobileTab(t)}
+            >
+              {t === "chat" ? "Chat" : "Preview & code"}
+            </button>
+          ))}
+        </div>
+      </div>
 
-      <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-[220px_minmax(0,1fr)_320px]">
-        <aside aria-label="Project files" className="min-w-0 self-start rounded-lg border border-border bg-card p-2">
+      <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-[380px_minmax(0,1fr)]">
+        <div
+          className={cn(
+            "min-w-0 gap-4 lg:order-2 lg:grid",
+            mobileTab === "canvas" ? "grid" : "hidden",
+            !(showPreview && indexHtml) && "lg:grid-cols-[220px_minmax(0,1fr)]",
+          )}
+        >
+        <aside aria-label="Project files" className={cn("min-w-0 self-start rounded-lg border border-border bg-card p-2", showPreview && indexHtml && "hidden")}>
           <div className="flex items-center justify-between px-2 py-1">
             <Button
               variant="ghost"
@@ -573,9 +597,9 @@ function ProjectWorkspace() {
           )}
           {!showPreview && <p className="text-[11px] text-muted-foreground">Tip: press Ctrl+S (⌘S on Mac) to save.</p>}
         </section>
+        </div>
 
-
-        <aside className="space-y-4">
+        <aside className={cn("space-y-4 lg:order-1 lg:block lg:sticky lg:top-4 lg:self-start lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto", mobileTab === "chat" ? "block" : "hidden")}>
           <div className="space-y-2 rounded-xl border border-border bg-card p-4">
             <h2 className="text-sm font-medium">Ask for changes</h2>
             <div className="grid grid-cols-3 rounded-md border border-border p-0.5 text-[11px]" role="group" aria-label="Build mode">
