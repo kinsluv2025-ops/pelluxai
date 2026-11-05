@@ -30,7 +30,7 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { ErrorState, PageHeader } from "@/components/app-shell";
+import { ErrorState } from "@/components/app-shell";
 import { GithubExportDialog } from "@/components/github-export-dialog";
 import { PublishProjectDialog } from "@/components/publish-project-dialog";
 import { ProjectSettingsDialog } from "@/components/project-settings-dialog";
@@ -183,7 +183,7 @@ function ProjectWorkspace() {
   const [phoneId, setPhoneId] = useState<(typeof PHONES)[number]["id"]>("iphone-15");
   const phone = PHONES.find((p) => p.id === phoneId)!;
   const frameWidth = device === "phone" ? `${phone.width}px` : DEVICES.find((d) => d.id === device)!.width;
-  const frameHeight = device === "phone" ? `${phone.height}px` : "520px";
+  const frameHeight = device === "phone" ? `${phone.height}px` : "calc(100vh - 220px)";
   const [reloadKey, setReloadKey] = useState(0);
   const previewRef = useRef<HTMLIFrameElement>(null);
 
@@ -219,6 +219,7 @@ function ProjectWorkspace() {
 
   const openEditor = () => {
     setShowPreview(false);
+    setMobileTab("canvas");
     if (!activePath && files[0]) setActivePath(files[0].path);
   };
 
