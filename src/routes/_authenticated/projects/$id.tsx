@@ -45,6 +45,7 @@ import {
   saveProjectFile,
 } from "@/lib/app.functions";
 import { ProjectHistoryDialog } from "@/components/project-history-dialog";
+import { BuildDetailsTimeline, type BuildRun, type BuildStep } from "@/components/build-details-timeline";
 import { planProjectChanges } from "@/lib/project-build.functions";
 import { cn } from "@/lib/utils";
 import { isSafePath, normalizeProjectPath } from "@/lib/validation";
@@ -268,22 +269,70 @@ function ProjectWorkspace() {
     onError: (e) => toast.error(e instanceof Error ? e.message : "Could not draft a plan."),
   });
 
+  const [runs, setRuns] = useState<BuildRun[]>([]);
+  const patchRun = (runId: string, fn: (r: BuildRun) => BuildRun) =>
+    setRuns((all) => all.map((r) => (r.id === runId ? fn(r) : r)));
+
   const propose = useMutation({
     mutationFn: async (override?: string) => {
       const text = typeof override === "string" ? override : instruction;
       setBuildError(null);
-      const data = await proposeProjectChanges({
-        data: plan ? { projectId: id, instruction: text, tier, plan } : { projectId: id, instruction: text, tier },
-      });
-      setPlan(null);
-      if (!data.ok || !autoRoll || !data.operations.length) return { data, applied: false };
-      await applyProjectChanges({
-        data: {
-          projectId: id,
-          operations: data.operations,
-          description: `AI build: ${text}`.slice(0, 200),
+      const runId = crypto.randomUUID();
+      const willApply = autoRoll;
+      setRuns((all) => [
+        {
+          id: runId,
+          prompt: text.slice(0, 120),
+          tier,
+          startedAt: Date.now(),
+          steps: [
+            { label: "Reading project files", status: "running" },
+            { label: tier === "deep" ? "Thinking deeply & writing changes" : "Writing changes", status: "pending" },
+            { label: willApply ? "Applying to files" : "Waiting for your review", status: "pending" },
+          ],
         },
-      });
+        ...all,
+      ].slice(0, 20));
+      const setStep = (i: number, s: Partial<BuildStep>) =>
+        patchRun(runId, (r) => ({ ...r, steps: r.steps.map((x, j) => (j === i ? { ...x, ...s } : x)) }));
+      const t0 = Date.now();
+      // Reading is quick and happens server-side; mark it after a beat so the timeline moves.
+      setTimeout(() => setStep(1, { status: "running" }), 300);
+      let data;
+      try {
+        data = await proposeProjectChanges({
+          data: plan ? { projectId: id, instruction: text, tier, plan } : { projectId: id, instruction: text, tier },
+        });
+      } catch (e) {
+        setStep(0, { status: "done" });
+        setStep(1, { status: "error", ms: Date.now() - t0 });
+        throw e;
+      }
+      const t1 = Date.now();
+      setStep(0, { status: "done", ms: 300, detail: `${data.filesRead ?? 0} file(s) read` });
+      setStep(1, data.ok
+        ? { status: "done", ms: t1 - t0 - 300, detail: `${data.operations.length} change(s) proposed` }
+        : { status: "error", ms: t1 - t0 - 300, detail: data.error ?? undefined });
+      patchRun(runId, (r) => ({ ...r, creditsSpent: data.creditsSpent ?? 0, balanceAfter: data.balanceAfter ?? null, files: data.operations.map((o) => `${o.type.replace("_FILE", "").toLowerCase()} ${o.path}`) }));
+      setPlan(null);
+      if (!data.ok || !autoRoll || !data.operations.length) {
+        if (data.ok) setStep(2, { status: "done", detail: data.operations.length ? "Review below" : "No changes needed" });
+        return { data, applied: false };
+      }
+      setStep(2, { status: "running" });
+      try {
+        await applyProjectChanges({
+          data: {
+            projectId: id,
+            operations: data.operations,
+            description: `AI build: ${text}`.slice(0, 200),
+          },
+        });
+      } catch (e) {
+        setStep(2, { status: "error", ms: Date.now() - t1 });
+        throw e;
+      }
+      setStep(2, { status: "done", ms: Date.now() - t1, detail: "Saved as a new version" });
       return { data, applied: true };
     },
     onSuccess: async ({ data, applied }) => {
@@ -701,6 +750,7 @@ function ProjectWorkspace() {
                 busy={propose.isPending}
               />
             )}
+            <BuildDetailsTimeline key={runs[0]?.id} runs={runs} />
             {lastBuild && !proposal && (
               <div className="space-y-1 rounded-lg border border-border p-3 text-xs">
                 <p className="font-medium">Built ✓</p>
