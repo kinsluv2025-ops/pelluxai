@@ -870,8 +870,8 @@ export const proposeProjectChanges = createServerFn({ method: "POST" })
       .eq("project_id", data.projectId);
 
     const context_ = (files ?? [])
-      .slice(0, 25)
-      .map((f) => `--- ${f.path}\n${f.content.slice(0, 6_000)}`)
+      .slice(0, 60)
+      .map((f) => `--- ${f.path}\n${f.content.slice(0, 12_000)}`)
       .join("\n\n");
 
     const model = data.tier === "deep" ? "google/gemini-3.1-pro-preview" : "google/gemini-3.8-flash";
@@ -1040,6 +1040,7 @@ export const applyProjectChanges = createServerFn({ method: "POST" })
       data.description || "Before applied changes",
     );
 
+    const skipped: string[] = [];
     for (const op of data.operations) {
       if (op.type === "DELETE_FILE") {
         const { error } = await context.supabase
@@ -1057,6 +1058,11 @@ export const applyProjectChanges = createServerFn({ method: "POST" })
         fail(error);
       } else {
         if (op.content.length > MAX_FILE_BYTES) throw new Error(`${op.path} is too large.`);
+        const { checkSyntax } = await import("@/lib/code-syntax");
+        if (checkSyntax(op.path, op.content)) {
+          skipped.push(op.path);
+          continue;
+        }
         const { error } = await context.supabase.from("project_files").upsert(
           {
             project_id: data.projectId,
@@ -1070,7 +1076,7 @@ export const applyProjectChanges = createServerFn({ method: "POST" })
         fail(error);
       }
     }
-    return { ok: true, applied: data.operations.length };
+    return { ok: true, applied: data.operations.length - skipped.length, skipped };
   });
 
 export const saveProjectFile = createServerFn({ method: "POST" })
