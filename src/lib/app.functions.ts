@@ -953,10 +953,62 @@ export const proposeProjectChanges = createServerFn({ method: "POST" })
       return fail_("Pellux AI returned changes in an unexpected format. Try again. Your credits were refunded.");
     }
 
-    const operations = parsed.operations.flatMap((op) => {
+    let operations = parsed.operations.flatMap((op) => {
       const r = fileOperationSchema.safeParse(op);
       return r.success ? [r.data] : [];
     });
+
+    // Pre-save validation: catch broken or truncated files and ask the AI to repair them once.
+    const { checkSyntax } = await import("@/lib/code-syntax");
+    const findBroken = () =>
+      operations.flatMap((op) => {
+        if (op.type !== "CREATE_FILE" && op.type !== "UPDATE_FILE") return [];
+        const err = checkSyntax(op.path, (op as { content: string }).content);
+        return err ? [{ path: op.path, error: err, content: (op as { content: string }).content }] : [];
+      });
+    let broken = findBroken();
+    if (broken.length) {
+      try {
+        const repairRaw = await generateTextOnce(
+          [
+            {
+              role: "system",
+              content:
+                'You repair broken source files. Respond with JSON only: {"files":[{"path":"...","content":"..."}]}. Return the COMPLETE corrected file for each path. Never use "..." placeholders or truncate.',
+            },
+            {
+              role: "user",
+              content: `Original request: ${data.instruction}\n\n${broken
+                .map((b) => `--- ${b.path}\nError: ${b.error}\n${b.content}`)
+                .join("\n\n")}`,
+            },
+          ],
+          model,
+        );
+        const fixed = z
+          .object({ files: z.array(z.object({ path: z.string(), content: z.string() })) })
+          .parse(extractJson(repairRaw));
+        const fixMap = new Map(fixed.files.map((f) => [f.path, f.content]));
+        operations = operations.map((op) =>
+          (op.type === "CREATE_FILE" || op.type === "UPDATE_FILE") && fixMap.has(op.path)
+            ? ({ ...op, content: fixMap.get(op.path)! } as typeof op)
+            : op,
+        );
+      } catch (error) {
+        console.error("[build] repair failed", error instanceof Error ? error.message : "");
+      }
+      broken = findBroken();
+      if (broken.length) {
+        // Drop still-broken files so they never overwrite working code.
+        const bad = new Set(broken.map((b) => b.path));
+        operations = operations.filter((op) => !bad.has(op.path));
+        if (!operations.length)
+          return fail_(
+            `Pellux AI produced broken code in ${broken.map((b) => b.path).join(", ")} and couldn't repair it. Nothing was changed and your credits were refunded.`,
+          );
+        parsed.summary = `${parsed.summary}\n\nSkipped ${broken.length} file(s) that failed a syntax check: ${[...bad].join(", ")}.`.trim();
+      }
+    }
     return {
       ok: true as const,
       error: null,
