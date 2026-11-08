@@ -28,3 +28,4 @@
 - Install browser module-load recovery before router initialization; recognize import failures specifically and persist a cooldown with a URL fallback when session storage is blocked to avoid blank screens and reload loops.
 
 - Cloud authentication emails use the managed auth email handler with all six action types; /lovable/ email routes bypass app redirects while retaining their own signature or API-key checks.
+- Domain marketplaces use project-scoped buyer sessions and server-validated project ownership for management; Stripe fulfillment atomically checks stored order amount, session and reservation before marking listings sold.
