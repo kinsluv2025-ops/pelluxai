@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 
-type Listing = { id?: string; name: string; price_cents: number; category: string; description: string; status: string; is_demo: boolean };
+type Listing = { id?: string | undefined; name: string; price_cents: number; category: string; description: string; status: string; is_demo: boolean };
 const empty: Listing = { name: "", price_cents: 10000, category: "Business", description: "", status: "Available", is_demo: false };
 export const Route = createFileRoute("/_authenticated/domains-admin/$projectId")({
   head: () => ({ meta: [
