@@ -114,7 +114,10 @@ export function compileProject(files: File[], options?: { storage?: PreviewStora
       /(\bimport\s*(?:[^'"()]*?\bfrom\s*)?|\bexport\s+[^'"()]*?\bfrom\s*|\bimport\s*\(\s*)(['"])([^'"]+)\2/g,
       (all, head: string, q: string, spec: string) => {
         if (/\.(svg|png|jpe?g|gif|webp|ico|avif|mp3|mp4|webm|woff2?|asset\.json)(\?\w+)?$/i.test(spec) && (spec.startsWith(".") || spec.startsWith("@/") || spec.startsWith("/"))) {
-          // Binary media isn't stored as text; show nothing rather than failing the whole preview.
+          // Images saved as data URLs are inlined; other binary media shows nothing rather than failing the preview.
+          const media = resolveLocal(spec, from, paths);
+          const stored = media ? byPath.get(media) : undefined;
+          if (stored?.startsWith("data:")) return `${head}${q}${toDataUrl(`export default ${JSON.stringify(stored)};`)}${q}`;
           return `${head}${q}data:text/javascript,export%20default%20%22%22${q}`;
         }
         const local = resolveLocal(spec, from, paths);
