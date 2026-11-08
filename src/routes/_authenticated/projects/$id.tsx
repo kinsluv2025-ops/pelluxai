@@ -36,6 +36,7 @@ import { PublishProjectDialog } from "@/components/publish-project-dialog";
 import { ProjectSettingsDialog } from "@/components/project-settings-dialog";
 import { ImportGuideDialog } from "@/components/import-guide-dialog";
 import { ProjectZipButton } from "@/components/project-zip-button";
+import { ProjectMenuSheet } from "@/components/project-menu-sheet";
 import {
   applyProjectChanges,
   deleteProjectFile,
@@ -181,6 +182,9 @@ function ProjectWorkspace() {
   const files = useMemo(() => project.data?.files ?? [], [project.data]);
   const [activePath, setActivePath] = useState<string | null>(null);
   const [filesExpanded, setFilesExpanded] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsTab, setSettingsTab] = useState("general");
   const [editorDraft, setEditorDraft] = useState<EditorDraft>({ path: null, content: "", baseline: "" });
   const draft = editorDraft.path === activePath ? editorDraft.content : "";
   const [instruction, setInstruction] = useState("");
@@ -544,9 +548,18 @@ function ProjectWorkspace() {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="truncate text-sm text-muted-foreground">{activePath ?? "No file selected"}</p>
             <div className="flex flex-wrap items-center gap-2">
+              <ProjectMenuSheet
+                projectId={id}
+                onDrafts={() => setHistoryOpen(true)}
+                onFiles={() => {
+                  setFilesExpanded(true);
+                  document.getElementById("project-file-list")?.scrollIntoView({ behavior: "smooth", block: "start" });
+                }}
+                onDomains={() => { setSettingsTab("domains"); setSettingsOpen(true); }}
+              />
               <ProjectZipButton name={project.data?.project.name ?? "project"} files={files} />
               <GithubExportDialog projectId={id} projectName={project.data?.project.name ?? "project"} />
-              <ProjectHistoryDialog versions={versions.data ?? []} restoring={restore.isPending} onRestore={(v) => restore.mutate(v)} />
+              <ProjectHistoryDialog versions={versions.data ?? []} restoring={restore.isPending} onRestore={(v) => restore.mutate(v)} open={historyOpen} onOpenChange={setHistoryOpen} />
               <PublishProjectDialog projectId={id} projectName={project.data?.project.name ?? "project"} />
               <ImportGuideDialog />
               <ProjectSettingsDialog
@@ -554,6 +567,10 @@ function ProjectWorkspace() {
                 projectName={project.data?.project.name ?? "project"}
                 projectDescription={project.data?.project.description}
                 projectIconUrl={project.data?.project.icon_url}
+                open={settingsOpen}
+                onOpenChange={setSettingsOpen}
+                tab={settingsTab}
+                onTabChange={setSettingsTab}
               />
               {indexHtml && (
                 <div className="flex rounded-md border border-border p-0.5 text-xs" role="group" aria-label="View">
