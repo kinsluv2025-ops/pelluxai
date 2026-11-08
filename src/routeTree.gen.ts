@@ -40,6 +40,7 @@ import { Route as DocsApiRouteImport } from './routes/docs.api'
 import { Route as PSlugRouteImport } from './routes/p.$slug'
 import { Route as ProjectAuthConnectRouteImport } from './routes/project-auth.connect'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
+import { Route as AuthenticatedDomainsAdminProjectIdRouteImport } from './routes/_authenticated/domains-admin.$projectId'
 import { Route as AuthenticatedProjectsIndexRouteImport } from './routes/_authenticated/projects/index'
 import { Route as AuthenticatedProjectsIdRouteImport } from './routes/_authenticated/projects/$id'
 import { Route as ApiPublicBotRunnerRouteImport } from './routes/api/public/bot-runner'
@@ -214,6 +215,12 @@ const DotlovableOauthConsentRoute = DotlovableOauthConsentRouteImport.update({
   path: '/.lovable/oauth/consent',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedDomainsAdminProjectIdRoute =
+  AuthenticatedDomainsAdminProjectIdRouteImport.update({
+    id: '/domains-admin/$projectId',
+    path: '/domains-admin/$projectId',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedProjectsIndexRoute =
   AuthenticatedProjectsIndexRouteImport.update({
     id: '/projects/',
@@ -343,6 +350,7 @@ export interface FileRoutesByFullPath {
   '/project-auth/connect': typeof ProjectAuthConnectRoute
   '/docs/': typeof DocsIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
+  '/domains-admin/$projectId': typeof AuthenticatedDomainsAdminProjectIdRoute
   '/projects/$id': typeof AuthenticatedProjectsIdRoute
   '/api/public/bot-runner': typeof ApiPublicBotRunnerRoute
   '/api/public/project-auth': typeof ApiPublicProjectAuthRouteWithChildren
@@ -393,6 +401,7 @@ export interface FileRoutesByTo {
   '/project-auth/connect': typeof ProjectAuthConnectRoute
   '/docs': typeof DocsIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
+  '/domains-admin/$projectId': typeof AuthenticatedDomainsAdminProjectIdRoute
   '/projects/$id': typeof AuthenticatedProjectsIdRoute
   '/api/public/bot-runner': typeof ApiPublicBotRunnerRoute
   '/api/public/project-auth': typeof ApiPublicProjectAuthRouteWithChildren
@@ -445,6 +454,7 @@ export interface FileRoutesById {
   '/project-auth/connect': typeof ProjectAuthConnectRoute
   '/docs/': typeof DocsIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
+  '/_authenticated/domains-admin/$projectId': typeof AuthenticatedDomainsAdminProjectIdRoute
   '/_authenticated/projects/$id': typeof AuthenticatedProjectsIdRoute
   '/api/public/bot-runner': typeof ApiPublicBotRunnerRoute
   '/api/public/project-auth': typeof ApiPublicProjectAuthRouteWithChildren
@@ -497,6 +507,7 @@ export interface FileRouteTypes {
     | '/project-auth/connect'
     | '/docs/'
     | '/.lovable/oauth/consent'
+    | '/domains-admin/$projectId'
     | '/projects/$id'
     | '/api/public/bot-runner'
     | '/api/public/project-auth'
@@ -547,6 +558,7 @@ export interface FileRouteTypes {
     | '/project-auth/connect'
     | '/docs'
     | '/.lovable/oauth/consent'
+    | '/domains-admin/$projectId'
     | '/projects/$id'
     | '/api/public/bot-runner'
     | '/api/public/project-auth'
@@ -598,6 +610,7 @@ export interface FileRouteTypes {
     | '/project-auth/connect'
     | '/docs/'
     | '/.lovable/oauth/consent'
+    | '/_authenticated/domains-admin/$projectId'
     | '/_authenticated/projects/$id'
     | '/api/public/bot-runner'
     | '/api/public/project-auth'
@@ -875,6 +888,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DotlovableOauthConsentRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated/domains-admin/$projectId': {
+      id: '/_authenticated/domains-admin/$projectId'
+      path: '/domains-admin/$projectId'
+      fullPath: '/domains-admin/$projectId'
+      preLoaderRoute: typeof AuthenticatedDomainsAdminProjectIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/projects/': {
       id: '/_authenticated/projects/'
       path: '/projects'
@@ -1015,6 +1035,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
   AuthenticatedUsageRoute: typeof AuthenticatedUsageRoute
   AuthenticatedVideosRoute: typeof AuthenticatedVideosRoute
+  AuthenticatedDomainsAdminProjectIdRoute: typeof AuthenticatedDomainsAdminProjectIdRoute
   AuthenticatedProjectsIdRoute: typeof AuthenticatedProjectsIdRoute
   AuthenticatedProjectsIndexRoute: typeof AuthenticatedProjectsIndexRoute
 }
@@ -1030,6 +1051,8 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
   AuthenticatedUsageRoute: AuthenticatedUsageRoute,
   AuthenticatedVideosRoute: AuthenticatedVideosRoute,
+  AuthenticatedDomainsAdminProjectIdRoute:
+    AuthenticatedDomainsAdminProjectIdRoute,
   AuthenticatedProjectsIdRoute: AuthenticatedProjectsIdRoute,
   AuthenticatedProjectsIndexRoute: AuthenticatedProjectsIndexRoute,
 }
