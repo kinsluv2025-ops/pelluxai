@@ -553,6 +553,7 @@ function ProjectWorkspace() {
                 projectId={id}
                 projectName={project.data?.project.name ?? "project"}
                 projectDescription={project.data?.project.description}
+                projectIconUrl={project.data?.project.icon_url}
               />
               {indexHtml && (
                 <div className="flex rounded-md border border-border p-0.5 text-xs" role="group" aria-label="View">
