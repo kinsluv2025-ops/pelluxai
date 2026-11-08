@@ -5,7 +5,8 @@ import './styles.css';
 import networkImage from './network.jpg';
 declare global { interface Window { PelluxAuth: any } }
 const P='d8247d1d-7d1a-4eab-b06a-5ae1e511358a';
-const B=window.location.hostname==='localhost'?'http://localhost:8080':'https://pelluxai.com';
+const previewOrigin=location.ancestorOrigins?.[0]||location.origin;
+const B=previewOrigin==='http://localhost:8080'?previewOrigin:'https://pelluxai.com';
 const A=()=>window.PelluxAuth;
 const money=(v:number)=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0}).format(v/100);
 const token=()=>{try{return localStorage.getItem('pellux_auth_'+P)||JSON.parse(window.name||'{}')['pellux_auth_'+P]}catch{return JSON.parse(window.name||'{}')['pellux_auth_'+P]}};
