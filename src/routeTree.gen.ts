@@ -49,6 +49,8 @@ import { Route as ApiGenerationsIdMediaRouteImport } from './routes/api/generati
 import { Route as ApiPublicGithubCallbackRouteImport } from './routes/api/public/github/callback'
 import { Route as ApiPublicV1ChatRouteImport } from './routes/api/public/v1/chat'
 import { Route as ApiPublicV1ImagesRouteImport } from './routes/api/public/v1/images'
+import { Route as LovableEmailAuthPreviewRouteImport } from './routes/lovable/email/auth/preview'
+import { Route as LovableEmailAuthWebhookRouteImport } from './routes/lovable/email/auth/webhook'
 import { Route as LovableEmailTransactionalPreviewRouteImport } from './routes/lovable/email/transactional/preview'
 import { Route as ApiPublicProjectAiProjectIdChatRouteImport } from './routes/api/public/project-ai.$projectId.chat'
 import { Route as ApiPublicProjectAuthGoogleCallbackRouteImport } from './routes/api/public/project-auth.google.callback'
@@ -257,6 +259,16 @@ const ApiPublicV1ImagesRoute = ApiPublicV1ImagesRouteImport.update({
   path: '/api/public/v1/images',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LovableEmailAuthPreviewRoute = LovableEmailAuthPreviewRouteImport.update({
+  id: '/lovable/email/auth/preview',
+  path: '/lovable/email/auth/preview',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LovableEmailAuthWebhookRoute = LovableEmailAuthWebhookRouteImport.update({
+  id: '/lovable/email/auth/webhook',
+  path: '/lovable/email/auth/webhook',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LovableEmailTransactionalPreviewRoute =
   LovableEmailTransactionalPreviewRouteImport.update({
     id: '/lovable/email/transactional/preview',
@@ -333,6 +345,8 @@ export interface FileRoutesByFullPath {
   '/api/public/github/callback': typeof ApiPublicGithubCallbackRoute
   '/api/public/v1/chat': typeof ApiPublicV1ChatRoute
   '/api/public/v1/images': typeof ApiPublicV1ImagesRoute
+  '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
+  '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
   '/api/public/project-ai/$projectId/chat': typeof ApiPublicProjectAiProjectIdChatRoute
   '/api/public/project-auth/google/callback': typeof ApiPublicProjectAuthGoogleCallbackRoute
@@ -380,6 +394,8 @@ export interface FileRoutesByTo {
   '/api/public/github/callback': typeof ApiPublicGithubCallbackRoute
   '/api/public/v1/chat': typeof ApiPublicV1ChatRoute
   '/api/public/v1/images': typeof ApiPublicV1ImagesRoute
+  '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
+  '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
   '/api/public/project-ai/$projectId/chat': typeof ApiPublicProjectAiProjectIdChatRoute
   '/api/public/project-auth/google/callback': typeof ApiPublicProjectAuthGoogleCallbackRoute
@@ -429,6 +445,8 @@ export interface FileRoutesById {
   '/api/public/github/callback': typeof ApiPublicGithubCallbackRoute
   '/api/public/v1/chat': typeof ApiPublicV1ChatRoute
   '/api/public/v1/images': typeof ApiPublicV1ImagesRoute
+  '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
+  '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
   '/api/public/project-ai/$projectId/chat': typeof ApiPublicProjectAiProjectIdChatRoute
   '/api/public/project-auth/google/callback': typeof ApiPublicProjectAuthGoogleCallbackRoute
@@ -478,6 +496,8 @@ export interface FileRouteTypes {
     | '/api/public/github/callback'
     | '/api/public/v1/chat'
     | '/api/public/v1/images'
+    | '/lovable/email/auth/preview'
+    | '/lovable/email/auth/webhook'
     | '/lovable/email/transactional/preview'
     | '/api/public/project-ai/$projectId/chat'
     | '/api/public/project-auth/google/callback'
@@ -525,6 +545,8 @@ export interface FileRouteTypes {
     | '/api/public/github/callback'
     | '/api/public/v1/chat'
     | '/api/public/v1/images'
+    | '/lovable/email/auth/preview'
+    | '/lovable/email/auth/webhook'
     | '/lovable/email/transactional/preview'
     | '/api/public/project-ai/$projectId/chat'
     | '/api/public/project-auth/google/callback'
@@ -573,6 +595,8 @@ export interface FileRouteTypes {
     | '/api/public/github/callback'
     | '/api/public/v1/chat'
     | '/api/public/v1/images'
+    | '/lovable/email/auth/preview'
+    | '/lovable/email/auth/webhook'
     | '/lovable/email/transactional/preview'
     | '/api/public/project-ai/$projectId/chat'
     | '/api/public/project-auth/google/callback'
@@ -610,6 +634,8 @@ export interface RootRouteChildren {
   ApiPublicGithubCallbackRoute: typeof ApiPublicGithubCallbackRoute
   ApiPublicV1ChatRoute: typeof ApiPublicV1ChatRoute
   ApiPublicV1ImagesRoute: typeof ApiPublicV1ImagesRoute
+  LovableEmailAuthPreviewRoute: typeof LovableEmailAuthPreviewRoute
+  LovableEmailAuthWebhookRoute: typeof LovableEmailAuthWebhookRoute
   LovableEmailTransactionalPreviewRoute: typeof LovableEmailTransactionalPreviewRoute
   ApiPublicProjectAiProjectIdChatRoute: typeof ApiPublicProjectAiProjectIdChatRoute
   ApiPublicProjectFnProjectIdNameRoute: typeof ApiPublicProjectFnProjectIdNameRoute
@@ -898,6 +924,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicV1ImagesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/lovable/email/auth/preview': {
+      id: '/lovable/email/auth/preview'
+      path: '/lovable/email/auth/preview'
+      fullPath: '/lovable/email/auth/preview'
+      preLoaderRoute: typeof LovableEmailAuthPreviewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/lovable/email/auth/webhook': {
+      id: '/lovable/email/auth/webhook'
+      path: '/lovable/email/auth/webhook'
+      fullPath: '/lovable/email/auth/webhook'
+      preLoaderRoute: typeof LovableEmailAuthWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/lovable/email/transactional/preview': {
       id: '/lovable/email/transactional/preview'
       path: '/lovable/email/transactional/preview'
@@ -1020,6 +1060,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicGithubCallbackRoute: ApiPublicGithubCallbackRoute,
   ApiPublicV1ChatRoute: ApiPublicV1ChatRoute,
   ApiPublicV1ImagesRoute: ApiPublicV1ImagesRoute,
+  LovableEmailAuthPreviewRoute: LovableEmailAuthPreviewRoute,
+  LovableEmailAuthWebhookRoute: LovableEmailAuthWebhookRoute,
   LovableEmailTransactionalPreviewRoute: LovableEmailTransactionalPreviewRoute,
   ApiPublicProjectAiProjectIdChatRoute: ApiPublicProjectAiProjectIdChatRoute,
   ApiPublicProjectFnProjectIdNameRoute: ApiPublicProjectFnProjectIdNameRoute,
