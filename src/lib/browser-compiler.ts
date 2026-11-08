@@ -65,8 +65,6 @@ export const setResponseHeader = () => {};
 export const json = (d, i) => new Response(JSON.stringify(d), i);
 export default {};
 `;
-globalThis.process ??= undefined as never;
-
 const toDataUrl = (code: string) => "data:text/javascript;charset=utf-8," + encodeURIComponent(code);
 
 /** Compile a React/TS source project fully in the browser into a single runnable HTML page. */
@@ -213,6 +211,7 @@ export function compileProject(files: File[], options?: { storage?: PreviewStora
   const useTailwind = paths.has("tailwind.config.ts") || paths.has("tailwind.config.js") || /"tailwindcss"/.test(byPath.get("package.json") ?? "");
   const head =
     createPreviewBrowserCompat(options?.storage) +
+    `<script>window.process=window.process||{env:{NODE_ENV:"production"}};</script>` +
     `<script type="importmap">${JSON.stringify({ imports }).replace(/</g, "\\u003c")}</script>` +
     (useTailwind
       ? tailwindMajor >= 4
