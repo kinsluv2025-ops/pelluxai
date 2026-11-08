@@ -294,7 +294,10 @@ function ProjectWorkspace() {
   const ask = useMutation({
     mutationFn: (q: string) => askProjectQuestion({ data: { projectId: id, question: q, tier } }),
     onSuccess: (res, q) => {
-      if (!res.ok) return toast.error(res.error ?? "Could not answer.");
+      if (!res.ok) {
+        toast.error(res.error ?? "Could not answer.");
+        return;
+      }
       setChatLog((l) => [...l, { q, a: res.answer }]);
       setInstruction("");
     },
