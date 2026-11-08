@@ -1,5 +1,9 @@
 # Pellux AI roadmap
 
+## Myndely preview pages
+- [x] Add isolated temporary data for live rooms, profile editing, messages, people and settings; keep real services unchanged.
+- [x] Verify mobile and desktop navigation, profile save, message send and reload persistence; real broadcasts, calls, payments, verification and admin actions still need Myndely's server.
+
 ## New workspace
 - [x] Connect GitHub API fresh in this workspace and import kinsluv2025-ops/giftedone via its source ZIP; saved as giftedone.
 - [ ] giftedone preview needs its project backend URL/key — browser reports missing backend URL; GitHub import button still uses the previous per-user connection.

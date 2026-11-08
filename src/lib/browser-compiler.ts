@@ -2,6 +2,7 @@ import { transform } from "sucrase";
 import { createPreviewBrowserCompat } from "./preview-browser-compat";
 import type { PreviewStorageSnapshot } from "./preview-storage";
 import { GHD_PREVIEW_CLIENT } from "./ghd-preview-demo";
+import { myndelyPreviewModules } from "./myndely-preview";
 
 type File = { path: string; content: string };
 export type CompileResult = { html: string } | { error: string };
@@ -70,7 +71,8 @@ export default {};
 const toDataUrl = (code: string) => "data:text/javascript;charset=utf-8," + encodeURIComponent(code);
 
 /** Compile a React/TS source project fully in the browser into a single runnable HTML page. */
-export function compileProject(files: File[], options?: { storage?: PreviewStorageSnapshot; ghdDemo?: boolean }): CompileResult {
+export function compileProject(files: File[], options?: { storage?: PreviewStorageSnapshot; ghdDemo?: boolean; myndelyDemo?: boolean }): CompileResult {
+  const virtualModules = options?.myndelyDemo ? myndelyPreviewModules() : {};
   const paths = new Set(files.map((f) => f.path));
   const byPath = new Map(files.map((f) => [f.path, f.content]));
   const index = byPath.get("index.html") ?? '<!doctype html><html><head></head><body><div id="root"></div></body></html>';
@@ -141,7 +143,7 @@ export function compileProject(files: File[], options?: { storage?: PreviewStora
     if (p === undefined) continue;
     if (visited.has(p)) continue;
     visited.add(p);
-    const src = options?.ghdDemo && p === "src/integrations/supabase/client.ts" ? GHD_PREVIEW_CLIENT : byPath.get(p) ?? "";
+    const src = virtualModules[p] ?? (options?.ghdDemo && p === "src/integrations/supabase/client.ts" ? GHD_PREVIEW_CLIENT : byPath.get(p) ?? "");
     let out: string;
     if (p.endsWith(".css")) {
       const css = src
