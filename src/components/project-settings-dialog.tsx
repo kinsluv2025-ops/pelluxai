@@ -1,3 +1,4 @@
+import { ProjectIcon, imageFileToIcon } from "@/components/project-icon";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Clock, Copy, Globe, Loader2, Settings } from "lucide-react";
@@ -38,12 +39,24 @@ export function ProjectSettingsDialog({
   projectId,
   projectName,
   projectDescription,
+  projectIconUrl,
 }: {
   projectId: string;
   projectName: string;
   projectDescription?: string | null | undefined;
+  projectIconUrl?: string | null | undefined;
 }) {
   const queryClient = useQueryClient();
+  const saveIcon = useMutation({
+    mutationFn: (iconUrl: string | null) =>
+      updateProject({ data: { id: projectId, name: projectName, description: projectDescription ?? null, iconUrl } }),
+    onSuccess: async (_r, v) => {
+      toast.success(v ? "Icon updated" : "Icon removed");
+      await queryClient.invalidateQueries({ queryKey: ["project", projectId] });
+      await queryClient.invalidateQueries({ queryKey: ["projects"] });
+    },
+    onError: (e) => toast.error(e instanceof Error ? e.message : "Could not save the icon."),
+  });
   const [name, setName] = useState(projectName);
   const [desc, setDesc] = useState(projectDescription ?? "");
   useEffect(() => setName(projectName), [projectName]);
@@ -144,6 +157,36 @@ export function ProjectSettingsDialog({
 
 
           <TabsContent value="general" className="space-y-2 pt-3 text-sm">
+            <div className="flex items-center gap-3">
+              <ProjectIcon name={projectName} iconUrl={projectIconUrl} className="size-14" />
+              <div className="flex flex-wrap gap-2">
+                <Button size="sm" variant="secondary" asChild disabled={saveIcon.isPending}>
+                  <label className="cursor-pointer">
+                    {saveIcon.isPending && <Loader2 className="size-4 animate-spin" />}Upload icon
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                      className="sr-only"
+                      onChange={async (e) => {
+                        const f = e.target.files?.[0];
+                        e.target.value = "";
+                        if (!f) return;
+                        try {
+                          saveIcon.mutate(await imageFileToIcon(f));
+                        } catch (err) {
+                          toast.error(err instanceof Error ? err.message : "Could not read that image.");
+                        }
+                      }}
+                    />
+                  </label>
+                </Button>
+                {projectIconUrl && (
+                  <Button size="sm" variant="ghost" disabled={saveIcon.isPending} onClick={() => saveIcon.mutate(null)}>
+                    Remove
+                  </Button>
+                )}
+              </div>
+            </div>
             <label className="block space-y-1">
               <span className="text-xs text-muted-foreground">Project name</span>
               <Input value={name} maxLength={80} onChange={(e) => setName(e.target.value)} />

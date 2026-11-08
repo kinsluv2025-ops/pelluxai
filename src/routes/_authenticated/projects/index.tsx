@@ -1,3 +1,4 @@
+import { ProjectIcon } from "@/components/project-icon";
 import { AuthConnectorCard } from "@/components/auth-connector-card";
 import { ImportGuideDialog } from "@/components/import-guide-dialog";
 import { useMemo, useState } from "react";
@@ -371,9 +372,7 @@ function ProjectsPage() {
               key={project.id}
               className="group flex flex-col rounded-xl border border-border bg-card p-4 transition hover:border-primary/50"
             >
-              <div className="mb-3 flex size-10 items-center justify-center rounded-lg bg-primary/15 font-semibold text-primary">
-                {project.name.slice(0, 1).toUpperCase()}
-              </div>
+              <ProjectIcon name={project.name} iconUrl={project.icon_url} className="mb-3" />
               <Link
                 to="/projects/$id"
                 params={{ id: project.id }}
