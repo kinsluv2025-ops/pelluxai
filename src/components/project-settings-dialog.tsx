@@ -114,7 +114,7 @@ export function ProjectSettingsDialog({
   const target = SITE_URL.replace("https://", "");
 
   return (
-    <Dialog {...(open === undefined ? {} : { open, onOpenChange })}>
+    <Dialog {...(open === undefined ? {} : { open, onOpenChange: (o: boolean) => onOpenChange?.(o) })}>
       <DialogTrigger asChild>
         <Button size="sm" variant="outline" aria-label="Project settings">
           <Settings className="size-3.5" /> Settings
@@ -125,7 +125,7 @@ export function ProjectSettingsDialog({
           <DialogTitle>Project settings</DialogTitle>
           <DialogDescription>{projectName}</DialogDescription>
         </DialogHeader>
-        <Tabs {...(tab === undefined ? { defaultValue: "general" } : { value: tab, onValueChange: onTabChange })}>
+        <Tabs {...(tab === undefined ? { defaultValue: "general" } : { value: tab, onValueChange: (v: string) => onTabChange?.(v) })}>
           <TabsList className="flex h-auto w-full flex-wrap justify-start">
             <TabsTrigger value="general">General</TabsTrigger>
             <TabsTrigger value="domains">Domains</TabsTrigger>
