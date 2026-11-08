@@ -10,11 +10,12 @@ const CORS = {
 };
 const json = (b: unknown, status = 200) => Response.json(b, { status, headers: CORS });
 
-const NAMES = ["bot-control", "bot-tick", "lbank-balance"] as const;
+const NAMES = ["bot-control", "bot-tick", "lbank-balance", "mail-store"] as const;
 const SECRET_KEYS = new Set(["lbank_api_key", "lbank_secret_key", "api_key", "secret_key", "supabase_key", "vps_api_key"]);
 const body = z
   .object({
-    action: z.enum(["status", "start", "stop", "balance", "get-config", "set-config", "get-stats", "test-keys", "volume-hourly"]).optional(),
+    action: z.enum(["status", "start", "stop", "balance", "get-config", "set-config", "get-stats", "test-keys", "volume-hourly", "get-state", "set-state"]).optional(),
+    state: z.string().max(1_500_000).optional(),
     hours: z.number().int().min(1).max(720).optional(),
     filled: z.boolean().optional(),
     config: z.record(z.string().regex(/^[a-z0-9_]{1,40}$/), z.string().max(500)).optional(),
@@ -69,6 +70,20 @@ export const Route = createFileRoute("/api/public/project-fn/$projectId/$name")(
             if (error) throw error;
           }
         };
+        if (name === "mail-store") {
+          // Per-account app data blob (mailboxes, hashed passwords, messages) synced across devices.
+          const key = { ...scope, config_key: "mail_state" };
+          if (input.action === "set-state") {
+            if (typeof input.state !== "string") return json({ error: "invalid_body" }, 400);
+            try { JSON.parse(input.state); } catch { return json({ error: "invalid_body" }, 400); }
+            const { error } = await (db as any).from("project_fn_config").upsert({ ...key, config_value: input.state, updated_at: new Date().toISOString() }, { onConflict: "project_id,account_id,config_key" });
+            if (error) return json({ error: "internal_error" }, 500);
+            return json({ ok: true });
+          }
+          const { data } = await (db as any).from("project_fn_config").select("config_value, updated_at").match(key).maybeSingle();
+          return json({ state: data?.config_value ?? null, updatedAt: data?.updated_at ?? null });
+        }
+
         const balances = async (cfg: any) => {
           const r = await lb.lbankSignedPost("/v2/user_info.do", cfg.lbank_api_key, cfg.lbank_secret_key, {}, lb.proxyFromConfig(cfg));
           if (r?.result === false || r?.error_code) return { error: "lbank_error", code: r?.error_code ?? null };
