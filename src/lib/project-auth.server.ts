@@ -101,6 +101,7 @@ export async function signUp(
     await sendEmailCode(projectId, data, "verify");
     return { verificationRequired: true as const, email: data.email as string };
   }
+  await sendProjectWelcome(projectId, data);
   return { token: await createSession(projectId, data.id), user: toPublic(data) };
 }
 
@@ -134,6 +135,7 @@ export async function linkSocial(
       .single();
     if (error) throw new Error("Could not create the account.");
     acct = data;
+    await sendProjectWelcome(projectId, acct);
   }
   if (nonce) await parkHandoff(projectId, acct.id, nonce);
   return { token: await createSession(projectId, acct.id), user: toPublic(acct) };
@@ -238,6 +240,29 @@ async function projectName(projectId: string) {
   return (data?.name as string) || "your app";
 }
 
+/** One-time welcome email for a new project account. Never blocks sign-up. */
+export async function sendProjectWelcome(projectId: string, acct: any) {
+  if (!acct?.email || !acct?.id) return;
+  try {
+    const db = await admin();
+    const { data: p } = await db
+      .from("projects")
+      .select("name, published_slug, is_published")
+      .eq("id", projectId)
+      .maybeSingle();
+    const { SITE_URL } = await import("@/lib/site");
+    const appUrl = p?.is_published && p?.published_slug ? `${SITE_URL}/p/${p.published_slug}` : undefined;
+    const name = typeof acct.display_name === "string" && acct.display_name ? acct.display_name.split(" ")[0] : undefined;
+    const { sendTemplateEmail } = await import("@/lib/email-templates/send-email");
+    await sendTemplateEmail("project-welcome", acct.email, {
+      templateData: { name, appName: (p?.name as string) || "our app", appUrl },
+      idempotencyKey: `project-welcome-${acct.id}`,
+    });
+  } catch (e) {
+    console.error("project welcome email failed", (e as any)?.code ?? "unknown");
+  }
+}
+
 export async function sendEmailCode(projectId: string, acct: any, purpose: "verify" | "reset") {
   if (!acct?.email) return;
   const db = await admin();
@@ -298,6 +323,7 @@ export async function verifyEmail(projectId: string, email: string, code: string
   await checkCode(projectId, acct, "verify", code);
   const db = await admin();
   await db.from("project_accounts").update({ email_verified: true }).eq("id", acct.id);
+  if (!acct.email_verified) await sendProjectWelcome(projectId, acct);
   return { token: await createSession(projectId, acct.id), user: toPublic(acct) };
 }
 
