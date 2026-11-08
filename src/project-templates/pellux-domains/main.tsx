@@ -10,7 +10,7 @@ const B=previewOrigin==='http://localhost:8080'?previewOrigin:'https://pelluxai.
 const A=()=>window.PelluxAuth;
 const money=(v:number)=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0}).format(v/100);
 const token=()=>{try{return localStorage.getItem('pellux_auth_'+P)||JSON.parse(window.name||'{}')['pellux_auth_'+P]}catch{return JSON.parse(window.name||'{}')['pellux_auth_'+P]}};
-async function api(body?:unknown){const r=await fetch(B+'/api/public/domains/'+P,body?{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+(token()||'')},body:JSON.stringify(body)}:{});const j=await r.json();if(!r.ok)throw Error(j.error);return j}
+async function api(body?:unknown){const r=await fetch(B+'/api/public/domains/'+P,body?{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({...body as object,token:token()||undefined})}:{});const j=await r.json();if(!r.ok)throw Error(j.error);return j}
 function Button({children,kind='',...props}:any){return <button className={'button '+kind} {...props}>{children}</button>}
 function App(){
 const [domains,setDomains]=useState<any[]>([]),[query,setQuery]=useState(''),[category,setCategory]=useState('All'),[max,setMax]=useState(''),[sold,setSold]=useState(false),[cart,setCart]=useState<string[]>([]),[selected,setSelected]=useState<any>(null),[modal,setModal]=useState(''),[user,setUser]=useState<any>(null),[error,setError]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false),[orders,setOrders]=useState<any[]>([]),[authMode,setAuthMode]=useState('signin'),[email,setEmail]=useState('');
