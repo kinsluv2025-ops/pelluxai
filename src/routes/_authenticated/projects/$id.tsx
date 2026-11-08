@@ -48,7 +48,8 @@ import {
 } from "@/lib/app.functions";
 import { ProjectHistoryDialog } from "@/components/project-history-dialog";
 import { BuildDetailsTimeline, type BuildRun, type BuildStep } from "@/components/build-details-timeline";
-import { planProjectChanges } from "@/lib/project-build.functions";
+import { askProjectQuestion, planProjectChanges } from "@/lib/project-build.functions";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { isSafePath, normalizeProjectPath } from "@/lib/validation";
 import { acknowledgeEditorSave, reconcileEditorDraft, type EditorDraft } from "@/lib/project-editor-draft";
@@ -68,6 +69,13 @@ const PHONES = [
   { id: "galaxy-fold", label: "Galaxy Z Fold (folded)", width: 344, height: 882 },
   { id: "ipad-mini", label: "iPad mini", width: 744, height: 1133 },
   { id: "ipad-pro", label: "iPad Pro 12.9\"", width: 1024, height: 1366 },
+] as const;
+
+const MODES = [
+  { id: "instant", label: "Build", desc: "Make changes directly" },
+  { id: "review", label: "Review", desc: "See changes before applying" },
+  { id: "chat", label: "Chat", desc: "Ask anything, explore ideas" },
+  { id: "plan", label: "Plan", desc: "Detailed spec for complex builds" },
 ] as const;
 
 export const Route = createFileRoute("/_authenticated/projects/$id")({
@@ -232,7 +240,7 @@ function ProjectWorkspace() {
 
   const connectToBuild = (problem: string) => {
     setInstruction(`Fix this error:\n${problem.slice(0, 1500)}`);
-    setMode((m) => (m === "plan" ? "instant" : m));
+    setMode((m) => (m === "plan" || m === "chat" ? "instant" : m));
     setPlan(null);
     setMobileTab("chat");
     setTimeout(() => {
@@ -281,7 +289,17 @@ function ProjectWorkspace() {
     },
   });
 
-  const [mode, setMode] = useState<"instant" | "review" | "plan">("instant");
+  const [mode, setMode] = useState<"instant" | "review" | "chat" | "plan">("instant");
+  const [chatLog, setChatLog] = useState<{ q: string; a: string }[]>([]);
+  const ask = useMutation({
+    mutationFn: (q: string) => askProjectQuestion({ data: { projectId: id, question: q, tier } }),
+    onSuccess: (res, q) => {
+      if (!res.ok) return toast.error(res.error ?? "Could not answer.");
+      setChatLog((l) => [...l, { q, a: res.answer }]);
+      setInstruction("");
+    },
+    onError: (e) => toast.error(e instanceof Error ? e.message : "Could not answer."),
+  });
   const [tier, setTier] = useState<"fast" | "deep">("fast");
   const [plan, setPlan] = useState<string | null>(null);
   const [planOptions, setPlanOptions] = useState<{ title: string; summary: string; plan: string }[]>([]);
@@ -730,27 +748,33 @@ function ProjectWorkspace() {
         <aside className={cn("space-y-4 lg:order-1 lg:block lg:sticky lg:top-4 lg:self-start lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto", mobileTab === "chat" ? "block" : "hidden")}>
           <div className="space-y-2 rounded-xl border border-border bg-card p-4">
             <h2 className="text-sm font-medium">Ask for changes</h2>
-            <div className="grid grid-cols-3 rounded-md border border-border p-0.5 text-[11px]" role="group" aria-label="Build mode">
-              {(["instant", "review", "plan"] as const).map((m) => (
-                <button
-                  key={m}
-                  className={cn("rounded px-2 py-1 capitalize", mode === m && "bg-primary text-primary-foreground")}
-                  onClick={() => {
-                    setMode(m);
-                    setPlan(null);
-                  }}
-                >
-                  {m}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button className="flex w-full items-center justify-between rounded-md border border-border px-3 py-2 text-sm" aria-label="Mode">
+                  <span className="font-medium">{MODES.find((x) => x.id === mode)!.label}</span>
+                  <span className="text-[11px] text-muted-foreground">{MODES.find((x) => x.id === mode)!.desc} ▾</span>
                 </button>
-              ))}
-            </div>
-            <p className="text-[11px] text-muted-foreground">
-              {mode === "instant"
-                ? "Changes are written straight into your files."
-                : mode === "review"
-                  ? "See the list of changes first, then Apply or Discard."
-                  : "Get a step-by-step plan first, then build it."}
-            </p>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="w-72">
+                <DropdownMenuLabel className="text-base">Mode</DropdownMenuLabel>
+                {MODES.map((m) => (
+                  <DropdownMenuItem
+                    key={m.id}
+                    className="flex items-start gap-2 py-2"
+                    onSelect={() => {
+                      setMode(m.id);
+                      setPlan(null);
+                    }}
+                  >
+                    <span className="w-4 pt-0.5">{mode === m.id ? "✓" : ""}</span>
+                    <span>
+                      <span className="block font-medium">{m.label}</span>
+                      <span className="block text-xs text-muted-foreground">{m.desc}</span>
+                    </span>
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
             <div className="grid grid-cols-2 gap-1 text-[11px]" role="group" aria-label="AI speed">
               <button
                 className={cn("flex items-center justify-center gap-1 rounded-md border border-border py-1", tier === "fast" && "border-primary bg-primary/10")}
@@ -771,12 +795,17 @@ function ProjectWorkspace() {
               onChange={(e) => setInstruction(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && instruction.trim())
-                  mode === "plan" && !plan ? draftPlan.mutate() : propose.mutate(undefined);
+                  mode === "chat" ? ask.mutate(instruction) : mode === "plan" && !plan ? draftPlan.mutate() : propose.mutate(undefined);
               }}
               placeholder="Add a dark mode toggle to the header"
               aria-label="Change instruction"
             />
-            {mode === "plan" && !plan ? (
+            {mode === "chat" ? (
+              <Button size="sm" className="w-full" onClick={() => ask.mutate(instruction)} disabled={ask.isPending || !instruction.trim()}>
+                {ask.isPending ? <Loader2 className="size-4 animate-spin" /> : <Brain className="size-4" />}
+                {ask.isPending ? "Thinking…" : "Ask Pellux"}
+              </Button>
+            ) : mode === "plan" && !plan ? (
               <Button
                 size="sm"
                 className="w-full"
@@ -796,6 +825,16 @@ function ProjectWorkspace() {
                 {propose.isPending ? <Loader2 className="size-4 animate-spin" /> : <Wand2 className="size-4" />}
                 {propose.isPending ? "Building…" : plan ? "Approve & build" : autoRoll ? "Build changes" : "Propose changes"}
               </Button>
+            )}
+            {mode === "chat" && chatLog.length > 0 && (
+              <div className="max-h-96 space-y-3 overflow-y-auto text-xs">
+                {chatLog.map((c, i) => (
+                  <div key={i} className="space-y-1">
+                    <p className="rounded-lg bg-muted p-2 font-medium">{c.q}</p>
+                    <p className="whitespace-pre-wrap p-2 text-muted-foreground">{c.a}</p>
+                  </div>
+                ))}
+              </div>
             )}
             {plan && planOptions.length > 1 && (
               <div className="space-y-2 text-xs">

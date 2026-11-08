@@ -188,3 +188,44 @@ export const verifyProjectDomain = createServerFn({ method: "POST" })
       .eq("user_id", context.userId);
     return { verified };
   });
+
+/** Chat mode: AI answers questions about the project; no files are changed. */
+export const askProjectQuestion = createServerFn({ method: "POST" })
+  .middleware([requireActiveUser])
+  .inputValidator((input: { projectId: string; question: string; tier?: "fast" | "deep" }) =>
+    z
+      .object({
+        projectId: z.string().uuid(),
+        question: z.string().min(1).max(4_000),
+        tier: z.enum(["fast", "deep"]).optional(),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { generateTextOnce } = await import("@/lib/ai/providers.server");
+    const { data: files } = await context.supabase
+      .from("project_files")
+      .select("path, content")
+      .eq("project_id", data.projectId);
+    const ctx = (files ?? [])
+      .slice(0, 25)
+      .map((f) => `--- ${f.path}\n${f.content.slice(0, 3_000)}`)
+      .join("\n\n");
+    const model = data.tier === "deep" ? "google/gemini-3.1-pro-preview" : "google/gemini-3.8-flash";
+    try {
+      const answer = await generateTextOnce(
+        [
+          {
+            role: "system",
+            content:
+              "You are Pellux AI, helping the owner of a small web project. Answer questions, explain the code and explore ideas in plain, friendly language. Do not change files. Keep answers under 250 words.",
+          },
+          { role: "user", content: `Project files:\n${ctx}\n\nQuestion: ${data.question}` },
+        ],
+        model,
+      );
+      return { ok: true as const, answer: answer.slice(0, 10_000), error: null };
+    } catch (e) {
+      return { ok: false as const, answer: "", error: e instanceof Error ? e.message : "Could not answer." };
+    }
+  });
