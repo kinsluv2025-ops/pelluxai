@@ -31,6 +31,21 @@ export const Route = createFileRoute("/api/public/stripe-webhook")({
 
         const obj = event.data?.object ?? {};
 
+        // Domain purchases are fulfilled only from this signed Stripe event.
+        if (event.type === "checkout.session.completed" || event.type === "checkout.session.async_payment_succeeded") {
+          const { paidDomainSession } = await import("@/lib/domain-payment");
+          const payment = paidDomainSession(obj);
+          if (payment) {
+            const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+            const { error } = await supabaseAdmin.rpc("complete_domain_order", payment);
+            if (error) return new Response("Domain fulfillment needs retry", { status: 500 });
+            return new Response("ok", { status: 200 });
+          }
+          if ((obj["metadata"] as Record<string, string> | undefined)?.["domain_order_id"]) {
+            return new Response("Awaiting confirmed payment", { status: 200 });
+          }
+        }
+
         // Monthly developer plan lifecycle.
         if (
           event.type === "customer.subscription.created" ||

@@ -197,6 +197,181 @@ export type Database = {
         }
         Relationships: []
       }
+      domain_listings: {
+        Row: {
+          category: string
+          created_at: string
+          description: string
+          id: string
+          is_demo: boolean
+          name: string
+          price_cents: number
+          project_id: string
+          reserved_order: string | null
+          reserved_until: string | null
+          status: string
+        }
+        Insert: {
+          category?: string
+          created_at?: string
+          description?: string
+          id?: string
+          is_demo?: boolean
+          name: string
+          price_cents: number
+          project_id: string
+          reserved_order?: string | null
+          reserved_until?: string | null
+          status?: string
+        }
+        Update: {
+          category?: string
+          created_at?: string
+          description?: string
+          id?: string
+          is_demo?: boolean
+          name?: string
+          price_cents?: number
+          project_id?: string
+          reserved_order?: string | null
+          reserved_until?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "domain_listings_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      domain_offers: {
+        Row: {
+          account_id: string
+          amount_cents: number
+          created_at: string
+          id: string
+          listing_id: string
+          message: string
+          project_id: string
+        }
+        Insert: {
+          account_id: string
+          amount_cents: number
+          created_at?: string
+          id?: string
+          listing_id: string
+          message?: string
+          project_id: string
+        }
+        Update: {
+          account_id?: string
+          amount_cents?: number
+          created_at?: string
+          id?: string
+          listing_id?: string
+          message?: string
+          project_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "domain_offers_listing_id_fkey"
+            columns: ["listing_id"]
+            isOneToOne: false
+            referencedRelation: "domain_listings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "domain_offers_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      domain_order_items: {
+        Row: {
+          listing_id: string
+          name: string
+          order_id: string
+          price_cents: number
+        }
+        Insert: {
+          listing_id: string
+          name: string
+          order_id: string
+          price_cents: number
+        }
+        Update: {
+          listing_id?: string
+          name?: string
+          order_id?: string
+          price_cents?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "domain_order_items_listing_id_fkey"
+            columns: ["listing_id"]
+            isOneToOne: false
+            referencedRelation: "domain_listings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "domain_order_items_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "domain_orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      domain_orders: {
+        Row: {
+          account_id: string
+          created_at: string
+          id: string
+          paid_at: string | null
+          project_id: string
+          status: string
+          stripe_session_id: string | null
+          total_cents: number
+          transfer_status: string
+        }
+        Insert: {
+          account_id: string
+          created_at?: string
+          id?: string
+          paid_at?: string | null
+          project_id: string
+          status?: string
+          stripe_session_id?: string | null
+          total_cents: number
+          transfer_status?: string
+        }
+        Update: {
+          account_id?: string
+          created_at?: string
+          id?: string
+          paid_at?: string | null
+          project_id?: string
+          status?: string
+          stripe_session_id?: string | null
+          total_cents?: number
+          transfer_status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "domain_orders_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       error_logs: {
         Row: {
           created_at: string
@@ -1044,6 +1219,15 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      complete_domain_order: {
+        Args: {
+          p_amount: number
+          p_currency: string
+          p_order: string
+          p_session: string
+        }
+        Returns: boolean
+      }
       grant_credits: {
         Args: { _amount: number; _user_id: string }
         Returns: number
@@ -1062,6 +1246,10 @@ export type Database = {
           side: string
           trade_count: number
         }[]
+      }
+      reserve_domain_order: {
+        Args: { p_account: string; p_ids: string[]; p_project: string }
+        Returns: string
       }
       spend_credits: {
         Args: { _allow_free?: boolean; _amount: number; _user_id: string }

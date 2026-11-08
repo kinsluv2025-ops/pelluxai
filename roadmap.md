@@ -1,5 +1,10 @@
 # Pellux AI roadmap
 
+## Pellux Domains
+- [x] Create separate account project with marketplace, search/filter, details, cart, buyer accounts/history, offers and owner listing management; verified mobile/desktop catalog and owner add/delete.
+- [x] Wire existing Stripe checkout and signed atomic fulfillment; buyer signup/signin/order history/reload verified, payment safeguard tests pass.
+- [ ] Live purchases need a valid Stripe secret in Admin → Providers and real owned listings; sample listings cannot be purchased. Publish Pellux AI to activate new marketplace services on pelluxai.com. Registrar transfers remain manual.
+
 ## Myndely preview pages
 - [x] Add isolated temporary data for live rooms, profile editing, messages, people and settings; keep real services unchanged.
 - [x] Verify mobile and desktop navigation, profile save, message send and reload persistence; real broadcasts, calls, payments, verification and admin actions still need Myndely's server.
