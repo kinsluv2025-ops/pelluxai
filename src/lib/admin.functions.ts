@@ -250,8 +250,8 @@ export const adminInviteUser = createServerFn({ method: "POST" })
       );
       const provenByProvider = (match.identities ?? []).some((i) => {
         const d = (i.identity_data ?? {}) as Record<string, unknown>;
-        return i.provider !== "email" && d.email_verified === true &&
-          String(d.email ?? "").toLowerCase() === email;
+        return i.provider !== "email" && d["email_verified"] === true &&
+          String(d["email"] ?? "").toLowerCase() === email;
       });
       if (!provenByEmail && !provenByProvider) {
         throw new Error("This account's email ownership isn't verified. Ask them to sign in with Google, or remove the account and invite the email instead.");
