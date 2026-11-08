@@ -90,11 +90,25 @@ export const Route = createFileRoute("/api/public/domains/$projectId")({
           return json({ orders });
         }
         if (d.action === "offer") {
-          const { data: domain } = await db.from("domain_listings").select("id,status,is_demo").eq("id", d.listingId).eq("project_id", params.projectId).maybeSingle();
+          const { data: domain } = await db.from("domain_listings").select("id,name,status,is_demo").eq("id", d.listingId).eq("project_id", params.projectId).maybeSingle();
           if (!domain || domain.status !== "Available") throw new Error("This domain is no longer available");
           if (domain.is_demo) throw new Error("This is a sample domain. Offers open when the owner adds real domains.");
-          const { error } = await db.from("domain_offers").insert({ project_id: params.projectId, listing_id: d.listingId, account_id: user.id, amount_cents: d.amount, message: d.message });
+          const { data: offer, error } = await db.from("domain_offers").insert({ project_id: params.projectId, listing_id: d.listingId, account_id: user.id, amount_cents: d.amount, message: d.message }).select("id").single();
           if (error) throw new Error("Could not submit offer");
+          try {
+            const { data: project } = await db.from("projects").select("user_id").eq("id", params.projectId).maybeSingle();
+            const { data: owner } = project ? await db.auth.admin.getUserById(project.user_id) : { data: null };
+            const ownerEmail = owner?.user?.email;
+            if (ownerEmail) {
+              const { sendTemplateEmail } = await import("@/lib/email-templates/send-email");
+              const u = user as { email?: string | null; display_name?: string | null; displayName?: string | null };
+              await sendTemplateEmail("domain-offer", ownerEmail, {
+                templateData: { domain: domain.name, amount: `$${(d.amount / 100).toLocaleString("en-US")}`, buyerName: u.display_name ?? u.displayName ?? "", buyerEmail: u.email ?? "", message: d.message },
+                idempotencyKey: `domain-offer-${offer.id}`,
+                ...(u.email ? { replyTo: u.email } : {}),
+              });
+            }
+          } catch (e) { console.error("Offer email failed", e instanceof Error ? e.name : "unknown"); }
           return json({ ok: true });
         }
         const { stripeSecretKey, stripeRequest } = await import("@/lib/stripe.server");
