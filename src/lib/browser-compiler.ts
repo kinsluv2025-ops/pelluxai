@@ -28,6 +28,7 @@ function dirname(p: string) {
 /** Resolve a specifier to a project file path, or null when it's an external package. */
 export function resolveLocal(spec: string, from: string, paths: Set<string>): string | null | undefined {
   let base: string | null = null;
+  spec = spec.replace(/\?(url|raw|inline)$/, "");
   if (spec.startsWith("./") || spec.startsWith("../")) base = normalize(dirname(from) + "/" + spec);
   else if (spec.startsWith("/")) base = normalize(spec);
   else if (spec.startsWith("@/")) base = "src/" + spec.slice(2);
@@ -47,6 +48,24 @@ function pkgName(spec: string) {
   const parts = spec.split("/");
   return spec.startsWith("@") ? parts.slice(0, 2).join("/") : (parts[0] ?? spec);
 }
+
+export const TANSTACK_START_SHIM = `
+const msg = "This part needs the project's own server and is not available in the Pellux preview.";
+const chain = (fn) => { const c = (...a) => fn(...a); c.inputValidator = () => c; c.validator = () => c; c.middleware = () => c; c.handler = () => chain(async () => { throw new Error(msg); }); c.client = () => c; c.server = () => c; return c; };
+export const createServerFn = () => chain(async () => { throw new Error(msg); });
+export const createMiddleware = () => chain(() => {});
+export const createIsomorphicFn = () => { const c = () => undefined; c.client = (f) => { const g = (...a) => f(...a); g.server = () => g; return g; }; c.server = () => c; return c; };
+export const createServerOnlyFn = () => () => { throw new Error(msg); };
+export const createClientOnlyFn = (f) => f;
+export const createStart = (f) => ({ getOptions: () => (f ? f() : {}) });
+export const useServerFn = (f) => f;
+export const getRequest = () => { throw new Error(msg); };
+export const getRequestHeader = () => undefined;
+export const setResponseHeader = () => {};
+export const json = (d, i) => new Response(JSON.stringify(d), i);
+export default {};
+`;
+globalThis.process ??= undefined as never;
 
 const toDataUrl = (code: string) => "data:text/javascript;charset=utf-8," + encodeURIComponent(code);
 
@@ -76,6 +95,13 @@ export function compileProject(files: File[], options?: { storage?: PreviewStora
     return { error: `Missing the app's starting file (${scriptMatch?.[1] ?? "src/main.tsx"}). Import the full project as a ZIP including the src folder.` };
   }
 
+  // Public browser config from .env (VITE_* only; server secrets are never read).
+  const viteEnv: Record<string, string> = {};
+  for (const line of (byPath.get(".env") ?? "").split(/\r?\n/)) {
+    const m = line.match(/^\s*(VITE_\w+)\s*=\s*"?([^"\r\n]*)"?\s*$/);
+    if (m) viteEnv[m[1]] = m[2];
+  }
+  const tailwindMajor = Number((deps.tailwindcss ?? "").match(/\d+/)?.[0] ?? 0);
   const reactVer = pkgVersion(deps, "react") || "@18";
   const tailwindConfig = ["tailwind.config.ts", "tailwind.config.js"].find((p) => paths.has(p));
   const external = new Set<string>();
@@ -111,7 +137,12 @@ export function compileProject(files: File[], options?: { storage?: PreviewStora
     const src = options?.ghdDemo && p === "src/integrations/supabase/client.ts" ? GHD_PREVIEW_CLIENT : byPath.get(p) ?? "";
     let out: string;
     if (p.endsWith(".css")) {
-      const css = src.replace(/@tailwind[^;]*;/g, "").replace(/@import\s+["']tailwindcss[^;]*;/g, "");
+      const css = src
+        .replace(/@tailwind[^;]*;/g, "")
+        .replace(/@import\s+["']tailwindcss[^;]*;/g, "")
+        .replace(/@source[^;]*;/g, "")
+        // Package CSS imports (e.g. animation helpers) can't be resolved inside the preview.
+        .replace(/@import\s+["'](?![./]|https?:)[^"']+["'][^;]*;/g, "");
       out = `const s=document.createElement("style");s.setAttribute("type","text/tailwindcss");s.textContent=${JSON.stringify(css)};document.head.appendChild(s);export default {};`;
     } else if (/\.(json)$/.test(p)) {
       out = `export default ${src || "{}"};`;
@@ -130,8 +161,10 @@ export function compileProject(files: File[], options?: { storage?: PreviewStora
       } catch (e) {
         return { error: `Could not compile ${p}: ${e instanceof Error ? e.message : String(e)}` };
       }
-      out = out.replace(/import\.meta\.env\.(\w+)/g, (_m, k) => (k === "DEV" ? "false" : k === "PROD" ? "true" : k === "MODE" ? '"production"' : "undefined"));
-      out = out.replace(/import\.meta\.env/g, "({})");
+      const envValue = (k: string) => (k === "DEV" ? "false" : k === "PROD" ? "true" : k === "MODE" ? '"production"' : k in viteEnv ? JSON.stringify(viteEnv[k]) : "undefined");
+      out = out.replace(/import\.meta\.env\.(\w+)/g, (_m, k) => envValue(k));
+      out = out.replace(/import\.meta\.env\[\s*["'](\w+)["']\s*\]/g, (_m, k) => envValue(k));
+      out = out.replace(/import\.meta\.env/g, JSON.stringify({ ...viteEnv, DEV: false, PROD: true, MODE: "production" }));
       if (p === tailwindConfig) {
         // Build-time CommonJS plugins aren't available in a browser preview.
         out = "const require = () => () => {};\n" + out;
@@ -156,6 +189,11 @@ export function compileProject(files: File[], options?: { storage?: PreviewStora
       imports[key] = "https://esm.sh/tslib@2.8.1?target=es2022";
     }
   }
+  if (external.has("@tanstack/react-start")) {
+    // Server functions need the project's own server; in the preview they fail with a clear message instead of crashing the page.
+    imports["@tanstack/react-start"] = toDataUrl(TANSTACK_START_SHIM);
+    imports["@tanstack/react-start/server"] = toDataUrl(TANSTACK_START_SHIM);
+  }
   imports["react-dom"] = `https://esm.sh/react-dom${reactVer}`;
   imports["react-dom/"] = `https://esm.sh/react-dom${reactVer}/`;
   imports["react/jsx-runtime"] = `https://esm.sh/react${reactVer}/jsx-runtime`;
@@ -176,7 +214,11 @@ export function compileProject(files: File[], options?: { storage?: PreviewStora
   const head =
     createPreviewBrowserCompat(options?.storage) +
     `<script type="importmap">${JSON.stringify({ imports }).replace(/</g, "\\u003c")}</script>` +
-    (useTailwind ? `<script src="https://cdn.tailwindcss.com"></script>` : "");
+    (useTailwind
+      ? tailwindMajor >= 4
+        ? `<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>`
+        : `<script src="https://cdn.tailwindcss.com"></script>`
+      : "");
   const setupTheme = tailwindConfig
     ? `const theme=await import(${JSON.stringify(PREFIX + tailwindConfig)});if(window.tailwind)window.tailwind.config=theme.default;`
     : "";
