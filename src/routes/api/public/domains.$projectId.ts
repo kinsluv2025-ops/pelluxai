@@ -33,7 +33,8 @@ export const Route = createFileRoute("/api/public/domains/$projectId")({
     GET: async ({ params }) => {
       if (!z.string().uuid().safeParse(params.projectId).success) return json({ error: "Unknown marketplace" }, 404);
       try {
-        const { data, error } = await publicClient().from("domain_listings").select("id,name,price_cents,description,category,status,is_demo").eq("project_id", params.projectId).order("created_at");
+        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        const { data, error } = await supabaseAdmin.from("domain_listings").select("id,name,price_cents,description,category,status,is_demo").eq("project_id", params.projectId).order("created_at");
         if (error) throw error;
         return json({ listings: data ?? [] });
       } catch { return json({ error: "Could not load domains" }, 503); }
