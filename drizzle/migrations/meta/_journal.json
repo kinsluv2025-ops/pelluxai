@@ -169,6 +169,13 @@
       "when": 1793531323474,
       "tag": "0023_project_ai_grok_key",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1794148575113,
+      "tag": "0024_pellux_domains_marketplace",
+      "breakpoints": true
     }
   ]
 }
