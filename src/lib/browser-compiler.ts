@@ -99,9 +99,9 @@ export function compileProject(files: File[], options?: { storage?: PreviewStora
   const viteEnv: Record<string, string> = {};
   for (const line of (byPath.get(".env") ?? "").split(/\r?\n/)) {
     const m = line.match(/^\s*(VITE_\w+)\s*=\s*"?([^"\r\n]*)"?\s*$/);
-    if (m) viteEnv[m[1]] = m[2];
+    if (m?.[1]) viteEnv[m[1]] = m[2] ?? "";
   }
-  const tailwindMajor = Number((deps.tailwindcss ?? "").match(/\d+/)?.[0] ?? 0);
+  const tailwindMajor = Number((deps["tailwindcss"] ?? "").match(/\d+/)?.[0] ?? 0);
   const reactVer = pkgVersion(deps, "react") || "@18";
   const tailwindConfig = ["tailwind.config.ts", "tailwind.config.js"].find((p) => paths.has(p));
   const external = new Set<string>();
