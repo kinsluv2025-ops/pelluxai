@@ -70,10 +70,8 @@ export const Route = createFileRoute("/api/public/project-ai/$projectId/chat")({
           headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
           body: JSON.stringify({
             model: parsed.data.model ?? cfg.model,
-            // Callers may not supply system instructions; treat them as user text.
-            messages: parsed.data.messages.map((m) =>
-              m.role === "system" ? { role: "user" as const, content: m.content } : m,
-            ),
+            // Roles are server-owned: every caller message is forwarded as user text.
+            messages: parsed.data.messages.map((m) => ({ role: "user" as const, content: String(m.content) })),
             stream: Boolean(parsed.data.stream),
           }),
           signal: request.signal,
