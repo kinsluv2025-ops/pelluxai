@@ -6,6 +6,7 @@
 // You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 import { mcpPlugin } from "@lovable.dev/mcp-js/stacks/tanstack/vite";
+import { fileURLToPath } from "node:url";
 
 export default defineConfig({
   tanstackStart: {
@@ -15,5 +16,14 @@ export default defineConfig({
   },
   plugins: [mcpPlugin()],
   // Pre-bundle lazily discovered deps so the dev optimizer never swaps chunks mid-load.
-  vite: { optimizeDeps: { include: ["jszip", "livekit-client"] } },
+  vite: {
+    optimizeDeps: { include: ["jszip", "livekit-client"] },
+    resolve: {
+      alias: {
+        "entities/lib/decode.js": fileURLToPath(new URL("./node_modules/entities/lib/decode.js", import.meta.url)),
+        "entities/lib/encode.js": fileURLToPath(new URL("./node_modules/entities/lib/encode.js", import.meta.url)),
+        entities: fileURLToPath(new URL("./node_modules/entities", import.meta.url)),
+      },
+    },
+  },
 });
