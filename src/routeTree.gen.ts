@@ -46,6 +46,7 @@ import { Route as ApiPublicBotRunnerRouteImport } from './routes/api/public/bot-
 import { Route as ApiPublicProjectAuthRouteImport } from './routes/api/public/project-auth'
 import { Route as ApiPublicStripeWebhookRouteImport } from './routes/api/public/stripe-webhook'
 import { Route as ApiGenerationsIdMediaRouteImport } from './routes/api/generations/$id/media'
+import { Route as ApiPublicDomainsProjectIdRouteImport } from './routes/api/public/domains.$projectId'
 import { Route as ApiPublicGithubCallbackRouteImport } from './routes/api/public/github/callback'
 import { Route as ApiPublicV1ChatRouteImport } from './routes/api/public/v1/chat'
 import { Route as ApiPublicV1ImagesRouteImport } from './routes/api/public/v1/images'
@@ -244,6 +245,12 @@ const ApiGenerationsIdMediaRoute = ApiGenerationsIdMediaRouteImport.update({
   path: '/api/generations/$id/media',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicDomainsProjectIdRoute =
+  ApiPublicDomainsProjectIdRouteImport.update({
+    id: '/api/public/domains/$projectId',
+    path: '/api/public/domains/$projectId',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicGithubCallbackRoute = ApiPublicGithubCallbackRouteImport.update({
   id: '/api/public/github/callback',
   path: '/api/public/github/callback',
@@ -342,6 +349,7 @@ export interface FileRoutesByFullPath {
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
   '/projects/': typeof AuthenticatedProjectsIndexRoute
   '/api/generations/$id/media': typeof ApiGenerationsIdMediaRoute
+  '/api/public/domains/$projectId': typeof ApiPublicDomainsProjectIdRoute
   '/api/public/github/callback': typeof ApiPublicGithubCallbackRoute
   '/api/public/v1/chat': typeof ApiPublicV1ChatRoute
   '/api/public/v1/images': typeof ApiPublicV1ImagesRoute
@@ -391,6 +399,7 @@ export interface FileRoutesByTo {
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
   '/projects': typeof AuthenticatedProjectsIndexRoute
   '/api/generations/$id/media': typeof ApiGenerationsIdMediaRoute
+  '/api/public/domains/$projectId': typeof ApiPublicDomainsProjectIdRoute
   '/api/public/github/callback': typeof ApiPublicGithubCallbackRoute
   '/api/public/v1/chat': typeof ApiPublicV1ChatRoute
   '/api/public/v1/images': typeof ApiPublicV1ImagesRoute
@@ -442,6 +451,7 @@ export interface FileRoutesById {
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
   '/_authenticated/projects/': typeof AuthenticatedProjectsIndexRoute
   '/api/generations/$id/media': typeof ApiGenerationsIdMediaRoute
+  '/api/public/domains/$projectId': typeof ApiPublicDomainsProjectIdRoute
   '/api/public/github/callback': typeof ApiPublicGithubCallbackRoute
   '/api/public/v1/chat': typeof ApiPublicV1ChatRoute
   '/api/public/v1/images': typeof ApiPublicV1ImagesRoute
@@ -493,6 +503,7 @@ export interface FileRouteTypes {
     | '/api/public/stripe-webhook'
     | '/projects/'
     | '/api/generations/$id/media'
+    | '/api/public/domains/$projectId'
     | '/api/public/github/callback'
     | '/api/public/v1/chat'
     | '/api/public/v1/images'
@@ -542,6 +553,7 @@ export interface FileRouteTypes {
     | '/api/public/stripe-webhook'
     | '/projects'
     | '/api/generations/$id/media'
+    | '/api/public/domains/$projectId'
     | '/api/public/github/callback'
     | '/api/public/v1/chat'
     | '/api/public/v1/images'
@@ -592,6 +604,7 @@ export interface FileRouteTypes {
     | '/api/public/stripe-webhook'
     | '/_authenticated/projects/'
     | '/api/generations/$id/media'
+    | '/api/public/domains/$projectId'
     | '/api/public/github/callback'
     | '/api/public/v1/chat'
     | '/api/public/v1/images'
@@ -631,6 +644,7 @@ export interface RootRouteChildren {
   ApiPublicProjectAuthRoute: typeof ApiPublicProjectAuthRouteWithChildren
   ApiPublicStripeWebhookRoute: typeof ApiPublicStripeWebhookRoute
   ApiGenerationsIdMediaRoute: typeof ApiGenerationsIdMediaRoute
+  ApiPublicDomainsProjectIdRoute: typeof ApiPublicDomainsProjectIdRoute
   ApiPublicGithubCallbackRoute: typeof ApiPublicGithubCallbackRoute
   ApiPublicV1ChatRoute: typeof ApiPublicV1ChatRoute
   ApiPublicV1ImagesRoute: typeof ApiPublicV1ImagesRoute
@@ -903,6 +917,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiGenerationsIdMediaRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/domains/$projectId': {
+      id: '/api/public/domains/$projectId'
+      path: '/api/public/domains/$projectId'
+      fullPath: '/api/public/domains/$projectId'
+      preLoaderRoute: typeof ApiPublicDomainsProjectIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/github/callback': {
       id: '/api/public/github/callback'
       path: '/api/public/github/callback'
@@ -1057,6 +1078,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicProjectAuthRoute: ApiPublicProjectAuthRouteWithChildren,
   ApiPublicStripeWebhookRoute: ApiPublicStripeWebhookRoute,
   ApiGenerationsIdMediaRoute: ApiGenerationsIdMediaRoute,
+  ApiPublicDomainsProjectIdRoute: ApiPublicDomainsProjectIdRoute,
   ApiPublicGithubCallbackRoute: ApiPublicGithubCallbackRoute,
   ApiPublicV1ChatRoute: ApiPublicV1ChatRoute,
   ApiPublicV1ImagesRoute: ApiPublicV1ImagesRoute,
