@@ -25,3 +25,4 @@
 - ghdtrading's saved frontend uses the PelluxAuth SDK invocation adapter for project-scoped bot calls, configuration and history; preview replaces that client with the existing isolated demo, so no workspace credentials or live orders enter demo mode.
 - Imported project proxy displays use a display-only masking helper and password-type edit fields; masked addresses must never replace stored connection credentials.
 - Myndely editor preview substitutes explicit local-only account, room and messaging modules; public compilation and imported source stay unchanged to avoid touching real accounts, broadcasts or payments.
+- Install browser module-load recovery before router initialization; recognize import failures specifically and persist a cooldown with a URL fallback when session storage is blocked to avoid blank screens and reload loops.
