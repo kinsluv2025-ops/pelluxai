@@ -6,9 +6,35 @@ function load(storage = new Map()) {
   const source = MYNDELY_PREVIEW_CLIENT.replace(/^import .*;$/gm, "").replace(/export const /g, "const ");
   return runInNewContext(`const photo1="photo1",photo2="photo2",photo3="photo3";${source};supabase`, {
     localStorage: { getItem: k => storage.get(k), setItem: (k, v) => storage.set(k, v) },
-    crypto: { randomUUID: () => Math.random().toString() }, queueMicrotask,
+    crypto: { randomUUID: () => Math.random().toString(), subtle: globalThis.crypto.subtle }, queueMicrotask, TextEncoder,
   });
 }
+
+describe("Myndely preview accounts", () => {
+  it("creates an account that can sign in again after reload with the right password only", async () => {
+    const storage = new Map(), client = load(storage);
+    const up = await client.auth.signUp({ email: "New@Example.com", password: "secret12", options: { data: { country: "NG" } } });
+    expect(up.error).toBeNull();
+    expect(up.data.session).not.toBeNull();
+    await client.auth.signOut();
+    const again = load(storage);
+    expect((await again.auth.signInWithPassword({ email: "new@example.com", password: "wrong123" })).error).not.toBeNull();
+    const ok = await again.auth.signInWithPassword({ email: "new@example.com", password: "secret12" });
+    expect(ok.error).toBeNull();
+    expect(ok.data.user.id).toBe(up.data.user.id);
+  });
+  it("rejects a duplicate email and short passwords", async () => {
+    const client = load();
+    expect((await client.auth.signUp({ email: "a@b.co", password: "123" })).error).not.toBeNull();
+    await client.auth.signUp({ email: "a@b.co", password: "secret12" });
+    expect((await client.auth.signUp({ email: "a@b.co", password: "secret12" })).error).not.toBeNull();
+  });
+  it("never sends a real reset email or Google sign-in", async () => {
+    const client = load();
+    expect((await client.auth.resetPasswordForEmail("a@b.co")).error).not.toBeNull();
+    expect((await client.auth.signInWithOAuth({ provider: "google" })).error).not.toBeNull();
+  });
+});
 
 describe("Myndely isolated preview", () => {
   it("saves profile edits across preview reloads without a network client", async () => {
