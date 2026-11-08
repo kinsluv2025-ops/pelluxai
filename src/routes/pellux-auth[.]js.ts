@@ -10,7 +10,7 @@ function wn(){try{return JSON.parse(window.name||"{}")}catch(e){return {}}}
 function store(t){try{t?localStorage.setItem(K,t):localStorage.removeItem(K);return}catch(e){}var o=wn();if(t)o[K]=t;else delete o[K];window.name=JSON.stringify(o)}
 function tok(){try{return localStorage.getItem(K)}catch(e){return wn()[K]||null}}
 function emit(){L.forEach(function(f){try{f(user)}catch(e){}})}
-function call(b){b.projectId=P;return fetch(B+"/api/public/project-auth",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||"Request failed");return j})})}
+function call(b){b.projectId=P;return fetch(B+"/api/public/project-auth",{method:"POST",headers:{"Content-Type":"text/plain;charset=UTF-8"},body:JSON.stringify(b)}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||"Request failed");return j})})}
 function ok(r){if(r&&r.verificationRequired)return {verificationRequired:true,email:r.email};store(r.token);user=r.user;emit();return r.user}
 function id(x){return /^\\+/.test(x)?{phone:x.replace(/[\\s-]/g,"")}:{email:x}}
 function nonce(){var a=new Uint8Array(24);crypto.getRandomValues(a);return Array.prototype.map.call(a,function(b){return("0"+b.toString(16)).slice(-2)}).join("")}
