@@ -19,12 +19,18 @@ export function ProjectHistoryDialog({
   versions,
   restoring,
   onRestore,
+  open: openProp,
+  onOpenChange,
 }: {
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
   versions: Version[];
   restoring: boolean;
   onRestore: (id: string) => void;
 }) {
-  const [open, setOpen] = useState(false);
+  const [openState, setOpenState] = useState(false);
+  const open = openProp ?? openState;
+  const setOpen = (o: boolean) => { setOpenState(o); onOpenChange?.(o); };
   const [confirmId, setConfirmId] = useState<string | null>(null);
 
   return (
