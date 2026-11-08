@@ -67,7 +67,7 @@ async function rpc(name,args={}){
   const all=s.tables.direct_messages.filter(m=>m.sender_id===ME||m.recipient_id===ME),ids=[...new Set(all.map(m=>m.sender_id===ME?m.recipient_id:m.sender_id))];
   return result(ids.map(id=>{const messages=all.filter(m=>m.sender_id===id||m.recipient_id===id),last=messages.at(-1),person=publicProfile(id);return {partner_id:id,name:person?.display_name||"Member",avatar_url:person?.avatar_url,last_body:last.body,last_at:last.created_at,last_mine:last.sender_id===ME,unread:messages.filter(m=>m.recipient_id===ME&&!m.read_at).length}}));
  }
- if(name==="user_live_rooms")return result(s.tables.live_rooms.filter(r=>(args._uids||[]).includes(r.owner_id)).map(r=>({user_id:r.owner_id,room_id:r.id})));
+ if(name==="user_live_rooms")return result(s.tables.live_rooms.filter(r=>(args._uids||[]).includes(r.owner_id)).map(r=>({owner_id:r.owner_id,room:r.id})));
  if(name==="live_now_cards")return result(rooms());
  if(name==="room_access")return result([{status:"ok",access:"public",price:0}]);
  if(name==="room_host"){const room=s.tables.live_rooms.find(r=>r.id===args._room);const host=publicProfile(room?.owner_id);return result(room&&host?[{owner_id:host.id,name:host.display_name,username:host.username,avatar_url:host.avatar_url,title:room.title}]:[])}
@@ -102,8 +102,17 @@ export const getSeatToken=unavailable;
 export const setRoomInfo=unavailable;
 `,
     "src/lib/country.functions.ts": `export const getMyCountry=async()=>({country:"IT"});`,
-    "src/lib/giftSongs.functions.ts": `export const getGiftSongs=async()=>[];export const saveGiftSongs=async()=>{throw new Error("Gift song configuration needs Myndely's own server.")};`,
-    "src/lib/gallery.functions.ts": `import {supabase} from "@/integrations/supabase/client";export const listGallery=async({data})=>{const {data:items}=await supabase.from("gallery_items").select("*").eq("owner_id",data.owner);return Promise.all(items.map(async i=>({...i,url:(await supabase.storage.from("gallery").createSignedUrl(i.path)).data.signedUrl,unlocked:true,unlocks:0})))}`,
+    "src/lib/giftSongs.functions.ts": `export const getGiftSongs=async()=>({songs:{}});export const saveGiftSongs=async()=>{throw new Error("Gift song configuration needs Myndely's own server.")};`,
+    "src/lib/gallery.functions.ts": `import {supabase} from "@/integrations/supabase/client";export const listGallery=async({data})=>{const {data:items}=await supabase.from("gallery_items").select("*").eq("user_id",data.owner);return Promise.all(items.map(async i=>({...i,url:(await supabase.storage.from("gallery").createSignedUrl(i.path)).data.signedUrl,unlocked:true,unlocks:0})))}`,
+    "src/lib/admin.functions.ts": `
+const unavailable=async()=>{throw new Error("Payments and administration need Myndely's own server. No real request was sent.")};
+export const amIAdmin=async()=>false;
+export const getPayoutConfig=async()=>({rate:250,min:2000,methods:["PayPal","Bank transfer (IBAN)","USDT (TRC20)"],schedule:"weekly",day:1,cap:0});
+export const getStore=async()=>({packs:[],methods:[],publishableKey:""});
+export const getStripeButton=async()=>({buttonId:"",publishableKey:""});
+export const getTikTokPixel=async()=>({pixelId:""});
+${["getLiveKitSettings", "saveLiveKitSettings", "saveStripeButton", "saveStore", "getPayoutKeyStatus", "savePayoutSettings", "listWithdrawals", "autoPayWithdrawal", "listAdminUsers", "adjustUserBalance", "setUserCountry", "setUserBlocked", "deleteUserAccount", "getPelluxSettings", "savePelluxSettings", "testPelluxConnection", "testPelluxVideo", "getCryptoPayoutStatus", "saveCryptoPayout", "autoPayUsdt", "saveTikTokPixel", "getStripeWebhookStatus", "saveStripeWebhookSecret", "saveLuckySettings"].map(name => `export const ${name}=unavailable;`).join("\n")}
+`,
     "src/lib/scout.functions.ts": `export const scoutStreams=async()=>({picks:[],summary:"",error:"Stream Scout needs Myndely's own server."});`,
     "src/lib/cohost.functions.ts": `export const askCoHost=async()=>{throw new Error("AI co-hosting needs Myndely's own server.")};`,
     "src/components/LiveKitStage.tsx": `

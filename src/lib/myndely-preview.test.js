@@ -34,4 +34,9 @@ describe("Myndely isolated preview", () => {
     expect((await client.from("reports").insert({ details: "not a real report" })).error).not.toBeNull();
     expect((await client.functions.invoke("start-stream")).error).not.toBeNull();
   });
+  it("maps sample live rooms to the member directory contract", async () => {
+    const { data } = await load().rpc("user_live_rooms", { _uids: ["22222222-2222-4222-8222-222222222222"] });
+    expect(data[0].owner_id).toBe("22222222-2222-4222-8222-222222222222");
+    expect(data[0].room).toBe("u-luna-preview");
+  });
 });
