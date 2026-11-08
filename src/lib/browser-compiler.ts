@@ -59,6 +59,8 @@ export const createServerOnlyFn = () => () => { throw new Error(msg); };
 export const createClientOnlyFn = (f) => f;
 export const createStart = (f) => ({ getOptions: () => (f ? f() : {}) });
 export const useServerFn = (f) => f;
+export const getRouterInstance = () => { throw new Error(msg); };
+export const createCsrfMiddleware = () => chain(() => {});
 export const getRequest = () => { throw new Error(msg); };
 export const getRequestHeader = () => undefined;
 export const setResponseHeader = () => {};
@@ -113,11 +115,11 @@ export function compileProject(files: File[], options?: { storage?: PreviewStora
       (all, head: string, q: string, spec: string) => {
         if (/\.(svg|png|jpe?g|gif|webp|ico|avif|mp3|mp4|webm|woff2?|asset\.json)(\?\w+)?$/i.test(spec) && (spec.startsWith(".") || spec.startsWith("@/") || spec.startsWith("/"))) {
           // Binary media isn't stored as text; show nothing rather than failing the whole preview.
-          return `${head}${q}data:text/javascript,export default ""${q}`;
+          return `${head}${q}data:text/javascript,export%20default%20%22%22${q}`;
         }
         const local = resolveLocal(spec, from, paths);
         if (local === undefined) {
-          if (/\.(svg|png|jpe?g|gif|webp|ico)$/i.test(spec)) return `${head}${q}data:text/javascript,export default ""${q}`;
+          if (/\.(svg|png|jpe?g|gif|webp|ico)$/i.test(spec)) return `${head}${q}data:text/javascript,export%20default%20%22%22${q}`;
           missing.push(`${spec} (from ${from})`);
           return `${head}${q}data:text/javascript,export default {}${q}`;
         }
