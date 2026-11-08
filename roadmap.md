@@ -1,5 +1,9 @@
 # Pellux AI roadmap
 
+## Pellux Domains
+- [ ] Create separate account project with marketplace, search/filter, details, cart, buyer accounts/history, offers and owner listing management.
+- [ ] Connect existing Stripe with verified payment completion and cloud orders; verify mobile preview and owner operations.
+
 ## Myndely preview pages
 - [x] Add isolated temporary data for live rooms, profile editing, messages, people and settings; keep real services unchanged.
 - [x] Verify mobile and desktop navigation, profile save, message send and reload persistence; real broadcasts, calls, payments, verification and admin actions still need Myndely's server.
