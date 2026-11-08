@@ -92,7 +92,7 @@ export const supabase={from,rpc,storage,channel,removeChannel:async c=>c.unsubsc
   if(!a||(!a.sample&&a.pw!==await hashPw(e,password||"")))return result({user:null,session:null},authError("Invalid login credentials"));
   s.signedOut=false;s.userId=a.id;write(s);announce("SIGNED_IN");return result({user:currentUser(),session:currentSession()})},
  async signUp({email,password,options}={}){const s=read(),e=String(email||"").trim().toLowerCase();
-  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e))return result({user:null,session:null},authError("Enter a valid email address."));
+  const at=e.indexOf("@");if(at<1||e.lastIndexOf(".")<at+2||e.endsWith(".")||e.includes(" "))return result({user:null,session:null},authError("Enter a valid email address."));
   if(String(password||"").length<6)return result({user:null,session:null},authError("Password should be at least 6 characters."));
   if(accountsOf(s).some(x=>x.email===e))return result({user:null,session:null},authError("User already registered"));
   const id=crypto.randomUUID(),meta=options?.data||{},name=e.split("@")[0];
