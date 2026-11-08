@@ -3,6 +3,7 @@ import { compileProject } from "@/lib/browser-compiler";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { readPreviewStorage, updatePreviewStorage } from "@/lib/preview-storage";
 import { DEMO_PREVIEW_PROJECT_IDS } from "@/lib/ghd-preview-demo";
+import { MYNDELY_PREVIEW_PROJECT_ID } from "@/lib/myndely-preview";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Editor from "@monaco-editor/react";
@@ -426,7 +427,7 @@ function ProjectWorkspace() {
   const indexHtml = files.find((f) => f.path === "index.html");
   const needsBuild = detectBuildProject(files);
   const compiled = useMemo(
-    () => (needsBuild === "React" ? compileProject(files, { storage: readPreviewStorage(id), ghdDemo: DEMO_PREVIEW_PROJECT_IDS.has(id) }) : null),
+    () => (needsBuild === "React" ? compileProject(files, { storage: readPreviewStorage(id), ghdDemo: DEMO_PREVIEW_PROJECT_IDS.has(id), myndelyDemo: id === MYNDELY_PREVIEW_PROJECT_ID }) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [id, needsBuild, files, reloadKey],
   );
@@ -632,7 +633,7 @@ function ProjectWorkspace() {
               </div>
               {needsBuild && (compiled && "html" in compiled ? (
                 <div role="status" className="rounded-lg border border-primary/40 bg-primary/10 p-2 text-xs text-muted-foreground">
-                  {DEMO_PREVIEW_PROJECT_IDS.has(id) ? "Demo preview · Sample balances only · No real trades" : "Compiled in your browser by Pellux — no build step needed."}
+                  {id === MYNDELY_PREVIEW_PROJECT_ID ? "Myndely preview · Temporary profile and messages · No real broadcasts or payments" : DEMO_PREVIEW_PROJECT_IDS.has(id) ? "Demo preview · Sample balances only · No real trades" : "Compiled in your browser by Pellux — no build step needed."}
                 </div>
               ) : (
                 <div role="status" className="rounded-lg border border-primary/40 bg-primary/10 p-3 text-sm">
