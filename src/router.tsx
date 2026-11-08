@@ -2,6 +2,7 @@ import { MutationCache, QueryCache, QueryClient } from "@tanstack/react-query";
 import { createRouter } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { routeTree } from "./routeTree.gen";
+import { installModuleLoadRecovery } from "./lib/module-load-recovery";
 
 function isUnauthorized(error: unknown) {
   if (error instanceof Response) return error.status === 401;
@@ -30,6 +31,7 @@ function handleSessionExpired(error: unknown) {
 }
 
 export const getRouter = () => {
+  installModuleLoadRecovery();
   const queryClient = new QueryClient({
     queryCache: new QueryCache({ onError: handleSessionExpired }),
     mutationCache: new MutationCache({ onError: handleSessionExpired }),
