@@ -23,7 +23,12 @@ function read(){try{return JSON.parse(localStorage.getItem(KEY)||"null")||defaul
 function write(s){localStorage.setItem(KEY,JSON.stringify(s))}
 const result=(data,error=null)=>({data,error});
 const unavailable=()=>result(null,{message:"This action needs Myndely's own server. No real request was sent."});
-function currentUser(){return read().signedOut?null:{id:ME,email:"member@example.invalid",user_metadata:{display_name:"Preview member"}}}
+const SAMPLE_EMAIL="member@example.invalid";
+function me(){return read().userId||ME}
+function accountsOf(s){return s.accounts||(s.accounts=[{id:ME,email:SAMPLE_EMAIL,sample:true,meta:{display_name:"Preview member"}}])}
+async function hashPw(email,pw){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode("myndely-preview:"+email+":"+pw));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")}
+const authError=m=>({message:m,name:"AuthApiError"});
+function currentUser(){const s=read();if(s.signedOut)return null;const id=s.userId||ME;const a=accountsOf(s).find(x=>x.id===id);return {id,email:a?.email||SAMPLE_EMAIL,user_metadata:a?.meta||{},created_at:a?.created_at||now()}}
 function currentSession(){const user=currentUser();return user?{user,access_token:"preview-only-not-a-real-token"}:null}
 const listeners=new Set();
 function announce(event){listeners.forEach(cb=>cb(event,currentSession()))}
@@ -54,18 +59,18 @@ function from(table){
 }
 function rooms(){const s=read();return s.tables.live_rooms.map(r=>{const p=s.tables.profiles.find(p=>p.id===r.owner_id);return {room:r.id,viewers:r.owner_id===A?128:64,title:r.title,host:p?.display_name||"Creator",avatar_url:p?.avatar_url,country:p?.country,access:r.access,price:r.price}})}
 async function rpc(name,args={}){
- const s=read(),p=s.tables.profiles,uid=args._uid||ME;
+ const s=read(),p=s.tables.profiles,uid=args._uid||me();
  const publicProfile=id=>p.find(x=>x.id===id);
  if(name==="my_wallet")return result({coins:s.coins,diamonds:s.diamonds});
  if(name==="coin_stats")return result([{sent:35,received:240}]);
  if(name==="public_user_stats")return result([{sent:35,received:240,followers:1,following:1}]);
  if(name==="public_profile")return result(p.filter(x=>x.id===args._uid));
- if(name==="list_public_profiles")return result(p.filter(x=>x.id!==ME&&JSON.stringify([x.display_name,x.username,x.public_no]).toLowerCase().includes((args._q||"").toLowerCase())).slice(0,args._limit||100));
+ if(name==="list_public_profiles")return result(p.filter(x=>x.id!==me()&&JSON.stringify([x.display_name,x.username,x.public_no]).toLowerCase().includes((args._q||"").toLowerCase())).slice(0,args._limit||100));
  if(name==="follow_counts")return result([{following:s.tables.follows.filter(r=>r.follower_id===uid).length,followers:s.tables.follows.filter(r=>r.followee_id===uid).length}]);
- if(name==="follow_list")return result(s.tables.follows.filter(r=>args._kind==="following"?r.follower_id===uid:r.followee_id===uid).map(r=>({...publicProfile(args._kind==="following"?r.followee_id:r.follower_id),i_follow:s.tables.follows.some(f=>f.follower_id===ME&&f.followee_id===(args._kind==="following"?r.followee_id:r.follower_id))})));
+ if(name==="follow_list")return result(s.tables.follows.filter(r=>args._kind==="following"?r.follower_id===uid:r.followee_id===uid).map(r=>({...publicProfile(args._kind==="following"?r.followee_id:r.follower_id),i_follow:s.tables.follows.some(f=>f.follower_id===me()&&f.followee_id===(args._kind==="following"?r.followee_id:r.follower_id))})));
  if(name==="dm_threads"){
-  const all=s.tables.direct_messages.filter(m=>m.sender_id===ME||m.recipient_id===ME),ids=[...new Set(all.map(m=>m.sender_id===ME?m.recipient_id:m.sender_id))];
-  return result(ids.map(id=>{const messages=all.filter(m=>m.sender_id===id||m.recipient_id===id),last=messages.at(-1),person=publicProfile(id);return {partner_id:id,name:person?.display_name||"Member",avatar_url:person?.avatar_url,last_body:last.body,last_at:last.created_at,last_mine:last.sender_id===ME,unread:messages.filter(m=>m.recipient_id===ME&&!m.read_at).length}}));
+  const all=s.tables.direct_messages.filter(m=>m.sender_id===me()||m.recipient_id===me()),ids=[...new Set(all.map(m=>m.sender_id===me()?m.recipient_id:m.sender_id))];
+  return result(ids.map(id=>{const messages=all.filter(m=>m.sender_id===id||m.recipient_id===id),last=messages.at(-1),person=publicProfile(id);return {partner_id:id,name:person?.display_name||"Member",avatar_url:person?.avatar_url,last_body:last.body,last_at:last.created_at,last_mine:last.sender_id===me(),unread:messages.filter(m=>m.recipient_id===me()&&!m.read_at).length}}));
  }
  if(name==="user_live_rooms")return result(s.tables.live_rooms.filter(r=>(args._uids||[]).includes(r.owner_id)).map(r=>({owner_id:r.owner_id,room:r.id})));
  if(name==="live_now_cards")return result(rooms());
@@ -83,8 +88,22 @@ export const supabase={from,rpc,storage,channel,removeChannel:async c=>c.unsubsc
  getUser:async()=>result({user:currentUser()}),getSession:async()=>result({session:currentSession()}),refreshSession:async()=>result({session:currentSession()}),
  onAuthStateChange(cb){listeners.add(cb);queueMicrotask(()=>cb("INITIAL_SESSION",currentSession()));return {data:{subscription:{unsubscribe(){listeners.delete(cb)}}}}},
  async signOut(){const s=read();s.signedOut=true;write(s);announce("SIGNED_OUT");return {error:null}},
- async signInWithPassword(){const s=read();s.signedOut=false;write(s);announce("SIGNED_IN");return result({user:currentUser(),session:currentSession()})},
- async signUp(){return unavailable()},async signInWithOAuth(){return unavailable()},async resetPasswordForEmail(){return unavailable()},async updateUser(){return unavailable()}
+ async signInWithPassword({email,password}={}){const s=read(),e=String(email||"").trim().toLowerCase(),a=accountsOf(s).find(x=>x.email===e);
+  if(!a||(!a.sample&&a.pw!==await hashPw(e,password||"")))return result({user:null,session:null},authError("Invalid login credentials"));
+  s.signedOut=false;s.userId=a.id;write(s);announce("SIGNED_IN");return result({user:currentUser(),session:currentSession()})},
+ async signUp({email,password,options}={}){const s=read(),e=String(email||"").trim().toLowerCase();
+  const at=e.indexOf("@");if(at<1||e.lastIndexOf(".")<at+2||e.endsWith(".")||e.includes(" "))return result({user:null,session:null},authError("Enter a valid email address."));
+  if(String(password||"").length<6)return result({user:null,session:null},authError("Password should be at least 6 characters."));
+  if(accountsOf(s).some(x=>x.email===e))return result({user:null,session:null},authError("User already registered"));
+  const id=crypto.randomUUID(),meta=options?.data||{},name=e.split("@")[0];
+  s.accounts.push({id,email:e,pw:await hashPw(e,password),meta,created_at:now()});
+  s.tables.profiles.push({...profile(id,name,name.replace(/[^a-z0-9_]/g,"_").slice(0,20),null,100000+s.tables.profiles.length+1),country:meta.country||"IT",bio:""});
+  s.signedOut=false;s.userId=id;write(s);announce("SIGNED_IN");return result({user:currentUser(),session:currentSession()})},
+ async signInWithOAuth(){return unavailable()},
+ async resetPasswordForEmail(){return result(null,{message:"Password reset emails need Myndely's own server. In this preview, sign in and change your password instead."})},
+ async updateUser(attrs={}){const s=read(),u=currentUser();if(!u)return result({user:null},authError("Sign in first."));const a=accountsOf(s).find(x=>x.id===u.id);
+  if(attrs.password){if(String(attrs.password).length<6)return result({user:null},authError("Password should be at least 6 characters."));if(a){a.sample=false;a.pw=await hashPw(a.email,attrs.password)}}
+  if(attrs.data&&a)a.meta={...a.meta,...attrs.data};write(s);announce("USER_UPDATED");return result({user:currentUser()})}
 },functions:{invoke:async()=>unavailable()}};
 export const previewRooms=rooms;
 `;
