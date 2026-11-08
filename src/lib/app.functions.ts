@@ -658,7 +658,7 @@ export const listProjects = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const { data, error } = await context.supabase
       .from("projects")
-      .select("id, name, description, updated_at")
+      .select("id, name, description, icon_url, updated_at")
       .order("updated_at", { ascending: false });
     fail(error);
     return data ?? [];
@@ -670,7 +670,7 @@ export const getProject = createServerFn({ method: "GET" })
   .handler(async ({ data, context }) => {
     const { data: project, error } = await context.supabase
       .from("projects")
-      .select("id, name, description, updated_at")
+      .select("id, name, description, icon_url, updated_at")
       .eq("id", data.id)
       .single();
     fail(error);
@@ -706,21 +706,31 @@ export const createProject = createServerFn({ method: "POST" })
 
 export const updateProject = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
-  .inputValidator((input: { id: string; name: string; description?: string | null }) =>
+  .inputValidator((input: { id: string; name: string; description?: string | null; iconUrl?: string | null }) =>
     z
       .object({
         id: z.string().uuid(),
         name: z.string().trim().min(1).max(80),
         description: z.string().max(500).nullable().optional(),
+        iconUrl: z
+          .string()
+          .max(200_000)
+          .refine((v) => /^data:image\/(png|jpeg|webp);base64,/.test(v) || /^https:\/\//.test(v), "Use an image file or https link.")
+          .nullable()
+          .optional(),
       })
       .parse(input),
   )
   .handler(async ({ data, context }) => {
     const { data: row, error } = await context.supabase
       .from("projects")
-      .update({ name: data.name, description: data.description?.trim() || null })
+      .update({
+        name: data.name,
+        description: data.description?.trim() || null,
+        ...(data.iconUrl !== undefined ? { icon_url: data.iconUrl } : {}),
+      })
       .eq("id", data.id)
-      .select("id, name, description, updated_at")
+      .select("id, name, description, icon_url, updated_at")
       .single();
     fail(error);
     return row!;
