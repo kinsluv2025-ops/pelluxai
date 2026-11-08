@@ -925,7 +925,7 @@ export const proposeProjectChanges = createServerFn({ method: "POST" })
       // Hybrid order: the project's own keys first, then platform keys if the admin allows it.
       const keys = await import("@/lib/project-ai-keys.server");
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      const { data: owned } = await context.supabase.from("projects").select("id").eq("id", data.projectId).maybeSingle();
+      const { data: owned } = await context.supabase.from("projects").select("id").eq("id", data.projectId).eq("user_id", context.userId).maybeSingle();
       const { data: row } = owned
         ? await (supabaseAdmin as any)
             .from("project_ai_keys")
