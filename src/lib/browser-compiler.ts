@@ -111,6 +111,10 @@ export function compileProject(files: File[], options?: { storage?: PreviewStora
     code.replace(
       /(\bimport\s*(?:[^'"()]*?\bfrom\s*)?|\bexport\s+[^'"()]*?\bfrom\s*|\bimport\s*\(\s*)(['"])([^'"]+)\2/g,
       (all, head: string, q: string, spec: string) => {
+        if (/\.(svg|png|jpe?g|gif|webp|ico|avif|mp3|mp4|webm|woff2?)(\?\w+)?$/i.test(spec) && (spec.startsWith(".") || spec.startsWith("@/") || spec.startsWith("/"))) {
+          // Binary media isn't stored as text; show nothing rather than failing the whole preview.
+          return `${head}${q}data:text/javascript,export default ""${q}`;
+        }
         const local = resolveLocal(spec, from, paths);
         if (local === undefined) {
           if (/\.(svg|png|jpe?g|gif|webp|ico)$/i.test(spec)) return `${head}${q}data:text/javascript,export default ""${q}`;
