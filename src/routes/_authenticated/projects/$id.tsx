@@ -308,6 +308,15 @@ function ProjectWorkspace() {
   const [planOptions, setPlanOptions] = useState<{ title: string; summary: string; plan: string }[]>([]);
   const [pendingBuild, setPendingBuild] = useState(false);
   const autoRoll = mode !== "review";
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
+  /** Only Build (and its Review variant) may edit files; Chat never does, Plan hands off to Build. */
+  const enterBuild = () => {
+    if (modeRef.current === "chat" || modeRef.current === "plan") {
+      modeRef.current = "instant";
+      setMode("instant");
+    }
+  };
   const [lastBuild, setLastBuild] = useState<{ summary: string; operations: Operation[] } | null>(null);
 
   const draftPlan = useMutation({
@@ -327,6 +336,7 @@ function ProjectWorkspace() {
   const propose = useMutation({
     mutationFn: async (override?: string) => {
       const text = typeof override === "string" ? override : instruction;
+      if (modeRef.current === "chat") throw new Error("Chat mode never changes files. Switch to Build to make changes.");
       setBuildError(null);
       const runId = crypto.randomUUID();
       const willApply = autoRoll;
@@ -414,6 +424,7 @@ function ProjectWorkspace() {
   useEffect(() => {
     if (pendingBuild && plan) {
       setPendingBuild(false);
+      enterBuild();
       propose.mutate(undefined);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -422,6 +433,7 @@ function ProjectWorkspace() {
   const fixWithAi = (problem: string) => {
     const text = `${problem}\n\nFind the cause and fix it with the smallest change.`;
     setInstruction(text);
+    enterBuild();
     propose.mutate(text);
   };
 
@@ -798,7 +810,7 @@ function ProjectWorkspace() {
               onChange={(e) => setInstruction(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && instruction.trim())
-                  mode === "chat" ? ask.mutate(instruction) : mode === "plan" && !plan ? draftPlan.mutate() : propose.mutate(undefined);
+                  mode === "chat" ? ask.mutate(instruction) : mode === "plan" && !plan ? draftPlan.mutate() : (enterBuild(), propose.mutate(undefined));
               }}
               placeholder="Add a dark mode toggle to the header"
               aria-label="Change instruction"
@@ -822,7 +834,7 @@ function ProjectWorkspace() {
               <Button
                 size="sm"
                 className="w-full"
-                onClick={() => propose.mutate(undefined)}
+                onClick={() => { enterBuild(); propose.mutate(undefined); }}
                 disabled={propose.isPending || !instruction.trim()}
               >
                 {propose.isPending ? <Loader2 className="size-4 animate-spin" /> : <Wand2 className="size-4" />}
@@ -886,7 +898,7 @@ function ProjectWorkspace() {
                 <p className="font-medium">Plan</p>
                 <p className="whitespace-pre-wrap text-muted-foreground">{plan}</p>
                 <div className="flex gap-2">
-                  <Button size="sm" disabled={propose.isPending} onClick={() => propose.mutate(undefined)}>
+                  <Button size="sm" disabled={propose.isPending} onClick={() => { enterBuild(); propose.mutate(undefined); }}>
                     <Wand2 className="size-4" /> Build everything with Pellux AI
                   </Button>
                   <Button size="sm" variant="outline" onClick={() => { setPlan(null); setPlanOptions([]); }}>
