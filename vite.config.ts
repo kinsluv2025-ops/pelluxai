@@ -17,8 +17,6 @@ export default defineConfig({
   plugins: [mcpPlugin()],
   // Pre-bundle lazily discovered deps so the dev optimizer never swaps chunks mid-load.
   vite: {
-    // Opaque project preview frames send Origin: null; production routes retain their own CORS handlers.
-    server: { cors: { origin: true, allowedHeaders: ["Content-Type", "Authorization"] } },
     optimizeDeps: { include: ["jszip", "livekit-client"] },
     resolve: {
       alias: {

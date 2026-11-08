@@ -13,7 +13,7 @@ const schema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("admin") }),
   z.object({ action: z.literal("save"), listing }),
   z.object({ action: z.literal("delete"), id: z.string().uuid() }),
-]);
+]).and(z.object({ token: z.string().min(10).max(200).optional() }));
 
 function publicClient() {
   const url = process.env["SUPABASE_URL"];
@@ -42,7 +42,7 @@ export const Route = createFileRoute("/api/public/domains/$projectId")({
       if (!z.string().uuid().safeParse(params.projectId).success) return json({ error: "Unknown marketplace" }, 404);
       const parsed = schema.safeParse(await request.json().catch(() => null));
       if (!parsed.success) return json({ error: parsed.error.issues[0]?.message ?? "Invalid request" }, 400);
-      const token = request.headers.get("authorization")?.replace(/^Bearer /, "") ?? "";
+      const token = request.headers.get("authorization")?.replace(/^Bearer /, "") || parsed.data.token || "";
       if (!token) return json({ error: "Sign in first" }, 401);
       const d = parsed.data;
       try {
