@@ -1,6 +1,6 @@
 import { cn } from "@/lib/utils";
 
-export function ProjectIcon({ name, iconUrl, className }: { name: string; iconUrl?: string | null; className?: string }) {
+export function ProjectIcon({ name, iconUrl, className }: { name: string; iconUrl?: string | null | undefined; className?: string | undefined }) {
   return iconUrl ? (
     <img src={iconUrl} alt={`${name} icon`} className={cn("size-10 shrink-0 rounded-lg object-cover", className)} />
   ) : (
