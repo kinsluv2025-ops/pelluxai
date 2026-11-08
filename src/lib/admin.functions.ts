@@ -242,8 +242,20 @@ export const adminInviteUser = createServerFn({ method: "POST" })
 
     const { data: existing } = await db.auth.admin.listUsers({ page: 1, perPage: 200 });
     const match = existing?.users.find((u) => u.email?.toLowerCase() === email);
-    if (match && !match.email_confirmed_at && data.role !== "NONE") {
-      throw new Error("This account has not confirmed its email yet. Ask them to confirm it before granting a staff role.");
+    if (match && data.role !== "NONE") {
+      // Auto-confirmed sign-ups carry email_confirmed_at without mailbox proof.
+      // Require real proof: an email-link confirmation/invite, or a provider-verified identity.
+      const provenByEmail = Boolean(
+        match.email_confirmed_at && (match.confirmation_sent_at || match.invited_at),
+      );
+      const provenByProvider = (match.identities ?? []).some((i) => {
+        const d = (i.identity_data ?? {}) as Record<string, unknown>;
+        return i.provider !== "email" && d["email_verified"] === true &&
+          String(d["email"] ?? "").toLowerCase() === email;
+      });
+      if (!provenByEmail && !provenByProvider) {
+        throw new Error("This account's email ownership isn't verified. Ask them to sign in with Google, or remove the account and invite the email instead.");
+      }
     }
     let userId = match?.id ?? null;
     let invited = false;
