@@ -159,11 +159,11 @@ export function DatabaseStatus({ projectId }: { projectId: string }) {
   const q = useFiles(projectId);
   const files = q.data?.files ?? [];
   const d = databaseInfo(files);
-  const connected = d.usesPelluxAuth || d.usesSupabase;
+  const connected = d.usesPelluxAuth;
   const connect = useMutation({
     mutationFn: async () => {
       const index = files.find((f) => f.path === "index.html");
-      if (!index) throw new Error("This project has no index.html to connect.");
+      if (!index) throw new Error("Couldn't connect: this project has no main page (index.html) yet. Add one, then try again.");
       await saveProjectFile({ data: { projectId, path: "index.html", content: linkPelluxCloud(index.content, projectId) } });
     },
     onSuccess: async () => {
@@ -172,6 +172,7 @@ export function DatabaseStatus({ projectId }: { projectId: string }) {
     },
     onError: (e) => toast.error(e instanceof Error ? e.message : "Could not connect."),
   });
+  const failed = connect.error instanceof Error ? connect.error.message : connect.isError ? "Could not connect." : null;
   return (
     <div className="space-y-3 rounded-md border border-border p-3 pt-3 text-xs">
       <div className="flex items-center justify-between text-sm font-medium">
@@ -191,6 +192,7 @@ export function DatabaseStatus({ projectId }: { projectId: string }) {
           {connect.isPending && <Loader2 className="size-4 animate-spin" />} Connect Pellux Cloud
         </Button>
       )}
+      {failed && !connected && <p role="alert" className="text-destructive">{failed}</p>}
     </div>
   );
 }
