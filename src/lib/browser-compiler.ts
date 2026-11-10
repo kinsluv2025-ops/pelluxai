@@ -34,6 +34,11 @@ export function resolveLocal(spec: string, from: string, paths: Set<string>): st
   else if (spec.startsWith("/")) base = normalize(spec);
   else if (spec.startsWith("@/")) base = "src/" + spec.slice(2);
   else if (spec.startsWith("~/")) base = "src/" + spec.slice(2);
+  else if (spec.startsWith("@ui/")) base = "src/components/ui/" + spec.slice(4);
+  else if (spec.startsWith("@components/")) base = "src/components/" + spec.slice(12);
+  else if (spec.startsWith("@lib/")) base = "src/lib/" + spec.slice(5);
+  else if (spec.startsWith("@hooks/")) base = "src/hooks/" + spec.slice(7);
+  else if (spec.startsWith("@pages/")) base = "src/pages/" + spec.slice(7);
   if (base === null) return null;
   for (const ext of TRY_EXT) if (paths.has(base + ext)) return base + ext;
   return undefined; // local but missing
