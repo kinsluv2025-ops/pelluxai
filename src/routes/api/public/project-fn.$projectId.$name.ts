@@ -98,7 +98,7 @@ export const Route = createFileRoute("/api/public/project-fn/$projectId/$name")(
         try {
           const cfg = await loadCfg();
           const hasKeys = !!(cfg.lbank_api_key && cfg.lbank_secret_key);
-          const symbol = (cfg.symbol || "btc_usdt").toLowerCase();
+          const symbol = (cfg.symbol || "ghd_usdt").toLowerCase();
 
           if (name === "lbank-balance") {
             const [base, quote] = symbol.split("_");
@@ -159,29 +159,10 @@ export const Route = createFileRoute("/api/public/project-fn/$projectId/$name")(
           }
 
           // bot-tick: one market-making step for this account only.
-          if (cfg.is_running !== "true") return json({ results: [{ skipped: "bot_not_running" }] });
-          if (!hasKeys) return json({ results: [{ skipped: "missing_api_keys" }] });
-          const price = await lb.lbankPrice(symbol);
-          const qty = parseFloat(cfg.qty || cfg.order_size || "0");
-          if (!price || !(qty > 0)) return json({ results: [{ skipped: !price ? "no_price" : "no_qty" }] });
-          const spread = Math.min(Math.max(parseFloat(cfg.spread_pct || "0.2") / 100, 0.0005), 0.05);
-          const dp = Math.max(0, Math.min(10, parseInt(cfg.price_decimals || "6", 10) || 6));
-          const dryRun = (input as any).dryRun === true;
-          const orders = [
-            { type: "buy", price: (price * (1 - spread)).toFixed(dp) },
-            { type: "sell", price: (price * (1 + spread)).toFixed(dp) },
-          ];
-          const results = [];
-          for (const o of orders) {
-            const r = dryRun
-              ? { dryRun: true }
-              : await lb.lbankSignedPost("/v2/supplement/create_order.do", cfg.lbank_api_key, cfg.lbank_secret_key, {
-                  symbol, type: o.type, price: o.price, amount: String(qty),
-                }, lb.proxyFromConfig(cfg));
-            results.push({ ...o, amount: qty, ok: dryRun || r?.result === true || r?.result === "true", code: (r as any)?.error_code ?? null });
-          }
-          await (db as any).from("project_fn_stats").insert({ ...scope, kind: "tick", data: { symbol, price, results } });
-          return json({ results });
+          const { runTick } = await import("@/lib/bot-tick.server");
+          const tick = await runTick(db, lb, scope, cfg, (input as any).dryRun === true);
+          await setCfg({ last_cloud_tick: new Date().toISOString() });
+          return json(tick);
         } catch (e) {
           console.error("[project-fn]", name, e instanceof Error ? e.name : "error");
           return json({ error: "internal_error" }, 500);
