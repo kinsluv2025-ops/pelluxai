@@ -1,0 +1,41 @@
+import { createFileRoute } from "@tanstack/react-router";
+
+// Background runner: once a minute, runs one trading step for every project bot that is switched on.
+// Called by the database scheduler; the caller must send the private runner key stored in bot_cron_key.
+export const Route = createFileRoute("/api/public/bot-cron")({
+  server: {
+    handlers: {
+      POST: async ({ request }) => {
+        const key = request.headers.get("x-cron-key") ?? "";
+        if (key.length < 32) return Response.json({ error: "unauthorized" }, { status: 401 });
+        const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+        const { data: k } = await (db as any).from("bot_cron_key").select("token").eq("id", 1).maybeSingle();
+        if (!k?.token || k.token !== key) return Response.json({ error: "unauthorized" }, { status: 401 });
+
+        const lb = await import("@/lib/lbank.server");
+        const { runTick } = await import("@/lib/bot-tick.server");
+        const { data: running } = await (db as any)
+          .from("project_fn_config").select("project_id, account_id")
+          .eq("config_key", "is_running").eq("config_value", "true");
+        const summary: any[] = [];
+        for (const scope of (running ?? []).slice(0, 50)) {
+          try {
+            const { data } = await (db as any).from("project_fn_config").select("config_key, config_value").match(scope);
+            const cfg: Record<string, string> = {};
+            (data ?? []).forEach((r: any) => (cfg[r.config_key] = r.config_value));
+            const t: any = await runTick(db, lb, scope, cfg, false);
+            await (db as any).from("project_fn_config").upsert(
+              { ...scope, config_key: "last_cloud_tick", config_value: new Date().toISOString(), updated_at: new Date().toISOString() },
+              { onConflict: "project_id,account_id,config_key" },
+            );
+            summary.push({ project: scope.project_id, ok: t.results?.every((r: any) => r.ok) ?? false });
+          } catch (e) {
+            console.error("[bot-cron]", e instanceof Error ? e.name : "error");
+            summary.push({ project: scope.project_id, ok: false });
+          }
+        }
+        return Response.json({ ran: summary.length, summary });
+      },
+    },
+  },
+});
