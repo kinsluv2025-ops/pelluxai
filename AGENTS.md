@@ -29,3 +29,4 @@
 
 - Cloud authentication emails use the managed auth email handler with all six action types; /lovable/ email routes bypass app redirects while retaining their own signature or API-key checks.
 - Domain marketplaces use project-scoped buyer sessions and server-validated project ownership for management; Stripe fulfillment atomically checks stored order amount, session and reservation before marking listings sold.
+- Ghd trade 2 Admin settings load from and save to the live bot config only (no browser storage copies), so what the page shows is what the bot trades with.
