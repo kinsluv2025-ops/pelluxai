@@ -144,3 +144,53 @@ export function SecurityPanel({ projectId }: { projectId: string }) {
     </div>
   );
 }
+
+export const PELLUX_DB_TAG = (projectId: string) =>
+  `<script src="https://pelluxai.com/pellux-auth.js" data-project="${projectId}"></script>`;
+
+export function linkPelluxCloud(html: string, projectId: string) {
+  if (html.includes("pellux-auth.js")) return html;
+  const tag = PELLUX_DB_TAG(projectId);
+  return /<\/head>/i.test(html) ? html.replace(/<\/head>/i, `${tag}\n</head>`) : `${tag}\n${html}`;
+}
+
+export function DatabaseStatus({ projectId }: { projectId: string }) {
+  const queryClient = useQueryClient();
+  const q = useFiles(projectId);
+  const files = q.data?.files ?? [];
+  const d = databaseInfo(files);
+  const connected = d.usesPelluxAuth || d.usesSupabase;
+  const connect = useMutation({
+    mutationFn: async () => {
+      const index = files.find((f) => f.path === "index.html");
+      if (!index) throw new Error("This project has no index.html to connect.");
+      await saveProjectFile({ data: { projectId, path: "index.html", content: linkPelluxCloud(index.content, projectId) } });
+    },
+    onSuccess: async () => {
+      toast.success("Pellux Cloud connected");
+      await queryClient.invalidateQueries({ queryKey: ["project", projectId] });
+    },
+    onError: (e) => toast.error(e instanceof Error ? e.message : "Could not connect."),
+  });
+  return (
+    <div className="space-y-3 rounded-md border border-border p-3 pt-3 text-xs">
+      <div className="flex items-center justify-between text-sm font-medium">
+        <span>Pellux Cloud database</span>
+        <span className={`rounded-full px-2 py-0.5 text-xs ${connected ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground"}`}>
+          {q.isLoading ? "Checking…" : connected ? "Connected" : "Disconnected"}
+        </span>
+      </div>
+      <ul className="divide-y divide-border">
+        <Row ok={d.usesPelluxAuth} label="Accounts & sign-in" detail={d.usesPelluxAuth ? "Linked" : "Not linked"} />
+        <Row ok={d.usesSupabase} label="Own Supabase client" detail={d.usesSupabase ? "Found" : "Not used"} />
+        <Row ok={d.tables.length > 0} label="Tables used" detail={String(d.tables.length)} />
+      </ul>
+      <p className="text-muted-foreground">Project ID: <span className="font-mono">{projectId}</span></p>
+      {!d.usesPelluxAuth && (
+        <Button size="sm" onClick={() => connect.mutate()} disabled={connect.isPending || q.isLoading}>
+          {connect.isPending && <Loader2 className="size-4 animate-spin" />} Connect Pellux Cloud
+        </Button>
+      )}
+    </div>
+  );
+}
