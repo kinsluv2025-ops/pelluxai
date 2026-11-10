@@ -884,9 +884,17 @@ export const proposeProjectChanges = createServerFn({ method: "POST" })
       .select("path, content")
       .eq("project_id", data.projectId);
 
-    const context_ = (files ?? [])
+    // Files named in the request (e.g. an error message) go first with full content so fixes see the real code.
+    const instr = data.instruction.toLowerCase();
+    const mentioned = (p: string) => {
+      const base = p.split("/").pop()!.toLowerCase();
+      const stem = base.replace(/\.[^.]+$/, "");
+      return instr.includes(p.toLowerCase()) || instr.includes(base) || (stem.length > 3 && instr.includes(stem));
+    };
+    const ordered = [...(files ?? [])].sort((a, b) => Number(mentioned(b.path)) - Number(mentioned(a.path)));
+    const context_ = ordered
       .slice(0, 60)
-      .map((f) => `--- ${f.path}\n${f.content.slice(0, 12_000)}`)
+      .map((f) => `--- ${f.path}\n${f.content.slice(0, mentioned(f.path) ? 60_000 : 12_000)}`)
       .join("\n\n");
 
     const model = data.tier === "deep" ? "google/gemini-3.1-pro-preview" : "google/gemini-3.8-flash";
@@ -919,7 +927,7 @@ export const proposeProjectChanges = createServerFn({ method: "POST" })
       {
         role: "system",
         content:
-          'You modify an existing project. Respond with JSON only: {"summary":"...","operations":[{"type":"CREATE_FILE|UPDATE_FILE|DELETE_FILE|RENAME_FILE","path":"...","content":"...","newPath":"..."}]}. Change only what is needed. Never emit shell commands or absolute paths.',
+          'You modify an existing project. Respond with JSON only: {"summary":"...","operations":[{"type":"CREATE_FILE|UPDATE_FILE|DELETE_FILE|RENAME_FILE","path":"...","content":"...","newPath":"..."}]}. Change only what is needed. Always return the COMPLETE file content for UPDATE_FILE, never "..." placeholders. When fixing an error: read the error carefully, locate the exact file and line, check imports/exports and missing files, fix the root cause, and create any missing file that is imported. Never emit shell commands or absolute paths.',
       },
       {
         role: "user",
@@ -982,7 +990,7 @@ export const proposeProjectChanges = createServerFn({ method: "POST" })
         return err ? [{ path: op.path, error: err, content: (op as { content: string }).content }] : [];
       });
     let broken = findBroken();
-    if (broken.length) {
+    for (let pass = 0; pass < 2 && broken.length; pass++) {
       try {
         const repairRaw = await generateTextOnce(
           [
@@ -1013,6 +1021,8 @@ export const proposeProjectChanges = createServerFn({ method: "POST" })
         console.error("[build] repair failed", error instanceof Error ? error.message : "");
       }
       broken = findBroken();
+    }
+    {
       if (broken.length) {
         // Drop still-broken files so they never overwrite working code.
         const bad = new Set(broken.map((b) => b.path));
