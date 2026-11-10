@@ -215,6 +215,17 @@ export function compileProject(files: File[], options?: { storage?: PreviewStora
     );
   }
 
+  if (external.has("react-helmet-async")) {
+    // esm.sh serves this package with root-relative imports that break inside the preview frame; use a pass-through shim.
+    imports["react-helmet-async"] = toDataUrl(
+      `import { Fragment, createElement, useEffect } from "react";` +
+        `export const HelmetProvider = ({ children }) => createElement(Fragment, null, children);` +
+        `export const Helmet = ({ title, children }) => { useEffect(() => { let t = title; if (!t) { const arr = Array.isArray(children) ? children : [children]; const el = arr.find((c) => c && c.type === "title"); if (el) t = [].concat(el.props.children).join(""); } if (t) document.title = t; }); return null; };` +
+        `export class HelmetData { constructor() { this.context = {}; } }` +
+        `export default Helmet;`,
+    );
+  }
+
   if (missing.length) {
     console.warn("Pellux compiler: missing files", missing);
   }
