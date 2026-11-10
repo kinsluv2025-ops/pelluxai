@@ -17,7 +17,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { updateProject } from "@/lib/app.functions";
 import { ProjectAdminPanel } from "@/components/project-admin-panel";
 import { ProjectListingSettings } from "@/components/project-listing-settings";
-import { BuildPanel, DatabasePanel, SecurityPanel, SeoPanel, StoragePanel } from "@/components/project-health-panels";
+import { BuildPanel, DatabasePanel, DatabaseStatus, SecurityPanel, SeoPanel, StoragePanel } from "@/components/project-health-panels";
 
 function CopyCell({ value }: { value: string }) {
   return (
@@ -130,6 +130,7 @@ export function ProjectSettingsDialog({
             <TabsTrigger value="general">General</TabsTrigger>
             <TabsTrigger value="domains">Domains</TabsTrigger>
             <TabsTrigger value="auth">Sign-in</TabsTrigger>
+            <TabsTrigger value="database">Database</TabsTrigger>
             <TabsTrigger value="backend">Data</TabsTrigger>
             <TabsTrigger value="checks">Checks</TabsTrigger>
             <TabsTrigger value="advanced">Advanced</TabsTrigger>
@@ -137,10 +138,12 @@ export function ProjectSettingsDialog({
           <TabsContent value="backend" className="space-y-6">
             <DatabasePanel projectId={projectId} />
             <StoragePanel projectId={projectId} />
-            <details className="rounded-md border border-border p-3 text-sm">
-              <summary className="cursor-pointer font-medium">Connect your own Supabase (optional)</summary>
-              <div className="pt-3"><SupabaseConnect projectId={projectId} /></div>
-            </details>
+          </TabsContent>
+          <TabsContent value="database" className="space-y-4">
+            <DatabaseStatus projectId={projectId} />
+            <div className="rounded-md border border-border p-3">
+              <SupabaseConnect projectId={projectId} />
+            </div>
           </TabsContent>
           <TabsContent value="checks" className="space-y-6">
             <BuildPanel projectId={projectId} />
