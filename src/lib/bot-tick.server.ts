@@ -50,6 +50,13 @@ export async function runTick(db: any, lb: Lb, scope: Scope, cfg: any, dryRun: b
   if (cfg.is_running !== "true") return { results: [{ skipped: "bot_not_running" }] };
   if (cfg.live_trading_enabled === "false") return { results: [{ skipped: "live_trading_disabled" }] };
   if (!(cfg.lbank_api_key && cfg.lbank_secret_key)) return { results: [{ skipped: "missing_api_keys" }] };
+  // Only one real trading step per account per minute, no matter how many callers fire at once.
+  if (!dryRun) {
+    const { data: claimed, error } = await db.rpc("claim_bot_tick", {
+      _project_id: scope.project_id, _account_id: scope.account_id, _window_seconds: 50,
+    });
+    if (error || claimed !== true) return { results: [{ skipped: "already_ran_this_minute" }] };
+  }
   const symbol = (cfg.symbol || "ghd_usdt").toLowerCase();
   const price = await lb.lbankPrice(symbol);
   const qty = orderQty(cfg);
