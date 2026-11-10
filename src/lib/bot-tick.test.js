@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { quotePrices, runTick } from "./bot-tick.server";
+import { quotePrices, runTick } from "./bot-tick.server.ts";
 
 describe("bot uses Admin page settings", () => {
   it("raises the target spread to the admin's min spread", () => {
