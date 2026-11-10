@@ -43,6 +43,7 @@ import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.
 import { Route as AuthenticatedDomainsAdminProjectIdRouteImport } from './routes/_authenticated/domains-admin.$projectId'
 import { Route as AuthenticatedProjectsIndexRouteImport } from './routes/_authenticated/projects/index'
 import { Route as AuthenticatedProjectsIdRouteImport } from './routes/_authenticated/projects/$id'
+import { Route as ApiPublicBotCronRouteImport } from './routes/api/public/bot-cron'
 import { Route as ApiPublicBotRunnerRouteImport } from './routes/api/public/bot-runner'
 import { Route as ApiPublicProjectAuthRouteImport } from './routes/api/public/project-auth'
 import { Route as ApiPublicStripeWebhookRouteImport } from './routes/api/public/stripe-webhook'
@@ -232,6 +233,11 @@ const AuthenticatedProjectsIdRoute = AuthenticatedProjectsIdRouteImport.update({
   path: '/projects/$id',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const ApiPublicBotCronRoute = ApiPublicBotCronRouteImport.update({
+  id: '/api/public/bot-cron',
+  path: '/api/public/bot-cron',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicBotRunnerRoute = ApiPublicBotRunnerRouteImport.update({
   id: '/api/public/bot-runner',
   path: '/api/public/bot-runner',
@@ -352,6 +358,7 @@ export interface FileRoutesByFullPath {
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/domains-admin/$projectId': typeof AuthenticatedDomainsAdminProjectIdRoute
   '/projects/$id': typeof AuthenticatedProjectsIdRoute
+  '/api/public/bot-cron': typeof ApiPublicBotCronRoute
   '/api/public/bot-runner': typeof ApiPublicBotRunnerRoute
   '/api/public/project-auth': typeof ApiPublicProjectAuthRouteWithChildren
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
@@ -403,6 +410,7 @@ export interface FileRoutesByTo {
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/domains-admin/$projectId': typeof AuthenticatedDomainsAdminProjectIdRoute
   '/projects/$id': typeof AuthenticatedProjectsIdRoute
+  '/api/public/bot-cron': typeof ApiPublicBotCronRoute
   '/api/public/bot-runner': typeof ApiPublicBotRunnerRoute
   '/api/public/project-auth': typeof ApiPublicProjectAuthRouteWithChildren
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
@@ -456,6 +464,7 @@ export interface FileRoutesById {
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/_authenticated/domains-admin/$projectId': typeof AuthenticatedDomainsAdminProjectIdRoute
   '/_authenticated/projects/$id': typeof AuthenticatedProjectsIdRoute
+  '/api/public/bot-cron': typeof ApiPublicBotCronRoute
   '/api/public/bot-runner': typeof ApiPublicBotRunnerRoute
   '/api/public/project-auth': typeof ApiPublicProjectAuthRouteWithChildren
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
@@ -509,6 +518,7 @@ export interface FileRouteTypes {
     | '/.lovable/oauth/consent'
     | '/domains-admin/$projectId'
     | '/projects/$id'
+    | '/api/public/bot-cron'
     | '/api/public/bot-runner'
     | '/api/public/project-auth'
     | '/api/public/stripe-webhook'
@@ -560,6 +570,7 @@ export interface FileRouteTypes {
     | '/.lovable/oauth/consent'
     | '/domains-admin/$projectId'
     | '/projects/$id'
+    | '/api/public/bot-cron'
     | '/api/public/bot-runner'
     | '/api/public/project-auth'
     | '/api/public/stripe-webhook'
@@ -612,6 +623,7 @@ export interface FileRouteTypes {
     | '/.lovable/oauth/consent'
     | '/_authenticated/domains-admin/$projectId'
     | '/_authenticated/projects/$id'
+    | '/api/public/bot-cron'
     | '/api/public/bot-runner'
     | '/api/public/project-auth'
     | '/api/public/stripe-webhook'
@@ -653,6 +665,7 @@ export interface RootRouteChildren {
   ProjectAuthConnectRoute: typeof ProjectAuthConnectRoute
   DocsIndexRoute: typeof DocsIndexRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
+  ApiPublicBotCronRoute: typeof ApiPublicBotCronRoute
   ApiPublicBotRunnerRoute: typeof ApiPublicBotRunnerRoute
   ApiPublicProjectAuthRoute: typeof ApiPublicProjectAuthRouteWithChildren
   ApiPublicStripeWebhookRoute: typeof ApiPublicStripeWebhookRoute
@@ -909,6 +922,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedProjectsIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/api/public/bot-cron': {
+      id: '/api/public/bot-cron'
+      path: '/api/public/bot-cron'
+      fullPath: '/api/public/bot-cron'
+      preLoaderRoute: typeof ApiPublicBotCronRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/bot-runner': {
       id: '/api/public/bot-runner'
       path: '/api/public/bot-runner'
@@ -1097,6 +1117,7 @@ const rootRouteChildren: RootRouteChildren = {
   ProjectAuthConnectRoute: ProjectAuthConnectRoute,
   DocsIndexRoute: DocsIndexRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
+  ApiPublicBotCronRoute: ApiPublicBotCronRoute,
   ApiPublicBotRunnerRoute: ApiPublicBotRunnerRoute,
   ApiPublicProjectAuthRoute: ApiPublicProjectAuthRouteWithChildren,
   ApiPublicStripeWebhookRoute: ApiPublicStripeWebhookRoute,
