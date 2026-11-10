@@ -22,7 +22,14 @@ export function orderQty(cfg: any, rand = Math.random) {
 }
 
 export function quotePrices(price: number, cfg: any) {
-  const spread = Math.min(Math.max(parseFloat(cfg.spread_pct || "0.2") / 100, 0.0005), 0.05);
+  // Target spread stays inside the admin's min/max spread (all in percent), then a hard safety range.
+  let pct = parseFloat(cfg.spread_pct || "0.2");
+  if (!Number.isFinite(pct)) pct = 0.2;
+  const minPct = parseFloat(cfg.min_spread_pct || "");
+  const maxPct = parseFloat(cfg.max_spread_pct || "");
+  if (minPct > 0) pct = Math.max(pct, minPct);
+  if (maxPct > 0) pct = Math.min(pct, maxPct);
+  const spread = Math.min(Math.max(pct / 100, 0.0005), 0.05);
   const dp = decimalsFor(price, cfg.price_decimals);
   const lo = parseFloat(cfg.min_price || "");
   const hi = parseFloat(cfg.max_price || "");
@@ -41,6 +48,7 @@ export function quotePrices(price: number, cfg: any) {
 
 export async function runTick(db: any, lb: Lb, scope: Scope, cfg: any, dryRun: boolean) {
   if (cfg.is_running !== "true") return { results: [{ skipped: "bot_not_running" }] };
+  if (cfg.live_trading_enabled === "false") return { results: [{ skipped: "live_trading_disabled" }] };
   if (!(cfg.lbank_api_key && cfg.lbank_secret_key)) return { results: [{ skipped: "missing_api_keys" }] };
   const symbol = (cfg.symbol || "ghd_usdt").toLowerCase();
   const price = await lb.lbankPrice(symbol);
