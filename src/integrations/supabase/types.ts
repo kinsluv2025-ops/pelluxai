@@ -862,6 +862,24 @@ export type Database = {
         }
         Relationships: []
       }
+      project_fn_tick_lock: {
+        Row: {
+          account_id: string
+          last_tick_at: string
+          project_id: string
+        }
+        Insert: {
+          account_id: string
+          last_tick_at?: string
+          project_id: string
+        }
+        Update: {
+          account_id?: string
+          last_tick_at?: string
+          project_id?: string
+        }
+        Relationships: []
+      }
       project_oauth_states: {
         Row: {
           created_at: string
@@ -1234,6 +1252,14 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      claim_bot_tick: {
+        Args: {
+          _account_id: string
+          _project_id: string
+          _window_seconds?: number
+        }
+        Returns: boolean
+      }
       complete_domain_order: {
         Args: {
           p_amount: number
