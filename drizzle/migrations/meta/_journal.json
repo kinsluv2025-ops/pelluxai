@@ -183,6 +183,13 @@
       "when": 1794149583464,
       "tag": "0025_lock_domain_listings_reads",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1794310929689,
+      "tag": "0026_bot_tick_lock",
+      "breakpoints": true
     }
   ]
 }
