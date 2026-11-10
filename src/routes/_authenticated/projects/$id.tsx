@@ -470,6 +470,19 @@ function ProjectWorkspace() {
   );
   const previewHtml = compiled && "html" in compiled ? compiled.html : (indexHtml?.content ?? "");
 
+  // Self-heal: if a build we just applied breaks the preview, try one automatic fix.
+  const autoFixArmed = useRef(false);
+  useEffect(() => {
+    if (lastBuild) autoFixArmed.current = true;
+  }, [lastBuild]);
+  useEffect(() => {
+    if (!autoFixArmed.current || propose.isPending || !compiled || !("error" in compiled)) return;
+    autoFixArmed.current = false;
+    toast.info("Preview broke after the build — Pellux is fixing it automatically…");
+    fixWithAi(`The preview failed to compile after the last change: ${compiled.error}`);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [compiled, propose.isPending]);
+
   return (
     <div className="mx-auto max-w-[1600px] p-3 lg:p-4">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
