@@ -77,6 +77,21 @@ export type Database = {
         }
         Relationships: []
       }
+      bot_cron_key: {
+        Row: {
+          id: number
+          token: string
+        }
+        Insert: {
+          id?: number
+          token: string
+        }
+        Update: {
+          id?: number
+          token?: string
+        }
+        Relationships: []
+      }
       bot_runner_token: {
         Row: {
           id: number
