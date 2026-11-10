@@ -68,13 +68,14 @@ export const Route = createFileRoute("/api/public/domains/$projectId")({
             if (domains.error || orders.error || offers.error) throw new Error("Could not load marketplace");
             return json({ listings: domains.data, orders: orders.data, offers: offers.data });
           }
+          const unreserved = `reserved_order.is.null,reserved_until.lt.${new Date().toISOString()}`;
           if (d.action === "delete") {
-            const { error, data } = await db.from("domain_listings").delete().eq("id", d.id).eq("project_id", params.projectId).eq("status", "Available").is("reserved_order", null).select("id");
+            const { error, data } = await db.from("domain_listings").delete().eq("id", d.id).eq("project_id", params.projectId).eq("status", "Available").or(unreserved).select("id");
             if (error || !data?.length) throw new Error("Purchased or reserved domains cannot be deleted");
           } else {
             const { id, ...values } = d.listing;
             const result = id
-              ? await db.from("domain_listings").update(values).eq("id", id).eq("project_id", params.projectId).is("reserved_order", null).select("id")
+              ? await db.from("domain_listings").update({ ...values, reserved_order: null, reserved_until: null }).eq("id", id).eq("project_id", params.projectId).or(unreserved).select("id")
               : await db.from("domain_listings").insert({ ...values, project_id: params.projectId }).select("id");
             if (result.error || !result.data?.length) throw new Error("Could not save domain; check duplicate names or active reservations");
           }
