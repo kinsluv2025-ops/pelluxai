@@ -19,6 +19,9 @@ function echostr(len = 35) {
 
 /** Proxy from a project's saved settings, or null for a direct connection. Throws if enabled but incomplete. */
 export function proxyFromConfig(cfg: Record<string, string | undefined>) {
+  // Admin's "Custom Node Proxy" box: use it when it is a full proxy address (bare IPs mean direct).
+  const node = cfg["node_proxy"]?.trim();
+  if (cfg["proxy_enabled"] !== "true" && node) return parseProxy(node);
   if (cfg["proxy_enabled"] !== "true" || !cfg["proxy_ip"]?.trim()) return null;
   const p = parseProxy(cfg["proxy_ip"]);
   if (!p) throw new Error("Proxy needs the full address, e.g. http://username:password@host:port");
