@@ -5,10 +5,10 @@ export const LBANK_BASE = "https://api.lbkex.com";
 
 const md5Upper = (s: string) => createHash("md5").update(s).digest("hex").toUpperCase();
 
-/** LBank v2 signature: HMAC-SHA256(MD5(secret), MD5(sorted query)). */
+/** LBank v2 signature: HMAC-SHA256(secret, MD5(sorted query)). Verified live against user_info.do. */
 export function lbankSign(params: Record<string, string>, secretKey: string) {
   const qs = Object.keys(params).sort().map((k) => `${k}=${params[k]}`).join("&");
-  return createHmac("sha256", md5Upper(secretKey)).update(md5Upper(qs)).digest("hex");
+  return createHmac("sha256", secretKey).update(md5Upper(qs)).digest("hex");
 }
 
 function echostr(len = 35) {
