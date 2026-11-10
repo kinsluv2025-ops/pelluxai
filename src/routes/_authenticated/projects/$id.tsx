@@ -472,12 +472,17 @@ function ProjectWorkspace() {
 
   // Self-heal: if a build we just applied breaks the preview, try one automatic fix.
   const autoFixArmed = useRef(false);
+  const autoFixing = useRef(false);
   useEffect(() => {
-    if (lastBuild) autoFixArmed.current = true;
+    if (!lastBuild) return;
+    // A build made by the auto-fix itself never re-arms, so it can't loop.
+    autoFixArmed.current = !autoFixing.current;
+    autoFixing.current = false;
   }, [lastBuild]);
   useEffect(() => {
     if (!autoFixArmed.current || propose.isPending || !compiled || !("error" in compiled)) return;
     autoFixArmed.current = false;
+    autoFixing.current = true;
     toast.info("Preview broke after the build — Pellux is fixing it automatically…");
     fixWithAi(`The preview failed to compile after the last change: ${compiled.error}`);
     // eslint-disable-next-line react-hooks/exhaustive-deps
