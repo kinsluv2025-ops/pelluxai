@@ -2,6 +2,11 @@ import { useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { MessageSquare, ImageIcon, PlaySquare, Code2, Terminal, ArrowRight, Sparkles, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import neonCity from "@/assets/gallery-neon-city.jpg";
+import desert from "@/assets/gallery-desert.jpg";
+import jellyfish from "@/assets/gallery-jellyfish.jpg";
+import cliffCity from "@/assets/hero-cliff-city.jpg";
+import showcaseVideo from "@/assets/home-showcase.mp4.asset.json";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 
 const DEMO = {
@@ -83,9 +88,11 @@ export function FeatureBento() {
           </div>
         </Bento>
         <Bento icon={ImageIcon} title="Image Studio" body="Photos, art and logos in any size." to="/images">
+          <img src={neonCity} alt="Neon city made with Pellux AI" loading="lazy" width={768} height={1024} className="mb-3 h-32 w-full rounded-xl object-cover" />
           <div className="flex gap-1.5 text-[11px] text-muted-foreground">{["1:1", "16:9", "9:16"].map((r) => <span key={r} className="rounded-md border border-border px-2 py-0.5">{r}</span>)}</div>
         </Bento>
         <Bento icon={PlaySquare} title="Video Studio" body="Turn words into moving scenes." to="/videos">
+          <video src={showcaseVideo.url} poster={cliffCity} autoPlay muted loop playsInline preload="metadata" className="mb-3 h-32 w-full rounded-xl object-cover" />
           <div className="h-2 overflow-hidden rounded-full bg-secondary"><div className="h-full w-2/3 rounded-full bg-[image:var(--gradient-brand)]" /></div>
         </Bento>
         <Bento className="md:col-span-2" icon={Code2} title="App Builder" body="Describe an app, watch it get built, then publish it on your own domain." to="/projects">
@@ -99,13 +106,12 @@ export function FeatureBento() {
   );
 }
 
-const GALLERY: { p: string; g: string; tall?: boolean }[] = [
-  { p: "Neon city skyline in the rain", g: "bg-[linear-gradient(160deg,oklch(0.45_0.2_300),oklch(0.3_0.12_250))]", tall: true },
-  { p: "Golden desert dunes at sunrise", g: "bg-[linear-gradient(160deg,oklch(0.7_0.15_60),oklch(0.45_0.12_30))]" },
-  { p: "Deep ocean jellyfish glow", g: "bg-[linear-gradient(160deg,oklch(0.35_0.1_230),oklch(0.6_0.14_200))]" },
-  { p: "Isometric cozy game room", g: "bg-[linear-gradient(160deg,oklch(0.55_0.15_340),oklch(0.4_0.15_280))]", tall: true },
-  { p: "Northern lights over mountains", g: "bg-[linear-gradient(160deg,oklch(0.3_0.08_260),oklch(0.65_0.16_160))]" },
-  { p: "Futuristic sneaker product shot", g: "bg-[linear-gradient(160deg,oklch(0.25_0.03_260),oklch(0.55_0.18_20))]" },
+const GALLERY: { p: string; img?: string; video?: string; tall?: boolean }[] = [
+  { p: "Neon city skyline in the rain", img: neonCity, tall: true },
+  { p: "Golden desert dunes at sunrise", img: desert },
+  { p: "Deep ocean jellyfish glow", img: jellyfish },
+  { p: "Drone flight over a cliff city at sunset", video: showcaseVideo.url, tall: true },
+  { p: "Futuristic city on a cliff at sunset", img: cliffCity },
 ];
 
 export function Gallery() {
@@ -114,7 +120,12 @@ export function Gallery() {
       <SectionTitle eyebrow="Made with Pellux" title="Ideas people are creating" body="Tap any idea to try it yourself." />
       <div className="columns-2 gap-4 md:columns-3">
         {GALLERY.map((x) => (
-          <Link key={x.p} to="/images" className={`group relative mb-4 block break-inside-avoid overflow-hidden rounded-2xl border border-border ${x.g} ${x.tall ? "h-72" : "h-44"}`}>
+          <Link key={x.p} to={x.video ? "/videos" : "/images"} className={`group relative mb-4 block break-inside-avoid overflow-hidden rounded-2xl border border-border bg-card ${x.tall ? "h-72" : "h-44"}`}>
+            {x.video ? (
+              <video src={x.video} poster={cliffCity} autoPlay muted loop playsInline preload="metadata" className="absolute inset-0 size-full object-cover" />
+            ) : (
+              <img src={x.img} alt={x.p} loading="lazy" className="absolute inset-0 size-full object-cover transition-transform duration-500 group-hover:scale-105" />
+            )}
             <span className="absolute inset-x-2 bottom-2 rounded-xl bg-background/80 px-3 py-2 text-xs backdrop-blur transition-opacity md:opacity-0 md:group-hover:opacity-100">“{x.p}”</span>
           </Link>
         ))}

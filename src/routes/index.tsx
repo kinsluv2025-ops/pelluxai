@@ -21,6 +21,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { PromptDemo, FeatureBento, Gallery, PricingFaq } from "@/components/home/home-sections";
 import { BrandLogo } from "@/components/brand-logo";
+import cliffCity from "@/assets/hero-cliff-city.jpg";
+import showcaseVideo from "@/assets/home-showcase.mp4.asset.json";
 import markAsset from "@/assets/pellux-ai-mark.png.asset.json";
 
 import { SITE_URL as __SITE } from "@/lib/site";
@@ -279,7 +281,7 @@ function WorkspacePreview() {
           </MockCard>
 
           <MockCard icon={ImageIcon} title="Image">
-            <div className="h-24 rounded-xl bg-[linear-gradient(160deg,oklch(0.45_0.18_300),oklch(0.35_0.12_250)_60%,oklch(0.6_0.14_40))]" />
+            <img src={cliffCity} alt="" width={1024} height={768} className="h-24 w-full rounded-xl object-cover" />
             <p className="mt-2 text-[10px] leading-relaxed text-muted-foreground">
               Futuristic city on a cliff at sunset, cinematic lighting.
             </p>
@@ -296,11 +298,7 @@ function WorkspacePreview() {
           </MockCard>
 
           <MockCard icon={PlaySquare} title="Video">
-            <div className="grid h-24 place-items-center rounded-xl bg-[linear-gradient(160deg,oklch(0.3_0.09_260),oklch(0.5_0.1_300))]">
-              <span className="grid size-7 place-items-center rounded-full bg-background/70">
-                <PlaySquare className="size-3.5 text-foreground" aria-hidden />
-              </span>
-            </div>
+            <video src={showcaseVideo.url} poster={cliffCity} autoPlay muted loop playsInline preload="metadata" className="h-24 w-full rounded-xl object-cover" />
             <p className="mt-2 text-[10px] leading-relaxed text-muted-foreground">
               Astronaut exploring an alien planet, ultra realistic.
             </p>
