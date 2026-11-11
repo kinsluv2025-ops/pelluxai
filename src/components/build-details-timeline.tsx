@@ -27,7 +27,7 @@ function fmt(ms: number) {
   return s >= 60 ? `${Math.floor(s / 60)}m ${s % 60}s` : `${s}s`;
 }
 
-function RunCard({ r, onPreview }: { r: BuildRun; onPreview?: () => void }) {
+function RunCard({ r, onPreview }: { r: BuildRun; onPreview?: (() => void) | undefined }) {
   const running = r.steps.some((s) => s.status === "running" || s.status === "pending") && !r.steps.some((s) => s.status === "error");
   const failed = r.steps.some((s) => s.status === "error");
   const [open, setOpen] = useState(true);
