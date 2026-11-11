@@ -837,7 +837,7 @@ function ProjectWorkspace() {
               aria-label="Change instruction"
             />
             {mode === "chat" ? (
-              <Button size="sm" className="w-full" onClick={() => ask.mutate(instruction)} disabled={ask.isPending || !instruction.trim()}>
+              <Button size="sm" className="w-full rounded-full" onClick={() => ask.mutate(instruction)} disabled={ask.isPending || !instruction.trim()}>
                 {ask.isPending ? <Loader2 className="size-4 animate-spin" /> : <Brain className="size-4" />}
                 {ask.isPending ? "Thinking…" : "Ask Pellux"}
               </Button>
