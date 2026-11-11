@@ -118,7 +118,7 @@ export function Gallery() {
   return (
     <section className="relative mx-auto max-w-6xl px-5 py-16">
       <SectionTitle eyebrow="Made with Pellux" title="Ideas people are creating" body="Tap any idea to try it yourself." />
-      <div className="columns-2 gap-4 md:columns-3">
+      <div className="columns-1 gap-4 min-[420px]:columns-2 md:columns-3">
         {GALLERY.map((x) => (
           <Link key={x.p} to={x.video ? "/videos" : "/images"} className={`group relative mb-4 block break-inside-avoid overflow-hidden rounded-2xl border border-border bg-card ${x.tall ? "h-72" : "h-44"}`}>
             {x.video ? (

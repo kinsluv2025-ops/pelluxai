@@ -128,10 +128,10 @@ function AuthNav() {
 
   return (
     <div className="flex items-center gap-2">
-      <Button asChild variant="ghost" size="sm">
+      <Button asChild variant="ghost" size="sm" className="hidden sm:inline-flex">
         <Link to="/pricing">Pricing</Link>
       </Button>
-      <Button asChild variant="ghost" size="sm">
+      <Button asChild variant="ghost" size="sm" className="hidden sm:inline-flex">
         <Link to="/playground">Free playground</Link>
       </Button>
       <Button asChild variant="ghost" size="sm">
@@ -150,7 +150,7 @@ function AuthNav() {
 
 function Landing() {
   return (
-    <div className="relative min-h-screen overflow-hidden bg-background">
+    <div className="relative min-h-screen overflow-x-clip overflow-y-hidden bg-background">
       {/* Ambient brand glow */}
       <div
         aria-hidden
@@ -161,8 +161,8 @@ function Landing() {
         className="pointer-events-none absolute right-0 top-1/3 h-[380px] w-[380px] rounded-full bg-brand-cyan/10 blur-[120px]"
       />
 
-      <header className="relative mx-auto flex max-w-6xl items-center justify-between px-5 py-6">
-        <BrandLogo imageClassName="h-12 max-w-40 sm:h-14 sm:max-w-48" />
+      <header className="relative mx-auto flex max-w-6xl items-center justify-between gap-3 px-5 py-6">
+        <BrandLogo imageClassName="h-10 max-w-32 shrink-0 sm:h-14 sm:max-w-48" />
         <AuthNav />
       </header>
 
