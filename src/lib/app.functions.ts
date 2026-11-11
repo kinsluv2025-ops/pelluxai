@@ -19,6 +19,43 @@ import {
 } from "@/lib/validation";
 import { categorizeVideoError } from "@/lib/video-errors";
 import { generationOutputUrl } from "@/lib/generation-media";
+import {
+  FILE_BLOCK_FORMAT,
+  NEW_PROJECT_BLOCK_FORMAT,
+  looksLikeFileBlocks,
+  parseFileBlocks,
+} from "@/lib/file-blocks";
+
+/** Reads repaired files from either the plain-text file format or older JSON replies. */
+function parseRepairFiles(raw: string): Map<string, string> {
+  if (looksLikeFileBlocks(raw)) {
+    const map = new Map<string, string>();
+    for (const op of parseFileBlocks(raw).operations)
+      if (op.type === "CREATE_FILE" || op.type === "UPDATE_FILE") map.set(op.path, op.content);
+    return map;
+  }
+  const fixed = z
+    .object({ files: z.array(z.object({ path: z.string(), content: z.string() })) })
+    .parse(extractJson(raw));
+  return new Map(fixed.files.map((f) => [f.path, f.content]));
+}
+
+/** New-project reply → { name, description, files }, tolerating older JSON replies. */
+function parseGeneratedProject(raw: string): unknown {
+  if (!looksLikeFileBlocks(raw)) return extractJson(raw);
+  const b = parseFileBlocks(raw);
+  if (b.incomplete.length)
+    throw new Error(
+      `Pellux AI's reply was cut off before it finished ${b.incomplete.join(", ")}. Nothing was saved. Try a simpler description.`,
+    );
+  return {
+    name: (b.name || "New App").slice(0, 80),
+    description: b.description.slice(0, 500),
+    files: b.operations.flatMap((op) =>
+      op.type === "CREATE_FILE" || op.type === "UPDATE_FILE" ? [{ path: op.path, content: op.content }] : [],
+    ),
+  };
+}
 
 /* ---------------------------------------------------------------- helpers */
 
@@ -802,15 +839,16 @@ export const generateProject = createServerFn({ method: "POST" })
       {
         role: "system",
         content:
-          'You build complete, working, polished web apps and respond with JSON only: {"name","description","files":[{"path","content"}]}. "name" is a short human title (2-4 words, Title Case, no dashes). Build a static site: index.html at the root plus your own CSS/JS files linked with relative paths (e.g. <link rel="stylesheet" href="styles.css">, <script src="app.js"></script> at the end of <body>); every file you link must be included. Use plain JavaScript (no ES module imports between your own files, no build step); CDN libraries via https <script> tags are fine. Every button and form must actually work, the layout must be responsive on phones, and every file must be COMPLETE - never "..." placeholders. Never include shell commands, binaries, secrets, or absolute paths.',
+          `You build complete, working, polished web apps. The NAME is a short human title (2-4 words, Title Case, no dashes). Build a static site: index.html at the root plus your own CSS/JS files linked with relative paths (e.g. <link rel="stylesheet" href="styles.css">, <script src="app.js"></script> at the end of <body>); every file you link must be included. Use plain JavaScript (no ES module imports between your own files, no build step); CDN libraries via https <script> tags are fine. Every button and form must actually work, the layout must be responsive on phones, and every file must be COMPLETE - never "..." placeholders. Never include shell commands, binaries, secrets, or absolute paths.\n\n${NEW_PROJECT_BLOCK_FORMAT}`,
       },
       { role: "user", content: data.prompt },
     ], "google/gemini-3.8-flash");
 
     let parsed;
     try {
-      parsed = generatedProjectSchema.parse(extractJson(raw));
-    } catch {
+      parsed = generatedProjectSchema.parse(parseGeneratedProject(raw));
+    } catch (error) {
+      if (error instanceof Error && error.message.startsWith("Pellux AI")) throw error;
       throw new Error("Pellux AI returned an invalid project structure. Try rephrasing.");
     }
     assertProjectSize(parsed.files);
@@ -830,7 +868,7 @@ export const generateProject = createServerFn({ method: "POST" })
             {
               role: "system",
               content:
-                'You repair broken source files. Respond with JSON only: {"files":[{"path":"...","content":"..."}]}. Return the COMPLETE corrected file for each path. Never use "..." placeholders or truncate.',
+                `You repair broken source files. Return the COMPLETE corrected file for each path.\n\n${FILE_BLOCK_FORMAT}`,
             },
             {
               role: "user",
@@ -841,10 +879,7 @@ export const generateProject = createServerFn({ method: "POST" })
           ],
           "google/gemini-3.8-flash",
         );
-        const fixed = z
-          .object({ files: z.array(z.object({ path: z.string(), content: z.string() })) })
-          .parse(extractJson(repairRaw));
-        const fixMap = new Map(fixed.files.map((f) => [f.path, f.content]));
+        const fixMap = parseRepairFiles(repairRaw);
         parsed.files = parsed.files.map((f) => (fixMap.has(f.path) ? { ...f, content: fixMap.get(f.path)! } : f));
       } catch (error) {
         console.error("[generate] repair failed", error instanceof Error ? error.message : "");
@@ -933,9 +968,15 @@ export const proposeProjectChanges = createServerFn({ method: "POST" })
       return instr.includes(p.toLowerCase()) || instr.includes(base) || (stem.length > 3 && instr.includes(stem));
     };
     const ordered = [...(files ?? [])].sort((a, b) => Number(mentioned(b.path)) - Number(mentioned(a.path)));
-    const context_ = ordered
-      .slice(0, 60)
-      .map((f) => `--- ${f.path}\n${f.content.slice(0, mentioned(f.path) ? 60_000 : 12_000)}`)
+    // Send whole files when the project fits, so the AI never mistakes a cut-short file for a broken one.
+    const shown = ordered.slice(0, 60);
+    const fitsWhole = shown.reduce((n, f) => n + Math.min(f.content.length, 60_000), 0) <= 240_000;
+    const context_ = shown
+      .map((f) => {
+        const limit = mentioned(f.path) || fitsWhole ? 60_000 : 12_000;
+        const note = f.content.length > limit ? "\n[file continues — shortened here]" : "";
+        return `--- ${f.path}\n${f.content.slice(0, limit)}${note}`;
+      })
       .join("\n\n");
 
     const model = data.tier === "deep" ? "google/gemini-3.1-pro-preview" : "google/gemini-3.8-flash";
@@ -968,7 +1009,7 @@ export const proposeProjectChanges = createServerFn({ method: "POST" })
       {
         role: "system",
         content:
-          'You modify an existing project. Respond with JSON only: {"summary":"...","operations":[{"type":"CREATE_FILE|UPDATE_FILE|DELETE_FILE|RENAME_FILE","path":"...","content":"...","newPath":"..."}]}. Change only what is needed. Always return the COMPLETE file content for UPDATE_FILE, never "..." placeholders. When fixing an error: read the error carefully, locate the exact file and line, check imports/exports and missing files, fix the root cause, and create any missing file that is imported. Never emit shell commands or absolute paths.',
+          `You modify an existing project. Change only what is needed and only include files you change. Always return the COMPLETE file content for every file you update, never "..." placeholders. When fixing an error: read the error carefully, locate the exact file and line, check imports/exports and missing files, fix the root cause, and create any missing file that is imported. Never emit shell commands or absolute paths.\n\n${FILE_BLOCK_FORMAT}`,
       },
       {
         role: "user",
@@ -1009,13 +1050,31 @@ export const proposeProjectChanges = createServerFn({ method: "POST" })
     }
 
     let parsed: { summary: string; operations: unknown[] };
+    let cutOff: string[] = [];
     try {
-      parsed = z
-        .object({ summary: z.string().max(600).default(""), operations: z.array(z.unknown()).max(40) })
-        .parse(extractJson(raw)) as { summary: string; operations: unknown[] };
+      if (looksLikeFileBlocks(raw)) {
+        const blocks = parseFileBlocks(raw);
+        parsed = { summary: blocks.summary, operations: blocks.operations };
+        cutOff = blocks.incomplete;
+      } else {
+        const j = z
+          .object({ summary: z.string().default(""), operations: z.array(z.unknown()) })
+          .parse(extractJson(raw));
+        parsed = { summary: j.summary, operations: j.operations };
+      }
     } catch {
-      return fail_("Pellux AI returned changes in an unexpected format. Try again. Your credits were refunded.");
+      parsed = { summary: "", operations: [] };
     }
+    parsed.summary = parsed.summary.slice(0, 600);
+    parsed.operations = parsed.operations.slice(0, 40);
+    if (!parsed.operations.length)
+      return fail_(
+        cutOff.length
+          ? `Pellux AI's reply was cut off before it finished ${cutOff.join(", ")}. Nothing was changed. Try asking for a smaller change.`
+          : "Pellux AI's reply couldn't be read, so nothing was changed. Please send your request again.",
+      );
+    if (cutOff.length)
+      parsed.summary = `${parsed.summary}\n\nSkipped ${cutOff.join(", ")} because the reply was cut off.`.trim();
 
     let operations = parsed.operations.flatMap((op) => {
       const r = fileOperationSchema.safeParse(op);
@@ -1038,7 +1097,7 @@ export const proposeProjectChanges = createServerFn({ method: "POST" })
             {
               role: "system",
               content:
-                'You repair broken source files. Respond with JSON only: {"files":[{"path":"...","content":"..."}]}. Return the COMPLETE corrected file for each path. Never use "..." placeholders or truncate.',
+                `You repair broken source files. Return the COMPLETE corrected file for each path.\n\n${FILE_BLOCK_FORMAT}`,
             },
             {
               role: "user",
@@ -1049,10 +1108,7 @@ export const proposeProjectChanges = createServerFn({ method: "POST" })
           ],
           model,
         );
-        const fixed = z
-          .object({ files: z.array(z.object({ path: z.string(), content: z.string() })) })
-          .parse(extractJson(repairRaw));
-        const fixMap = new Map(fixed.files.map((f) => [f.path, f.content]));
+        const fixMap = parseRepairFiles(repairRaw);
         operations = operations.map((op) =>
           (op.type === "CREATE_FILE" || op.type === "UPDATE_FILE") && fixMap.has(op.path)
             ? ({ ...op, content: fixMap.get(op.path)! } as typeof op)

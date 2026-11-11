@@ -109,8 +109,12 @@ function fixHints(message: string): string[] {
     hints.push("The code looks for something on the page that isn't there yet. Check the element id, or run the code after the page loads.");
   if (m.includes("cors") || m.includes("fetch") || m.includes("network"))
     hints.push("A file or address from another website was blocked. Copy the file into the project instead.");
-  if (m.includes("credit") || m.includes("402")) hints.push("You're out of credits. Buy more or wait for the daily refill.");
-  if (m.includes("429") || m.includes("rate") || m.includes("busy") || m.includes("503") || m.includes("unexpected format"))
+  if ((m.includes("credit") && !m.includes("refunded")) || m.includes("402"))
+    hints.push("You're out of credits. Buy more or wait for the daily refill.");
+  if (m.includes("cut off")) hints.push("Ask for one change at a time, or switch to Deep thinking for big changes.");
+  if (m.includes("couldn't be read") || m.includes("unexpected format"))
+    hints.push("Send the same request again. Nothing was changed and no credits were used.");
+  if (m.includes("429") || m.includes("rate limit") || m.includes("busy") || m.includes("503"))
     hints.push("The AI was busy. Wait a moment and try again, or switch to Deep thinking.");
   if (!hints.length) hints.push("Try 'Fix with AI', or open the code and look near the line mentioned.");
   return hints;
