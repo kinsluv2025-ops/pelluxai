@@ -90,8 +90,13 @@ export function compileProject(files: File[], options?: { storage?: PreviewStora
     /* ignore bad package.json */
   }
 
-  const scriptMatch = index.match(/<script[^>]+src=["']([^"']+\.(?:tsx|ts|jsx|js))["'][^>]*>\s*<\/script>/i);
-  const entryCandidates = [scriptMatch?.[1], "src/main.tsx", "src/main.jsx", "src/index.tsx", "src/index.jsx", "src/main.ts"];
+  // Prefer the project's own module script; external CDN scripts are never the app entry.
+  const localScripts = [...index.matchAll(/<script[^>]+src=["']([^"']+\.(?:tsx|ts|jsx|js))["'][^>]*>\s*<\/script>/gi)]
+    .map((m) => m[1] ?? "")
+    .filter((src) => src && !/^(?:https?:)?\/\//i.test(src));
+  const scriptSrc: string | undefined =
+    localScripts.find((src) => /\.(?:tsx|ts|jsx)$/i.test(src)) ?? localScripts[0];
+  const entryCandidates = [scriptSrc, "src/main.tsx", "src/main.jsx", "src/index.tsx", "src/index.jsx", "src/main.ts"];
   let entry: string | undefined;
   for (const c of entryCandidates) {
     if (!c) continue;
@@ -99,7 +104,7 @@ export function compileProject(files: File[], options?: { storage?: PreviewStora
     if (r) { entry = r; break; }
   }
   if (!entry) {
-    return { error: `Missing the app's starting file (${scriptMatch?.[1] ?? "src/main.tsx"}). Import the full project as a ZIP including the src folder.` };
+    return { error: `Missing the app's starting file (${scriptSrc ?? "src/main.tsx"}). Import the full project as a ZIP including the src folder.` };
   }
 
   // Public browser config from .env (VITE_* only; server secrets are never read).
@@ -265,7 +270,10 @@ export function compileProject(files: File[], options?: { storage?: PreviewStora
   const boot = `<script type="module">(async function(){${setupTheme}await import(${JSON.stringify(PREFIX + entry)});})().catch(function(e){parent.postMessage({type:"pellux-preview-error",message:"Preview: "+(e&&e.message||e)},"*")});</script>`;
 
   let html = index.replace(/<script[^>]+src=["'][^"']+\.(?:tsx|ts|jsx)["'][^>]*>\s*<\/script>/gi, "");
-  if (scriptMatch) html = html.replace(scriptMatch[0], "");
+  if (scriptSrc) {
+    const esc = scriptSrc.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    html = html.replace(new RegExp(`<script[^>]+src=["']${esc}["'][^>]*>\\s*<\\/script>`, "i"), "");
+  }
   html = /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, (m) => m + head) : head + html;
   html = /<\/body>/i.test(html) ? html.replace(/<\/body>/i, boot + "</body>") : html + boot;
   if (missing.length) {

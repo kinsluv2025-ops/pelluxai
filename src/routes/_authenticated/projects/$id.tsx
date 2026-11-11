@@ -659,13 +659,13 @@ function ProjectWorkspace() {
 
           {showPreview && indexHtml ? (
             <div className="space-y-2">
-              <div className="flex items-center justify-center gap-1 rounded-lg border border-border bg-card p-1">
+              <div className="flex items-center justify-center gap-1 rounded-full border border-border bg-card p-1 shadow-sm">
                 {DEVICES.map((d) => (
                   <button
                     key={d.id}
                     aria-label={d.label}
                     title={d.label}
-                    className={cn("rounded p-1.5", device === d.id && "bg-accent")}
+                    className={cn("rounded-full p-1.5 text-muted-foreground transition-colors hover:text-foreground", device === d.id && "bg-primary text-primary-foreground hover:text-primary-foreground")}
                     onClick={() => setDevice(d.id)}
                   >
                     <d.icon className="size-4" />
@@ -678,7 +678,7 @@ function ProjectWorkspace() {
                     setPhoneId(e.target.value as typeof phoneId);
                     setDevice("phone");
                   }}
-                  className={cn("rounded border border-border bg-background px-1.5 py-1 text-xs", device === "phone" && "bg-accent")}
+                  className={cn("min-w-0 flex-1 rounded-full border border-border bg-background px-2 py-1 text-xs sm:flex-none", device === "phone" && "border-primary")}
                 >
                   <option value="" disabled>iPhone / Android…</option>
                   {PHONES.map((p) => (
@@ -688,13 +688,13 @@ function ProjectWorkspace() {
                   ))}
                 </select>
                 <span className="mx-1 h-4 w-px bg-border" />
-                <button aria-label="Reload preview" title="Reload" className="rounded p-1.5 hover:bg-accent" onClick={() => setReloadKey((k) => k + 1)}>
+                <button aria-label="Reload preview" title="Reload" className="rounded-full p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground" onClick={() => setReloadKey((k) => k + 1)}>
                   <RotateCw className="size-4" />
                 </button>
                 <button
                   aria-label="Open in new tab"
                   title="Open in new tab"
-                  className="rounded p-1.5 hover:bg-accent"
+                  className="rounded-full p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground"
                   onClick={() => {
                     const url = URL.createObjectURL(new Blob([previewHtml], { type: "text/html" }));
                     window.open(url, "_blank", "noopener");
@@ -704,7 +704,7 @@ function ProjectWorkspace() {
                 </button>
               </div>
               {needsBuild && (compiled && "html" in compiled ? (
-                <div role="status" className="rounded-lg border border-primary/40 bg-primary/10 p-2 text-xs text-muted-foreground">
+                <div role="status" className="flex items-center gap-2 rounded-full border border-primary/30 bg-primary/5 px-3 py-1.5 text-[11px] text-muted-foreground"><span className="size-1.5 shrink-0 rounded-full bg-primary" />
                   {id === MYNDELY_PREVIEW_PROJECT_ID ? "Myndely preview · Temporary profile and messages · No real broadcasts or payments" : DEMO_PREVIEW_PROJECT_IDS.has(id) ? "Demo preview · Sample balances only · No real trades" : "Compiled in your browser by Pellux — no build step needed."}
                 </div>
               ) : (
@@ -741,7 +741,12 @@ function ProjectWorkspace() {
                   </Button>
                 </div>
               )}
-              <div className="flex justify-center overflow-auto rounded-xl border border-border bg-muted/30 p-3 shadow-inner">
+              <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-lg">
+                <div className="flex items-center gap-2 border-b border-border bg-muted/40 px-3 py-2">
+                  <span className="flex gap-1"><span className="size-2.5 rounded-full bg-destructive/70" /><span className="size-2.5 rounded-full bg-primary/50" /><span className="size-2.5 rounded-full bg-muted-foreground/40" /></span>
+                  <span className="min-w-0 flex-1 truncate rounded-full bg-background px-3 py-0.5 text-center text-[11px] text-muted-foreground">{project.data?.project.name ?? "preview"}</span>
+                </div>
+              <div className="flex justify-center overflow-auto bg-muted/30 p-3">
                 <iframe
                   ref={previewRef}
                   key={reloadKey}
@@ -756,10 +761,11 @@ function ProjectWorkspace() {
                   )}
                 />
               </div>
+              </div>
             </div>
           ) : (
             <div
-              className="overflow-hidden rounded-xl border border-border"
+              className="overflow-hidden rounded-2xl border border-border shadow-lg"
               onKeyDownCapture={(e) => {
                 if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
                   e.preventDefault();
@@ -786,7 +792,7 @@ function ProjectWorkspace() {
             <h2 className="flex items-center gap-2 text-sm font-semibold"><Wand2 className="size-4 text-primary" /> Ask for changes</h2>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <button className="flex w-full items-center justify-between rounded-md border border-border px-3 py-2 text-sm" aria-label="Mode">
+                <button className="flex w-full items-center justify-between rounded-lg border border-border bg-background px-3 py-2 text-sm transition-colors hover:border-primary/50" aria-label="Mode">
                   <span className="font-medium">{MODES.find((x) => x.id === mode)!.label}</span>
                   <span className="text-[11px] text-muted-foreground">{MODES.find((x) => x.id === mode)!.desc} ▾</span>
                 </button>
@@ -813,13 +819,13 @@ function ProjectWorkspace() {
             </DropdownMenu>
             <div className="grid grid-cols-2 gap-1 text-[11px]" role="group" aria-label="AI speed">
               <button
-                className={cn("flex items-center justify-center gap-1 rounded-md border border-border py-1", tier === "fast" && "border-primary bg-primary/10")}
+                className={cn("flex items-center justify-center gap-1 rounded-full border border-border py-1.5 transition-colors", tier === "fast" && "border-primary bg-primary/10")}
                 onClick={() => setTier("fast")}
               >
                 <Zap className="size-3" /> Fast
               </button>
               <button
-                className={cn("flex items-center justify-center gap-1 rounded-md border border-border py-1", tier === "deep" && "border-primary bg-primary/10")}
+                className={cn("flex items-center justify-center gap-1 rounded-full border border-border py-1.5 transition-colors", tier === "deep" && "border-primary bg-primary/10")}
                 onClick={() => setTier("deep")}
               >
                 <Brain className="size-3" /> Deep thinking
@@ -835,6 +841,7 @@ function ProjectWorkspace() {
               }}
               placeholder="Add a dark mode toggle to the header"
               aria-label="Change instruction"
+              className="min-h-24 resize-none rounded-xl bg-background text-sm"
             />
             {mode === "chat" ? (
               <Button size="sm" className="w-full rounded-full" onClick={() => ask.mutate(instruction)} disabled={ask.isPending || !instruction.trim()}>
@@ -866,8 +873,8 @@ function ProjectWorkspace() {
               <div className="max-h-96 space-y-3 overflow-y-auto text-xs">
                 {chatLog.map((c, i) => (
                   <div key={i} className="space-y-1">
-                    <p className="rounded-lg bg-muted p-2 font-medium">{c.q}</p>
-                    <p className="whitespace-pre-wrap p-2 text-muted-foreground">{c.a}</p>
+                    <p className="ml-6 rounded-2xl rounded-br-sm bg-primary/15 px-3 py-2 font-medium">{c.q}</p>
+                    <p className="mr-6 whitespace-pre-wrap rounded-2xl rounded-bl-sm border border-border bg-background px-3 py-2 text-muted-foreground">{c.a}</p>
                   </div>
                 ))}
               </div>
