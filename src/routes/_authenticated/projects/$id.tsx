@@ -13,6 +13,7 @@ import {
   Brain,
   ChevronDown,
   Code2,
+  Eye,
   X,
   ExternalLink,
   FilePlus,
@@ -636,7 +637,7 @@ function ProjectWorkspace() {
                   aria-pressed={!showPreview}
                   onClick={() => setShowPreview((v) => !v)}
                 >
-                  <Code2 className="size-3.5" /> Edit code
+                  {showPreview ? <><Code2 className="size-3.5" /> Edit code</> : <><Eye className="size-3.5" /> View preview</>}
                 </button>
               )}
               <span
