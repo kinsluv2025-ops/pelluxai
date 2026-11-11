@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { CheckCircle2, ChevronDown, Circle, Coins, Loader2, XCircle } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Brain, CheckCircle2, ChevronDown, Clock, Coins, FileCode2, FileText, GitCommit, ListTree, Loader2, Circle, XCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export type BuildStep = { label: string; status: "pending" | "running" | "done" | "error"; ms?: number; detail?: string };
@@ -14,69 +14,91 @@ export type BuildRun = {
   files?: string[];
 };
 
-function StepIcon({ s }: { s: BuildStep["status"] }) {
-  if (s === "done") return <CheckCircle2 className="size-3.5 text-primary" />;
+function StepIcon({ s, i }: { s: BuildStep["status"]; i: number }) {
   if (s === "running") return <Loader2 className="size-3.5 animate-spin text-primary" />;
   if (s === "error") return <XCircle className="size-3.5 text-destructive" />;
-  return <Circle className="size-3.5 text-muted-foreground" />;
+  if (s === "pending") return <Circle className="size-3.5 text-muted-foreground" />;
+  const Icon = [FileText, Brain, GitCommit][i] ?? CheckCircle2;
+  return <Icon className="size-3.5 text-muted-foreground" />;
 }
 
-export function BuildDetailsTimeline({ runs }: { runs: BuildRun[] }) {
-  const [open, setOpen] = useState<string | null>(runs[0]?.id ?? null);
-  if (!runs.length) return null;
-  const total = runs.reduce((n, r) => n + (r.creditsSpent ?? 0), 0);
+function fmt(ms: number) {
+  const s = Math.max(0, Math.round(ms / 1000));
+  return s >= 60 ? `${Math.floor(s / 60)}m ${s % 60}s` : `${s}s`;
+}
+
+function RunCard({ r, onPreview }: { r: BuildRun; onPreview?: () => void }) {
+  const running = r.steps.some((s) => s.status === "running" || s.status === "pending") && !r.steps.some((s) => s.status === "error");
+  const failed = r.steps.some((s) => s.status === "error");
+  const [open, setOpen] = useState(true);
+  const [tab, setTab] = useState<"timeline" | "changes">("timeline");
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    if (!running) return;
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [running]);
+  const totalMs = running ? now - r.startedAt : r.steps.reduce((n, s) => n + (s.ms ?? 0), 0);
   return (
-    <div className="space-y-2 rounded-xl border border-border bg-card p-3 text-xs">
-      <div className="flex items-center justify-between">
-        <p className="text-sm font-medium">Build details</p>
-        <span className="flex items-center gap-1 text-muted-foreground">
-          <Coins className="size-3.5" /> {total} credits this session
-        </span>
+    <div className="space-y-2">
+      <p className="ml-8 rounded-2xl rounded-br-sm bg-primary/15 px-3 py-2 text-xs font-medium">{r.prompt}</p>
+      <div className="rounded-2xl border border-border bg-card text-xs shadow-sm">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border px-3 py-2 text-muted-foreground">
+          <span className="flex items-center gap-1">
+            {running ? <Loader2 className="size-3.5 animate-spin text-primary" /> : <Clock className="size-3.5" />}
+            {running ? "Working" : "Worked"} for {fmt(totalMs)}
+          </span>
+          <span className="flex items-center gap-1"><Coins className="size-3.5" /> {r.creditsSpent ?? 0} credits used</span>
+          {failed && <span className="text-destructive">Failed</span>}
+        </div>
+        {open && (
+          <>
+            <div className="flex gap-1 px-3 pt-2" role="tablist">
+              {(["timeline", "changes"] as const).map((t) => (
+                <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
+                  className={cn("flex items-center gap-1 rounded-full border px-2.5 py-1 capitalize transition-colors", tab === t ? "border-primary bg-primary/10 text-foreground" : "border-border text-muted-foreground")}>
+                  {t === "timeline" ? <ListTree className="size-3" /> : <FileCode2 className="size-3" />} {t}
+                  {t === "changes" && r.files?.length ? ` (${r.files.length})` : ""}
+                </button>
+              ))}
+            </div>
+            {tab === "timeline" ? (
+              <ol className="relative ml-5 space-y-2.5 border-l border-border py-3 pl-4 pr-3">
+                {r.steps.map((s, i) => (
+                  <li key={i} className="relative">
+                    <span className="absolute -left-[23px] top-0 rounded-full bg-card p-0.5"><StepIcon s={s.status} i={i} /></span>
+                    <div className="flex items-start justify-between gap-2">
+                      <span className={cn(s.status === "pending" && "text-muted-foreground")}>{s.label}</span>
+                      {s.ms != null && <span className="shrink-0 text-muted-foreground">{fmt(s.ms)}</span>}
+                    </div>
+                    {s.detail && <p className="mt-0.5 text-muted-foreground">{s.detail}</p>}
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <ul className="space-y-1 px-3 py-3 font-mono">
+                {r.files?.length ? r.files.map((f) => <li key={f} className="truncate rounded bg-muted/40 px-2 py-1">{f}</li>) : <li className="text-muted-foreground">No file changes yet.</li>}
+              </ul>
+            )}
+          </>
+        )}
+        <div className="grid grid-cols-2 gap-2 border-t border-border p-2">
+          <button onClick={() => setOpen(!open)} className="flex items-center justify-center gap-1 rounded-full border border-border py-1.5 transition-colors hover:border-primary/50">
+            <ChevronDown className={cn("size-3.5 transition-transform", open && "rotate-180")} /> {open ? "Hide details" : "Show details"}
+          </button>
+          <button onClick={onPreview} className="rounded-full border border-border py-1.5 transition-colors hover:border-primary/50">Preview</button>
+        </div>
       </div>
-      <ul className="space-y-2">
-        {runs.map((r) => {
-          const isOpen = open === r.id;
-          const totalMs = r.steps.reduce((n, s) => n + (s.ms ?? 0), 0);
-          const failed = r.steps.some((s) => s.status === "error");
-          const running = r.steps.some((s) => s.status === "running");
-          return (
-            <li key={r.id} className="rounded-lg border border-border">
-              <button className="flex w-full items-center gap-2 p-2 text-left" onClick={() => setOpen(isOpen ? null : r.id)}>
-                <StepIcon s={running ? "running" : failed ? "error" : "done"} />
-                <span className="flex-1 truncate">{r.prompt}</span>
-                {r.creditsSpent != null && <span className="rounded bg-primary/15 px-1.5 py-0.5 text-primary">−{r.creditsSpent}</span>}
-                <ChevronDown className={cn("size-3.5 transition-transform", isOpen && "rotate-180")} />
-              </button>
-              {isOpen && (
-                <div className="space-y-2 border-t border-border p-2">
-                  <ol className="relative space-y-1.5 border-l border-border pl-3">
-                    {r.steps.map((s, i) => (
-                      <li key={i} className="flex items-start gap-2">
-                        <StepIcon s={s.status} />
-                        <div className="flex-1">
-                          <span>{s.label}</span>
-                          {s.detail && <p className="text-muted-foreground">{s.detail}</p>}
-                        </div>
-                        {s.ms != null && <span className="text-muted-foreground">{(s.ms / 1000).toFixed(1)}s</span>}
-                      </li>
-                    ))}
-                  </ol>
-                  <div className="grid grid-cols-3 gap-1 rounded-md bg-muted/40 p-2 text-center">
-                    <div><p className="text-muted-foreground">Mode</p><p className="capitalize">{r.tier === "deep" ? "Deep" : "Fast"}</p></div>
-                    <div><p className="text-muted-foreground">Time</p><p>{(totalMs / 1000).toFixed(1)}s</p></div>
-                    <div><p className="text-muted-foreground">Credits</p><p>{r.creditsSpent ?? 0}{r.balanceAfter != null ? ` · ${r.balanceAfter} left` : ""}</p></div>
-                  </div>
-                  {r.files?.length ? (
-                    <ul className="space-y-0.5 font-mono">
-                      {r.files.map((f) => <li key={f} className="truncate">{f}</li>)}
-                    </ul>
-                  ) : null}
-                </div>
-              )}
-            </li>
-          );
-        })}
-      </ul>
+      {r.balanceAfter != null && !running && <p className="px-1 text-[11px] text-muted-foreground">{r.balanceAfter} credits left</p>}
+    </div>
+  );
+}
+
+export function BuildDetailsTimeline({ runs, onPreview }: { runs: BuildRun[]; onPreview?: () => void }) {
+  if (!runs.length) return null;
+  return (
+    <div className="space-y-4">
+      {[...runs].reverse().map((r) => <RunCard key={r.id} r={r} onPreview={onPreview} />)}
     </div>
   );
 }

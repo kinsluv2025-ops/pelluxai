@@ -957,7 +957,7 @@ function ProjectWorkspace() {
                 busy={propose.isPending}
               />
             )}
-            <BuildDetailsTimeline key={runs[0]?.id} runs={runs} />
+            <BuildDetailsTimeline runs={runs} onPreview={() => { setShowPreview(true); setMobileTab("canvas"); }} />
             {lastBuild && !proposal && (
               <div className="space-y-1 rounded-lg border border-border p-3 text-xs">
                 <p className="font-medium">Built ✓</p>
