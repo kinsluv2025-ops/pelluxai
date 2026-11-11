@@ -632,13 +632,15 @@ function ProjectWorkspace() {
                 onTabChange={setSettingsTab}
               />
               {indexHtml && (
-                <button
-                  className={cn("flex items-center gap-1 rounded-md border border-border px-2 py-1 text-xs", !showPreview && "bg-accent")}
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className={cn("w-auto shrink-0 whitespace-nowrap gap-1 px-2", !showPreview && "bg-accent")}
                   aria-pressed={!showPreview}
                   onClick={() => setShowPreview((v) => !v)}
                 >
                   {showPreview ? <><Code2 className="size-3.5" /> Edit code</> : <><Eye className="size-3.5" /> View preview</>}
-                </button>
+                </Button>
               )}
               <span
                 className={cn(
