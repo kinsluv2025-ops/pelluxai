@@ -1,4 +1,5 @@
 import { detectBuildProject } from "@/lib/project-build-detect";
+import { inlineLocalAssets } from "@/lib/inline-assets";
 import { compileProject } from "@/lib/browser-compiler";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { readPreviewStorage, updatePreviewStorage } from "@/lib/preview-storage";
@@ -468,7 +469,10 @@ function ProjectWorkspace() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [id, needsBuild, files, reloadKey],
   );
-  const previewHtml = compiled && "html" in compiled ? compiled.html : (indexHtml?.content ?? "");
+  const previewHtml = useMemo(
+    () => (compiled && "html" in compiled ? compiled.html : inlineLocalAssets(indexHtml?.content ?? "", files)),
+    [compiled, indexHtml?.content, files],
+  );
 
   // Self-heal: if a build we just applied breaks the preview, try one automatic fix.
   const autoFixArmed = useRef(false);

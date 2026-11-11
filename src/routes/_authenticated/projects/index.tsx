@@ -228,8 +228,13 @@ function ProjectsPage() {
                 </label>
                 <Button type="submit" disabled={generate.isPending}>
                   {generate.isPending ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />}
-                  Generate project
+                  {generate.isPending ? "Building your app…" : "Generate project"}
                 </Button>
+                {generate.isPending && (
+                  <p className="text-xs text-muted-foreground" role="status">
+                    Pellux AI is writing and checking your files. This usually takes 1–3 minutes — keep this page open.
+                  </p>
+                )}
               </form>
               <form
                 className="space-y-3 rounded-xl border border-border bg-background/40 p-4"

@@ -32,5 +32,6 @@ export async function serveCustomDomain(request: Request): Promise<Response | nu
     .eq("path", "index.html")
     .maybeSingle();
   if (!file) return new Response("This project has no index.html yet.", { status: 404 });
-  return new Response(file.content, { headers: HEADERS });
+  const { renderPublishedHtml } = await import("@/lib/published-html.server");
+  return new Response(await renderPublishedHtml(supabaseAdmin, project.id, file.content), { headers: HEADERS });
 }

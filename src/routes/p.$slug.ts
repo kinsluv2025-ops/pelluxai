@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-/** Public viewer for published projects. Serves index.html of published projects, compiling React source projects on request. */
+/** Public viewer for published projects. Serves index.html of published projects, compiling React source projects and inlining static assets on request. */
 export const Route = createFileRoute("/p/$slug")({
   server: {
     handlers: {
@@ -22,19 +22,8 @@ export const Route = createFileRoute("/p/$slug")({
           .eq("path", "index.html")
           .maybeSingle();
         if (!file) return new Response("This project has no index.html yet.", { status: 404 });
-        let html = file.content;
-        // React/TS source projects have no build output: compile them the same way the editor preview does.
-        if (/<script[^>]+src=["'][^"']+\.(?:tsx|ts|jsx)["']/i.test(html)) {
-          const { data: files } = await supabaseAdmin
-            .from("project_files")
-            .select("path, content")
-            .eq("project_id", project.id)
-            .neq("path", "package-lock.json")
-            .limit(1000);
-          const { compileProject } = await import("@/lib/browser-compiler");
-          const result = compileProject((files ?? []) as { path: string; content: string }[]);
-          if ("html" in result) html = result.html;
-        }
+        const { renderPublishedHtml } = await import("@/lib/published-html.server");
+        const html = await renderPublishedHtml(supabaseAdmin, project.id, file.content);
         return new Response(html, {
           headers: {
             "content-type": "text/html; charset=utf-8",

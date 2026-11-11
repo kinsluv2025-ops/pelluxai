@@ -31,3 +31,4 @@
 - Domain marketplaces use project-scoped buyer sessions and server-validated project ownership for management; Stripe fulfillment atomically checks stored order amount, session and reservation before marking listings sold.
 - Ghd trade 2 Admin settings load from and save to the live bot config only (no browser storage copies), so what the page shows is what the bot trades with.
 - Project bots are scheduled only via /api/public/bot-cron, and every live trading step must first win the per-account claim_bot_tick database lock, so overlapping callers can never place duplicate orders.
+- Static project HTML is made self-contained by the shared inline-assets helper in the editor preview, /p/ links and custom domains, because index.html is rendered alone and relative CSS/JS links would otherwise resolve against the host site.

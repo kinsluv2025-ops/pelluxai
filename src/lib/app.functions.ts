@@ -802,10 +802,10 @@ export const generateProject = createServerFn({ method: "POST" })
       {
         role: "system",
         content:
-          'You generate small web projects as JSON only. Respond with {"name","description","files":[{"path","content"}]}. Paths are relative POSIX paths. Never include shell commands, binaries, secrets, or absolute paths. Prefer a static index.html plus assets so the project can be previewed safely.',
+          'You build complete, working, polished web apps and respond with JSON only: {"name","description","files":[{"path","content"}]}. "name" is a short human title (2-4 words, Title Case, no dashes). Build a static site: index.html at the root plus your own CSS/JS files linked with relative paths (e.g. <link rel="stylesheet" href="styles.css">, <script src="app.js"></script> at the end of <body>); every file you link must be included. Use plain JavaScript (no ES module imports between your own files, no build step); CDN libraries via https <script> tags are fine. Every button and form must actually work, the layout must be responsive on phones, and every file must be COMPLETE - never "..." placeholders. Never include shell commands, binaries, secrets, or absolute paths.',
       },
       { role: "user", content: data.prompt },
-    ]);
+    ], "google/gemini-3.8-flash");
 
     let parsed;
     try {
@@ -814,6 +814,47 @@ export const generateProject = createServerFn({ method: "POST" })
       throw new Error("Pellux AI returned an invalid project structure. Try rephrasing.");
     }
     assertProjectSize(parsed.files);
+
+    // Pre-save validation: repair broken or truncated files once before anything is saved.
+    const { checkSyntax } = await import("@/lib/code-syntax");
+    const brokenFiles = () =>
+      parsed.files.flatMap((f) => {
+        const err = checkSyntax(f.path, f.content);
+        return err ? [{ ...f, error: err }] : [];
+      });
+    let broken = brokenFiles();
+    if (broken.length) {
+      try {
+        const repairRaw = await generateTextOnce(
+          [
+            {
+              role: "system",
+              content:
+                'You repair broken source files. Respond with JSON only: {"files":[{"path":"...","content":"..."}]}. Return the COMPLETE corrected file for each path. Never use "..." placeholders or truncate.',
+            },
+            {
+              role: "user",
+              content: `App request: ${data.prompt.slice(0, 2_000)}\n\n${broken
+                .map((b) => `--- ${b.path}\nError: ${b.error}\n${b.content}`)
+                .join("\n\n")}`,
+            },
+          ],
+          "google/gemini-3.8-flash",
+        );
+        const fixed = z
+          .object({ files: z.array(z.object({ path: z.string(), content: z.string() })) })
+          .parse(extractJson(repairRaw));
+        const fixMap = new Map(fixed.files.map((f) => [f.path, f.content]));
+        parsed.files = parsed.files.map((f) => (fixMap.has(f.path) ? { ...f, content: fixMap.get(f.path)! } : f));
+      } catch (error) {
+        console.error("[generate] repair failed", error instanceof Error ? error.message : "");
+      }
+      broken = brokenFiles();
+      if (broken.length)
+        throw new Error(
+          `Pellux AI wrote broken code in ${broken.map((b) => b.path).join(", ")}. Nothing was saved — please try again.`,
+        );
+    }
 
     let projectId = data.projectId;
     if (!projectId) {
