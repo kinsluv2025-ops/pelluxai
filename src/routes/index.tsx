@@ -15,6 +15,7 @@ import {
   Send,
   Settings,
   Wand2,
+  Download,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -190,6 +191,11 @@ function Landing() {
             <Button asChild size="lg" className="gap-2 shadow-[var(--glow-brand)]">
               <Link to="/auth" search={{ mode: "signup" }}>
                 Start creating <ArrowRight className="size-4" aria-hidden />
+              </Link>
+            </Button>
+            <Button asChild size="lg" variant="outline" className="gap-2">
+              <Link to="/download">
+                <Download className="size-4" aria-hidden /> Download
               </Link>
             </Button>
             <span className="inline-flex items-center gap-2 rounded-full border border-border bg-card/60 px-4 py-2.5 text-sm">
