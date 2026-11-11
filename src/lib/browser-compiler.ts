@@ -157,7 +157,16 @@ export function compileProject(files: File[], options?: { storage?: PreviewStora
         .replace(/@source[^;]*;/g, "")
         // Package CSS imports (e.g. animation helpers) can't be resolved inside the preview.
         .replace(/@import\s+["'](?![./]|https?:)[^"']+["'][^;]*;/g, "");
-      out = `const s=document.createElement("style");s.setAttribute("type","text/tailwindcss");s.textContent=${JSON.stringify(css)};document.head.appendChild(s);export default {};`;
+      // Remote @imports (e.g. Google Fonts) break the in-browser Tailwind engine, so they load as a plain stylesheet instead.
+      const remote: string[] = [];
+      const local = css.replace(/@import\s+(?:url\(\s*)?["']?(https?:[^"')\s]+)["']?\s*\)?[^;]*;/g, (_m, url: string) => {
+        remote.push(url);
+        return "";
+      });
+      const remoteCss = remote.map((u) => `@import url(${JSON.stringify(u)});`).join("");
+      out =
+        (remoteCss ? `const r=document.createElement("style");r.textContent=${JSON.stringify(remoteCss)};document.head.appendChild(r);` : "") +
+        `const s=document.createElement("style");s.setAttribute("type","text/tailwindcss");s.textContent=${JSON.stringify(local)};document.head.appendChild(s);export default {};`;
     } else if (/\.(json)$/.test(p)) {
       out = `export default ${src || "{}"};`;
     } else {
@@ -190,6 +199,11 @@ export function compileProject(files: File[], options?: { storage?: PreviewStora
   external.add("react");
   const extList = "react,react-dom";
   for (const name of external) {
+    if (name.startsWith("node:")) {
+      // Node built-ins (pulled in by server-only files) load esm.sh's browser polyfills instead of failing the whole preview.
+      imports[name] = `https://esm.sh/node/${name.slice(5)}.mjs`;
+      continue;
+    }
     const ver = name === "react" || name === "react-dom" ? reactVer : pkgVersion(deps, name);
     // Pin tslib: esm.sh can hang resolving the "^2" ranges that UI libraries request.
     const ext = name === "react" || name === "react-dom" ? "" : `?external=${extList}`;
