@@ -498,18 +498,18 @@ function ProjectWorkspace() {
 
   return (
     <div className="mx-auto max-w-[1600px] p-3 lg:p-4">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card/60 px-4 py-3 shadow-sm">
         <div className="min-w-0">
-          <h1 className="truncate text-lg font-semibold">{project.data?.project.name ?? "Project"}</h1>
+          <h1 className="truncate text-lg font-semibold tracking-tight">{project.data?.project.name ?? "Project"}</h1>
           <p className="truncate text-xs text-muted-foreground">
             {project.data?.project.description ?? "Describe a change, watch it build live."}
           </p>
         </div>
-        <div className="flex rounded-md border border-border p-0.5 text-xs lg:hidden" role="group" aria-label="Panel">
+        <div className="flex rounded-full border border-border bg-background p-0.5 text-xs lg:hidden" role="group" aria-label="Panel">
           {(["chat", "canvas"] as const).map((t) => (
             <button
               key={t}
-              className={cn("rounded px-3 py-1", mobileTab === t && "bg-accent")}
+              className={cn("rounded-full px-3 py-1 transition-colors", mobileTab === t ? "bg-primary text-primary-foreground" : "text-muted-foreground")}
               onClick={() => setMobileTab(t)}
             >
               {t === "chat" ? "Chat" : "Preview & code"}
@@ -604,8 +604,8 @@ function ProjectWorkspace() {
         </aside>
 
         <section className="min-w-0 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="truncate text-sm text-muted-foreground">{activePath ?? "No file selected"}</p>
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card p-2">
+            <p className="truncate px-1 font-mono text-xs text-muted-foreground">{activePath ?? "No file selected"}</p>
             <div className="flex flex-wrap items-center gap-2">
               <ProjectMenuSheet
                 projectId={id}
@@ -635,7 +635,7 @@ function ProjectWorkspace() {
                 <Button
                   variant="outline"
                   size="sm"
-                  className={cn("w-auto shrink-0 whitespace-nowrap gap-1 px-2", !showPreview && "bg-accent")}
+                  className="w-auto shrink-0 whitespace-nowrap gap-1 px-3"
                   aria-pressed={!showPreview}
                   onClick={() => setShowPreview((v) => !v)}
                 >
@@ -741,7 +741,7 @@ function ProjectWorkspace() {
                   </Button>
                 </div>
               )}
-              <div className="flex justify-center overflow-auto rounded-xl border border-border bg-muted/30 p-2">
+              <div className="flex justify-center overflow-auto rounded-xl border border-border bg-muted/30 p-3 shadow-inner">
                 <iframe
                   ref={previewRef}
                   key={reloadKey}
@@ -782,8 +782,8 @@ function ProjectWorkspace() {
         </div>
 
         <aside className={cn("space-y-4 lg:order-1 lg:block lg:sticky lg:top-4 lg:self-start lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto", mobileTab === "chat" ? "block" : "hidden")}>
-          <div className="space-y-2 rounded-xl border border-border bg-card p-4">
-            <h2 className="text-sm font-medium">Ask for changes</h2>
+          <div className="space-y-3 rounded-xl border border-border bg-card p-4 shadow-sm">
+            <h2 className="flex items-center gap-2 text-sm font-semibold"><Wand2 className="size-4 text-primary" /> Ask for changes</h2>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <button className="flex w-full items-center justify-between rounded-md border border-border px-3 py-2 text-sm" aria-label="Mode">
