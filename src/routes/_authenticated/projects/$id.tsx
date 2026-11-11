@@ -18,7 +18,6 @@ import {
   FilePlus,
   Loader2,
   Monitor,
-  Play,
   RotateCw,
   Save,
   Smartphone,
@@ -204,8 +203,8 @@ function ProjectWorkspace() {
   const [proposal, setProposal] = useState<{ summary: string; operations: Operation[] } | null>(null);
   const [showPreview, setShowPreview] = useState(true);
   const [mobileTab, setMobileTab] = useState<"chat" | "canvas">("chat");
-  const [device] = useState<(typeof DEVICES)[number]["id"] | "phone">("desktop");
-  const [phoneId] = useState<(typeof PHONES)[number]["id"]>("iphone-15");
+  const [device, setDevice] = useState<(typeof DEVICES)[number]["id"] | "phone">("desktop");
+  const [phoneId, setPhoneId] = useState<(typeof PHONES)[number]["id"]>("iphone-15");
   const phone = PHONES.find((p) => p.id === phoneId)!;
   const frameWidth = device === "phone" ? `${phone.width}px` : DEVICES.find((d) => d.id === device)!.width;
   const frameHeight = device === "phone" ? `${phone.height}px` : "calc(100vh - 220px)";
@@ -632,20 +631,13 @@ function ProjectWorkspace() {
                 onTabChange={setSettingsTab}
               />
               {indexHtml && (
-                <div className="flex rounded-md border border-border p-0.5 text-xs" role="group" aria-label="View">
-                  <button
-                    className={cn("flex items-center gap-1 rounded px-2 py-1", !showPreview && "bg-accent")}
-                    onClick={() => setShowPreview(false)}
-                  >
-                    <Code2 className="size-3.5" /> Edit code
-                  </button>
-                  <button
-                    className={cn("flex items-center gap-1 rounded px-2 py-1", showPreview && "bg-accent")}
-                    onClick={() => setShowPreview(true)}
-                  >
-                    <Play className="size-3.5" /> Preview
-                  </button>
-                </div>
+                <button
+                  className={cn("flex items-center gap-1 rounded-md border border-border px-2 py-1 text-xs", !showPreview && "bg-accent")}
+                  aria-pressed={!showPreview}
+                  onClick={() => setShowPreview((v) => !v)}
+                >
+                  <Code2 className="size-3.5" /> Edit code
+                </button>
               )}
               <span
                 className={cn(
@@ -665,6 +657,34 @@ function ProjectWorkspace() {
           {showPreview && indexHtml ? (
             <div className="space-y-2">
               <div className="flex items-center justify-center gap-1 rounded-lg border border-border bg-card p-1">
+                {DEVICES.map((d) => (
+                  <button
+                    key={d.id}
+                    aria-label={d.label}
+                    title={d.label}
+                    className={cn("rounded p-1.5", device === d.id && "bg-accent")}
+                    onClick={() => setDevice(d.id)}
+                  >
+                    <d.icon className="size-4" />
+                  </button>
+                ))}
+                <select
+                  aria-label="Phone model"
+                  value={device === "phone" ? phoneId : ""}
+                  onChange={(e) => {
+                    setPhoneId(e.target.value as typeof phoneId);
+                    setDevice("phone");
+                  }}
+                  className={cn("rounded border border-border bg-background px-1.5 py-1 text-xs", device === "phone" && "bg-accent")}
+                >
+                  <option value="" disabled>iPhone / Android…</option>
+                  {PHONES.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.label} ({p.width}×{p.height})
+                    </option>
+                  ))}
+                </select>
+                <span className="mx-1 h-4 w-px bg-border" />
                 <button aria-label="Reload preview" title="Reload" className="rounded p-1.5 hover:bg-accent" onClick={() => setReloadKey((k) => k + 1)}>
                   <RotateCw className="size-4" />
                 </button>

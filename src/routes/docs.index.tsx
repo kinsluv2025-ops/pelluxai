@@ -32,7 +32,7 @@ const GUIDES: Guide[] = [
     steps: [
       "Open Projects → Create to start from a prompt, or Import to bring a GitHub repo, ZIP or folder.",
       "Make sure the src/ folder is included — Pellux compiles React, TypeScript and Tailwind right in the preview.",
-      "Use Reload or Open in new tab to check your app.",
+      "Use the Desktop / Tablet / Mobile buttons to check every screen size.",
       "Download a ZIP any time and run it on your computer with npm install and npm run dev.",
     ],
   },
