@@ -106,7 +106,7 @@ const GALLERY = [
   { p: "Isometric cozy game room", g: "bg-[linear-gradient(160deg,oklch(0.55_0.15_340),oklch(0.4_0.15_280))]", tall: true },
   { p: "Northern lights over mountains", g: "bg-[linear-gradient(160deg,oklch(0.3_0.08_260),oklch(0.65_0.16_160))]" },
   { p: "Futuristic sneaker product shot", g: "bg-[linear-gradient(160deg,oklch(0.25_0.03_260),oklch(0.55_0.18_20))]" },
-];
+] as const;
 
 export function Gallery() {
   return (
@@ -128,7 +128,7 @@ const FAQ = [
   ["Who owns what I create?", "You do. Images, videos, text and apps you make are yours to use."],
   ["Is my data private?", "Your chats and files stay in your account and are not shared with other users."],
   ["Can I use Pellux AI in my own app?", "Yes. Developers can connect through the Pellux API and MCP tools."],
-];
+] as const;
 
 export function PricingFaq() {
   return (
