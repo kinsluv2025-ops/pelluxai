@@ -48,6 +48,7 @@ import { Route as ApiPublicBotCronRouteImport } from './routes/api/public/bot-cr
 import { Route as ApiPublicBotRunnerRouteImport } from './routes/api/public/bot-runner'
 import { Route as ApiPublicProjectAuthRouteImport } from './routes/api/public/project-auth'
 import { Route as ApiPublicStripeWebhookRouteImport } from './routes/api/public/stripe-webhook'
+import { Route as PSlugManifestDotwebmanifestRouteImport } from './routes/p.$slug.manifest[.]webmanifest'
 import { Route as ApiGenerationsIdMediaRouteImport } from './routes/api/generations/$id/media'
 import { Route as ApiPublicDomainsProjectIdRouteImport } from './routes/api/public/domains.$projectId'
 import { Route as ApiPublicGithubCallbackRouteImport } from './routes/api/public/github/callback'
@@ -259,6 +260,12 @@ const ApiPublicStripeWebhookRoute = ApiPublicStripeWebhookRouteImport.update({
   path: '/api/public/stripe-webhook',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PSlugManifestDotwebmanifestRoute =
+  PSlugManifestDotwebmanifestRouteImport.update({
+    id: '/manifest.webmanifest',
+    path: '/manifest.webmanifest',
+    getParentRoute: () => PSlugRoute,
+  } as any)
 const ApiGenerationsIdMediaRoute = ApiGenerationsIdMediaRouteImport.update({
   id: '/api/generations/$id/media',
   path: '/api/generations/$id/media',
@@ -359,7 +366,7 @@ export interface FileRoutesByFullPath {
   '/api/edit-image': typeof ApiEditImageRoute
   '/api/transcribe': typeof ApiTranscribeRoute
   '/docs/api': typeof DocsApiRoute
-  '/p/$slug': typeof PSlugRoute
+  '/p/$slug': typeof PSlugRouteWithChildren
   '/project-auth/connect': typeof ProjectAuthConnectRoute
   '/docs/': typeof DocsIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
@@ -369,6 +376,7 @@ export interface FileRoutesByFullPath {
   '/api/public/bot-runner': typeof ApiPublicBotRunnerRoute
   '/api/public/project-auth': typeof ApiPublicProjectAuthRouteWithChildren
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
+  '/p/$slug/manifest.webmanifest': typeof PSlugManifestDotwebmanifestRoute
   '/projects/': typeof AuthenticatedProjectsIndexRoute
   '/api/generations/$id/media': typeof ApiGenerationsIdMediaRoute
   '/api/public/domains/$projectId': typeof ApiPublicDomainsProjectIdRoute
@@ -412,7 +420,7 @@ export interface FileRoutesByTo {
   '/api/edit-image': typeof ApiEditImageRoute
   '/api/transcribe': typeof ApiTranscribeRoute
   '/docs/api': typeof DocsApiRoute
-  '/p/$slug': typeof PSlugRoute
+  '/p/$slug': typeof PSlugRouteWithChildren
   '/project-auth/connect': typeof ProjectAuthConnectRoute
   '/docs': typeof DocsIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
@@ -422,6 +430,7 @@ export interface FileRoutesByTo {
   '/api/public/bot-runner': typeof ApiPublicBotRunnerRoute
   '/api/public/project-auth': typeof ApiPublicProjectAuthRouteWithChildren
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
+  '/p/$slug/manifest.webmanifest': typeof PSlugManifestDotwebmanifestRoute
   '/projects': typeof AuthenticatedProjectsIndexRoute
   '/api/generations/$id/media': typeof ApiGenerationsIdMediaRoute
   '/api/public/domains/$projectId': typeof ApiPublicDomainsProjectIdRoute
@@ -467,7 +476,7 @@ export interface FileRoutesById {
   '/api/edit-image': typeof ApiEditImageRoute
   '/api/transcribe': typeof ApiTranscribeRoute
   '/docs/api': typeof DocsApiRoute
-  '/p/$slug': typeof PSlugRoute
+  '/p/$slug': typeof PSlugRouteWithChildren
   '/project-auth/connect': typeof ProjectAuthConnectRoute
   '/docs/': typeof DocsIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
@@ -477,6 +486,7 @@ export interface FileRoutesById {
   '/api/public/bot-runner': typeof ApiPublicBotRunnerRoute
   '/api/public/project-auth': typeof ApiPublicProjectAuthRouteWithChildren
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
+  '/p/$slug/manifest.webmanifest': typeof PSlugManifestDotwebmanifestRoute
   '/_authenticated/projects/': typeof AuthenticatedProjectsIndexRoute
   '/api/generations/$id/media': typeof ApiGenerationsIdMediaRoute
   '/api/public/domains/$projectId': typeof ApiPublicDomainsProjectIdRoute
@@ -532,6 +542,7 @@ export interface FileRouteTypes {
     | '/api/public/bot-runner'
     | '/api/public/project-auth'
     | '/api/public/stripe-webhook'
+    | '/p/$slug/manifest.webmanifest'
     | '/projects/'
     | '/api/generations/$id/media'
     | '/api/public/domains/$projectId'
@@ -585,6 +596,7 @@ export interface FileRouteTypes {
     | '/api/public/bot-runner'
     | '/api/public/project-auth'
     | '/api/public/stripe-webhook'
+    | '/p/$slug/manifest.webmanifest'
     | '/projects'
     | '/api/generations/$id/media'
     | '/api/public/domains/$projectId'
@@ -639,6 +651,7 @@ export interface FileRouteTypes {
     | '/api/public/bot-runner'
     | '/api/public/project-auth'
     | '/api/public/stripe-webhook'
+    | '/p/$slug/manifest.webmanifest'
     | '/_authenticated/projects/'
     | '/api/generations/$id/media'
     | '/api/public/domains/$projectId'
@@ -674,7 +687,7 @@ export interface RootRouteChildren {
   ApiEditImageRoute: typeof ApiEditImageRoute
   ApiTranscribeRoute: typeof ApiTranscribeRoute
   DocsApiRoute: typeof DocsApiRoute
-  PSlugRoute: typeof PSlugRoute
+  PSlugRoute: typeof PSlugRouteWithChildren
   ProjectAuthConnectRoute: typeof ProjectAuthConnectRoute
   DocsIndexRoute: typeof DocsIndexRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
@@ -970,6 +983,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicStripeWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/p/$slug/manifest.webmanifest': {
+      id: '/p/$slug/manifest.webmanifest'
+      path: '/manifest.webmanifest'
+      fullPath: '/p/$slug/manifest.webmanifest'
+      preLoaderRoute: typeof PSlugManifestDotwebmanifestRouteImport
+      parentRoute: typeof PSlugRoute
+    }
     '/api/generations/$id/media': {
       id: '/api/generations/$id/media'
       path: '/api/generations/$id/media'
@@ -1100,6 +1120,16 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
 const AuthenticatedRouteRouteWithChildren =
   AuthenticatedRouteRoute._addFileChildren(AuthenticatedRouteRouteChildren)
 
+interface PSlugRouteChildren {
+  PSlugManifestDotwebmanifestRoute: typeof PSlugManifestDotwebmanifestRoute
+}
+
+const PSlugRouteChildren: PSlugRouteChildren = {
+  PSlugManifestDotwebmanifestRoute: PSlugManifestDotwebmanifestRoute,
+}
+
+const PSlugRouteWithChildren = PSlugRoute._addFileChildren(PSlugRouteChildren)
+
 interface ApiPublicProjectAuthRouteChildren {
   ApiPublicProjectAuthGoogleCallbackRoute: typeof ApiPublicProjectAuthGoogleCallbackRoute
   ApiPublicProjectAuthGoogleStartRoute: typeof ApiPublicProjectAuthGoogleStartRoute
@@ -1134,7 +1164,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiEditImageRoute: ApiEditImageRoute,
   ApiTranscribeRoute: ApiTranscribeRoute,
   DocsApiRoute: DocsApiRoute,
-  PSlugRoute: PSlugRoute,
+  PSlugRoute: PSlugRouteWithChildren,
   ProjectAuthConnectRoute: ProjectAuthConnectRoute,
   DocsIndexRoute: DocsIndexRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
