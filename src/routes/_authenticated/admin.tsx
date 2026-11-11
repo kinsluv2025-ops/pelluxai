@@ -64,6 +64,10 @@ export const Route = createFileRoute("/_authenticated/admin")({
     meta: [
       { title: "Admin — Pellux AI" },
       { name: "description", content: "Operational dashboard for Pellux AI administrators." },
+      { property: "og:title", content: "Admin — Pellux AI" },
+      { property: "og:description", content: "Manage Pellux AI services, project agents and provider keys." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
       { name: "robots", content: "noindex" },
     ],
   }),
@@ -193,7 +197,7 @@ function AdminPage() {
             { id: "usage", label: "Usage" },
             ...TABLES,
             { id: "providers", label: "Providers & Connectors" },
-            { id: "project-keys", label: "Project Keys" },
+            { id: "project-keys", label: "Project AI Agent" },
           ] as Array<{ id: typeof tab; label: string }>
         ).map((t) => (
           <Button key={t.id} size="sm" variant={tab === t.id ? "default" : "outline"} onClick={() => setTab(t.id)}>
@@ -968,8 +972,9 @@ const KEY_LABELS: Record<string, { title: string; hint: string; withBase?: boole
   },
   openai: {
     title: "OpenAI API key",
-    hint: "Optional key for image generation and editing (starts with sk-).",
+    hint: "Image generation/editing and platform text fallback. Get it at platform.openai.com.",
   },
+  sandbox: { title: "E2B API key", hint: "Isolated project execution. Get it from e2b.dev." },
   text: { title: "Text / chat API key", hint: "Powers Code Studio and the project builder." },
   image: { title: "Image API key", hint: "Powers Image Studio." },
   video: { title: "Video API key", hint: "Powers Video Studio.", withBase: true },
@@ -1005,6 +1010,7 @@ const KEY_LABELS: Record<string, { title: string; hint: string; withBase?: boole
 const KEY_ORDER = [
   "gemini",
   "openai",
+  "sandbox",
   "stripe",
   "stripe_webhook",
   "stripe_publishable",
@@ -1061,8 +1067,7 @@ function ApiKeysPanel() {
         </p>
       </div>
       <p className="text-xs text-muted-foreground">
-        Keys are stored server-side and are never sent back to the browser — only the last four
-        characters are shown. Every change is written to the audit log.
+        Saved keys are private. Only configured status is shown. Every change is written to the audit log.
       </p>
     </section>
   );
@@ -1076,14 +1081,16 @@ function KeyForm({
 }: {
   kind: (typeof KEY_ORDER)[number];
   status:
-    | { configured: boolean; source: string; lastFour: string | null; baseUrl: string | null; updatedAt: string | null }
+    | { configured: boolean; source: string; baseUrl: string | null; updatedAt: string | null }
     | undefined;
   saving: boolean;
   onSave: (input: { kind: string; apiKey?: string; baseUrl?: string; clear?: boolean }) => void;
 }) {
-  const meta = KEY_LABELS[kind]!;
+  const meta = KEY_LABELS[kind];
   const [value, setValue] = useState("");
   const [baseUrl, setBaseUrl] = useState(status?.baseUrl ?? "");
+
+  if (!meta) return null;
 
   return (
     <form
@@ -1100,7 +1107,7 @@ function KeyForm({
           <p className="text-xs text-muted-foreground">
             {meta.hint}{" "}
             {status?.configured
-              ? `Configured (${status.source === "admin" ? `••••${status.lastFour ?? ""}` : "from server environment"})`
+              ? `Configured (${status.source === "admin" ? "saved in Admin" : "from server environment"})`
               : "Not configured"}
           </p>
         </div>

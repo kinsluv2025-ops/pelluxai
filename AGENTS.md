@@ -33,3 +33,5 @@
 - Project bots are scheduled only via /api/public/bot-cron, and every live trading step must first win the per-account claim_bot_tick database lock, so overlapping callers can never place duplicate orders.
 - Static project HTML is made self-contained by the shared inline-assets helper in the editor preview, /p/ links and custom domains, because index.html is rendered alone and relative CSS/JS links would otherwise resolve against the host site.
 - AI project builds and repairs reply in the shared plain-text file-block format (with JSON fallback) and see whole files when they fit, because large code inside JSON strings is often mis-escaped and cut-short context makes the AI rewrite files it thinks are broken.
+- Project generation and changes enforce the shared persisted builder controls before inference or credit charging; project-key provider switches only control project-owned keys, separately from platform fallback.
+- Admin coding key status returns presence only, not credential fragments; readiness and completed build activity are distinct from live provider verification.

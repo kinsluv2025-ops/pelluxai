@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { requireActiveUser } from "@/lib/active-user.server";
 import { isStripeSecretKey } from "@/lib/stripe-key";
+import { builderControlsFrom, type BuilderControls } from "@/lib/builder-controls";
 
 export type AdminRole = "SUPER_ADMIN" | "ADMIN" | "SUPPORT" | "MODERATOR" | "ANALYST";
 
@@ -410,7 +411,7 @@ export const adminProviderKeys = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     await requireAdmin(context as never);
     const { providerStatusDetailed } = await import("@/lib/ai/providers.server");
-    return providerStatusDetailed();
+    return (await providerStatusDetailed()).map(({ lastFour: _privateHint, ...status }) => status);
   });
 
 /** Store or clear an API key for a provider. Value is write-only and audited. */
@@ -462,14 +463,13 @@ export const adminSetProviderKey = createServerFn({ method: "POST" })
       kind: data.kind,
       api_key: key,
       base_url: data.baseUrl ? data.baseUrl : null,
-      last_four: key.slice(-4),
+      last_four: null,
       updated_at: new Date().toISOString(),
       updated_by: context.userId,
     });
     if (error) throw new Error(error.message);
     // SECURITY: only the masked hint is recorded, never the key itself.
     await audit(context.userId, "PROVIDER_KEY_UPDATED", "provider", data.kind, {
-      last_four: key.slice(-4),
       base_url: data.baseUrl || null,
     });
     return { ok: true, configured: true };
@@ -945,7 +945,7 @@ export const adminListProjectKeys = createServerFn({ method: "GET" })
         return { id, email: u?.user?.email ?? null };
       }),
     );
-    const mask = (v: string | null) => (v ? `…${v.slice(-4)}` : null);
+    const mask = (v: string | null) => (v ? "Configured" : null);
     return {
       fallback: await getBuilderFallback(),
       projects: (rows ?? []).map((r: any) => {
@@ -1020,7 +1020,42 @@ export const adminSetProjectKey = createServerFn({ method: "POST" })
     if (error) throw new Error("Could not save the key.");
     await audit(context.userId, data.apiKey ? "PROJECT_KEY_UPDATED" : "PROJECT_KEY_CLEARED", "project", data.projectId, {
       provider: data.provider,
-      ...(data.apiKey ? { last_four: data.apiKey.slice(-4) } : {}),
     });
+    return { ok: true };
+  });
+
+export const adminBuilderStatus = createServerFn({ method: "GET" })
+  .middleware([requireActiveUser])
+  .handler(async ({ context }) => {
+    await requireAdmin(context as never);
+    const { readSettingsBlob } = await import("@/lib/pricing.server");
+    const { providerStatusDetailed } = await import("@/lib/ai/providers.server");
+    const db = await admin();
+    const [blob, credentials, activity] = await Promise.all([
+      readSettingsBlob(),
+      providerStatusDetailed(),
+      db.from("api_usage").select("operation, provider, created_at")
+        .in("operation", ["project-generate", "project-change"]).order("created_at", { ascending: false }).limit(10),
+    ]);
+    if (activity.error) throw new Error("Could not load project build activity.");
+    return {
+      controls: builderControlsFrom(blob),
+      gatewayConfigured: credentials.some((c) => c.kind === "text" && c.configured),
+      sandboxConfigured: credentials.some((c) => c.kind === "sandbox" && c.configured),
+      activity: activity.data ?? [],
+    };
+  });
+
+export const adminSetBuilderControls = createServerFn({ method: "POST" })
+  .middleware([requireActiveUser])
+  .inputValidator((input: BuilderControls) => z.object({
+    enabled: z.boolean(),
+    providers: z.object({ openai: z.boolean(), gemini: z.boolean(), grok: z.boolean(), lovable: z.boolean() }),
+  }).parse(input))
+  .handler(async ({ data, context }) => {
+    await requireAdmin(context as never, WRITE_ROLES);
+    const { readSettingsBlob, writeSettingsBlob } = await import("@/lib/pricing.server");
+    await writeSettingsBlob({ ...(await readSettingsBlob()), builderControls: data });
+    await audit(context.userId, "BUILDER_CONTROLS_UPDATED", "settings", null, { ...data });
     return { ok: true };
   });

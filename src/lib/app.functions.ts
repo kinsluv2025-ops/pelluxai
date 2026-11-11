@@ -833,6 +833,9 @@ export const generateProject = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { generateTextOnce } = await import("@/lib/ai/providers.server");
     const { enforceRateLimit } = await import("@/lib/api-guard.server");
+    const { assertBuilderEnabled, builderControlsFrom } = await import("@/lib/builder-controls");
+    const { readSettingsBlob } = await import("@/lib/pricing.server");
+    assertBuilderEnabled(builderControlsFrom(await readSettingsBlob()));
     enforceRateLimit("project", context.userId);
 
     const raw = await generateTextOnce([
@@ -955,6 +958,10 @@ export const proposeProjectChanges = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { generateTextOnce } = await import("@/lib/ai/providers.server");
+    const { assertBuilderEnabled, builderControlsFrom } = await import("@/lib/builder-controls");
+    const { readSettingsBlob } = await import("@/lib/pricing.server");
+    const controls = builderControlsFrom(await readSettingsBlob());
+    assertBuilderEnabled(controls);
     const { data: files } = await context.supabase
       .from("project_files")
       .select("path, content")
@@ -1030,6 +1037,7 @@ export const proposeProjectChanges = createServerFn({ method: "POST" })
         : { data: null };
       let result: string | null = null;
       for (const provider of keys.BUILD_ORDER) {
+        if (!controls.providers[provider]) continue;
         const key = row?.[keys.PROJECT_KEY_COLUMNS[provider]] as string | null | undefined;
         if (!key) continue;
         try {
@@ -1131,6 +1139,7 @@ export const proposeProjectChanges = createServerFn({ method: "POST" })
         parsed.summary = `${parsed.summary}\n\nSkipped ${broken.length} file(s) that failed a syntax check: ${[...bad].join(", ")}.`.trim();
       }
     }
+    await context.supabase.from("api_usage").insert({ user_id: context.userId, provider: "project-builder", operation: "project-change" });
     return {
       ok: true as const,
       error: null,

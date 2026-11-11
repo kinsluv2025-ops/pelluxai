@@ -1,5 +1,10 @@
 # Pellux AI roadmap
 
+## Admin project agent
+- [x] Add persisted project-agent on/off, project coding-provider switches, private key status and recent successful build activity; expose the existing E2B credential slot.
+- [x] Verify settings rules (three tests), parser/syntax regression tests and signed-out Admin protection; compilation succeeds.
+- [ ] Verify authenticated Admin save/readback and a project build with the controls — requesting user's app session unavailable.
+
 ## Pellux Domains
 - [x] Create separate account project with marketplace, search/filter, details, cart, buyer accounts/history, offers and owner listing management; verified mobile/desktop catalog and owner add/delete.
 - [x] Wire existing Stripe checkout and signed atomic fulfillment; buyer signup/signin/order history/reload verified, payment safeguard tests pass.

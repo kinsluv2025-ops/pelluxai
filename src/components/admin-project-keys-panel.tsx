@@ -10,7 +10,10 @@ import {
   adminSetBuilderFallback,
   adminSetProjectKey,
   adminTestProjectKey,
+  adminBuilderStatus,
+  adminSetBuilderControls,
 } from "@/lib/admin.functions";
+import type { BuilderControls } from "@/lib/builder-controls";
 
 const PROVIDERS = [
   { id: "openai", label: "OpenAI" },
@@ -37,6 +40,12 @@ export function AdminProjectKeysPanel() {
   const [value, setValue] = useState("");
 
   const list = useQuery({ queryKey: ["admin", "project-keys"], queryFn: () => adminListProjectKeys() });
+  const agent = useQuery({ queryKey: ["admin", "builder-status"], queryFn: () => adminBuilderStatus(), refetchInterval: 20_000 });
+  const controls = useMutation({
+    mutationFn: (data: BuilderControls) => adminSetBuilderControls({ data }),
+    onSuccess: async () => { toast.success("Project AI settings saved"); await qc.invalidateQueries({ queryKey: ["admin", "builder-status"] }); },
+    onError: (e) => toast.error(e instanceof Error ? e.message : "Could not save project AI settings."),
+  });
   const refresh = () => qc.invalidateQueries({ queryKey: ["admin", "project-keys"] });
 
   const fallback = useMutation({
@@ -67,11 +76,34 @@ export function AdminProjectKeysPanel() {
 
   return (
     <section className="space-y-4">
+      <div className="flex items-center justify-between gap-4 border-b border-border pb-4">
+        <div>
+          <h2 className="text-lg font-semibold">Project AI Agent</h2>
+          <p className="text-sm text-muted-foreground">{agent.data ? (agent.data.controls.enabled ? "On · accepting new project builds" : "Off · new project builds paused") : "Checking agent settings…"}</p>
+        </div>
+        <Switch aria-label="Project AI agent" checked={agent.data?.controls.enabled ?? false} disabled={!agent.data || controls.isPending} onCheckedChange={(enabled) => {
+          if (agent.data) controls.mutate({ ...agent.data.controls, enabled });
+        }} />
+      </div>
+      {agent.isError && <p role="alert" className="text-sm text-destructive">Could not load project AI settings. <Button variant="ghost" size="sm" onClick={() => void agent.refetch()}>Retry</Button></p>}
+      <dl className="grid gap-4 border-b border-border pb-4 sm:grid-cols-3">
+        <div><dt className="text-xs text-muted-foreground">Platform AI</dt><dd className="text-sm font-medium">{agent.data ? (agent.data.gatewayConfigured ? "Configured · not live-tested" : "Not configured") : "Checking…"}</dd></div>
+        <div><dt className="text-xs text-muted-foreground">E2B execution</dt><dd className="text-sm font-medium">{agent.data ? (agent.data.sandboxConfigured ? "Key configured · not live-tested" : "Key required") : "Checking…"}</dd></div>
+        <div><dt className="text-xs text-muted-foreground">Latest AI result</dt><dd className="text-sm font-medium">{agent.data?.activity[0] ? new Date(agent.data.activity[0].created_at).toLocaleString() : "No recorded results"}</dd></div>
+      </dl>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {PROVIDERS.map((provider) => <div key={provider.id} className="flex items-center justify-between gap-3 rounded-lg border border-border p-3">
+          <span className="text-sm font-medium">{provider.label} project keys</span>
+          <Switch aria-label={`${provider.label} project coding keys`} checked={agent.data?.controls.providers[provider.id] ?? false} disabled={!agent.data || controls.isPending} onCheckedChange={(enabled) => {
+            if (agent.data) controls.mutate({ ...agent.data.controls, providers: { ...agent.data.controls.providers, [provider.id]: enabled } });
+          }} />
+        </div>)}
+      </div>
       <div className="flex items-start justify-between gap-4 rounded-xl border border-border bg-card p-4">
         <div>
           <p className="text-sm font-semibold">Use platform keys for project builds</p>
           <p className="mt-1 text-xs text-muted-foreground">
-            Builds try the project's own key first (OpenAI → Gemini → Grok → Lovable). When none works, your
+            Builds try enabled project keys first (OpenAI → Gemini → Grok → Lovable). When none works, your
             platform keys from Providers take over. Turn off to require projects to bring their own key.
           </p>
         </div>
@@ -110,7 +142,7 @@ export function AdminProjectKeysPanel() {
                   <div key={prov.id} className="rounded-lg border border-border p-2 text-sm">
                     <div className="flex items-center justify-between gap-2">
                       <span>
-                        {prov.label} <span className="font-mono text-xs text-muted-foreground">{masked ?? "—"}</span>
+                        {prov.label} <span className="text-xs text-muted-foreground">{masked ? "Configured" : "Not configured"}</span>
                       </span>
                       {h && <span className={`text-xs ${HEALTH[h]?.cls ?? ""}`}>{HEALTH[h]?.label ?? h}</span>}
                     </div>
@@ -150,7 +182,16 @@ export function AdminProjectKeysPanel() {
           </div>
         ))}
       </div>
-      <p className="text-xs text-muted-foreground">Keys never leave the server — only the last four characters are shown. Every change is written to the audit log.</p>
+      <div className="border-t border-border pt-4">
+        <h3 className="mb-3 text-sm font-semibold">Recent project AI results</h3>
+        <ul className="space-y-2">
+          {(agent.data?.activity ?? []).map((a, i) => <li key={`${a.created_at}:${i}`} className="flex flex-wrap justify-between gap-2 text-xs">
+            <span>{a.operation === "project-generate" ? "App generated" : "Changes prepared"} · {a.provider}</span>
+            <time className="text-muted-foreground">{new Date(a.created_at).toLocaleString()}</time>
+          </li>)}
+        </ul>
+      </div>
+      <p className="text-xs text-muted-foreground">Saved keys stay private. Provider tests check key access; only a completed project build confirms generation.</p>
     </section>
   );
 }
