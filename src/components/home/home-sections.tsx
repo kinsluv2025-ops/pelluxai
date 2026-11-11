@@ -99,14 +99,14 @@ export function FeatureBento() {
   );
 }
 
-const GALLERY = [
+const GALLERY: { p: string; g: string; tall?: boolean }[] = [
   { p: "Neon city skyline in the rain", g: "bg-[linear-gradient(160deg,oklch(0.45_0.2_300),oklch(0.3_0.12_250))]", tall: true },
   { p: "Golden desert dunes at sunrise", g: "bg-[linear-gradient(160deg,oklch(0.7_0.15_60),oklch(0.45_0.12_30))]" },
   { p: "Deep ocean jellyfish glow", g: "bg-[linear-gradient(160deg,oklch(0.35_0.1_230),oklch(0.6_0.14_200))]" },
   { p: "Isometric cozy game room", g: "bg-[linear-gradient(160deg,oklch(0.55_0.15_340),oklch(0.4_0.15_280))]", tall: true },
   { p: "Northern lights over mountains", g: "bg-[linear-gradient(160deg,oklch(0.3_0.08_260),oklch(0.65_0.16_160))]" },
   { p: "Futuristic sneaker product shot", g: "bg-[linear-gradient(160deg,oklch(0.25_0.03_260),oklch(0.55_0.18_20))]" },
-] as const;
+];
 
 export function Gallery() {
   return (
