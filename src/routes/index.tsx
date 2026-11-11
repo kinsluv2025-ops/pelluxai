@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { PromptDemo, FeatureBento, Gallery, PricingFaq } from "@/components/home/home-sections";
 import { BrandLogo } from "@/components/brand-logo";
 import markAsset from "@/assets/pellux-ai-mark.png.asset.json";
 
@@ -213,12 +214,10 @@ function Landing() {
         <WorkspacePreview />
       </main>
 
-      <section className="relative mx-auto max-w-6xl px-5 pb-16">
-        <p className="inline-flex items-center gap-2 rounded-full border border-brand-violet/40 bg-brand-violet/10 px-5 py-2.5 text-sm">
-          <span className="text-gradient-brand font-semibold">One click.</span>
-          <span className="text-muted-foreground">Infinite possibilities.</span>
-        </p>
-      </section>
+      <PromptDemo />
+      <FeatureBento />
+      <Gallery />
+      <PricingFaq />
 
       <footer className="relative border-t border-border">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-5 py-6 text-sm text-muted-foreground">
