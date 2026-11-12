@@ -37,6 +37,7 @@ import { ErrorState } from "@/components/app-shell";
 import { GithubExportDialog } from "@/components/github-export-dialog";
 import { PublishProjectDialog } from "@/components/publish-project-dialog";
 import { ProjectSettingsDialog } from "@/components/project-settings-dialog";
+import { ProjectUsersButton } from "@/components/project-users-button";
 import { ImportGuideDialog } from "@/components/import-guide-dialog";
 import { ProjectZipButton } from "@/components/project-zip-button";
 import { ProjectMenuSheet } from "@/components/project-menu-sheet";
@@ -638,6 +639,7 @@ function ProjectWorkspace() {
                 }}
                 onDomains={() => { setSettingsTab("domains"); setSettingsOpen(true); }}
               />
+              <ProjectUsersButton projectId={id} />
               <ProjectZipButton name={project.data?.project.name ?? "project"} files={files} />
               <GithubExportDialog projectId={id} projectName={project.data?.project.name ?? "project"} />
               <ProjectHistoryDialog versions={versions.data ?? []} restoring={restore.isPending} onRestore={(v) => restore.mutate(v)} open={historyOpen} onOpenChange={setHistoryOpen} />
