@@ -10,7 +10,7 @@ export const planProjectChanges = createServerFn({ method: "POST" })
     z
       .object({
         projectId: z.string().uuid(),
-        instruction: z.string().min(2).max(4_000),
+        instruction: z.string().min(2),
         tier: z.enum(["fast", "deep"]).optional(),
       })
       .parse(input),
@@ -196,7 +196,7 @@ export const askProjectQuestion = createServerFn({ method: "POST" })
     z
       .object({
         projectId: z.string().uuid(),
-        question: z.string().min(1).max(4_000),
+        question: z.string().min(1),
         tier: z.enum(["fast", "deep"]).optional(),
       })
       .parse(input),

@@ -638,7 +638,7 @@ export const codeAssist = createServerFn({ method: "POST" })
       z
         .object({
           action: z.enum(codeActions),
-          instruction: z.string().max(4_000).optional(),
+          instruction: z.string().optional(),
           code: z.string().max(60_000).optional(),
           filename: z.string().max(200).optional(),
         })
@@ -950,7 +950,7 @@ export const proposeProjectChanges = createServerFn({ method: "POST" })
       z
         .object({
           projectId: z.string().uuid(),
-          instruction: z.string().min(2).max(4_000),
+          instruction: z.string().min(2),
           tier: z.enum(["fast", "deep"]).optional(),
           plan: z.string().max(8_000).optional(),
         })
