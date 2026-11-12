@@ -32,6 +32,7 @@ import { toast } from "sonner";
 import { ChatAttachBar, type ChatAttachHandle } from "@/components/chat-attach-bar";
 
 import { Button } from "@/components/ui/button";
+import { Settings2 } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
 import { ErrorState } from "@/components/app-shell";
 import { GithubExportDialog } from "@/components/github-export-dialog";
@@ -182,6 +183,7 @@ function ProjectWorkspace() {
   const [activePath, setActivePath] = useState<string | null>(null);
   const [filesExpanded, setFilesExpanded] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [toolsOpen, setToolsOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState("general");
   const [editorDraft, setEditorDraft] = useState<EditorDraft>({ path: null, content: "", baseline: "" });
@@ -617,6 +619,16 @@ function ProjectWorkspace() {
         </aside>
 
         <section className="min-w-0 space-y-3">
+          {toolsOpen && (
+            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-card p-2">
+              <ProjectUsersButton projectId={id} />
+              <ProjectSecurityButton files={files} busy={propose.isPending} freeLeft={freeLeft} onFix={(p) => { fixWithAi(p, "security"); setMobileTab("chat"); }} />
+              <GithubExportDialog projectId={id} projectName={project.data?.project.name ?? "project"} />
+              <PublishProjectDialog projectId={id} projectName={project.data?.project.name ?? "project"} />
+              <ImportGuideDialog />
+              <Button variant="ghost" size="sm" onClick={() => { setSettingsOpen(true); }}>Project settings</Button>
+            </div>
+          )}
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card p-2">
             <p className="truncate px-1 font-mono text-xs text-muted-foreground">{activePath ?? "No file selected"}</p>
             <div className="flex flex-wrap items-center gap-2">
@@ -629,13 +641,11 @@ function ProjectWorkspace() {
                 }}
                 onDomains={() => { setSettingsTab("domains"); setSettingsOpen(true); }}
               />
-              <ProjectUsersButton projectId={id} />
-              <ProjectSecurityButton files={files} busy={propose.isPending} freeLeft={freeLeft} onFix={(p) => { fixWithAi(p, "security"); setMobileTab("chat"); }} />
               <ProjectZipButton name={project.data?.project.name ?? "project"} files={files} />
-              <GithubExportDialog projectId={id} projectName={project.data?.project.name ?? "project"} />
               <ProjectHistoryDialog versions={versions.data ?? []} restoring={restore.isPending} onRestore={(v) => restore.mutate(v)} open={historyOpen} onOpenChange={setHistoryOpen} />
-              <PublishProjectDialog projectId={id} projectName={project.data?.project.name ?? "project"} />
-              <ImportGuideDialog />
+              <Button variant="outline" size="sm" className="gap-1" aria-expanded={toolsOpen} onClick={() => setToolsOpen((v) => !v)}>
+                <Settings2 className="size-3.5" /> Settings
+              </Button>
               <ProjectSettingsDialog
                 projectId={id}
                 projectName={project.data?.project.name ?? "project"}
