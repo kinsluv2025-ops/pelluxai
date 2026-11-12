@@ -49,7 +49,7 @@ export function PublishProjectDialog({ projectId, projectName }: { projectId: st
 
   const live = state.data?.isPublished;
   const shownSlug = state.data?.slug ?? slug;
-  const url = `https://${shownSlug}.pelluxai.com`;
+  const url = `https://${shownSlug}.pelluxai.app`;
   const fallbackUrl = `${SITE_URL}/p/${shownSlug}`;
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["publish-state", projectId] });
 
@@ -114,7 +114,7 @@ export function PublishProjectDialog({ projectId, projectName }: { projectId: st
                 aria-label="Website address"
                 className="min-w-0 flex-1 bg-transparent px-1 py-2 text-sm text-foreground outline-none"
               />
-              <span className="pr-3 text-xs text-muted-foreground">.pelluxai.com</span>
+              <span className="pr-3 text-xs text-muted-foreground">.pelluxai.app</span>
             </div>
           </label>
           {live && (
