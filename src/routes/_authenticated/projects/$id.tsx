@@ -746,6 +746,9 @@ function ProjectWorkspace() {
                   <Button size="sm" onClick={() => fixWithAi(`The preview shows these JavaScript errors:\n${runtimeErrors.slice(-5).join("\n")}`)} disabled={propose.isPending}>
                     <Wand2 className="size-3.5" /> Fix with AI
                   </Button>
+                  <Button size="sm" variant="ghost" onClick={() => setRuntimeErrors([])} aria-label="Dismiss preview errors">
+                    Dismiss
+                  </Button>
                 </div>
               )}
               <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-lg">
@@ -966,17 +969,6 @@ function ProjectWorkspace() {
                 onEdit={openEditor}
                 onDismiss={() => setBuildError(null)}
                 onConnect={() => connectToBuild(`The last build failed with: ${buildError}`)}
-                busy={propose.isPending}
-              />
-            )}
-            {runtimeErrors.length > 0 && (
-              <ErrorCard
-                title={`Preview error${runtimeErrors.length > 1 ? `s (${runtimeErrors.length})` : ""}`}
-                message={runtimeErrors.slice(-3).join("\n")}
-                onFix={() => fixWithAi(`The preview shows these JavaScript errors:\n${runtimeErrors.slice(-5).join("\n")}`)}
-                onEdit={openEditor}
-                onDismiss={() => setRuntimeErrors([])}
-                onConnect={() => connectToBuild(`The preview shows these JavaScript errors:\n${runtimeErrors.slice(-5).join("\n")}`)}
                 busy={propose.isPending}
               />
             )}
