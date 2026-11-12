@@ -51,7 +51,7 @@ const SECRET_RULES: { id: string; label: string; re: RegExp; severity: "high" | 
   { id: "service", label: "Service-role key mention", re: /service_role/i, severity: "high", explain: "The code mentions the database admin (service role) key. If this key reaches the browser, anyone can read and change every row in your database. Only use it on the server." },
   { id: "eval", label: "eval() / new Function()", re: /\beval\(|new Function\(/, severity: "medium", explain: "The code runs text as code. If that text ever comes from a user, they can run anything in your visitors' browsers. Replace it with normal code." },
   { id: "html", label: "Raw HTML injection", re: /dangerouslySetInnerHTML|\.innerHTML\s*=/, severity: "medium", explain: "HTML is inserted into the page directly. If it contains user text, attackers can inject scripts (XSS). Show text safely or clean the HTML first." },
-  { id: "http", label: "Insecure http:// link", re: /["']http:\/\/(?!localhost|127\.)/, severity: "low", explain: "A link uses http:// instead of https://. Browsers may block it and the data isn't encrypted. Switch it to https://." },
+  { id: "http", label: "Insecure http:// link", re: /^(?!.*xmlns)(?!.*DOCTYPE).*["']http:\/\/(?!localhost|127\.|www\.w3\.org|www\.sitemaps\.org)/, severity: "low", explain: "A link uses http:// instead of https://. Browsers may block it and the data isn't encrypted. Switch it to https://." },
 ];
 
 /** Hides key material so scan results never show a full secret on screen. */

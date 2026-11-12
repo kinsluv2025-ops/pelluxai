@@ -38,12 +38,17 @@ import { GithubExportDialog } from "@/components/github-export-dialog";
 import { PublishProjectDialog } from "@/components/publish-project-dialog";
 import { ProjectSettingsDialog } from "@/components/project-settings-dialog";
 import { ProjectUsersButton } from "@/components/project-users-button";
+import { ProjectSecurityButton } from "@/components/project-security-button";
+import { PreviewErrorsPanel } from "@/components/preview-errors-panel";
+import { fixHints } from "@/lib/error-hints";
+import { freeFixPrompt } from "@/lib/free-fix";
 import { ImportGuideDialog } from "@/components/import-guide-dialog";
 import { ProjectZipButton } from "@/components/project-zip-button";
 import { ProjectMenuSheet } from "@/components/project-menu-sheet";
 import {
   applyProjectChanges,
   deleteProjectFile,
+  getFreeFixStatus,
   getProject,
   listProjectVersions,
   proposeProjectChanges,
@@ -101,28 +106,6 @@ export const Route = createFileRoute("/_authenticated/projects/$id")({
 
 const ERROR_HOOK = `<script>(function(){function s(m){try{parent.postMessage({type:"pellux-preview-error",message:String(m)},"*")}catch(e){}}window.addEventListener("error",function(e){s((e.message||"Error")+(e.lineno?" (line "+e.lineno+")":""))});window.addEventListener("unhandledrejection",function(e){var r=e.reason;s("Unhandled promise: "+(r&&r.message?r.message:r))});})();</script>`;
 
-function fixHints(message: string): string[] {
-  const m = message.toLowerCase();
-  const hints: string[] = [];
-  if (m.includes("not defined") || m.includes("is not a function"))
-    hints.push("A name is misspelled or a script loads in the wrong order. Check the spelling or move the <script> tag lower.");
-  if (m.includes("unexpected token") || m.includes("syntax"))
-    hints.push("There's a typo in the code, like a missing bracket, quote or comma, near the line shown.");
-  if (m.includes("null") || m.includes("undefined"))
-    hints.push("The code looks for something on the page that isn't there yet. Check the element id, or run the code after the page loads.");
-  if (m.includes("cors") || m.includes("fetch") || m.includes("network"))
-    hints.push("A file or address from another website was blocked. Copy the file into the project instead.");
-  if ((m.includes("credit") && !m.includes("refunded")) || m.includes("402"))
-    hints.push("You're out of credits. Buy more or wait for the daily refill.");
-  if (m.includes("cut off")) hints.push("Ask for one change at a time, or switch to Deep thinking for big changes.");
-  if (m.includes("couldn't be read") || m.includes("unexpected format"))
-    hints.push("Send the same request again. Nothing was changed and no credits were used.");
-  if (m.includes("429") || m.includes("rate limit") || m.includes("busy") || m.includes("503"))
-    hints.push("The AI was busy. Wait a moment and try again, or switch to Deep thinking.");
-  if (!hints.length) hints.push("Try 'Fix with AI', or open the code and look near the line mentioned.");
-  return hints;
-}
-
 function ErrorCard(props: {
   title: string;
   message: string;
@@ -153,7 +136,7 @@ function ErrorCard(props: {
       </div>
       <div className="flex flex-wrap gap-2">
         <Button size="sm" onClick={props.onFix} disabled={props.busy}>
-          {props.busy ? <Loader2 className="size-3.5 animate-spin" /> : <Wand2 className="size-3.5" />} Fix with AI
+          {props.busy ? <Loader2 className="size-3.5 animate-spin" /> : <Wand2 className="size-3.5" />} Try to fix · Free
         </Button>
         {props.onConnect && (
           <Button size="sm" variant="outline" onClick={props.onConnect}>
@@ -346,8 +329,9 @@ function ProjectWorkspace() {
     setRuns((all) => all.map((r) => (r.id === runId ? fn(r) : r)));
 
   const propose = useMutation({
-    mutationFn: async (override?: string) => {
-      let text = typeof override === "string" ? override : instruction;
+    mutationFn: async (override?: string | { text: string; freeFix: true }) => {
+      const freeFix = typeof override === "object" && override !== null;
+      let text = typeof override === "string" ? override : freeFix ? override.text : instruction;
       const shots = attachRef.current?.images() ?? [];
       if (shots.length) {
         // Builds read text only, so turn attached screenshots into an exact written description first.
@@ -385,7 +369,9 @@ function ProjectWorkspace() {
       let data;
       try {
         data = await proposeProjectChanges({
-          data: plan ? { projectId: id, instruction: text, tier, plan } : { projectId: id, instruction: text, tier },
+          data: freeFix
+            ? { projectId: id, instruction: text, tier: "fast", freeFix: true }
+            : plan ? { projectId: id, instruction: text, tier, plan } : { projectId: id, instruction: text, tier },
         });
       } catch (e) {
         setStep(0, { status: "done" });
@@ -425,6 +411,7 @@ function ProjectWorkspace() {
       return { data, applied: true };
     },
     onSuccess: async ({ data, applied }) => {
+      void queryClient.invalidateQueries({ queryKey: ["free-fix-status"] });
       if (!data.ok) {
         setBuildError(data.error);
         return;
@@ -458,11 +445,14 @@ function ProjectWorkspace() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pendingBuild, plan]);
 
-  const fixWithAi = (problem: string) => {
-    const text = `${problem}\n\nFind the cause and fix it with the smallest change.`;
+  const freeFix = useQuery({ queryKey: ["free-fix-status"], queryFn: () => getFreeFixStatus() });
+  const freeLeft = freeFix.data?.left ?? null;
+  /** "Try to fix": free while the daily allowance lasts, otherwise a normal Fast build. */
+  const fixWithAi = (problem: string, kind: "error" | "security" = "error") => {
+    const text = freeFixPrompt(kind, problem);
     setInstruction(text);
     enterBuild();
-    propose.mutate(text);
+    propose.mutate({ text, freeFix: true });
   };
 
   const apply = useMutation({
@@ -640,6 +630,7 @@ function ProjectWorkspace() {
                 onDomains={() => { setSettingsTab("domains"); setSettingsOpen(true); }}
               />
               <ProjectUsersButton projectId={id} />
+              <ProjectSecurityButton files={files} busy={propose.isPending} freeLeft={freeLeft} onFix={(p) => { fixWithAi(p, "security"); setMobileTab("chat"); }} />
               <ProjectZipButton name={project.data?.project.name ?? "project"} files={files} />
               <GithubExportDialog projectId={id} projectName={project.data?.project.name ?? "project"} />
               <ProjectHistoryDialog versions={versions.data ?? []} restoring={restore.isPending} onRestore={(v) => restore.mutate(v)} open={historyOpen} onOpenChange={setHistoryOpen} />
@@ -742,7 +733,7 @@ function ProjectWorkspace() {
                   {compiled && "error" in compiled && (
                     <div className="mt-2 flex flex-wrap gap-2">
                       <Button size="sm" onClick={() => fixWithAi(`The preview failed to compile: ${compiled.error}`)} disabled={propose.isPending}>
-                        <Wand2 className="size-3.5" /> Fix with AI
+                        <Wand2 className="size-3.5" /> Try to fix · Free
                       </Button>
                       <Button size="sm" variant="outline" onClick={() => connectToBuild(`The preview failed to compile: ${compiled.error}`)}>
                         Connect to build
@@ -751,23 +742,15 @@ function ProjectWorkspace() {
                   )}
                 </div>
               ))}
-              {runtimeErrors.length > 0 && (
-                <div role="alert" className="flex flex-wrap items-center gap-2 rounded-lg border border-destructive/50 bg-destructive/10 p-2 text-xs">
-                  <AlertTriangle className="size-3.5 text-destructive" />
-                  <span className="min-w-0 flex-1 truncate">
-                    {runtimeErrors.length} preview error{runtimeErrors.length > 1 ? "s" : ""}: {runtimeErrors[runtimeErrors.length - 1]}
-                  </span>
-                  <Button size="sm" variant="outline" onClick={() => connectToBuild(`The preview shows these JavaScript errors:\n${runtimeErrors.slice(-5).join("\n")}`)}>
-                    Connect to build
-                  </Button>
-                  <Button size="sm" onClick={() => fixWithAi(`The preview shows these JavaScript errors:\n${runtimeErrors.slice(-5).join("\n")}`)} disabled={propose.isPending}>
-                    <Wand2 className="size-3.5" /> Fix with AI
-                  </Button>
-                  <Button size="sm" variant="ghost" onClick={() => setRuntimeErrors([])} aria-label="Dismiss preview errors">
-                    Dismiss
-                  </Button>
-                </div>
-              )}
+              <PreviewErrorsPanel
+                errors={runtimeErrors}
+                busy={propose.isPending}
+                freeLeft={freeLeft}
+                onFix={(e) => fixWithAi(`The preview shows this JavaScript error:\n${e}`)}
+                onFixAll={() => fixWithAi(`The preview shows these JavaScript errors:\n${runtimeErrors.slice(-5).map((e, i) => `${i + 1}. ${e}`).join("\n")}\nFix every one of them.`)}
+                onDismiss={(e) => setRuntimeErrors((all) => all.filter((x) => x !== e))}
+                onDismissAll={() => setRuntimeErrors([])}
+              />
               <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-lg">
                 <div className="flex items-center gap-2 border-b border-border bg-muted/40 px-3 py-2">
                   <span className="flex gap-1"><span className="size-2.5 rounded-full bg-destructive/70" /><span className="size-2.5 rounded-full bg-primary/50" /><span className="size-2.5 rounded-full bg-muted-foreground/40" /></span>

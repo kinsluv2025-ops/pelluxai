@@ -35,3 +35,4 @@
 - AI project builds and repairs reply in the shared plain-text file-block format (with JSON fallback) and see whole files when they fit, because large code inside JSON strings is often mis-escaped and cut-short context makes the AI rewrite files it thinks are broken.
 - Project generation and changes enforce the shared persisted builder controls before inference or credit charging; project-key provider switches only control project-owned keys, separately from platform fallback.
 - Admin coding key status returns presence only, not credential fragments; readiness and completed build activity are distinct from live provider verification.
+- "Try to fix" error/security repairs are free only via the server-side daily `claim_free_fix` allowance and the shared free-fix prompt shape (Fast tier, no plan, length-capped), so free fixes can't be abused as free feature builds.
