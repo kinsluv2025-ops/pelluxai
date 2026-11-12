@@ -1,6 +1,7 @@
 import { ProjectIcon } from "@/components/project-icon";
 import { AuthConnectorCard } from "@/components/auth-connector-card";
 import { ImportGuideDialog } from "@/components/import-guide-dialog";
+import { ProjectBannerDialog } from "@/components/project-banner-dialog";
 import { useMemo, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -70,6 +71,8 @@ function ProjectsPage() {
   const [prompt, setPrompt] = useState("");
   const [withAuth, setWithAuth] = useState(true);
   const [search, setSearch] = useState("");
+  const [showAll, setShowAll] = useState(false);
+  const PREVIEW_COUNT = 6;
 
   const projects = useQuery({ queryKey: ["projects"], queryFn: () => listProjects() });
   const open = async (id: string) => {
@@ -359,9 +362,13 @@ function ProjectsPage() {
       </div>
 
       <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-semibold">
-          Your projects <span className="text-muted-foreground">({projects.data?.length ?? 0})</span>
-        </h2>
+        <div className="flex items-center gap-2">
+          <h2 className="text-lg font-semibold">Your projects</h2>
+          <Button size="sm" variant={showAll ? "secondary" : "default"} onClick={() => setShowAll((v) => !v)}>
+            <FolderOpen className="size-4" />
+            {showAll ? "Show less" : `View all ${projects.data?.length ?? 0}`}
+          </Button>
+        </div>
         <div className="relative w-full sm:w-64">
           <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input className="pl-9" placeholder="Search projects" value={search} onChange={(e) => setSearch(e.target.value)} />
@@ -372,12 +379,18 @@ function ProjectsPage() {
         {projects.isLoading ? (
           <Loader2 className="size-5 animate-spin text-muted-foreground" />
         ) : filtered.length ? (
-          filtered.map((project) => (
+          (showAll || search ? filtered : filtered.slice(0, PREVIEW_COUNT)).map((project) => (
             <div
               key={project.id}
-              className="group flex flex-col rounded-xl border border-border bg-card p-4 transition hover:border-primary/50"
+              className="group flex flex-col overflow-hidden rounded-xl border border-border bg-card transition hover:border-primary/50"
             >
-              <ProjectIcon name={project.name} iconUrl={project.icon_url} className="mb-3" />
+              {project.banner_url ? (
+                <img src={project.banner_url} alt="" loading="lazy" className="aspect-[3/1] w-full object-cover" />
+              ) : (
+                <div className="aspect-[3/1] w-full bg-gradient-to-br from-primary/25 via-muted to-background" />
+              )}
+              <div className="flex flex-1 flex-col p-4">
+              <ProjectIcon name={project.name} iconUrl={project.icon_url} className="-mt-10 mb-3 ring-4 ring-card" />
               <Link
                 to="/projects/$id"
                 params={{ id: project.id }}
@@ -391,6 +404,7 @@ function ProjectsPage() {
               <div className="mt-3 flex items-center justify-between text-xs text-muted-foreground">
                 <span>Updated {timeAgo(project.updated_at)}</span>
                 <div className="flex gap-1">
+                  <ProjectBannerDialog project={project} />
                   <Button asChild size="sm" variant="secondary">
                     <Link to="/projects/$id" params={{ id: project.id }}>Open</Link>
                   </Button>
@@ -405,6 +419,7 @@ function ProjectsPage() {
                     <Trash2 className="size-4" />
                   </Button>
                 </div>
+              </div>
               </div>
             </div>
           ))

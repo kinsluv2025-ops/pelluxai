@@ -695,7 +695,7 @@ export const listProjects = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const { data, error } = await context.supabase
       .from("projects")
-      .select("id, name, description, icon_url, updated_at")
+      .select("id, name, description, icon_url, banner_url, updated_at")
       .order("updated_at", { ascending: false });
     fail(error);
     return data ?? [];
@@ -743,7 +743,7 @@ export const createProject = createServerFn({ method: "POST" })
 
 export const updateProject = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
-  .inputValidator((input: { id: string; name: string; description?: string | null; iconUrl?: string | null }) =>
+  .inputValidator((input: { id: string; name: string; description?: string | null; iconUrl?: string | null; bannerUrl?: string | null }) =>
     z
       .object({
         id: z.string().uuid(),
@@ -752,6 +752,12 @@ export const updateProject = createServerFn({ method: "POST" })
         iconUrl: z
           .string()
           .max(200_000)
+          .refine((v) => /^data:image\/(png|jpeg|webp);base64,/.test(v) || /^https:\/\//.test(v), "Use an image file or https link.")
+          .nullable()
+          .optional(),
+        bannerUrl: z
+          .string()
+          .max(600_000)
           .refine((v) => /^data:image\/(png|jpeg|webp);base64,/.test(v) || /^https:\/\//.test(v), "Use an image file or https link.")
           .nullable()
           .optional(),
@@ -765,6 +771,7 @@ export const updateProject = createServerFn({ method: "POST" })
         name: data.name,
         description: data.description?.trim() || null,
         ...(data.iconUrl !== undefined ? { icon_url: data.iconUrl } : {}),
+        ...(data.bannerUrl !== undefined ? { banner_url: data.bannerUrl } : {}),
       })
       .eq("id", data.id)
       .select("id, name, description, icon_url, updated_at")
