@@ -48,7 +48,9 @@ export function PublishProjectDialog({ projectId, projectName }: { projectId: st
   }, [state.data, projectName]);
 
   const live = state.data?.isPublished;
-  const url = `${SITE_URL}/p/${state.data?.slug ?? slug}`;
+  const shownSlug = state.data?.slug ?? slug;
+  const url = `https://${shownSlug}.pelluxai.com`;
+  const fallbackUrl = `${SITE_URL}/p/${shownSlug}`;
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["publish-state", projectId] });
 
   const publish = useMutation({
@@ -103,14 +105,22 @@ export function PublishProjectDialog({ projectId, projectName }: { projectId: st
         </DialogHeader>
         <div className="space-y-3">
           <label className="block text-xs text-muted-foreground">
-            Link name
-            <div className="mt-1 flex items-center gap-1">
-              <span className="text-xs text-muted-foreground">{SITE_URL.replace("https://", "")}/p/</span>
-              <Input value={slug} onChange={(e) => setSlug(e.target.value.toLowerCase())} aria-label="Link name" />
+            Website address
+            <div className="mt-1 flex items-center overflow-hidden rounded-md border border-input bg-background focus-within:ring-1 focus-within:ring-ring">
+              <span className="pl-3 text-xs text-muted-foreground">https://</span>
+              <input
+                value={slug}
+                onChange={(e) => setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))}
+                aria-label="Website address"
+                className="min-w-0 flex-1 bg-transparent px-1 py-2 text-sm text-foreground outline-none"
+              />
+              <span className="pr-3 text-xs text-muted-foreground">.pelluxai.com</span>
             </div>
           </label>
           {live && (
-            <div className="flex items-center gap-2 rounded-md border border-border p-2 text-xs">
+            <div className="space-y-1">
+            <div className="flex items-center gap-2 rounded-md border border-primary/40 bg-primary/5 p-2 text-xs">
+              <span className="size-2 shrink-0 rounded-full bg-primary" aria-hidden />
               <a href={url} target="_blank" rel="noreferrer" className="min-w-0 flex-1 truncate text-primary underline">
                 {url}
               </a>
@@ -122,8 +132,15 @@ export function PublishProjectDialog({ projectId, projectName }: { projectId: st
                   toast.success("Link copied");
                 }}
               >
-                <Copy className="size-3.5" /> Copy link
+                <Copy className="size-3.5" /> Copy
               </Button>
+              <Button size="sm" variant="ghost" asChild>
+                <a href={url} target="_blank" rel="noreferrer">Visit</a>
+              </Button>
+            </div>
+            <p className="text-[11px] text-muted-foreground">
+              Also works at <a href={fallbackUrl} target="_blank" rel="noreferrer" className="underline">{fallbackUrl.replace("https://", "")}</a>
+            </p>
             </div>
           )}
           <div className="flex gap-2">
