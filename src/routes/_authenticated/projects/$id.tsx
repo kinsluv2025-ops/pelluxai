@@ -987,22 +987,6 @@ function ProjectWorkspace() {
               />
             )}
             <BuildDetailsTimeline runs={runs} onPreview={() => { setShowPreview(true); setMobileTab("canvas"); }} />
-            {lastBuild && !proposal && (
-              <div className="space-y-1 rounded-lg border border-border p-3 text-xs">
-                <p className="font-medium">Built ✓</p>
-                {lastBuild.summary && <p className="text-muted-foreground">{lastBuild.summary}</p>}
-                <ul className="space-y-0.5">
-                  {lastBuild.operations.map((op, i) => (
-                    <li key={`${op.path}-${i}`} className="truncate font-mono">
-                      {op.type.replace("_FILE", "").toLowerCase()} {op.path}
-                    </li>
-                  ))}
-                </ul>
-                <p className="text-muted-foreground">Undo anytime from History.</p>
-              </div>
-            )}
-
-
             {proposal && (
               <div className="space-y-2 rounded-lg border border-border p-3 text-xs">
                 <p className="text-muted-foreground">{proposal.summary}</p>
