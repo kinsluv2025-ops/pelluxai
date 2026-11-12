@@ -192,12 +192,13 @@ export const verifyProjectDomain = createServerFn({ method: "POST" })
 /** Chat mode: AI answers questions about the project; no files are changed. */
 export const askProjectQuestion = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
-  .inputValidator((input: { projectId: string; question: string; tier?: "fast" | "deep" }) =>
+  .inputValidator((input: { projectId: string; question: string; tier?: "fast" | "deep"; images?: string[] }) =>
     z
       .object({
         projectId: z.string().uuid(),
         question: z.string().min(1),
         tier: z.enum(["fast", "deep"]).optional(),
+        images: z.array(z.string().regex(/^data:image\/(png|jpe?g|webp|gif);base64,/).max(6_000_000)).max(4).optional(),
       })
       .parse(input),
   )
@@ -220,7 +221,15 @@ export const askProjectQuestion = createServerFn({ method: "POST" })
             content:
               "You are Pellux AI, helping the owner of a small web project. Answer questions, explain the code and explore ideas in plain, friendly language. Do not change files. Keep answers under 250 words.",
           },
-          { role: "user", content: `Project files:\n${ctx}\n\nQuestion: ${data.question}` },
+          data.images?.length
+            ? {
+                role: "user",
+                content: [
+                  { type: "text", text: `Project files:\n${ctx}\n\nQuestion (screenshots attached): ${data.question}` },
+                  ...data.images.map((url) => ({ type: "image_url", image_url: { url } })),
+                ] as any,
+              }
+            : { role: "user", content: `Project files:\n${ctx}\n\nQuestion: ${data.question}` },
         ],
         model,
       );

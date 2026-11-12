@@ -28,6 +28,7 @@ import {
   Zap,
 } from "lucide-react";
 import { toast } from "sonner";
+import { ChatAttachBar, type ChatAttachHandle } from "@/components/chat-attach-bar";
 
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -296,9 +297,12 @@ function ProjectWorkspace() {
 
   const [mode, setMode] = useState<"instant" | "review" | "chat" | "plan">("instant");
   const [chatLog, setChatLog] = useState<{ q: string; a: string }[]>([]);
+  const attachRef = useRef<ChatAttachHandle>(null);
   const ask = useMutation({
-    mutationFn: (q: string) => askProjectQuestion({ data: { projectId: id, question: q, tier } }),
+    mutationFn: (q: string) =>
+      askProjectQuestion({ data: { projectId: id, question: q, tier, ...(attachRef.current?.images().length ? { images: attachRef.current.images() } : {}) } }),
     onSuccess: (res, q) => {
+      attachRef.current?.clear();
       if (!res.ok) {
         toast.error(res.error ?? "Could not answer.");
         return;
@@ -340,7 +344,16 @@ function ProjectWorkspace() {
 
   const propose = useMutation({
     mutationFn: async (override?: string) => {
-      const text = typeof override === "string" ? override : instruction;
+      let text = typeof override === "string" ? override : instruction;
+      const shots = attachRef.current?.images() ?? [];
+      if (shots.length) {
+        // Builds read text only, so turn attached screenshots into an exact written description first.
+        const seen = await askProjectQuestion({
+          data: { projectId: id, question: "Describe exactly what these screenshots show, copying any error text word for word, so a developer can fix it.", tier, images: shots },
+        });
+        if (seen.ok) text = `${text}\n\nAttached screenshot shows:\n${seen.answer}`;
+        attachRef.current?.clear();
+      }
       if (modeRef.current === "chat") throw new Error("Chat mode never changes files. Switch to Build to make changes.");
       setBuildError(null);
       const runId = crypto.randomUUID();
@@ -853,6 +866,7 @@ function ProjectWorkspace() {
               aria-label="Change instruction"
               className="min-h-24 resize-none rounded-xl bg-background text-sm"
             />
+            <ChatAttachBar ref={attachRef} onTranscript={(t) => setInstruction((v) => (v ? v + " " : "") + t)} />
             {mode === "chat" ? (
               <Button size="sm" className="w-full rounded-full" onClick={() => ask.mutate(instruction)} disabled={ask.isPending || !instruction.trim()}>
                 {ask.isPending ? <Loader2 className="size-4 animate-spin" /> : <Brain className="size-4" />}
