@@ -75,7 +75,7 @@ const PHONES = [
 const MODES = [
   { id: "instant", label: "Build", desc: "Make changes directly" },
   { id: "review", label: "Review", desc: "See changes before applying" },
-  { id: "chat", label: "Chat", desc: "Ask anything, explore ideas" },
+  { id: "chat", label: "Chat", desc: "Free — ask anything, explore ideas" },
   { id: "plan", label: "Plan", desc: "Detailed spec for complex builds" },
 ] as const;
 
@@ -836,7 +836,7 @@ function ProjectWorkspace() {
               value={instruction}
               onChange={(e) => setInstruction(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && instruction.trim())
+                if (e.key === "Enter" && !e.shiftKey && instruction.trim() && (e.preventDefault(), true))
                   mode === "chat" ? ask.mutate(instruction) : mode === "plan" && !plan ? draftPlan.mutate() : (enterBuild(), propose.mutate(undefined));
               }}
               placeholder="Add a dark mode toggle to the header"
@@ -846,7 +846,7 @@ function ProjectWorkspace() {
             {mode === "chat" ? (
               <Button size="sm" className="w-full rounded-full" onClick={() => ask.mutate(instruction)} disabled={ask.isPending || !instruction.trim()}>
                 {ask.isPending ? <Loader2 className="size-4 animate-spin" /> : <Brain className="size-4" />}
-                {ask.isPending ? "Thinking…" : "Ask Pellux"}
+                {ask.isPending ? "Thinking…" : "Ask Pellux (free)"}
               </Button>
             ) : mode === "plan" && !plan ? (
               <Button
@@ -869,12 +869,28 @@ function ProjectWorkspace() {
                 {propose.isPending ? "Building…" : plan ? "Approve & build" : autoRoll ? "Build changes" : "Propose changes"}
               </Button>
             )}
-            {mode === "chat" && chatLog.length > 0 && (
-              <div className="max-h-96 space-y-3 overflow-y-auto text-xs">
+            {chatLog.length > 0 && (
+              <div className="max-h-[28rem] space-y-3 overflow-y-auto text-xs">
                 {chatLog.map((c, i) => (
                   <div key={i} className="space-y-1">
                     <p className="ml-6 rounded-2xl rounded-br-sm bg-primary/15 px-3 py-2 font-medium">{c.q}</p>
-                    <p className="mr-6 whitespace-pre-wrap rounded-2xl rounded-bl-sm border border-border bg-background px-3 py-2 text-muted-foreground">{c.a}</p>
+                    <div className="mr-6 space-y-2 rounded-2xl rounded-bl-sm border border-border bg-background px-3 py-2">
+                      <p className="whitespace-pre-wrap text-muted-foreground">{c.a}</p>
+                      <div className="rounded-lg border border-primary/30 bg-primary/5 p-2">
+                        <p className="mb-1.5 text-[11px] text-muted-foreground">Want Pellux to make these changes in your project?</p>
+                        <Button
+                          size="sm"
+                          className="h-7 w-full rounded-full text-[11px]"
+                          disabled={propose.isPending}
+                          onClick={() => {
+                            enterBuild();
+                            propose.mutate(`${c.q}\n\nApply this agreed approach:\n${c.a}`);
+                          }}
+                        >
+                          <Wand2 className="size-3" /> Switch to Build & apply
+                        </Button>
+                      </div>
+                    </div>
                   </div>
                 ))}
               </div>
