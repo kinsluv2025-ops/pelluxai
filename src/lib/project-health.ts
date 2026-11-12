@@ -43,18 +43,26 @@ export function seoFixes(files: HealthFile[], name: string, description: string,
   return out;
 }
 
-const SECRET_RULES: { id: string; label: string; re: RegExp; severity: "high" | "medium" | "low" }[] = [
-  { id: "stripe", label: "Stripe secret key", re: /sk_(live|test)_[A-Za-z0-9]{10,}/, severity: "high" },
-  { id: "openai", label: "OpenAI key", re: /sk-(proj-)?[A-Za-z0-9_-]{20,}/, severity: "high" },
-  { id: "pk", label: "Private key block", re: /-----BEGIN [A-Z ]*PRIVATE KEY-----/, severity: "high" },
-  { id: "aws", label: "AWS access key", re: /AKIA[0-9A-Z]{16}/, severity: "high" },
-  { id: "service", label: "Service-role key mention", re: /service_role/i, severity: "high" },
-  { id: "eval", label: "eval() / new Function()", re: /\beval\(|new Function\(/, severity: "medium" },
-  { id: "html", label: "Raw HTML injection", re: /dangerouslySetInnerHTML|\.innerHTML\s*=/, severity: "medium" },
-  { id: "http", label: "Insecure http:// link", re: /["']http:\/\/(?!localhost|127\.)/, severity: "low" },
+const SECRET_RULES: { id: string; label: string; re: RegExp; severity: "high" | "medium" | "low"; explain: string }[] = [
+  { id: "stripe", label: "Stripe secret key", re: /sk_(live|test)_[A-Za-z0-9]{10,}/, severity: "high", explain: "A Stripe secret key is written in the code. Anyone who opens your app can copy it and take payments or refunds from your account. Move it to a server-side secret and rotate the key in Stripe." },
+  { id: "openai", label: "OpenAI key", re: /sk-(proj-)?[A-Za-z0-9_-]{20,}/, severity: "high", explain: "An OpenAI key is visible in the code. Visitors can copy it and run up charges on your account. Keep it on the server and rotate it." },
+  { id: "pk", label: "Private key block", re: /-----BEGIN [A-Z ]*PRIVATE KEY-----/, severity: "high", explain: "A private key is stored in the project files. Anyone with the files can impersonate your service. Remove it and keep it as a server secret." },
+  { id: "aws", label: "AWS access key", re: /AKIA[0-9A-Z]{16}/, severity: "high", explain: "An AWS access key is in the code. It can be used to access your cloud account. Remove it, rotate it in AWS, and load it from a server secret." },
+  { id: "service", label: "Service-role key mention", re: /service_role/i, severity: "high", explain: "The code mentions the database admin (service role) key. If this key reaches the browser, anyone can read and change every row in your database. Only use it on the server." },
+  { id: "eval", label: "eval() / new Function()", re: /\beval\(|new Function\(/, severity: "medium", explain: "The code runs text as code. If that text ever comes from a user, they can run anything in your visitors' browsers. Replace it with normal code." },
+  { id: "html", label: "Raw HTML injection", re: /dangerouslySetInnerHTML|\.innerHTML\s*=/, severity: "medium", explain: "HTML is inserted into the page directly. If it contains user text, attackers can inject scripts (XSS). Show text safely or clean the HTML first." },
+  { id: "http", label: "Insecure http:// link", re: /["']http:\/\/(?!localhost|127\.)/, severity: "low", explain: "A link uses http:// instead of https://. Browsers may block it and the data isn't encrypted. Switch it to https://." },
 ];
 
-export type SecurityIssue = { path: string; line: number; label: string; severity: "high" | "medium" | "low" };
+/** Hides key material so scan results never show a full secret on screen. */
+function maskSecrets(text: string) {
+  return SECRET_RULES.filter((r) => r.severity === "high" && r.id !== "service").reduce(
+    (t, r) => t.replace(new RegExp(r.re.source, "g"), (m) => `${m.slice(0, 6)}••••••`),
+    text,
+  );
+}
+
+export type SecurityIssue = { path: string; line: number; label: string; severity: "high" | "medium" | "low"; explain: string; excerpt: string };
 
 export function securityScan(files: HealthFile[], deep = false): SecurityIssue[] {
   const rules = deep ? SECRET_RULES : SECRET_RULES.filter((r) => r.severity === "high");
@@ -62,7 +70,9 @@ export function securityScan(files: HealthFile[], deep = false): SecurityIssue[]
   for (const f of files) {
     if (f.path.endsWith(".lock") || f.path.includes("node_modules/")) continue;
     f.content.split("\n").forEach((text, i) => {
-      for (const r of rules) if (r.re.test(text)) issues.push({ path: f.path, line: i + 1, label: r.label, severity: r.severity });
+      for (const r of rules)
+        if (r.re.test(text))
+          issues.push({ path: f.path, line: i + 1, label: r.label, severity: r.severity, explain: r.explain, excerpt: maskSecrets(text.trim()).slice(0, 160) });
     });
   }
   return issues;

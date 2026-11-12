@@ -417,6 +417,24 @@ export type Database = {
         }
         Relationships: []
       }
+      free_fix_usage: {
+        Row: {
+          day: string
+          used: number
+          user_id: string
+        }
+        Insert: {
+          day?: string
+          used?: number
+          user_id: string
+        }
+        Update: {
+          day?: string
+          used?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
       generations: {
         Row: {
           created_at: string
@@ -1260,6 +1278,10 @@ export type Database = {
         }
         Returns: boolean
       }
+      claim_free_fix: {
+        Args: { _limit: number; _user_id: string }
+        Returns: boolean
+      }
       complete_domain_order: {
         Args: {
           p_amount: number
@@ -1288,6 +1310,7 @@ export type Database = {
           trade_count: number
         }[]
       }
+      release_free_fix: { Args: { _user_id: string }; Returns: undefined }
       reserve_domain_order: {
         Args: { p_account: string; p_ids: string[]; p_project: string }
         Returns: string

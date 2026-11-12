@@ -953,13 +953,14 @@ export const generateProject = createServerFn({ method: "POST" })
 export const proposeProjectChanges = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
   .inputValidator(
-    (input: { projectId: string; instruction: string; tier?: "fast" | "deep"; plan?: string }) =>
+    (input: { projectId: string; instruction: string; tier?: "fast" | "deep"; plan?: string; freeFix?: boolean }) =>
       z
         .object({
           projectId: z.string().uuid(),
           instruction: z.string().min(2),
           tier: z.enum(["fast", "deep"]).optional(),
           plan: z.string().max(8_000).optional(),
+          freeFix: z.boolean().optional(),
         })
         .parse(input),
   )
@@ -998,10 +999,18 @@ export const proposeProjectChanges = createServerFn({ method: "POST" })
     const { spendCredits, refundCredits, getCreditRules } = await import("@/lib/credits.server");
     const creditAction = data.tier === "deep" ? ("sandbox" as const) : ("chat" as const);
     const rules = await getCreditRules();
-    const creditsSpent = rules.costs[creditAction] ?? 1;
+    // "Try to fix" on an error is free (Fast tier, short error-only request) up to a daily allowance.
+    const { FREE_FIX_DAILY_LIMIT, isFreeFixRequest } = await import("@/lib/free-fix");
+    let free = false;
+    if (data.freeFix && !data.plan && data.tier !== "deep" && isFreeFixRequest(data.instruction)) {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data: ok } = await (supabaseAdmin as any).rpc("claim_free_fix", { _user_id: context.userId, _limit: FREE_FIX_DAILY_LIMIT });
+      free = ok === true;
+    }
+    const creditsSpent = free ? 0 : (rules.costs[creditAction] ?? 1);
     let balanceAfter: number | null = null;
     try {
-      balanceAfter = (await spendCredits(context.userId, creditAction)).total;
+      if (!free) balanceAfter = (await spendCredits(context.userId, creditAction)).total;
     } catch (error) {
       return {
         ok: false as const,
@@ -1015,7 +1024,11 @@ export const proposeProjectChanges = createServerFn({ method: "POST" })
       };
     }
     const fail_ = (error: string) => {
-      void refundCredits(context.userId, creditAction);
+      if (free) {
+        void import("@/integrations/supabase/client.server").then(({ supabaseAdmin }) =>
+          (supabaseAdmin as any).rpc("release_free_fix", { _user_id: context.userId }),
+        );
+      } else void refundCredits(context.userId, creditAction);
       return { ok: false as const, error, summary: "", operations: [], creditsSpent: 0, balanceAfter, filesRead: (files ?? []).length, model };
     };
     let raw: string;
@@ -1154,9 +1167,27 @@ export const proposeProjectChanges = createServerFn({ method: "POST" })
       operations,
       creditsSpent,
       balanceAfter,
+      freeFix: free,
       filesRead: (files ?? []).length,
       model,
     };
+  });
+
+/** How many free "Try to fix" error repairs the signed-in user has left today. */
+export const getFreeFixStatus = createServerFn({ method: "GET" })
+  .middleware([requireActiveUser])
+  .handler(async ({ context }) => {
+    const { FREE_FIX_DAILY_LIMIT } = await import("@/lib/free-fix");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const day = new Date().toISOString().slice(0, 10);
+    const { data } = await (supabaseAdmin as any)
+      .from("free_fix_usage")
+      .select("used")
+      .eq("user_id", context.userId)
+      .eq("day", day)
+      .maybeSingle();
+    const used = Number(data?.used ?? 0);
+    return { limit: FREE_FIX_DAILY_LIMIT, left: Math.max(0, FREE_FIX_DAILY_LIMIT - used) };
   });
 
 export const applyProjectChanges = createServerFn({ method: "POST" })

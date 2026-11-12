@@ -1,0 +1,95 @@
+import { useMemo, useState } from "react";
+import { AlertTriangle, CheckCircle2, Loader2, ShieldAlert, ShieldCheck, Wand2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { securityScan, type HealthFile, type SecurityIssue } from "@/lib/project-health";
+import { cn } from "@/lib/utils";
+
+const SEVERITY_STYLE: Record<SecurityIssue["severity"], string> = {
+  high: "border-destructive/50 bg-destructive/10 text-destructive",
+  medium: "border-primary/40 bg-primary/10 text-primary",
+  low: "border-border bg-muted text-muted-foreground",
+};
+
+export function describeIssue(i: SecurityIssue) {
+  return `${i.label} (${i.severity}) in ${i.path} line ${i.line}: ${i.explain}`;
+}
+
+/** Header button: runs a security check on the project files and offers a free "Try to fix" per issue. */
+export function ProjectSecurityButton(props: {
+  files: HealthFile[];
+  busy: boolean;
+  freeLeft: number | null;
+  onFix: (problem: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [fixing, setFixing] = useState<string | null>(null);
+  const issues = useMemo(() => securityScan(props.files, true), [props.files]);
+  const high = issues.filter((i) => i.severity === "high").length;
+  const fix = (key: string, problem: string) => {
+    setFixing(key);
+    props.onFix(problem);
+    setOpen(false);
+  };
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button variant="outline" size="sm" className={cn("w-auto shrink-0 gap-1 whitespace-nowrap px-3", high > 0 && "border-destructive/60 text-destructive")}>
+          {issues.length ? <ShieldAlert className="size-3.5" /> : <ShieldCheck className="size-3.5" />}
+          Security{issues.length ? ` (${issues.length})` : ""}
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="max-h-[90dvh] max-w-2xl overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>Security check</DialogTitle>
+          <DialogDescription>
+            Pellux checked every file for leaked keys, risky code and insecure links.
+            {props.freeLeft !== null && <> Fixes are free · {props.freeLeft} left today.</>}
+          </DialogDescription>
+        </DialogHeader>
+        {issues.length === 0 ? (
+          <p className="flex items-center gap-2 rounded-lg border border-primary/40 bg-primary/5 p-3 text-sm text-primary">
+            <CheckCircle2 className="size-4" /> No security issues found.
+          </p>
+        ) : (
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-sm">
+                <b>{issues.length}</b> issue{issues.length === 1 ? "" : "s"} found{high ? <> · <span className="text-destructive">{high} high</span></> : null}
+              </p>
+              <Button
+                size="sm"
+                disabled={props.busy}
+                onClick={() => fix("all", `Security check found ${issues.length} issue(s):\n${issues.slice(0, 12).map((i, n) => `${n + 1}. ${describeIssue(i)}`).join("\n")}`)}
+              >
+                {props.busy && fixing === "all" ? <Loader2 className="size-3.5 animate-spin" /> : <Wand2 className="size-3.5" />} Try to fix all
+              </Button>
+            </div>
+            <ul className="space-y-2">
+              {issues.map((i, n) => {
+                const key = `${i.path}:${i.line}:${i.label}`;
+                return (
+                  <li key={`${key}-${n}`} className="space-y-2 rounded-lg border border-border bg-card p-3 text-xs">
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="flex items-center gap-1.5 font-medium">
+                        <AlertTriangle className={cn("size-3.5", i.severity === "high" ? "text-destructive" : "text-muted-foreground")} />
+                        {i.label}
+                      </p>
+                      <span className={cn("rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase", SEVERITY_STYLE[i.severity])}>{i.severity}</span>
+                    </div>
+                    <p className="text-muted-foreground">{i.explain}</p>
+                    <p className="font-mono text-[11px] text-muted-foreground">{i.path}:{i.line}</p>
+                    {i.excerpt && <pre className="max-h-20 overflow-auto whitespace-pre-wrap break-all rounded bg-muted px-2 py-1 font-mono text-[11px]">{i.excerpt}</pre>}
+                    <Button size="sm" variant="outline" disabled={props.busy} onClick={() => fix(key, describeIssue(i))}>
+                      {props.busy && fixing === key ? <Loader2 className="size-3.5 animate-spin" /> : <Wand2 className="size-3.5" />} Try to fix · Free
+                    </Button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}

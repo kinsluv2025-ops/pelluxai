@@ -1,0 +1,19 @@
+/** Free "Try to fix" error repairs each user gets per day (UTC). */
+export const FREE_FIX_DAILY_LIMIT = 10;
+
+/** Longest error text a free fix may send, so free fixes can't be used for big feature builds. */
+export const FREE_FIX_MAX_CHARS = 4_000;
+
+const PREFIXES = ["Fix this error:", "Fix this security issue:"];
+
+/** Builds the exact request text a free fix sends. */
+export function freeFixPrompt(kind: "error" | "security", problem: string): string {
+  const head = kind === "security" ? PREFIXES[1] : PREFIXES[0];
+  return `${head}\n${problem.trim().slice(0, FREE_FIX_MAX_CHARS - 200)}\n\nFind the cause and fix it with the smallest change.`;
+}
+
+/** Only short, error-fix shaped requests qualify for a free fix. */
+export function isFreeFixRequest(instruction: string): boolean {
+  if (instruction.length > FREE_FIX_MAX_CHARS) return false;
+  return PREFIXES.some((p) => instruction.startsWith(p));
+}
