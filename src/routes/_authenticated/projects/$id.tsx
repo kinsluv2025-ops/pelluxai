@@ -351,6 +351,7 @@ function ProjectWorkspace() {
           prompt: text.slice(0, 120),
           tier,
           startedAt: Date.now(),
+          notes: [`I'll look through your project files first so I understand how it's built, then ${willApply ? "make the changes" : "prepare changes for you to review"}.`],
           steps: [
             { label: "Reading project files", status: "running" as const },
             { label: tier === "deep" ? "Thinking deeply & writing changes" : "Writing changes", status: "pending" as const },
@@ -361,6 +362,7 @@ function ProjectWorkspace() {
       ].slice(0, 20));
       const setStep = (i: number, s: Partial<BuildStep>) =>
         patchRun(runId, (r) => ({ ...r, steps: r.steps.map((x, j) => (j === i ? { ...x, ...s } : x)) }));
+      const note = (n: string) => patchRun(runId, (r) => ({ ...r, notes: [...(r.notes ?? []), n] }));
       const t0 = Date.now();
       // Reading is quick and happens server-side; mark it after a beat so the timeline moves.
       setTimeout(() => setStep(1, { status: "running" }), 300);
@@ -380,6 +382,10 @@ function ProjectWorkspace() {
         ? { status: "done", ms: t1 - t0 - 300, detail: `${data.operations.length} change(s) proposed` }
         : { status: "error", ms: t1 - t0 - 300, detail: data.error ?? undefined });
       patchRun(runId, (r) => ({ ...r, creditsSpent: data.creditsSpent ?? 0, balanceAfter: data.balanceAfter ?? null, files: data.operations.map((o) => `${o.type.replace("_FILE", "").toLowerCase()} ${o.path}`) }));
+      if (data.ok) {
+        note(`Read ${data.filesRead ?? 0} file(s). ${data.operations.length ? `I'm changing ${data.operations.length} file(s): ${data.operations.slice(0, 4).map((o) => o.path.split("/").pop()).join(", ")}${data.operations.length > 4 ? "…" : ""}.` : "No changes look necessary."}`);
+        patchRun(runId, (r) => ({ ...r, summary: data.summary || undefined }));
+      } else note(`I hit a problem: ${data.error ?? "the build could not finish."}`);
       setPlan(null);
       if (!data.ok || !autoRoll || !data.operations.length) {
         if (data.ok) setStep(2, { status: "done", detail: data.operations.length ? "Review below" : "No changes needed" });
@@ -399,6 +405,7 @@ function ProjectWorkspace() {
         throw e;
       }
       setStep(2, { status: "done", ms: Date.now() - t1, detail: "Saved as a new version" });
+      note("Changes are saved as a new version and the preview is refreshing.");
       return { data, applied: true };
     },
     onSuccess: async ({ data, applied }) => {

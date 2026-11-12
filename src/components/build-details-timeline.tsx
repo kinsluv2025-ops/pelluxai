@@ -12,6 +12,8 @@ export type BuildRun = {
   creditsSpent?: number;
   balanceAfter?: number | null;
   files?: string[];
+  notes?: string[];
+  summary?: string;
 };
 
 function StepIcon({ s, i }: { s: BuildStep["status"]; i: number }) {
@@ -42,6 +44,9 @@ function RunCard({ r, onPreview }: { r: BuildRun; onPreview?: (() => void) | und
   return (
     <div className="space-y-2">
       <p className="ml-8 rounded-2xl rounded-br-sm bg-primary/15 px-3 py-2 text-xs font-medium">{r.prompt}</p>
+      {r.notes?.map((n, i) => (
+        <p key={i} className="mr-6 whitespace-pre-wrap px-1 text-xs leading-relaxed text-foreground/90">{n}</p>
+      ))}
       <div className="rounded-2xl border border-border bg-card text-xs shadow-sm">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border px-3 py-2 text-muted-foreground">
           <span className="flex items-center gap-1">
@@ -89,6 +94,7 @@ function RunCard({ r, onPreview }: { r: BuildRun; onPreview?: (() => void) | und
           <button onClick={onPreview} className="rounded-full border border-border py-1.5 transition-colors hover:border-primary/50">Preview</button>
         </div>
       </div>
+      {r.summary && !running && <p className="whitespace-pre-wrap px-1 text-xs leading-relaxed text-foreground/90">{r.summary}</p>}
       {r.balanceAfter != null && !running && <p className="px-1 text-[11px] text-muted-foreground">{r.balanceAfter} credits left</p>}
     </div>
   );
