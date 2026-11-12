@@ -384,7 +384,7 @@ function ProjectWorkspace() {
       patchRun(runId, (r) => ({ ...r, creditsSpent: data.creditsSpent ?? 0, balanceAfter: data.balanceAfter ?? null, files: data.operations.map((o) => `${o.type.replace("_FILE", "").toLowerCase()} ${o.path}`) }));
       if (data.ok) {
         note(`Read ${data.filesRead ?? 0} file(s). ${data.operations.length ? `I'm changing ${data.operations.length} file(s): ${data.operations.slice(0, 4).map((o) => o.path.split("/").pop()).join(", ")}${data.operations.length > 4 ? "…" : ""}.` : "No changes look necessary."}`);
-        patchRun(runId, (r) => ({ ...r, summary: data.summary || undefined }));
+        patchRun(runId, (r) => ({ ...r, ...(data.summary ? { summary: data.summary } : {}) }));
       } else note(`I hit a problem: ${data.error ?? "the build could not finish."}`);
       setPlan(null);
       if (!data.ok || !autoRoll || !data.operations.length) {
