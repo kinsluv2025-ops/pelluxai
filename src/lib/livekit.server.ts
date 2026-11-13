@@ -94,7 +94,7 @@ export async function hasActiveDevSubscription(userId: string) {
   return !data.current_period_end || new Date(data.current_period_end).getTime() > Date.now();
 }
 
-export async function issueRoomToken(userId: string, room: string, name?: string, ttlSeconds?: number) {
+export async function issueRoomToken(userId: string, room: string, name?: string, ttlSeconds?: number, canPublish = true) {
   const cfg = await liveKitConfig();
   const token = await signLiveKitToken({
     apiKey: cfg.key,
@@ -103,6 +103,7 @@ export async function issueRoomToken(userId: string, room: string, name?: string
     name,
     room: `u${userId.slice(0, 8)}-${room}`,
     ttlSeconds: Math.min(ttlSeconds ?? 3600, 3600),
+    canPublish,
   });
   return { token, url: cfg.url, room: `u${userId.slice(0, 8)}-${room}` };
 }
