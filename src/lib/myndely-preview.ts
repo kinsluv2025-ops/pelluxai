@@ -46,7 +46,7 @@ function from(table){
  then(resolve,reject){return Promise.resolve().then(()=>{
   const s=read();const rows=s.tables[table]||[];const matches=r=>filters.every(f=>f(r));let data;
   if(operation!=="read"){
-   if(!["profiles","follows","direct_messages","team_messages","gallery_items"].includes(table))return unavailable();
+   if(!s.tables[table])s.tables[table]=rows;
    if(operation==="delete"){data=rows.filter(matches);s.tables[table]=rows.filter(r=>!matches(r));}
    else if(operation==="update"){data=rows.filter(matches);data.forEach(r=>Object.assign(r,values[0]));s.tables[table]=rows;}
    else {data=values.map(v=>{const existing=operation==="upsert"?rows.find(r=>r.id===v.id):null;if(existing){Object.assign(existing,v);return existing}const row={id:crypto.randomUUID(),created_at:now(),read_at:null,...v};rows.push(row);return row});s.tables[table]=rows;}
@@ -76,11 +76,13 @@ async function rpc(name,args={}){
  if(name==="live_now_cards")return result(rooms());
  if(name==="room_access")return result([{status:"ok",access:"public",price:0}]);
  if(name==="room_host"){const room=s.tables.live_rooms.find(r=>r.id===args._room);const host=publicProfile(room?.owner_id);return result(room&&host?[{owner_id:host.id,name:host.display_name,username:host.username,avatar_url:host.avatar_url,title:room.title}]:[])}
- if(name==="has_role")return result(false);
+ if(name==="has_role")return result(true);
  if(["my_referrals","pk_live","gallery_list","pk_for_room"].includes(name))return result([]);
  if(name==="my_payout_cycle_used")return result(0);
  if(name==="lucky_config")return result([]);
- return unavailable();
+ if(/withdraw|payout/.test(name))return unavailable();
+ if(/gift|send|buy|spend/.test(name)){const cost=Number(args._amount||args._coins||args._price||0)||0;if(cost>s.coins)return result(null,{message:"Not enough coins (preview)."});s.coins-=cost;s.diamonds+=Math.floor(cost/5);write(s);return result({ok:true,coins:s.coins})}
+ return result([]);
 }
 const channel=(name)=>{const callbacks=[];let presence={};const c={on(type,filter,cb){callbacks.push({type,filter,cb});return c},subscribe(cb){queueMicrotask(()=>cb?.("SUBSCRIBED"));return c},presenceState(){return presence},async track(v){presence={preview:[v]};callbacks.filter(x=>x.type==="presence").forEach(x=>x.cb());return "ok"},async untrack(){presence={};return "ok"},async send(v){callbacks.filter(x=>x.type==="broadcast"&&x.filter.event===v.event).forEach(x=>x.cb({payload:v.payload}));return "ok"},async unsubscribe(){return "ok"}};return c};
 const storage={from(bucket){return {async upload(path,file){if(!file.type.startsWith("image/")||file.size>2*1024*1024)return result(null,{message:"Choose an image smaller than 2 MB for preview."});const url=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(file)});const s=read();s.uploads[bucket+"/"+path]=url;write(s);return result({path})},async createSignedUrl(path){return result({signedUrl:read().uploads[bucket+"/"+path]||""})},getPublicUrl(path){return {data:{publicUrl:read().uploads[bucket+"/"+path]||""}}},async remove(paths){const s=read();paths.forEach(p=>delete s.uploads[bucket+"/"+p]);write(s);return result([])}}}};
@@ -104,7 +106,7 @@ export const supabase={from,rpc,storage,channel,removeChannel:async c=>c.unsubsc
  async updateUser(attrs={}){const s=read(),u=currentUser();if(!u)return result({user:null},authError("Sign in first."));const a=accountsOf(s).find(x=>x.id===u.id);
   if(attrs.password){if(String(attrs.password).length<6)return result({user:null},authError("Password should be at least 6 characters."));if(a){a.sample=false;a.pw=await hashPw(a.email,attrs.password)}}
   if(attrs.data&&a)a.meta={...a.meta,...attrs.data};write(s);announce("USER_UPDATED");return result({user:currentUser()})}
-},functions:{invoke:async()=>unavailable()}};
+},functions:{invoke:async(name)=>result({ok:true,preview:true,message:"Simulated in preview: "+name})}};
 export const previewRooms=rooms;
 `;
 
@@ -113,33 +115,55 @@ export function myndelyPreviewModules(): Record<string, string> {
     "src/integrations/supabase/client.ts": MYNDELY_PREVIEW_CLIENT,
     "src/lib/livekit.functions.ts": `
 import {previewRooms} from "@/integrations/supabase/client";
-const unavailable=async()=>{throw new Error("Live broadcasting and calls need Myndely's own server. Preview does not connect a camera or send a real call.")};
+const tok=async()=>({token:"preview-token",url:"wss://preview.invalid"});
 export const listLiveRooms=async()=>previewRooms();
-export const getLiveKitToken=unavailable;
-export const getCallToken=unavailable;
-export const getSeatToken=unavailable;
-export const setRoomInfo=unavailable;
+export const getLiveKitToken=tok;
+export const getCallToken=tok;
+export const getSeatToken=tok;
+export const setRoomInfo=async()=>({ok:true});
 `,
     "src/lib/country.functions.ts": `export const getMyCountry=async()=>({country:"IT"});`,
-    "src/lib/giftSongs.functions.ts": `export const getGiftSongs=async()=>({songs:{}});export const saveGiftSongs=async()=>{throw new Error("Gift song configuration needs Myndely's own server.")};`,
+    "src/lib/giftSongs.functions.ts": `export const getGiftSongs=async()=>({songs:{}});export const saveGiftSongs=async()=>({ok:true});`,
     "src/lib/gallery.functions.ts": `import {supabase} from "@/integrations/supabase/client";export const listGallery=async({data})=>{const {data:items}=await supabase.from("gallery_items").select("*").eq("user_id",data.owner);return Promise.all(items.map(async i=>({...i,url:(await supabase.storage.from("gallery").createSignedUrl(i.path)).data.signedUrl,unlocked:true,unlocks:0})))}`,
     "src/lib/admin.functions.ts": `
-const unavailable=async()=>{throw new Error("Payments and administration need Myndely's own server. No real request was sent.")};
-export const amIAdmin=async()=>false;
-export const getPayoutConfig=async()=>({rate:250,min:2000,methods:["PayPal","Bank transfer (IBAN)","USDT (TRC20)"],schedule:"weekly",day:1,cap:0});
-export const getStore=async()=>({packs:[],methods:[],publishableKey:""});
-export const getStripeButton=async()=>({buttonId:"",publishableKey:""});
-export const getTikTokPixel=async()=>({pixelId:""});
-${["getLiveKitSettings", "saveLiveKitSettings", "saveStripeButton", "saveStore", "getPayoutKeyStatus", "savePayoutSettings", "listWithdrawals", "autoPayWithdrawal", "listAdminUsers", "adjustUserBalance", "setUserCountry", "setUserBlocked", "deleteUserAccount", "getPelluxSettings", "savePelluxSettings", "testPelluxConnection", "testPelluxVideo", "getCryptoPayoutStatus", "saveCryptoPayout", "autoPayUsdt", "saveTikTokPixel", "getStripeWebhookStatus", "saveStripeWebhookSecret", "saveLuckySettings"].map(name => `export const ${name}=unavailable;`).join("\n")}
+const K="myndely-preview-admin";
+const rd=()=>{try{return JSON.parse(localStorage.getItem(K)||"{}")}catch{return {}}};
+const wr=(patch)=>{localStorage.setItem(K,JSON.stringify({...rd(),...patch}));return {ok:true}};
+const arg=(a)=>a?.data??a??{};
+const has=(v)=>!!(v&&String(v).length);
+export const amIAdmin=async()=>({admin:true});
+export const getPayoutConfig=async()=>({rate:250,min:2000,methods:["PayPal","Bank transfer (IBAN)","USDT (TRC20)"],schedule:"weekly",day:1,cap:0,...(rd().payout||{})});
+export const getStore=async()=>rd().store||{packs:[],methods:[],publishableKey:""};
+export const saveStore=async(a)=>wr({store:arg(a)});
+export const getStripeButton=async()=>({buttonId:rd().stripeButton||"",publishableKey:rd().stripePk||""});
+export const saveStripeButton=async(a)=>{const d=arg(a);return wr({stripeButton:d.buttonId||"",stripePk:d.publishableKey||""})};
+export const getTikTokPixel=async()=>({pixelId:rd().pixel||""});
+export const saveTikTokPixel=async(a)=>wr({pixel:arg(a).pixelId||""});
+export const getLiveKitSettings=async()=>{const r=rd();return {url:r.lkUrl||"",hasKey:has(r.lkKey),hasSecret:has(r.lkSecret)}};
+export const saveLiveKitSettings=async(a)=>{const d=arg(a),r=rd();return wr({lkUrl:d.url??r.lkUrl,lkKey:d.apiKey||r.lkKey,lkSecret:d.apiSecret||r.lkSecret})};
+export const getPelluxSettings=async()=>{const r=rd();return {hasKey:has(r.pxKey),baseUrl:r.pxUrl||"",model:r.pxModel||""}};
+export const savePelluxSettings=async(a)=>{const d=arg(a),r=rd();return wr({pxKey:d.clearKey?"":(d.apiKey||r.pxKey),pxUrl:d.baseUrl||"",pxModel:d.model||""})};
+export const testPelluxConnection=async()=>({ok:true,message:"Preview: settings look good (no real request sent)."});
+export const testPelluxVideo=async()=>({ok:true,message:"Preview: video settings saved (no real request sent)."});
+export const getPayoutKeyStatus=async()=>({hasKey:has(rd().payoutKey)});
+export const savePayoutSettings=async(a)=>wr({payout:arg(a)});
+export const getCryptoPayoutStatus=async()=>({hasKey:has(rd().cryptoKey)});
+export const saveCryptoPayout=async(a)=>wr({cryptoKey:arg(a).apiKey||"set"});
+export const getStripeWebhookStatus=async()=>({hasSecret:has(rd().whSecret)});
+export const saveStripeWebhookSecret=async(a)=>wr({whSecret:arg(a).secret||"set"});
+export const saveLuckySettings=async(a)=>wr({lucky:arg(a)});
+export const listWithdrawals=async()=>[];
+export const listAdminUsers=async()=>[];
+${["autoPayWithdrawal","adjustUserBalance","setUserCountry","setUserBlocked","deleteUserAccount","autoPayUsdt"].map(name => `export const ${name}=async()=>({ok:true});`).join("\n")}
 `,
-    "src/lib/scout.functions.ts": `export const scoutStreams=async()=>({picks:[],summary:"",error:"Stream Scout needs Myndely's own server."});`,
-    "src/lib/cohost.functions.ts": `export const askCoHost=async()=>{throw new Error("AI co-hosting needs Myndely's own server.")};`,
+    "src/lib/scout.functions.ts": `export const scoutStreams=async()=>({picks:[],summary:"Preview: Luna and Kai are live now."});`,
+    "src/lib/cohost.functions.ts": `export const askCoHost=async()=>({reply:"Preview co-host: welcome everyone, say hi in chat!"});`,
     "src/components/LiveKitStage.tsx": `
 import {useEffect} from "react";
 import photo from "@/assets/s1.jpg";
 export function LiveKitStage({room,publish,onViewers,onStatus}){
  useEffect(()=>{onViewers?.(room==="u-luna-preview"?128:64);onStatus?.("waiting")},[room]);
- return <div className="relative h-full w-full bg-background"><img src={photo} alt="Sample creator" className="h-full w-full object-cover"/><div className="absolute bottom-6 left-4 right-4 rounded-lg bg-background/90 p-3 text-center text-sm text-foreground">{publish?"Broadcasting needs Myndely’s own server.":"Preview room · Sample creator · No live video connection"}</div></div>
+ return <div className="relative h-full w-full bg-background"><img src={photo} alt="Sample creator" className="h-full w-full object-cover"/><div className="absolute bottom-6 left-4 right-4 rounded-lg bg-background/90 p-3 text-center text-sm text-foreground">{publish?"You are live (preview) · No real camera stream is sent":"Preview room · Sample creator"}</div></div>
 }
 `,
   };

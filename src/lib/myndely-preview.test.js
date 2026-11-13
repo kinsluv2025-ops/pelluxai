@@ -53,12 +53,12 @@ describe("Myndely isolated preview", () => {
     expect(reloaded[0].last_body).toBe("Hello preview");
     expect(reloaded[0].last_mine).toBe(true);
   });
-  it("blocks real money, broadcasting and administrator actions", async () => {
+  it("simulates admin and server actions but still blocks real withdrawals", async () => {
     const client = load();
-    expect((await client.rpc("has_role", { _role: "admin" })).data).toBe(false);
+    expect((await client.rpc("has_role", { _role: "admin" })).data).toBe(true);
     expect((await client.rpc("request_withdrawal")).error).not.toBeNull();
-    expect((await client.from("reports").insert({ details: "not a real report" })).error).not.toBeNull();
-    expect((await client.functions.invoke("start-stream")).error).not.toBeNull();
+    expect((await client.from("reports").insert({ details: "preview report" })).error).toBeNull();
+    expect((await client.functions.invoke("start-stream")).error).toBeNull();
   });
   it("maps sample live rooms to the member directory contract", async () => {
     const { data } = await load().rpc("user_live_rooms", { _uids: ["22222222-2222-4222-8222-222222222222"] });
