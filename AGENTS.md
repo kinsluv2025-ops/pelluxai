@@ -36,3 +36,4 @@
 - Project generation and changes enforce the shared persisted builder controls before inference or credit charging; project-key provider switches only control project-owned keys, separately from platform fallback.
 - Admin coding key status returns presence only, not credential fragments; readiness and completed build activity are distinct from live provider verification.
 - "Try to fix" error/security repairs are free only via the server-side daily `claim_free_fix` allowance and the shared free-fix prompt shape (Fast tier, no plan, length-capped), so free fixes can't be abused as free feature builds.
+- Project API keys/secrets live in service-role-only `project_secrets`, listed only as masked previews to owners, so key values never reach the browser after saving.
