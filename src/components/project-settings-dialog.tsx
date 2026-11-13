@@ -221,10 +221,9 @@ export function ProjectSettingsDialog({
             <div className="space-y-2 rounded-md border border-border p-3">
               <div className="flex items-center justify-between"><span className="font-medium">Project & owner IDs</span><span className="flex items-center gap-1 text-xs text-primary"><CheckCircle2 className="size-3" />Verified owner</span></div>
               <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-xs">
-                <span className="text-muted-foreground">Project ID</span><CopyCell value={projectId} />
+                <span className="text-muted-foreground">Project ID</span><CopyCell value={`PLX-PROJECT-${projectId.slice(0, 8).toUpperCase()}`} />
                 {ownerId && (<>
                   <span className="text-muted-foreground">Owner ID</span><CopyCell value={`PLX-OWN-${ownerId.slice(0, 8).toUpperCase()}`} />
-                  <span className="text-muted-foreground">Full owner ID</span><CopyCell value={ownerId} />
                 </>)}
               </div>
             </div>

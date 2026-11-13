@@ -186,7 +186,7 @@ export function DatabaseStatus({ projectId }: { projectId: string }) {
         <Row ok={d.usesSupabase} label="Own Supabase client" detail={d.usesSupabase ? "Found" : "Not used"} />
         <Row ok={d.tables.length > 0} label="Tables used" detail={String(d.tables.length)} />
       </ul>
-      <p className="text-muted-foreground">Project ID: <span className="font-mono">{projectId}</span></p>
+      <p className="text-muted-foreground">Project ID: <span className="font-mono">{`PLX-PROJECT-${projectId.slice(0, 8).toUpperCase()}`}</span></p>
       {!d.usesPelluxAuth && (
         <Button size="sm" onClick={() => connect.mutate()} disabled={connect.isPending || q.isLoading}>
           {connect.isPending && <Loader2 className="size-4 animate-spin" />} Connect Pellux Cloud
