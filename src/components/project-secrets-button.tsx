@@ -68,7 +68,7 @@ export function ProjectSecretsButton({ projectId }: { projectId: string }) {
           <p className="text-sm font-medium">Saved keys</p>
           {list.isLoading && <Loader2 className="size-4 animate-spin" />}
           {list.data?.length === 0 && <p className="text-xs text-muted-foreground">No keys yet.</p>}
-          {list.data?.map((s) => (
+          {list.data?.map((s: { name: string; preview: string; updatedAt: string }) => (
             <div key={s.name} className="flex items-center gap-2 rounded-md border border-border px-3 py-2 text-xs">
               <div className="min-w-0 flex-1">
                 <p className="truncate font-mono font-medium">{s.name}</p>
