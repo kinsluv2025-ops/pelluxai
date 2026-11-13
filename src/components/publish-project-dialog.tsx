@@ -92,8 +92,8 @@ export function PublishProjectDialog({ projectId, projectName }: { projectId: st
   return (
     <Dialog>
       <DialogTrigger asChild>
-        <Button size="sm" variant={live ? "outline" : "default"}>
-          <Globe className="size-3.5" /> {live ? "Live" : "Publish"}
+        <Button size="icon" variant={live ? "outline" : "default"} aria-label={live ? "Live" : "Publish"} title={live ? "Live" : "Publish"}>
+          <Globe className="size-4" />
         </Button>
       </DialogTrigger>
       <DialogContent>

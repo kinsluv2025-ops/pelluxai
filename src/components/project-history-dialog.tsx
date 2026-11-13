@@ -36,8 +36,8 @@ export function ProjectHistoryDialog({
   return (
     <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) setConfirmId(null); }}>
       <DialogTrigger asChild>
-        <Button variant="outline" size="sm" className="h-9 sm:h-8">
-          <History className="size-4 sm:size-3.5" /> History{versions.length ? ` (${versions.length})` : ""}
+        <Button variant="outline" size="icon" aria-label="History" title={`History${versions.length ? ` (${versions.length})` : ""}`}>
+          <History className="size-4" />
         </Button>
       </DialogTrigger>
       <DialogContent className="flex max-h-[85dvh] w-[calc(100vw-1.5rem)] max-w-lg flex-col gap-0 p-0">

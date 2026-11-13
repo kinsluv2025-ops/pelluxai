@@ -109,8 +109,8 @@ export function GithubExportDialog({ projectId, projectName }: { projectId: stri
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button size="sm" variant="outline">
-          <Github className="size-3.5" /> GitHub
+        <Button size="icon" variant="outline" aria-label="GitHub" title="GitHub">
+          <Github className="size-4" />
         </Button>
       </DialogTrigger>
       <DialogContent>

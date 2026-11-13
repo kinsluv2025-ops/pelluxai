@@ -15,8 +15,8 @@ export function ProjectUsersButton({ projectId }: { projectId: string }) {
   return (
     <Dialog>
       <DialogTrigger asChild>
-        <Button variant="outline" size="sm" className="w-auto shrink-0 gap-1 whitespace-nowrap px-3">
-          <Users className="size-3.5" />Users{count !== undefined ? ` (${count})` : ""}
+        <Button variant="outline" size="icon" className="relative" aria-label="Users" title={`Users${count !== undefined ? ` (${count})` : ""}`}>
+          <Users className="size-4" />{count ? <span className="absolute -right-1 -top-1 rounded-full bg-primary px-1 text-[9px] leading-4 text-primary-foreground">{count}</span> : null}
         </Button>
       </DialogTrigger>
       <DialogContent className="max-h-[90dvh] max-w-2xl overflow-y-auto">

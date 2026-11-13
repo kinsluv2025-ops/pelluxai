@@ -32,7 +32,7 @@ import { toast } from "sonner";
 import { ChatAttachBar, type ChatAttachHandle } from "@/components/chat-attach-bar";
 
 import { Button } from "@/components/ui/button";
-import { Settings2 } from "lucide-react";
+import { Settings2, MessageSquare, SlidersHorizontal } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
 import { ErrorState } from "@/components/app-shell";
 import { GithubExportDialog } from "@/components/github-export-dialog";
@@ -524,10 +524,12 @@ function ProjectWorkspace() {
           {(["chat", "canvas"] as const).map((t) => (
             <button
               key={t}
+              aria-label={t === "chat" ? "Chat" : "Preview & code"}
+              title={t === "chat" ? "Chat" : "Preview & code"}
               className={cn("rounded-full px-3 py-1 transition-colors", mobileTab === t ? "bg-primary text-primary-foreground" : "text-muted-foreground")}
               onClick={() => setMobileTab(t)}
             >
-              {t === "chat" ? "Chat" : "Preview & code"}
+              {t === "chat" ? <MessageSquare className="size-4" /> : <Eye className="size-4" />}
             </button>
           ))}
         </div>
@@ -625,8 +627,8 @@ function ProjectWorkspace() {
               <ProjectSecurityButton files={files} busy={propose.isPending} freeLeft={freeLeft} onFix={(p) => { fixWithAi(p, "security"); setMobileTab("chat"); }} />
               <GithubExportDialog projectId={id} projectName={project.data?.project.name ?? "project"} />
               <PublishProjectDialog projectId={id} projectName={project.data?.project.name ?? "project"} />
-              <ImportGuideDialog />
-              <Button variant="ghost" size="sm" onClick={() => { setSettingsOpen(true); }}>Project settings</Button>
+              <ImportGuideDialog iconOnly />
+              <Button variant="ghost" size="icon" aria-label="Project settings" title="Project settings" onClick={() => { setSettingsOpen(true); }}><SlidersHorizontal className="size-4" /></Button>
             </div>
           )}
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card p-2">
@@ -643,8 +645,8 @@ function ProjectWorkspace() {
               />
               <ProjectZipButton name={project.data?.project.name ?? "project"} files={files} />
               <ProjectHistoryDialog versions={versions.data ?? []} restoring={restore.isPending} onRestore={(v) => restore.mutate(v)} open={historyOpen} onOpenChange={setHistoryOpen} />
-              <Button variant="outline" size="sm" className="gap-1" aria-expanded={toolsOpen} onClick={() => setToolsOpen((v) => !v)}>
-                <Settings2 className="size-3.5" /> Settings
+              <Button variant="outline" size="icon" aria-label="Settings" title="Settings" aria-expanded={toolsOpen} onClick={() => setToolsOpen((v) => !v)}>
+                <Settings2 className="size-4" />
               </Button>
               <ProjectSettingsDialog
                 projectId={id}
@@ -659,12 +661,13 @@ function ProjectWorkspace() {
               {indexHtml && (
                 <Button
                   variant="outline"
-                  size="sm"
-                  className="w-auto shrink-0 whitespace-nowrap gap-1 px-3"
+                  size="icon"
+                  aria-label={showPreview ? "Edit code" : "View preview"}
+                  title={showPreview ? "Edit code" : "View preview"}
                   aria-pressed={!showPreview}
                   onClick={() => setShowPreview((v) => !v)}
                 >
-                  {showPreview ? <><Code2 className="size-3.5" /> Edit code</> : <><Eye className="size-3.5" /> View preview</>}
+                  {showPreview ? <Code2 className="size-4" /> : <Eye className="size-4" />}
                 </Button>
               )}
               <span
@@ -674,10 +677,10 @@ function ProjectWorkspace() {
                 )}
                 aria-live="polite"
               >
-                {save.isPending ? "Saving…" : dirty ? "● Unsaved changes" : savedAt ? `✓ Saved ${savedAt}` : "✓ Saved"}
+                {save.isPending ? "…" : dirty ? "●" : "✓"}
               </span>
-              <Button size="sm" onClick={() => saveDraft()} disabled={!activePath || save.isPending || !dirty}>
-                <Save className="size-3.5" /> Save
+              <Button size="icon" aria-label="Save" title="Save" onClick={() => saveDraft()} disabled={!activePath || save.isPending || !dirty}>
+                <Save className="size-4" />
               </Button>
             </div>
           </div>
@@ -841,14 +844,16 @@ function ProjectWorkspace() {
               <button
                 className={cn("flex items-center justify-center gap-1 rounded-full border border-border py-1.5 transition-colors", tier === "fast" && "border-primary bg-primary/10")}
                 onClick={() => setTier("fast")}
+                aria-label="Fast" title="Fast"
               >
-                <Zap className="size-3" /> Fast
+                <Zap className="size-4" />
               </button>
               <button
                 className={cn("flex items-center justify-center gap-1 rounded-full border border-border py-1.5 transition-colors", tier === "deep" && "border-primary bg-primary/10")}
                 onClick={() => setTier("deep")}
+                aria-label="Deep thinking" title="Deep thinking"
               >
-                <Brain className="size-3" /> Deep thinking
+                <Brain className="size-4" />
               </button>
             </div>
             <Textarea
@@ -865,29 +870,32 @@ function ProjectWorkspace() {
             />
             <ChatAttachBar ref={attachRef} onTranscript={(t) => setInstruction((v) => (v ? v + " " : "") + t)} />
             {mode === "chat" ? (
-              <Button size="sm" className="w-full rounded-full" onClick={() => ask.mutate(instruction)} disabled={ask.isPending || !instruction.trim()}>
+              <Button size="sm" className="w-full rounded-full" aria-label="Ask Pellux (free)" title="Ask Pellux (free)" onClick={() => ask.mutate(instruction)} disabled={ask.isPending || !instruction.trim()}>
                 {ask.isPending ? <Loader2 className="size-4 animate-spin" /> : <Brain className="size-4" />}
-                {ask.isPending ? "Thinking…" : "Ask Pellux (free)"}
+
               </Button>
             ) : mode === "plan" && !plan ? (
               <Button
                 size="sm"
                 className="w-full"
+                aria-label="Make a plan" title="Make a plan"
                 onClick={() => draftPlan.mutate()}
                 disabled={draftPlan.isPending || !instruction.trim()}
               >
                 {draftPlan.isPending ? <Loader2 className="size-4 animate-spin" /> : <Brain className="size-4" />}
-                {draftPlan.isPending ? "Planning…" : "Make a plan"}
+
               </Button>
             ) : (
               <Button
                 size="sm"
                 className="w-full"
+                aria-label={plan ? "Approve & build" : autoRoll ? "Build changes" : "Propose changes"}
+                title={plan ? "Approve & build" : autoRoll ? "Build changes" : "Propose changes"}
                 onClick={() => { enterBuild(); propose.mutate(undefined); }}
                 disabled={propose.isPending || !instruction.trim()}
               >
                 {propose.isPending ? <Loader2 className="size-4 animate-spin" /> : <Wand2 className="size-4" />}
-                {propose.isPending ? "Building…" : plan ? "Approve & build" : autoRoll ? "Build changes" : "Propose changes"}
+
               </Button>
             )}
             {chatLog.length > 0 && (
@@ -902,13 +910,14 @@ function ProjectWorkspace() {
                         <Button
                           size="sm"
                           className="h-7 w-full rounded-full text-[11px]"
+                          aria-label="Switch to Build & apply" title="Switch to Build & apply"
                           disabled={propose.isPending}
                           onClick={() => {
                             enterBuild();
                             propose.mutate(`${c.q}\n\nApply this agreed approach:\n${c.a}`);
                           }}
                         >
-                          <Wand2 className="size-3" /> Switch to Build & apply
+                          <Wand2 className="size-4" />
                         </Button>
                       </div>
                     </div>

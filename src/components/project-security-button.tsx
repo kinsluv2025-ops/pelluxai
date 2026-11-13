@@ -34,9 +34,9 @@ export function ProjectSecurityButton(props: {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant="outline" size="sm" className={cn("w-auto shrink-0 gap-1 whitespace-nowrap px-3", high > 0 && "border-destructive/60 text-destructive")}>
-          {issues.length ? <ShieldAlert className="size-3.5" /> : <ShieldCheck className="size-3.5" />}
-          Security{issues.length ? ` (${issues.length})` : ""}
+        <Button variant="outline" size="icon" aria-label="Security" title={`Security${issues.length ? ` (${issues.length})` : ""}`} className={cn("relative", high > 0 && "border-destructive/60 text-destructive")}>
+          {issues.length ? <ShieldAlert className="size-4" /> : <ShieldCheck className="size-4" />}
+          {issues.length ? <span className="absolute -right-1 -top-1 rounded-full bg-destructive px-1 text-[9px] leading-4 text-destructive-foreground">{issues.length}</span> : null}
         </Button>
       </DialogTrigger>
       <DialogContent className="max-h-[90dvh] max-w-2xl overflow-y-auto">

@@ -150,8 +150,8 @@ export function ProjectMenuSheet({
   return (
     <Sheet open={open} onOpenChange={(o) => { setOpen(o); if (!o) setSection(null); }}>
       <SheetTrigger asChild>
-        <Button size="sm" variant="outline" aria-label="Project menu">
-          <Menu className="size-3.5" /> Menu
+        <Button size="icon" variant="outline" aria-label="Project menu" title="Menu">
+          <Menu className="size-4" />
         </Button>
       </SheetTrigger>
       <SheetContent side="bottom" className="max-h-[90dvh] overflow-y-auto rounded-t-2xl">

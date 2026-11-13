@@ -56,12 +56,12 @@ const SECTIONS: { title: string; points: string[] }[] = [
   },
 ];
 
-export function ImportGuideDialog({ size = "sm" }: { size?: "sm" | "default" }) {
+export function ImportGuideDialog({ size = "sm", iconOnly = false }: { size?: "sm" | "default"; iconOnly?: boolean }) {
   return (
     <Dialog>
       <DialogTrigger asChild>
-        <Button size={size} variant="outline" aria-label="Import guide">
-          <BookOpen className="size-3.5" /> Docs
+        <Button size={iconOnly ? "icon" : size} variant="outline" aria-label="Docs" title="Docs">
+          <BookOpen className="size-4" />{!iconOnly && " Docs"}
         </Button>
       </DialogTrigger>
       <DialogContent className="max-h-[90vh] overflow-y-auto">

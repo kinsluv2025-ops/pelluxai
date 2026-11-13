@@ -23,8 +23,10 @@ export function ProjectZipButton({ name, files }: { name: string; files: Project
   const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "project";
   return (
     <Button
-      size="sm"
+      size="icon"
       variant="outline"
+      aria-label="Download ZIP"
+      title="Download ZIP"
       disabled={busy || !files.length}
       onClick={async () => {
         setBusy(true);
@@ -40,7 +42,7 @@ export function ProjectZipButton({ name, files }: { name: string; files: Project
         }
       }}
     >
-      <Download className="size-4" /> {busy ? "Zipping…" : "Download ZIP"}
+      <Download className={busy ? "size-4 animate-pulse" : "size-4"} />
     </Button>
   );
 }
