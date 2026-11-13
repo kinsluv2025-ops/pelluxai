@@ -1005,6 +1005,11 @@ const KEY_LABELS: Record<string, { title: string; hint: string; withBase?: boole
     hint: "From github.com/settings/developers → OAuth Apps. Callback URL: https://pelluxai.com/api/public/github/callback",
   },
   github_client_secret: { title: "GitHub OAuth Client secret", hint: "Stays on the server." },
+  grok: { title: "Grok (xAI) API key", hint: "Get it at console.x.ai." },
+  anthropic: { title: "Anthropic Claude API key", hint: "Get it at console.anthropic.com." },
+  lovable: { title: "Lovable AI Gateway key", hint: "Platform AI gateway key." },
+  resend: { title: "Resend API key", hint: "Sends emails (starts with re_)." },
+  elevenlabs: { title: "ElevenLabs API key", hint: "Voice and text-to-speech." },
 };
 
 const KEY_ORDER = [
@@ -1019,6 +1024,12 @@ const KEY_ORDER = [
   "livekit_secret",
   "github_client_id",
   "github_client_secret",
+  "payment_button_id",
+  "grok",
+  "anthropic",
+  "lovable",
+  "resend",
+  "elevenlabs",
 ] as const;
 
 /** Write-only key management: values are stored server-side and never read back. */
