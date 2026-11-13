@@ -32,7 +32,7 @@ export const planProjectChanges = createServerFn({ method: "POST" })
           {
             role: "system",
             content:
-              'You plan changes to a small web project. Offer 1 to 3 different build options. The first option must be the most complete one, titled "Build everything with Pellux AI", covering the whole request end to end. Reply ONLY with JSON: {"options":[{"title":string,"summary":string,"plan":string}]}. "plan" is a short numbered markdown plan (what changes, which files, key decisions), no code, under 150 words each.',
+              'You plan changes to a small web project. Offer 1 to 3 different build options. The first option must be the most complete one, covering the whole request end to end, with a short descriptive title. Reply ONLY with JSON: {"options":[{"title":string,"summary":string,"plan":string}]}. "plan" is a short numbered markdown plan (what changes, which files, key decisions), no code, under 150 words each.',
           },
           { role: "user", content: `Project files:\n${ctx}\n\nRequest: ${data.instruction}` },
         ],
@@ -56,7 +56,7 @@ export const planProjectChanges = createServerFn({ method: "POST" })
       } catch {
         /* fall through */
       }
-      if (!options.length) options = [{ title: "Build everything with Pellux AI", summary: "", plan: plan.slice(0, 8_000) }];
+      if (!options.length) options = [{ title: "Plan", summary: "", plan: plan.slice(0, 8_000) }];
       return { ok: true as const, plan: options[0]!.plan, options, error: null };
     } catch (error) {
       return {

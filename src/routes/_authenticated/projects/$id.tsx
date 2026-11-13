@@ -975,7 +975,7 @@ function ProjectWorkspace() {
                 <p className="whitespace-pre-wrap text-muted-foreground">{plan}</p>
                 <div className="flex gap-2">
                   <Button size="sm" disabled={propose.isPending} onClick={() => { enterBuild(); propose.mutate(undefined); }}>
-                    <Wand2 className="size-4" /> Build everything with Pellux AI
+                    <Wand2 className="size-4" /> Approve &amp; build
                   </Button>
                   <Button size="sm" variant="outline" onClick={() => { setPlan(null); setPlanOptions([]); }}>
                     Discard plan
