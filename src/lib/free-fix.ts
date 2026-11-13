@@ -9,7 +9,7 @@ const PREFIXES = ["Fix this error:", "Fix this security issue:"];
 /** Builds the exact request text a free fix sends. */
 export function freeFixPrompt(kind: "error" | "security", problem: string): string {
   const head = kind === "security" ? PREFIXES[1] : PREFIXES[0];
-  return `${head}\n${problem.trim().slice(0, FREE_FIX_MAX_CHARS - 200)}\n\nFind the cause and fix it with the smallest change.`;
+  return `${head}\n${problem.trim().slice(0, FREE_FIX_MAX_CHARS - 200)}\n\nFind the cause and fix it with the smallest change. If something is missing from a file (an export, function, type or variable), check every other file that imports from it and restore ALL missing pieces in one go, not just the one named in the error.`;
 }
 
 /** Only short, error-fix shaped requests qualify for a free fix. */
