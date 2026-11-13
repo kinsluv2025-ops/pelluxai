@@ -10,7 +10,6 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { getPublishState, setProjectDomain, verifyProjectDomain } from "@/lib/project-build.functions";
 import { SITE_URL } from "@/lib/site";
-import { supabase } from "@/integrations/supabase/client";
 import { SupabaseConnect } from "@/components/supabase-connect";
 import { ProjectAuthSettings } from "@/components/project-auth-settings";
 import { ProjectAiKeySettings } from "@/components/project-ai-key-settings";
@@ -66,10 +65,6 @@ export function ProjectSettingsDialog({
     },
     onError: (e) => toast.error(e instanceof Error ? e.message : "Could not save the icon."),
   });
-  const [ownerId, setOwnerId] = useState<string | null>(null);
-  useEffect(() => {
-    void supabase.auth.getUser().then(({ data }) => setOwnerId(data.user?.id ?? null));
-  }, []);
   const [name, setName] = useState(projectName);
   const [desc, setDesc] = useState(projectDescription ?? "");
   useEffect(() => setName(projectName), [projectName]);
@@ -219,12 +214,9 @@ export function ProjectSettingsDialog({
               {saveGeneral.isPending && <Loader2 className="size-4 animate-spin" />}Save changes
             </Button>
             <div className="space-y-2 rounded-md border border-border p-3">
-              <div className="flex items-center justify-between"><span className="font-medium">Project & owner IDs</span><span className="flex items-center gap-1 text-xs text-primary"><CheckCircle2 className="size-3" />Verified owner</span></div>
+              <div className="flex items-center justify-between"><span className="font-medium">Project ID</span><span className="flex items-center gap-1 text-xs text-primary"><CheckCircle2 className="size-3" />Verified owner</span></div>
               <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-xs">
                 <span className="text-muted-foreground">Project ID</span><CopyCell value={`PLX-PROJECT-${projectId.slice(0, 8).toUpperCase()}`} />
-                {ownerId && (<>
-                  <span className="text-muted-foreground">Owner ID</span><CopyCell value={`PLX-OWN-${ownerId.slice(0, 8).toUpperCase()}`} />
-                </>)}
               </div>
             </div>
             <div className="flex justify-between pt-2"><span className="text-muted-foreground">Status</span><span>{live ? "Published" : "Private"}</span></div>
