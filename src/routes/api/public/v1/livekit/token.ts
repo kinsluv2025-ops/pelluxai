@@ -22,7 +22,25 @@ function presentedKey(request: Request): string {
 export const Route = createFileRoute("/api/public/v1/livekit/token")({
   server: {
     handlers: {
-      POST: async ({ request }) => {
+      OPTIONS: async () => new Response(null, { status: 204, headers: CORS }),
+      POST: async ({ request }) => withCors(await handle(request)),
+    },
+  },
+});
+
+const CORS = {
+  "access-control-allow-origin": "*",
+  "access-control-allow-methods": "POST, OPTIONS",
+  "access-control-allow-headers": "authorization, x-api-key, content-type",
+};
+
+function withCors(res: Response): Response {
+  const out = new Response(res.body, res);
+  for (const [k, v] of Object.entries(CORS)) out.headers.set(k, v);
+  return out;
+}
+
+async function handle(request: Request): Promise<Response> {
         const key = presentedKey(request);
         if (!key) return jsonError("Missing API key.", 401);
         const { userIdForApiKey } = await import("@/lib/api-keys.server");
@@ -58,7 +76,4 @@ export const Route = createFileRoute("/api/public/v1/livekit/token")({
           console.error("[livekit/token] failure", error);
           return jsonError("Could not create a room token.", 502);
         }
-      },
-    },
-  },
-});
+}

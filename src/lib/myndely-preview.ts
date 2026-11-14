@@ -144,7 +144,7 @@ export const saveLiveKitSettings=async(a)=>{const d=arg(a),r=rd();return wr({lkU
 export const getPelluxSettings=async()=>{const r=rd();return {hasKey:has(r.pxKey),baseUrl:r.pxUrl||"",model:r.pxModel||""}};
 export const savePelluxSettings=async(a)=>{const d=arg(a),r=rd();return wr({pxKey:d.clearKey?"":(d.apiKey||r.pxKey),pxUrl:d.baseUrl||"",pxModel:d.model||""})};
 export const testPelluxConnection=async()=>({ok:true,message:"Preview: settings look good (no real request sent)."});
-export const testPelluxVideo=async()=>({ok:true,message:"Preview: video settings saved (no real request sent)."});
+export const testPelluxVideo=async()=>{const r=rd();const url=r.lkUrl||"",key=r.lkKey||"";if(!url||!key)return {ok:false,message:"Add the video server address and key, then tap Save first."};if(!/\\/livekit\\/token/.test(url))return {ok:true,message:"Saved. Your own LiveKit server will be used when Myndely is published."};try{const res=await fetch(url,{method:"POST",headers:{"content-type":"application/json",authorization:"Bearer "+key},body:JSON.stringify({room:"myndely-test",publish:false,ttl_seconds:60})});const j=await res.json().catch(()=>({}));if(res.ok&&j.token)return {ok:true,message:"Working: Pellux AI video server answered and created a test room pass."};return {ok:false,message:"Pellux AI said: "+(j.error||j.message||("error "+res.status))}}catch(e){return {ok:false,message:"Could not reach the video server from the preview. Publish Myndely and test there."}}};
 export const getPayoutKeyStatus=async()=>({hasKey:has(rd().payoutKey)});
 export const savePayoutSettings=async(a)=>wr({payout:arg(a)});
 export const getCryptoPayoutStatus=async()=>({hasKey:has(rd().cryptoKey)});
