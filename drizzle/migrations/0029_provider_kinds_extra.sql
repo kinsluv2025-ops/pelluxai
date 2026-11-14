@@ -1,0 +1,2 @@
+alter table public.provider_credentials drop constraint if exists provider_credentials_kind_check;
+alter table public.provider_credentials add constraint provider_credentials_kind_check check (kind = any (array['text','image','video','sandbox','openai','gemini','stripe','stripe_webhook','stripe_publishable','payment_button_id','livekit_url','livekit_key','livekit_secret','github_client_id','github_client_secret','grok','anthropic','lovable','resend','elevenlabs']));

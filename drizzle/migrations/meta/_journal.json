@@ -204,6 +204,13 @@
       "when": 1794513944662,
       "tag": "0028_free_error_fixes",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1794692920034,
+      "tag": "0029_provider_kinds_extra",
+      "breakpoints": true
     }
   ]
 }
