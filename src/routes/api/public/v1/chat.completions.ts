@@ -1,0 +1,89 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { z } from "zod";
+
+import { enforceRateLimit, MAX_BODY_BYTES } from "@/lib/api-guard.server";
+import { flattenContent, GATEWAY_CORS } from "@/lib/gateway-models";
+
+const schema = z.object({
+  model: z.string().max(100).optional(),
+  stream: z.boolean().optional(),
+  messages: z
+    .array(z.object({ role: z.enum(["system", "user", "assistant"]), content: z.any() }))
+    .min(1)
+    .max(100),
+});
+
+function err(message: string, status: number, type = "invalid_request_error") {
+  return new Response(JSON.stringify({ error: { message, type } }), {
+    status,
+    headers: { ...GATEWAY_CORS, "content-type": "application/json" },
+  });
+}
+
+/** OpenAI-compatible chat completions, authenticated with a Pellux Developer API key. */
+export const Route = createFileRoute("/api/public/v1/chat/completions")({
+  server: {
+    handlers: {
+      OPTIONS: async () => new Response(null, { status: 204, headers: GATEWAY_CORS }),
+      POST: async ({ request }) => {
+        const h = request.headers.get("authorization") ?? "";
+        const key = (request.headers.get("x-api-key") ?? (h.toLowerCase().startsWith("bearer ") ? h.slice(7) : "")).trim();
+        if (!key) return err("Missing API key.", 401, "authentication_error");
+        const { userIdForApiKey } = await import("@/lib/api-keys.server");
+        const userId = await userIdForApiKey(key);
+        if (!userId) return err("Invalid or revoked API key.", 401, "authentication_error");
+
+        const raw = await request.text();
+        if (raw.length > MAX_BODY_BYTES) return err("Request is too large.", 413);
+        let parsed;
+        try {
+          parsed = schema.safeParse(JSON.parse(raw));
+        } catch {
+          return err("Invalid JSON body.", 400);
+        }
+        if (!parsed.success) return err("Send {\"model\":\"pellux-1\",\"messages\":[...]}.", 400);
+
+        try {
+          enforceRateLimit("chat", userId);
+        } catch (e) {
+          return err(e instanceof Error ? e.message : "Rate limit reached.", 429, "rate_limit_error");
+        }
+        const { spendCredits, InsufficientCreditsError } = await import("@/lib/credits.server");
+        try {
+          await spendCredits(userId, "chat");
+        } catch (e) {
+          if (e instanceof InsufficientCreditsError) return err(e.message, 402, "insufficient_credits");
+          return err("Could not check your credits.", 502, "api_error");
+        }
+
+        const msgs = parsed.data.messages.map((m) => ({ role: m.role, content: flattenContent(m.content) }));
+        const { geminiChat, GeminiError } = await import("@/lib/ai/gemini.server");
+        try {
+          const { reply, model } = await geminiChat(msgs as never, "You are Pellux AI, a helpful assistant.");
+          const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+          void supabaseAdmin.from("api_usage").insert({ user_id: userId, provider: "gemini", model, operation: "gateway-chat" });
+          const id = `chatcmpl-${crypto.randomUUID()}`;
+          const created = Math.floor(Date.now() / 1000);
+          const name = parsed.data.model ?? "pellux-1";
+          if (parsed.data.stream) {
+            const chunk = (delta: object, finish: string | null) =>
+              `data: ${JSON.stringify({ id, object: "chat.completion.chunk", created, model: name, choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`;
+            const body = chunk({ role: "assistant", content: reply }, null) + chunk({}, "stop") + "data: [DONE]\n\n";
+            return new Response(body, { headers: { ...GATEWAY_CORS, "content-type": "text/event-stream", "cache-control": "no-store" } });
+          }
+          return new Response(
+            JSON.stringify({
+              id, object: "chat.completion", created, model: name,
+              choices: [{ index: 0, message: { role: "assistant", content: reply }, finish_reason: "stop" }],
+            }),
+            { headers: { ...GATEWAY_CORS, "content-type": "application/json", "cache-control": "no-store" } },
+          );
+        } catch (e) {
+          if (e instanceof GeminiError) return err(e.message, e.status, "api_error");
+          console.error("[gateway] failure", e);
+          return err("The AI service is unavailable right now.", 502, "api_error");
+        }
+      },
+    },
+  },
+});

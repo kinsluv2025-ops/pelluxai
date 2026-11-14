@@ -51,6 +51,12 @@ function isH3SwallowedErrorBody(body: string): boolean {
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
+      // ai.gateway.pelluxai.com/v1/* is the OpenAI-compatible Pellux AI Gateway.
+      const u = new URL(request.url);
+      if (/^ai\.gateway\.pelluxai\.(com|app)$/.test(u.hostname) && u.pathname.startsWith("/v1/")) {
+        u.pathname = "/api/public" + u.pathname;
+        request = new Request(u.toString(), request);
+      }
       const { serveCustomDomain } = await import("./lib/custom-domain-host.server");
       const custom = await serveCustomDomain(request).catch(() => null);
       if (custom) return custom;

@@ -54,6 +54,7 @@ import { Route as ApiPublicDomainsProjectIdRouteImport } from './routes/api/publ
 import { Route as ApiPublicGithubCallbackRouteImport } from './routes/api/public/github/callback'
 import { Route as ApiPublicV1ChatRouteImport } from './routes/api/public/v1/chat'
 import { Route as ApiPublicV1ImagesRouteImport } from './routes/api/public/v1/images'
+import { Route as ApiPublicV1ModelsRouteImport } from './routes/api/public/v1/models'
 import { Route as LovableEmailAuthPreviewRouteImport } from './routes/lovable/email/auth/preview'
 import { Route as LovableEmailAuthWebhookRouteImport } from './routes/lovable/email/auth/webhook'
 import { Route as LovableEmailTransactionalPreviewRouteImport } from './routes/lovable/email/transactional/preview'
@@ -61,6 +62,7 @@ import { Route as ApiPublicProjectAiProjectIdChatRouteImport } from './routes/ap
 import { Route as ApiPublicProjectAuthGoogleCallbackRouteImport } from './routes/api/public/project-auth.google.callback'
 import { Route as ApiPublicProjectAuthGoogleStartRouteImport } from './routes/api/public/project-auth.google.start'
 import { Route as ApiPublicProjectFnProjectIdNameRouteImport } from './routes/api/public/project-fn.$projectId.$name'
+import { Route as ApiPublicV1ChatCompletionsRouteImport } from './routes/api/public/v1/chat.completions'
 import { Route as ApiPublicV1LivekitTokenRouteImport } from './routes/api/public/v1/livekit/token'
 
 const IndexRoute = IndexRouteImport.update({
@@ -292,6 +294,11 @@ const ApiPublicV1ImagesRoute = ApiPublicV1ImagesRouteImport.update({
   path: '/api/public/v1/images',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicV1ModelsRoute = ApiPublicV1ModelsRouteImport.update({
+  id: '/api/public/v1/models',
+  path: '/api/public/v1/models',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LovableEmailAuthPreviewRoute = LovableEmailAuthPreviewRouteImport.update({
   id: '/lovable/email/auth/preview',
   path: '/lovable/email/auth/preview',
@@ -331,6 +338,12 @@ const ApiPublicProjectFnProjectIdNameRoute =
     id: '/api/public/project-fn/$projectId/$name',
     path: '/api/public/project-fn/$projectId/$name',
     getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicV1ChatCompletionsRoute =
+  ApiPublicV1ChatCompletionsRouteImport.update({
+    id: '/completions',
+    path: '/completions',
+    getParentRoute: () => ApiPublicV1ChatRoute,
   } as any)
 const ApiPublicV1LivekitTokenRoute = ApiPublicV1LivekitTokenRouteImport.update({
   id: '/api/public/v1/livekit/token',
@@ -381,8 +394,9 @@ export interface FileRoutesByFullPath {
   '/api/generations/$id/media': typeof ApiGenerationsIdMediaRoute
   '/api/public/domains/$projectId': typeof ApiPublicDomainsProjectIdRoute
   '/api/public/github/callback': typeof ApiPublicGithubCallbackRoute
-  '/api/public/v1/chat': typeof ApiPublicV1ChatRoute
+  '/api/public/v1/chat': typeof ApiPublicV1ChatRouteWithChildren
   '/api/public/v1/images': typeof ApiPublicV1ImagesRoute
+  '/api/public/v1/models': typeof ApiPublicV1ModelsRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
@@ -390,6 +404,7 @@ export interface FileRoutesByFullPath {
   '/api/public/project-auth/google/callback': typeof ApiPublicProjectAuthGoogleCallbackRoute
   '/api/public/project-auth/google/start': typeof ApiPublicProjectAuthGoogleStartRoute
   '/api/public/project-fn/$projectId/$name': typeof ApiPublicProjectFnProjectIdNameRoute
+  '/api/public/v1/chat/completions': typeof ApiPublicV1ChatCompletionsRoute
   '/api/public/v1/livekit/token': typeof ApiPublicV1LivekitTokenRoute
 }
 export interface FileRoutesByTo {
@@ -435,8 +450,9 @@ export interface FileRoutesByTo {
   '/api/generations/$id/media': typeof ApiGenerationsIdMediaRoute
   '/api/public/domains/$projectId': typeof ApiPublicDomainsProjectIdRoute
   '/api/public/github/callback': typeof ApiPublicGithubCallbackRoute
-  '/api/public/v1/chat': typeof ApiPublicV1ChatRoute
+  '/api/public/v1/chat': typeof ApiPublicV1ChatRouteWithChildren
   '/api/public/v1/images': typeof ApiPublicV1ImagesRoute
+  '/api/public/v1/models': typeof ApiPublicV1ModelsRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
@@ -444,6 +460,7 @@ export interface FileRoutesByTo {
   '/api/public/project-auth/google/callback': typeof ApiPublicProjectAuthGoogleCallbackRoute
   '/api/public/project-auth/google/start': typeof ApiPublicProjectAuthGoogleStartRoute
   '/api/public/project-fn/$projectId/$name': typeof ApiPublicProjectFnProjectIdNameRoute
+  '/api/public/v1/chat/completions': typeof ApiPublicV1ChatCompletionsRoute
   '/api/public/v1/livekit/token': typeof ApiPublicV1LivekitTokenRoute
 }
 export interface FileRoutesById {
@@ -491,8 +508,9 @@ export interface FileRoutesById {
   '/api/generations/$id/media': typeof ApiGenerationsIdMediaRoute
   '/api/public/domains/$projectId': typeof ApiPublicDomainsProjectIdRoute
   '/api/public/github/callback': typeof ApiPublicGithubCallbackRoute
-  '/api/public/v1/chat': typeof ApiPublicV1ChatRoute
+  '/api/public/v1/chat': typeof ApiPublicV1ChatRouteWithChildren
   '/api/public/v1/images': typeof ApiPublicV1ImagesRoute
+  '/api/public/v1/models': typeof ApiPublicV1ModelsRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
@@ -500,6 +518,7 @@ export interface FileRoutesById {
   '/api/public/project-auth/google/callback': typeof ApiPublicProjectAuthGoogleCallbackRoute
   '/api/public/project-auth/google/start': typeof ApiPublicProjectAuthGoogleStartRoute
   '/api/public/project-fn/$projectId/$name': typeof ApiPublicProjectFnProjectIdNameRoute
+  '/api/public/v1/chat/completions': typeof ApiPublicV1ChatCompletionsRoute
   '/api/public/v1/livekit/token': typeof ApiPublicV1LivekitTokenRoute
 }
 export interface FileRouteTypes {
@@ -549,6 +568,7 @@ export interface FileRouteTypes {
     | '/api/public/github/callback'
     | '/api/public/v1/chat'
     | '/api/public/v1/images'
+    | '/api/public/v1/models'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
     | '/lovable/email/transactional/preview'
@@ -556,6 +576,7 @@ export interface FileRouteTypes {
     | '/api/public/project-auth/google/callback'
     | '/api/public/project-auth/google/start'
     | '/api/public/project-fn/$projectId/$name'
+    | '/api/public/v1/chat/completions'
     | '/api/public/v1/livekit/token'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -603,6 +624,7 @@ export interface FileRouteTypes {
     | '/api/public/github/callback'
     | '/api/public/v1/chat'
     | '/api/public/v1/images'
+    | '/api/public/v1/models'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
     | '/lovable/email/transactional/preview'
@@ -610,6 +632,7 @@ export interface FileRouteTypes {
     | '/api/public/project-auth/google/callback'
     | '/api/public/project-auth/google/start'
     | '/api/public/project-fn/$projectId/$name'
+    | '/api/public/v1/chat/completions'
     | '/api/public/v1/livekit/token'
   id:
     | '__root__'
@@ -658,6 +681,7 @@ export interface FileRouteTypes {
     | '/api/public/github/callback'
     | '/api/public/v1/chat'
     | '/api/public/v1/images'
+    | '/api/public/v1/models'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
     | '/lovable/email/transactional/preview'
@@ -665,6 +689,7 @@ export interface FileRouteTypes {
     | '/api/public/project-auth/google/callback'
     | '/api/public/project-auth/google/start'
     | '/api/public/project-fn/$projectId/$name'
+    | '/api/public/v1/chat/completions'
     | '/api/public/v1/livekit/token'
   fileRoutesById: FileRoutesById
 }
@@ -698,8 +723,9 @@ export interface RootRouteChildren {
   ApiGenerationsIdMediaRoute: typeof ApiGenerationsIdMediaRoute
   ApiPublicDomainsProjectIdRoute: typeof ApiPublicDomainsProjectIdRoute
   ApiPublicGithubCallbackRoute: typeof ApiPublicGithubCallbackRoute
-  ApiPublicV1ChatRoute: typeof ApiPublicV1ChatRoute
+  ApiPublicV1ChatRoute: typeof ApiPublicV1ChatRouteWithChildren
   ApiPublicV1ImagesRoute: typeof ApiPublicV1ImagesRoute
+  ApiPublicV1ModelsRoute: typeof ApiPublicV1ModelsRoute
   LovableEmailAuthPreviewRoute: typeof LovableEmailAuthPreviewRoute
   LovableEmailAuthWebhookRoute: typeof LovableEmailAuthWebhookRoute
   LovableEmailTransactionalPreviewRoute: typeof LovableEmailTransactionalPreviewRoute
@@ -1025,6 +1051,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicV1ImagesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/v1/models': {
+      id: '/api/public/v1/models'
+      path: '/api/public/v1/models'
+      fullPath: '/api/public/v1/models'
+      preLoaderRoute: typeof ApiPublicV1ModelsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/lovable/email/auth/preview': {
       id: '/lovable/email/auth/preview'
       path: '/lovable/email/auth/preview'
@@ -1073,6 +1106,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/api/public/project-fn/$projectId/$name'
       preLoaderRoute: typeof ApiPublicProjectFnProjectIdNameRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/api/public/v1/chat/completions': {
+      id: '/api/public/v1/chat/completions'
+      path: '/completions'
+      fullPath: '/api/public/v1/chat/completions'
+      preLoaderRoute: typeof ApiPublicV1ChatCompletionsRouteImport
+      parentRoute: typeof ApiPublicV1ChatRoute
     }
     '/api/public/v1/livekit/token': {
       id: '/api/public/v1/livekit/token'
@@ -1144,6 +1184,18 @@ const ApiPublicProjectAuthRouteChildren: ApiPublicProjectAuthRouteChildren = {
 const ApiPublicProjectAuthRouteWithChildren =
   ApiPublicProjectAuthRoute._addFileChildren(ApiPublicProjectAuthRouteChildren)
 
+interface ApiPublicV1ChatRouteChildren {
+  ApiPublicV1ChatCompletionsRoute: typeof ApiPublicV1ChatCompletionsRoute
+}
+
+const ApiPublicV1ChatRouteChildren: ApiPublicV1ChatRouteChildren = {
+  ApiPublicV1ChatCompletionsRoute: ApiPublicV1ChatCompletionsRoute,
+}
+
+const ApiPublicV1ChatRouteWithChildren = ApiPublicV1ChatRoute._addFileChildren(
+  ApiPublicV1ChatRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
@@ -1175,8 +1227,9 @@ const rootRouteChildren: RootRouteChildren = {
   ApiGenerationsIdMediaRoute: ApiGenerationsIdMediaRoute,
   ApiPublicDomainsProjectIdRoute: ApiPublicDomainsProjectIdRoute,
   ApiPublicGithubCallbackRoute: ApiPublicGithubCallbackRoute,
-  ApiPublicV1ChatRoute: ApiPublicV1ChatRoute,
+  ApiPublicV1ChatRoute: ApiPublicV1ChatRouteWithChildren,
   ApiPublicV1ImagesRoute: ApiPublicV1ImagesRoute,
+  ApiPublicV1ModelsRoute: ApiPublicV1ModelsRoute,
   LovableEmailAuthPreviewRoute: LovableEmailAuthPreviewRoute,
   LovableEmailAuthWebhookRoute: LovableEmailAuthWebhookRoute,
   LovableEmailTransactionalPreviewRoute: LovableEmailTransactionalPreviewRoute,
