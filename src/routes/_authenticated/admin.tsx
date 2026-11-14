@@ -1118,7 +1118,7 @@ function KeyForm({
           <p className="text-xs text-muted-foreground">
             {meta.hint}{" "}
             {status?.configured
-              ? `Configured (${status.source === "admin" ? "saved in Admin" : "from server environment"})`
+              ? `Configured (${status.source === "admin" ? `saved in Admin${status.updatedAt ? ` on ${new Date(status.updatedAt).toLocaleString()}` : ""}` : "from server environment"})`
               : "Not configured"}
           </p>
         </div>

@@ -51,7 +51,14 @@ export type CredentialKind =
   | "payment_button_id"
   | "livekit_url"
   | "livekit_key"
-  | "livekit_secret";
+  | "livekit_secret"
+  | "github_client_id"
+  | "github_client_secret"
+  | "grok"
+  | "anthropic"
+  | "lovable"
+  | "resend"
+  | "elevenlabs";
 
 interface StoredCredential {
   api_key: string;
@@ -465,6 +472,11 @@ const EXTRA_KINDS = {
   livekit_secret: { provider: "livekit", envVar: "LIVEKIT_API_SECRET" },
   github_client_id: { provider: "github", envVar: "GITHUB_CLIENT_ID" },
   github_client_secret: { provider: "github", envVar: "GITHUB_CLIENT_SECRET" },
+  grok: { provider: "xai", envVar: "XAI_API_KEY" },
+  anthropic: { provider: "anthropic", envVar: "ANTHROPIC_API_KEY" },
+  lovable: { provider: "lovable", envVar: "LOVABLE_API_KEY" },
+  resend: { provider: "resend", envVar: "RESEND_API_KEY" },
+  elevenlabs: { provider: "elevenlabs", envVar: "ELEVENLABS_API_KEY" },
 } as const;
 
 export type StoredCredentialKind = "text" | "image" | "video" | keyof typeof EXTRA_KINDS;
@@ -496,6 +508,11 @@ export async function providerStatusDetailed() {
     "livekit_secret",
     "github_client_id",
     "github_client_secret",
+    "grok",
+    "anthropic",
+    "lovable",
+    "resend",
+    "elevenlabs",
   ] as const;
   const stored = await Promise.all(kinds.map((k) => storedCredential(k as CredentialKind)));
   return kinds.map((kind, i) => {
