@@ -189,7 +189,7 @@ export async function generateTextOnce(messages: ChatMessage[], model?: string):
       return await ownKeyText(
         "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
         gemini,
-        "gemini-2.5-flash",
+        "gemini-3.8-flash",
         messages,
       );
     } catch (error) {

@@ -107,7 +107,7 @@ function AdminPage() {
   const providers = useQuery({
     queryKey: ["admin", "providers"],
     queryFn: () => adminProviders(),
-    enabled: tab === "providers",
+    enabled: tab === "providers" || tab === "connectors",
   });
 
   const isTable = TABLES.some((t) => t.id === tab);
@@ -342,6 +342,18 @@ function AdminPage() {
 
       {(tab === "providers" || tab === "connectors") && (
         <div className="space-y-6">
+          <section className="space-y-3">
+            <h2 className="text-sm font-semibold">AI services</h2>
+            {providers.isError && <ErrorState message="Could not load AI services." />}
+            {(providers.data ?? []).map((info) => (
+              <ProviderCard
+                key={`${info.kind}:${info.enabled}:${info.defaultModel}`}
+                info={info}
+                saving={updateProvider.isPending}
+                onSave={(input) => updateProvider.mutate(input)}
+              />
+            ))}
+          </section>
           <AdminPricingPanel />
           <ApiKeysPanel />
           <AdminConnectorsPanel />

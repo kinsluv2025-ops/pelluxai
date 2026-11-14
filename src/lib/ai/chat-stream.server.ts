@@ -8,7 +8,7 @@ export async function streamChatReply(messages: ChatMessage[], model: string | u
   const openai = await resolveStoredKey("openai", process.env["OPENAI_API_KEY"]);
   const gateway = await resolveStoredKey("text", process.env["TEXT_AI_API_KEY"] || process.env["LOVABLE_API_KEY"]);
   const candidates = [
-    { key: gemini, url: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", model: "gemini-2.5-flash" },
+    { key: gemini, url: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", model: "gemini-3.8-flash" },
     { key: openai, url: "https://api.openai.com/v1/chat/completions", model: "gpt-4o-mini" },
     { key: gateway, url: "https://ai.gateway.lovable.dev/v1/chat/completions", model: model || DEFAULT_TEXT_MODEL },
   ];
