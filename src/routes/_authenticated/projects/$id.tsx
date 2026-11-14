@@ -776,6 +776,7 @@ function ProjectWorkspace() {
                   ref={previewRef}
                   key={reloadKey}
                   title="Project preview"
+                  allow="camera; microphone; autoplay; display-capture; fullscreen"
                   sandbox="allow-scripts allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox"
                   srcDoc={ERROR_HOOK + previewHtml}
                   style={{ width: frameWidth, height: frameHeight, maxWidth: "100%" }}

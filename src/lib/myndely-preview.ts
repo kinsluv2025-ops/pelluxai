@@ -115,7 +115,13 @@ export function myndelyPreviewModules(): Record<string, string> {
     "src/integrations/supabase/client.ts": MYNDELY_PREVIEW_CLIENT,
     "src/lib/livekit.functions.ts": `
 import {previewRooms} from "@/integrations/supabase/client";
-const tok=async()=>({token:"preview-token",url:"wss://preview.invalid"});
+const HOST=${JSON.stringify(typeof window!=="undefined"?window.location.origin:"")};
+const tok=async(a)=>{const d=a?.data??a??{};let r={};try{r=JSON.parse(localStorage.getItem("myndely-preview-admin")||"{}")}catch{}
+ const key=r.lkKey||"";if(!key)throw new Error("Add your Pellux AI key in Admin → Live video server, then tap Save.");
+ let path="/api/public/v1/livekit/token";try{if(r.lkUrl)path=new URL(r.lkUrl).pathname}catch{}
+ const room=String(d.room||"preview").replace(/[^A-Za-z0-9_-]/g,"-").slice(0,64)||"preview";
+ const res=await fetch(HOST+path,{method:"POST",headers:{"content-type":"application/json",authorization:"Bearer "+key},body:JSON.stringify({room,name:d.name,publish:!!d.publish,ttl_seconds:3600})});
+ const j=await res.json().catch(()=>({}));if(!res.ok||!j.token)throw new Error("Pellux AI said: "+(j.error||("error "+res.status)));return {token:j.token,url:j.url}};
 export const listLiveRooms=async()=>previewRooms();
 export const getLiveKitToken=tok;
 export const getCallToken=tok;
@@ -159,13 +165,5 @@ ${["autoPayWithdrawal","adjustUserBalance","setUserCountry","setUserBlocked","de
 `,
     "src/lib/scout.functions.ts": `export const scoutStreams=async()=>({picks:[],summary:"Preview: Luna and Kai are live now."});`,
     "src/lib/cohost.functions.ts": `export const askCoHost=async()=>({reply:"Preview co-host: welcome everyone, say hi in chat!"});`,
-    "src/components/LiveKitStage.tsx": `
-import {useEffect} from "react";
-import photo from "@/assets/s1.jpg";
-export function LiveKitStage({room,publish,onViewers,onStatus}){
- useEffect(()=>{onViewers?.(room==="u-luna-preview"?128:64);onStatus?.("waiting")},[room]);
- return <div className="relative h-full w-full bg-background"><img src={photo} alt="Sample creator" className="h-full w-full object-cover"/><div className="absolute bottom-6 left-4 right-4 rounded-lg bg-background/90 p-3 text-center text-sm text-foreground">{publish?"You are live (preview) · No real camera stream is sent":"Preview room · Sample creator"}</div></div>
-}
-`,
   };
 }
