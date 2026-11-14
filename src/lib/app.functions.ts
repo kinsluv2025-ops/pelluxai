@@ -148,7 +148,8 @@ export const saveMessage = createServerFn({ method: "POST" })
     z
       .object({
         conversationId: z.string().uuid(),
-        role: z.enum(["user", "assistant", "system"]),
+        // System instructions are server-owned; callers may only save user/assistant turns.
+        role: z.enum(["user", "assistant"]),
         content: z.string().min(1).max(16_000),
       })
       .parse(input),
