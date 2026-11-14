@@ -152,7 +152,7 @@ async function ownKeyText(url: string, key: string, model: string, messages: Cha
 
 /**
  * Non-streaming text with failover: requested model, then other gateway
- * models, then the admin's own Gemini / OpenAI keys.
+ * models, then the admin's own Gemini / OpenAI / Grok keys.
  */
 export async function generateTextOnce(messages: ChatMessage[], model?: string): Promise<string> {
   const models = [model || DEFAULT_TEXT_MODEL, ...TEXT_MODELS.map((m) => m.id)].filter(
@@ -200,6 +200,14 @@ export async function generateTextOnce(messages: ChatMessage[], model?: string):
   if (openai) {
     try {
       return await ownKeyText("https://api.openai.com/v1/chat/completions", openai, "gpt-4o-mini", messages);
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  const grok = await resolveStoredKey("grok");
+  if (grok) {
+    try {
+      return await ownKeyText("https://api.x.ai/v1/chat/completions", grok, "grok-4.20-0309-non-reasoning", messages);
     } catch (error) {
       lastError = error;
     }
