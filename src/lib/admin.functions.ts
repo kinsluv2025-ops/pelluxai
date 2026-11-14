@@ -158,7 +158,7 @@ export const adminListUsers = createServerFn({ method: "GET" })
     const db = await admin();
     let q = db
       .from("profiles")
-      .select("id, display_name, suspended, created_at")
+      .select("id, display_name, suspended, created_at, daily_credits, purchased_credits")
       .order("created_at", { ascending: false })
       .limit(100);
     if (data.search) q = q.ilike("display_name", `%${data.search}%`);
@@ -1063,4 +1063,36 @@ export const adminSetBuilderControls = createServerFn({ method: "POST" })
     await writeSettingsBlob({ ...(await readSettingsBlob()), builderControls: data });
     await audit(context.userId, "BUILDER_CONTROLS_UPDATED", "settings", null, { ...data });
     return { ok: true };
+  });
+
+
+/** Add (or remove, with a negative amount) purchased credits for a user. SUPER_ADMIN/ADMIN only. */
+export const adminAdjustCredits = createServerFn({ method: "POST" })
+  .middleware([requireActiveUser])
+  .inputValidator((input: { userId: string; amount: number }) =>
+    z
+      .object({
+        userId: z.string().uuid(),
+        amount: z.number().int().min(-10_000_000).max(10_000_000).refine((n) => n !== 0, "Amount cannot be 0"),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    await requireAdmin(context as never, ["SUPER_ADMIN", "ADMIN"]);
+    const db = await admin();
+    const { data: row, error } = await db
+      .from("profiles")
+      .select("purchased_credits")
+      .eq("id", data.userId)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!row) throw new Error("User not found.");
+    const next = Math.max(0, (row.purchased_credits ?? 0) + data.amount);
+    const { error: upErr } = await db
+      .from("profiles")
+      .update({ purchased_credits: next })
+      .eq("id", data.userId);
+    if (upErr) throw new Error(upErr.message);
+    await audit(context.userId, "CREDITS_ADJUSTED", "user", data.userId, { amount: data.amount, balance: next });
+    return { ok: true, purchased: next };
   });

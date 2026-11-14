@@ -18,6 +18,7 @@ import {
   adminProviderKeys,
   adminSetProviderKey,
   adminSetSuspended,
+  adminAdjustCredits,
   adminSetUserRole,
   adminUpdateProvider,
   adminUsageDashboard,
@@ -145,6 +146,15 @@ function AdminPage() {
       await queryClient.invalidateQueries({ queryKey: ["admin", "users"] });
     },
     onError: (error) => toast.error(error instanceof Error ? error.message : "Not permitted."),
+  });
+
+  const adjustCredits = useMutation({
+    mutationFn: (input: { userId: string; amount: number }) => adminAdjustCredits({ data: input }),
+    onSuccess: async (r) => {
+      toast.success(`Credits updated. New balance: ${r.purchased}`);
+      await queryClient.invalidateQueries({ queryKey: ["admin", "users"] });
+    },
+    onError: (error) => toast.error(error instanceof Error ? error.message : "Could not update credits."),
   });
 
   const invite = useMutation({
@@ -281,6 +291,9 @@ function AdminPage() {
                 <p className="mt-1 text-xs text-muted-foreground">
                   {user.roles.length ? user.roles.join(", ") : "No admin role"}
                 </p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Credits: {user.purchased_credits ?? 0} purchased · {user.daily_credits ?? 0} daily
+                </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <select
@@ -314,6 +327,26 @@ function AdminPage() {
                     Revoke {r}
                   </Button>
                 ))}
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={adjustCredits.isPending}
+                  onClick={() => {
+                    const raw = window.prompt(
+                      "How many credits to add? Use a minus sign to remove (e.g. -100).",
+                      "100",
+                    );
+                    if (!raw) return;
+                    const amount = Number.parseInt(raw, 10);
+                    if (!Number.isFinite(amount) || amount === 0) {
+                      toast.error("Enter a whole number other than 0.");
+                      return;
+                    }
+                    adjustCredits.mutate({ userId: user.id, amount });
+                  }}
+                >
+                  Add credits
+                </Button>
                 <Button
                   size="sm"
                   variant={user.suspended ? "default" : "outline"}
