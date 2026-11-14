@@ -37,3 +37,4 @@
 - Admin coding key status returns presence only, not credential fragments; readiness and completed build activity are distinct from live provider verification.
 - "Try to fix" error/security repairs are free only via the server-side daily `claim_free_fix` allowance and the shared free-fix prompt shape (Fast tier, no plan, length-capped), so free fixes can't be abused as free feature builds.
 - Project API keys/secrets live in service-role-only `project_secrets`, listed only as masked previews to owners, so key values never reach the browser after saving.
+- The OpenAI-compatible Pellux AI Gateway lives at /api/public/v1/{models,chat/completions}; src/server.ts rewrites ai.gateway.pelluxai.com/v1/* there so one key and one billing path serve both hosts.
