@@ -23,7 +23,7 @@ const body = z.object({
 const PROVIDERS = {
   lovable: { column: "lovable_api_key", url: "https://ai.gateway.lovable.dev/v1/chat/completions", model: "google/gemini-3.8-flash", label: "Lovable" },
   openai: { column: "openai_api_key", url: "https://api.openai.com/v1/chat/completions", model: "gpt-4o-mini", label: "OpenAI" },
-  gemini: { column: "gemini_api_key", url: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", model: "gemini-2.5-flash", label: "Google Gemini" },
+  gemini: { column: "gemini_api_key", url: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", model: "gemini-3.8-flash", label: "Google Gemini" },
   grok: { column: "grok_api_key", url: "https://api.x.ai/v1/chat/completions", model: "grok-3-mini", label: "Grok (xAI)" },
 } as const;
 

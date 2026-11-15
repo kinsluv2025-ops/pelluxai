@@ -13,7 +13,7 @@ const ENDPOINTS: Record<ProjectKeyProvider, { chat: string; models: string; mode
   gemini: {
     chat: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
     models: "https://generativelanguage.googleapis.com/v1beta/openai/models",
-    model: "gemini-2.5-flash",
+    model: "gemini-3.8-flash",
   },
   grok: { chat: "https://api.x.ai/v1/chat/completions", models: "https://api.x.ai/v1/models", model: "grok-3-mini" },
   lovable: {
