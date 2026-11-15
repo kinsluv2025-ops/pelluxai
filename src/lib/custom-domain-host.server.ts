@@ -1,10 +1,24 @@
 const OWN_HOSTS = /(^|\.)(lovable\.app|lovable\.dev|lovableproject\.com)$|^(www\.)?pelluxai\.(com|app)$|^localhost$|^127\./;
 const RESERVED_SUBS = new Set(["www", "api", "app", "admin", "mail", "docs"]);
-const HEADERS = {
-  "content-type": "text/html; charset=utf-8",
-  "content-security-policy": "sandbox allow-scripts allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-same-origin",
-  "cache-control": "public, max-age=30",
-};
+const SANDBOX = "sandbox allow-scripts allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox";
+
+/**
+ * Owner-authored HTML always runs sandboxed. Pages on shared Pellux hosts
+ * (name.pelluxai.com / name.pelluxai.app) and on unverified domains get an
+ * opaque origin, so their scripts can never read or write storage or cookies
+ * belonging to Pellux AI or other projects. Only a custom domain whose
+ * ownership was verified keeps its own origin (needed for in-app sign-in),
+ * because that origin belongs solely to the project owner.
+ */
+function pageHeaders(ownOrigin: boolean): Record<string, string> {
+  return {
+    "content-type": "text/html; charset=utf-8",
+    "content-security-policy": ownOrigin ? `${SANDBOX} allow-same-origin` : SANDBOX,
+    "x-content-type-options": "nosniff",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "cache-control": "public, max-age=30",
+  };
+}
 
 /** Serves published projects on name.pelluxai.app (or name.pelluxai.com) or on a user's custom domain. */
 export async function serveCustomDomain(request: Request): Promise<Response | null> {
@@ -14,7 +28,7 @@ export async function serveCustomDomain(request: Request): Promise<Response | nu
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
   const sub = host.match(/^([a-z0-9][a-z0-9-]{1,47})\.pelluxai\.(?:com|app)$/)?.[1];
-  let query = (supabaseAdmin as any).from("projects").select("id").eq("is_published", true);
+  let query = (supabaseAdmin as any).from("projects").select("id, custom_domain_verified").eq("is_published", true);
   if (sub) {
     if (RESERVED_SUBS.has(sub)) return null;
     query = query.eq("published_slug", sub);
@@ -33,5 +47,8 @@ export async function serveCustomDomain(request: Request): Promise<Response | nu
     .maybeSingle();
   if (!file) return new Response("This project has no index.html yet.", { status: 404 });
   const { renderPublishedHtml } = await import("@/lib/published-html.server");
-  return new Response(await renderPublishedHtml(supabaseAdmin, project.id, file.content), { headers: HEADERS });
+  const ownOrigin = !sub && project.custom_domain_verified === true;
+  return new Response(await renderPublishedHtml(supabaseAdmin, project.id, file.content), {
+    headers: pageHeaders(ownOrigin),
+  });
 }
