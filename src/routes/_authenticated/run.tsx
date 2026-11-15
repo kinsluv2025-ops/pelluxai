@@ -1,3 +1,4 @@
+import { openSandboxedTab } from "@/lib/sandboxed-tab";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -352,10 +353,7 @@ function RunPage() {
   }
 
   function openInTab() {
-    const blob = new Blob([code], { type: "text/html" });
-    const url = URL.createObjectURL(blob);
-    window.open(url, "_blank", "noopener");
-    setTimeout(() => URL.revokeObjectURL(url), 30_000);
+    openSandboxedTab(code);
   }
 
   const current = sandbox.data as

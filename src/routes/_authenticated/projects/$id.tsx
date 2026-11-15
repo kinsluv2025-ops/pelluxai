@@ -1,3 +1,4 @@
+import { openSandboxedTab } from "@/lib/sandboxed-tab";
 import { Maximize2, Minimize2 } from "lucide-react";
 import { detectBuildProject } from "@/lib/project-build-detect";
 import { inlineLocalAssets } from "@/lib/inline-assets";
@@ -726,8 +727,7 @@ function ProjectWorkspace() {
                   title="Open in new tab"
                   className="rounded-full p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground"
                   onClick={() => {
-                    const url = URL.createObjectURL(new Blob([previewHtml], { type: "text/html" }));
-                    window.open(url, "_blank", "noopener");
+                    openSandboxedTab(previewHtml);
                   }}
                 >
                   <ExternalLink className="size-4" />
