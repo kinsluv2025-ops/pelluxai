@@ -1,5 +1,8 @@
 # Pellux AI roadmap
 
+## Luxmail HTML safety
+- [x] Fix both reported HTML insertion warnings; browser-verified inert malicious HTML, safe sender options, working compose controls and mobile/desktop mail screens; saved Luxmail version 23.
+
 ## Admin project agent
 - [x] Add persisted project-agent on/off, project coding-provider switches, private key status and recent successful build activity; expose the existing E2B credential slot.
 - [x] Verify settings rules (three tests), parser/syntax regression tests and signed-out Admin protection; compilation succeeds.

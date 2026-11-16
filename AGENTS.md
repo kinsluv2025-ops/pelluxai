@@ -40,3 +40,4 @@
 - The OpenAI-compatible Pellux AI Gateway lives at /api/public/v1/{models,chat/completions}; src/server.ts rewrites ai.gateway.pelluxai.com/v1/* there so one key and one billing path serve both hosts.
 - Published project HTML on shared Pellux hosts and unverified domains is served with an opaque-origin sandbox; only DNS-verified custom domains get `allow-same-origin`, so owner scripts can never reach Pellux AI or other projects' storage.
 - Project code-protection flags live in `project_code_protection` (service-role writes, owner-verified server functions); published-page hardening is applied only inside renderPublishedHtml so preview stays unchanged.
+- Imported-project security regression fixtures contain only repaired functions, not entire customer files; Luxmail rendering uses sanitized fragments and closed-list data actions so no inline handlers need sanitizer exceptions.
