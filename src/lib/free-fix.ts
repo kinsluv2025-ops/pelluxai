@@ -17,3 +17,13 @@ export function isFreeFixRequest(instruction: string): boolean {
   if (instruction.length > FREE_FIX_MAX_CHARS) return false;
   return PREFIXES.some((p) => instruction.startsWith(p));
 }
+
+/** After this many "Try to fix" attempts on the same issue, offer the stronger Lovable AI fix. */
+export const ESCALATE_AFTER_TRIES = 3;
+export function shouldEscalate(tries: number): boolean {
+  return tries >= ESCALATE_AFTER_TRIES;
+}
+/** Request text for an escalated fix (never qualifies as a free fix). */
+export function escalatedFixPrompt(problem: string, tries: number): string {
+  return `Escalated fix: this issue is still present after ${tries} repair attempts.\n${problem.trim().slice(0, FREE_FIX_MAX_CHARS)}\n\nRead every file involved (and every file that imports them), find the real root cause, and fix it fully. Previous small fixes did not work.`;
+}

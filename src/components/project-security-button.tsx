@@ -1,4 +1,6 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { Sparkles } from "lucide-react";
+import { shouldEscalate, ESCALATE_AFTER_TRIES } from "@/lib/free-fix";
 import { AlertTriangle, CheckCircle2, Loader2, ShieldAlert, ShieldCheck, Wand2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -21,12 +23,41 @@ export function ProjectSecurityButton(props: {
   busy: boolean;
   freeLeft: number | null;
   onFix: (problem: string) => void;
+  projectId?: string;
+  onEscalate?: (problem: string, tries: number) => void;
 }) {
   const [open, setOpen] = useState(false);
   const [fixing, setFixing] = useState<string | null>(null);
   const issues = useMemo(() => securityScan(props.files, true), [props.files]);
   const high = issues.filter((i) => i.severity === "high").length;
+  const storeKey = `plx-fix-tries:${props.projectId ?? "x"}`;
+  const [tries, setTries] = useState<Record<string, number>>({});
+  useEffect(() => {
+    try { setTries(JSON.parse(localStorage.getItem(storeKey) || "{}")); } catch { /* storage blocked */ }
+  }, [storeKey]);
+  // Forget counts for issues that are gone (fixed).
+  useEffect(() => {
+    const live = new Set(issues.map((i) => `${i.path}:${i.line}:${i.label}`));
+    setTries((t) => {
+      const next = Object.fromEntries(Object.entries(t).filter(([k]) => live.has(k)));
+      if (Object.keys(next).length === Object.keys(t).length) return t;
+      try { localStorage.setItem(storeKey, JSON.stringify(next)); } catch { /* ignore */ }
+      return next;
+    });
+  }, [issues, storeKey]);
+  const bump = (key: string) =>
+    setTries((t) => {
+      const next = { ...t, [key]: (t[key] ?? 0) + 1 };
+      try { localStorage.setItem(storeKey, JSON.stringify(next)); } catch { /* ignore */ }
+      return next;
+    });
+  const escalate = (key: string, problem: string) => {
+    setFixing(key);
+    props.onEscalate?.(problem, tries[key] ?? ESCALATE_AFTER_TRIES);
+    setOpen(false);
+  };
   const fix = (key: string, problem: string) => {
+    if (key !== "all") bump(key);
     setFixing(key);
     props.onFix(problem);
     setOpen(false);
@@ -80,9 +111,19 @@ export function ProjectSecurityButton(props: {
                     <p className="text-muted-foreground">{i.explain}</p>
                     <p className="font-mono text-[11px] text-muted-foreground">{i.path}:{i.line}</p>
                     {i.excerpt && <pre className="max-h-20 overflow-auto whitespace-pre-wrap break-all rounded bg-muted px-2 py-1 font-mono text-[11px]">{i.excerpt}</pre>}
-                    <Button size="sm" variant="outline" disabled={props.busy} onClick={() => fix(key, describeIssue(i))}>
-                      {props.busy && fixing === key ? <Loader2 className="size-3.5 animate-spin" /> : <Wand2 className="size-3.5" />} Try to fix · Free
-                    </Button>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button size="sm" variant="outline" disabled={props.busy} onClick={() => fix(key, describeIssue(i))}>
+                        {props.busy && fixing === key ? <Loader2 className="size-3.5 animate-spin" /> : <Wand2 className="size-3.5" />} Try to fix · Free
+                      </Button>
+                      {shouldEscalate(tries[key] ?? 0) && props.onEscalate && (
+                        <>
+                          <Button size="sm" disabled={props.busy} onClick={() => escalate(key, describeIssue(i))}>
+                            <Sparkles className="size-3.5" /> Fix with Lovable AI
+                          </Button>
+                          <span className="text-[11px] text-muted-foreground">Still not fixed after {tries[key]} tries</span>
+                        </>
+                      )}
+                    </div>
                   </li>
                 );
               })}

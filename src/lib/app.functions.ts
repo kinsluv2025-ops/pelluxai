@@ -954,7 +954,7 @@ export const generateProject = createServerFn({ method: "POST" })
 export const proposeProjectChanges = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
   .inputValidator(
-    (input: { projectId: string; instruction: string; tier?: "fast" | "deep"; plan?: string; freeFix?: boolean }) =>
+    (input: { projectId: string; instruction: string; tier?: "fast" | "deep"; plan?: string; freeFix?: boolean; escalate?: boolean }) =>
       z
         .object({
           projectId: z.string().uuid(),
@@ -962,6 +962,7 @@ export const proposeProjectChanges = createServerFn({ method: "POST" })
           tier: z.enum(["fast", "deep"]).optional(),
           plan: z.string().max(8_000).optional(),
           freeFix: z.boolean().optional(),
+          escalate: z.boolean().optional(),
         })
         .parse(input),
   )
@@ -995,15 +996,15 @@ export const proposeProjectChanges = createServerFn({ method: "POST" })
       })
       .join("\n\n");
 
-    const model = data.tier === "deep" ? "google/gemini-3.1-pro-preview" : "google/gemini-3.8-flash";
+    const model = data.escalate || data.tier === "deep" ? "google/gemini-3.1-pro-preview" : "google/gemini-3.8-flash";
     // Builds cost credits: Fast uses the chat price, Deep thinking the sandbox price.
     const { spendCredits, refundCredits, getCreditRules } = await import("@/lib/credits.server");
-    const creditAction = data.tier === "deep" ? ("sandbox" as const) : ("chat" as const);
+    const creditAction = data.escalate || data.tier === "deep" ? ("sandbox" as const) : ("chat" as const);
     const rules = await getCreditRules();
     // "Try to fix" on an error is free (Fast tier, short error-only request) up to a daily allowance.
     const { FREE_FIX_DAILY_LIMIT, isFreeFixRequest } = await import("@/lib/free-fix");
     let free = false;
-    if (data.freeFix && !data.plan && data.tier !== "deep" && isFreeFixRequest(data.instruction)) {
+    if (data.freeFix && !data.escalate && !data.plan && data.tier !== "deep" && isFreeFixRequest(data.instruction)) {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const { data: ok } = await (supabaseAdmin as any).rpc("claim_free_fix", { _user_id: context.userId, _limit: FREE_FIX_DAILY_LIMIT });
       free = ok === true;
@@ -1057,7 +1058,20 @@ export const proposeProjectChanges = createServerFn({ method: "POST" })
             .maybeSingle()
         : { data: null };
       let result: string | null = null;
+      // Escalated fix (same issue unfixed after 3 tries): Lovable AI key first, if the admin allows Lovable.
+      if (data.escalate && controls.providers.lovable) {
+        const { data: cred } = await (supabaseAdmin as any).from("provider_credentials").select("api_key").eq("kind", "lovable").maybeSingle();
+        const lovableKey = (row?.lovable_api_key as string | undefined) || (cred?.api_key as string | undefined) || process.env["LOVABLE_API_KEY"] || "";
+        if (lovableKey) {
+          try {
+            result = await keys.projectKeyText("lovable", lovableKey, [...buildMessages], model);
+          } catch (error) {
+            console.error("[build] escalated lovable fix failed over", error instanceof Error ? error.message : "");
+          }
+        }
+      }
       for (const provider of keys.BUILD_ORDER) {
+        if (result !== null) break;
         if (!controls.providers[provider]) continue;
         const key = row?.[keys.PROJECT_KEY_COLUMNS[provider]] as string | null | undefined;
         if (!key) continue;

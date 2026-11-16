@@ -44,7 +44,7 @@ import { ProjectUsersButton } from "@/components/project-users-button";
 import { ProjectSecurityButton } from "@/components/project-security-button";
 import { PreviewErrorsPanel } from "@/components/preview-errors-panel";
 import { fixHints } from "@/lib/error-hints";
-import { freeFixPrompt } from "@/lib/free-fix";
+import { escalatedFixPrompt, freeFixPrompt } from "@/lib/free-fix";
 import { ImportGuideDialog } from "@/components/import-guide-dialog";
 import { ProjectZipButton } from "@/components/project-zip-button";
 import { ProjectMenuSheet } from "@/components/project-menu-sheet";
@@ -333,9 +333,10 @@ function ProjectWorkspace() {
     setRuns((all) => all.map((r) => (r.id === runId ? fn(r) : r)));
 
   const propose = useMutation({
-    mutationFn: async (override?: string | { text: string; freeFix: true }) => {
-      const freeFix = typeof override === "object" && override !== null;
-      let text = typeof override === "string" ? override : freeFix ? override.text : instruction;
+    mutationFn: async (override?: string | { text: string; freeFix?: true; escalate?: true }) => {
+      const escalate = typeof override === "object" && override !== null && override.escalate === true;
+      const freeFix = typeof override === "object" && override !== null && !escalate;
+      let text = typeof override === "string" ? override : typeof override === "object" && override !== null ? override.text : instruction;
       const shots = attachRef.current?.images() ?? [];
       if (shots.length) {
         // Builds read text only, so turn attached screenshots into an exact written description first.
@@ -373,7 +374,9 @@ function ProjectWorkspace() {
       let data;
       try {
         data = await proposeProjectChanges({
-          data: freeFix
+          data: escalate
+            ? { projectId: id, instruction: text, tier: "deep", escalate: true }
+            : freeFix
             ? { projectId: id, instruction: text, tier: "fast", freeFix: true }
             : plan ? { projectId: id, instruction: text, tier, plan } : { projectId: id, instruction: text, tier },
         });
@@ -457,6 +460,13 @@ function ProjectWorkspace() {
     setInstruction(text);
     enterBuild();
     propose.mutate({ text, freeFix: true });
+  };
+  /** Same issue still there after 3 tries: send it to the Lovable AI key with the strongest model. */
+  const fixWithLovable = (problem: string, tries: number) => {
+    const text = escalatedFixPrompt(problem, tries);
+    setInstruction(text);
+    enterBuild();
+    propose.mutate({ text, escalate: true });
   };
 
   const apply = useMutation({
@@ -626,7 +636,7 @@ function ProjectWorkspace() {
           {toolsOpen && (
             <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-card p-2">
               <ProjectUsersButton projectId={id} />
-              <ProjectSecurityButton files={files} busy={propose.isPending} freeLeft={freeLeft} onFix={(p) => { fixWithAi(p, "security"); setMobileTab("chat"); }} />
+              <ProjectSecurityButton files={files} busy={propose.isPending} freeLeft={freeLeft} projectId={id} onEscalate={(p, n) => { fixWithLovable(p, n); setMobileTab("chat"); }} onFix={(p) => { fixWithAi(p, "security"); setMobileTab("chat"); }} />
               <GithubExportDialog projectId={id} projectName={project.data?.project.name ?? "project"} />
               <PublishProjectDialog projectId={id} projectName={project.data?.project.name ?? "project"} />
               <ImportGuideDialog iconOnly />
