@@ -66,6 +66,9 @@ export const VIDEO_MODELS = [
   { id: "google/veo-3.1-fast", label: "Pellux Video Balanced" },
   { id: "google/veo-3.1-lite", label: "Pellux Video Lite (cheapest)" },
   { id: "google/veo-3.1", label: "Pellux Video Pro (highest quality)" },
+  { id: "xai/grok-imagine-video-1.5", label: "Pellux Video xAI (Grok Imagine 1.5)" },
+  { id: "xai/grok-imagine-video-1.5-lite", label: "Pellux Video xAI Lite" },
+  { id: "xai/grok-imagine-video", label: "Pellux Video xAI Classic" },
 ] as const;
 
 export const DEFAULT_TEXT_MODEL = TEXT_MODELS[0].id;

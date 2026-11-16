@@ -393,6 +393,8 @@ export const gatewayImageProvider: ImageProvider = {
 
 };
 
+const XAI_VIDEO_URL = "https://api.x.ai/v1/videos";
+
 /** Normalizes the many shapes vendors use for async job payloads. */
 function readJob(json: Record<string, unknown>): { id: string; status: string; url?: string } {
   const id = String(json["id"] ?? json["job_id"] ?? json["name"] ?? "");
@@ -422,6 +424,26 @@ export const videoProvider: VideoProvider = {
   id: "lovable-ai-gateway-video",
   isConfigured: () => Boolean(videoKey()),
   async createVideo({ prompt, model, durationSeconds, aspectRatio, sourceUrl, sourceKind }) {
+    if (model?.startsWith("xai/")) {
+      const xkey = await resolveStoredKey("grok");
+      if (!xkey) throw new ProviderError("Add an xAI key in Admin to use xAI video.", 503);
+      const res = await fetch(`${XAI_VIDEO_URL}/generations`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${xkey}`, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model: model.slice(4),
+          prompt,
+          ...(durationSeconds ? { duration: Math.min(15, durationSeconds) } : {}),
+          ...(aspectRatio ? { aspect_ratio: aspectRatio } : {}),
+          ...(sourceUrl && sourceKind !== "video" ? { image: { url: sourceUrl } } : {}),
+        }),
+      });
+      if (!res.ok) throw mapUpstreamError(res.status, "xAI could not start this video.");
+      const json = (await res.json()) as Record<string, unknown>;
+      const rid = String(json["request_id"] ?? json["id"] ?? "");
+      if (!rid) throw new ProviderError("xAI returned no job id.", 502);
+      return { id: `xai:${rid}`, status: "processing" };
+    }
     const stored = await storedCredential("video");
     const key = stored?.api_key || videoKey();
     const base = (stored?.base_url || videoBaseUrl()).replace(/\/$/, "");
@@ -451,6 +473,18 @@ export const videoProvider: VideoProvider = {
     return job;
   },
   async getVideoStatus(id) {
+    if (id.startsWith("xai:")) {
+      const xkey = await resolveStoredKey("grok");
+      if (!xkey) throw new ProviderError("Add an xAI key in Admin to use xAI video.", 503);
+      const res = await fetch(`${XAI_VIDEO_URL}/${encodeURIComponent(id.slice(4))}`, {
+        headers: { Authorization: `Bearer ${xkey}` },
+      });
+      if (!res.ok) throw mapUpstreamError(res.status, "Could not read the xAI video status.");
+      const json = (await res.json()) as Record<string, unknown>;
+      const video = json["video"] as Record<string, unknown> | undefined;
+      const job = readJob({ ...json, ...(video?.["url"] ? { url: video["url"] } : {}) });
+      return { ...job, id, ...(job.url && job.status === "processing" ? { status: "completed" } : {}) };
+    }
     const stored = await storedCredential("video");
     const key = stored?.api_key || videoKey();
     const base = (stored?.base_url || videoBaseUrl()).replace(/\/$/, "");
