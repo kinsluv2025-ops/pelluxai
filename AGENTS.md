@@ -39,3 +39,4 @@
 - Project API keys/secrets live in service-role-only `project_secrets`, listed only as masked previews to owners, so key values never reach the browser after saving.
 - The OpenAI-compatible Pellux AI Gateway lives at /api/public/v1/{models,chat/completions}; src/server.ts rewrites ai.gateway.pelluxai.com/v1/* there so one key and one billing path serve both hosts.
 - Published project HTML on shared Pellux hosts and unverified domains is served with an opaque-origin sandbox; only DNS-verified custom domains get `allow-same-origin`, so owner scripts can never reach Pellux AI or other projects' storage.
+- Project code-protection flags live in `project_code_protection` (service-role writes, owner-verified server functions); published-page hardening is applied only inside renderPublishedHtml so preview stays unchanged.

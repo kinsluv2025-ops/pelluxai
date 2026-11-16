@@ -1,7 +1,15 @@
 import { inlineLocalAssets } from "@/lib/inline-assets";
 
 /** Turns a published project's index.html into a self-contained page, matching the editor preview. */
-export async function renderPublishedHtml(
+export async function renderPublishedHtml(...args: Parameters<typeof renderRaw>): Promise<string> {
+  const html = await renderRaw(...args);
+  const { data } = await args[0].from("project_code_protection").select("obfuscate_publish").eq("project_id", args[1]).maybeSingle();
+  if (!data?.obfuscate_publish) return html;
+  const { protectPublishedHtml } = await import("@/lib/code-protection");
+  return protectPublishedHtml(html);
+}
+
+async function renderRaw(
   supabaseAdmin: { from: (t: string) => any },
   projectId: string,
   indexHtml: string,

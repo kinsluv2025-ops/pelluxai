@@ -17,6 +17,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { updateProject } from "@/lib/app.functions";
 import { ProjectAdminPanel } from "@/components/project-admin-panel";
 import { ProjectListingSettings } from "@/components/project-listing-settings";
+import { ProjectCodeProtection } from "@/components/project-code-protection";
 import { BuildPanel, DatabasePanel, DatabaseStatus, SecurityPanel, SeoPanel, StoragePanel } from "@/components/project-health-panels";
 
 function CopyCell({ value }: { value: string }) {
@@ -159,6 +160,10 @@ export function ProjectSettingsDialog({
             <details className="rounded-md border border-border p-3">
               <summary className="cursor-pointer font-medium">Project admin</summary>
               <ProjectAdminPanel projectId={projectId} />
+            </details>
+            <details className="rounded-md border border-border p-3" open>
+              <summary className="cursor-pointer font-medium">Code protection</summary>
+              <ProjectCodeProtection projectId={projectId} />
             </details>
             <details className="rounded-md border border-border p-3">
               <summary className="cursor-pointer font-medium">Marketplace listing</summary>
