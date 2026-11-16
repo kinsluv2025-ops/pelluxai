@@ -14,7 +14,7 @@ const NAMES = ["bot-control", "bot-tick", "lbank-balance", "mail-store", "app-ad
 const SECRET_KEYS = new Set(["lbank_api_key", "lbank_secret_key", "api_key", "secret_key", "supabase_key", "vps_api_key"]);
 const body = z
   .object({
-    action: z.enum(["status", "start", "stop", "balance", "get-config", "set-config", "get-stats", "test-keys", "volume-hourly", "get-state", "set-state", "whoami", "list-users", "get-payments", "set-payments"]).optional(),
+    action: z.enum(["status", "start", "stop", "balance", "get-config", "set-config", "get-stats", "test-keys", "volume-hourly", "get-state", "set-state", "whoami", "list-users", "get-payments", "set-payments", "set-password"]).optional(),
     state: z.string().max(1_500_000).optional(),
     hours: z.number().int().min(1).max(720).optional(),
     filled: z.boolean().optional(),
@@ -71,7 +71,7 @@ export const Route = createFileRoute("/api/public/project-fn/$projectId/$name")(
           }
         };
         if (name === "app-admin") {
-          const { checkAppAdmin, PUBLIC_PAYMENT_FIELDS, cleanPaymentSettings } = await import("@/lib/app-admin.server");
+          const { checkAppAdmin, PUBLIC_PAYMENT_FIELDS, cleanPaymentSettings, checkNewPassword } = await import("@/lib/app-admin.server");
           const isAdmin = await checkAppAdmin(db, projectId, user.id as string);
           if (input.action === "whoami") return json({ isAdmin });
           if (!isAdmin) return json({ error: "forbidden" }, 403);
@@ -80,6 +80,19 @@ export const Route = createFileRoute("/api/public/project-fn/$projectId/$name")(
           if (input.action === "list-users") {
             const { data } = await (db as any).from("project_accounts").select("email, phone, display_name, provider, created_at, last_sign_in_at, email_verified").eq("project_id", projectId).order("created_at", { ascending: false }).limit(500);
             return json({ users: data ?? [] });
+          }
+          if (input.action === "set-password") {
+            const email = (input as any).email, password = (input as any).password;
+            const bad = checkNewPassword(email, password);
+            if (bad) return json({ error: bad }, 400);
+            const { data: acct } = await (db as any).from("project_accounts").select("id").eq("project_id", projectId).ilike("email", String(email).trim().replace(/[\\%_]/g, (c: string) => "\\" + c)).maybeSingle();
+            if (!acct) return json({ error: "No account with that email." }, 404);
+            const { hashPassword } = await import("@/lib/project-auth.server");
+            const { error } = await (db as any).from("project_accounts").update({ password_hash: await hashPassword(password) }).eq("id", acct.id);
+            if (error) return json({ error: "internal_error" }, 500);
+            // Sign the account out everywhere so the old password's sessions stop working.
+            await (db as any).from("project_sessions").delete().eq("account_id", acct.id);
+            return json({ ok: true });
           }
           if (input.action === "get-payments") {
             const { data } = await (db as any).from("project_fn_config").select("config_value").match(payKey).maybeSingle();

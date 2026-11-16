@@ -11,3 +11,12 @@ describe("app admin payment settings", () => {
     expect(cleanPaymentSettings({ stripePublishableKey: "pk_live_1" }).settings).toEqual({ stripePublishableKey: "pk_live_1" });
   });
 });
+import { checkNewPassword } from "./app-admin.server";
+describe("owner set password", () => {
+  it("rejects passwords under 8 characters", () => {
+    expect(checkNewPassword("a@b.com", "short7!")).toBe("Password must be at least 8 characters.");
+  });
+  it("accepts an 8-character password", () => {
+    expect(checkNewPassword("a@b.com", "12345678")).toBeNull();
+  });
+});

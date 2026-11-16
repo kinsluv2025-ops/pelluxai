@@ -18,6 +18,13 @@ export const PUBLIC_PAYMENT_FIELDS = [
 
 const SECRET_LOOKING = /^(sk_|rk_|whsec_|sk-)|secret/i;
 
+/** Validates an owner-set password for an app account. Returns an error message or null. */
+export function checkNewPassword(email: unknown, password: unknown): string | null {
+  if (typeof email !== "string" || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) || email.length > 255) return "Enter a valid email.";
+  if (typeof password !== "string" || password.length < 8 || password.length > 200) return "Password must be at least 8 characters.";
+  return null;
+}
+
 export function cleanPaymentSettings(input: unknown): { settings: Record<string, string>; rejected: string[] } {
   const settings: Record<string, string> = {};
   const rejected: string[] = [];
