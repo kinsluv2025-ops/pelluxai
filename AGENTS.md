@@ -28,6 +28,7 @@
 - Install browser module-load recovery before router initialization; recognize import failures specifically and persist a cooldown with a URL fallback when session storage is blocked to avoid blank screens and reload loops.
 
 - Cloud authentication emails use the managed auth email handler with all six action types; /lovable/ email routes bypass app redirects while retaining their own signature or API-key checks.
+- Project verification-code sends must reject suppressed delivery as well as thrown send failures and delete unusable codes, so sign-up and sign-in never announce an unsent code.
 - Domain marketplaces use project-scoped buyer sessions and server-validated project ownership for management; Stripe fulfillment atomically checks stored order amount, session and reservation before marking listings sold.
 - Ghd trade 2 Admin settings load from and save to the live bot config only (no browser storage copies), so what the page shows is what the bot trades with.
 - Project bots are scheduled only via /api/public/bot-cron, and every live trading step must first win the per-account claim_bot_tick database lock, so overlapping callers can never place duplicate orders.

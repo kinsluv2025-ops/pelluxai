@@ -1,5 +1,9 @@
 # Pellux AI roadmap
 
+## Luxmail code email delivery
+- [x] Confirm configured sender, reject blocked code sends, retain cleanup, and browser-check phone sign-up acknowledgement and sign-in sending-error display; eight regression tests pass.
+- [ ] Confirm delivery to a real inbox after publishing; preview acknowledgement and delivery logs do not establish inbox receipt.
+
 ## Luxmail HTML safety
 - [x] Fix both reported HTML insertion warnings; browser-verified inert malicious HTML, safe sender options, working compose controls and mobile/desktop mail screens; saved Luxmail version 23.
 

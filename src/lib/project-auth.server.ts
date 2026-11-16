@@ -1,4 +1,5 @@
 // Real accounts for apps built in Pellux projects. Server-only (service role).
+import { codeDeliveryMessage, deliverProjectCode } from "./project-code-delivery";
 const enc = new TextEncoder();
 const SESSION_DAYS = 30;
 
@@ -288,19 +289,16 @@ export async function sendEmailCode(projectId: string, acct: any, purpose: "veri
   if (error) throw new Error("Could not create a code.");
   const { sendTemplateEmail } = await import("@/lib/email-templates/send-email");
   try {
-    await sendTemplateEmail("project-code", acct.email, {
+    await deliverProjectCode(async () => sendTemplateEmail("project-code", acct.email, {
       templateData: { code, purpose, appName: await projectName(projectId), minutes: CODE_MINUTES },
       idempotencyKey: `project-code-${row.id}`,
-    });
+    }));
   } catch (e) {
     const code_ = (e as any)?.code ?? "unknown";
     console.error("project code email failed", code_);
     // Remove the unusable code so it can't be guessed or count against limits.
     await db.from("project_email_codes").delete().eq("id", row.id).then(() => {}, () => {});
-    if (code_ === "no_matching_sender" || code_ === "domain_not_verified" || code_ === "emails_disabled") {
-      throw new Error("Email sending isn't set up for this app yet. Ask the app owner to finish email setup, then try again.");
-    }
-    throw new Error("We couldn't send the email right now. Try again in a minute.");
+    throw new Error(codeDeliveryMessage(e));
   }
 }
 
