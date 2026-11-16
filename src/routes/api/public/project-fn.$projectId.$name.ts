@@ -10,11 +10,11 @@ const CORS = {
 };
 const json = (b: unknown, status = 200) => Response.json(b, { status, headers: CORS });
 
-const NAMES = ["bot-control", "bot-tick", "lbank-balance", "mail-store"] as const;
+const NAMES = ["bot-control", "bot-tick", "lbank-balance", "mail-store", "app-admin"] as const;
 const SECRET_KEYS = new Set(["lbank_api_key", "lbank_secret_key", "api_key", "secret_key", "supabase_key", "vps_api_key"]);
 const body = z
   .object({
-    action: z.enum(["status", "start", "stop", "balance", "get-config", "set-config", "get-stats", "test-keys", "volume-hourly", "get-state", "set-state"]).optional(),
+    action: z.enum(["status", "start", "stop", "balance", "get-config", "set-config", "get-stats", "test-keys", "volume-hourly", "get-state", "set-state", "whoami", "list-users", "get-payments", "set-payments"]).optional(),
     state: z.string().max(1_500_000).optional(),
     hours: z.number().int().min(1).max(720).optional(),
     filled: z.boolean().optional(),
@@ -70,6 +70,32 @@ export const Route = createFileRoute("/api/public/project-fn/$projectId/$name")(
             if (error) throw error;
           }
         };
+        if (name === "app-admin") {
+          const { checkAppAdmin, PUBLIC_PAYMENT_FIELDS, cleanPaymentSettings } = await import("@/lib/app-admin.server");
+          const isAdmin = await checkAppAdmin(db, projectId, user.id as string);
+          if (input.action === "whoami") return json({ isAdmin });
+          if (!isAdmin) return json({ error: "forbidden" }, 403);
+          // Project-wide settings are stored under the project id as the account key.
+          const payKey = { project_id: projectId, account_id: projectId, config_key: "payment_settings" };
+          if (input.action === "list-users") {
+            const { data } = await (db as any).from("project_accounts").select("email, phone, display_name, provider, created_at, last_sign_in_at, email_verified").eq("project_id", projectId).order("created_at", { ascending: false }).limit(500);
+            return json({ users: data ?? [] });
+          }
+          if (input.action === "get-payments") {
+            const { data } = await (db as any).from("project_fn_config").select("config_value").match(payKey).maybeSingle();
+            let settings: unknown = {};
+            try { settings = data?.config_value ? JSON.parse(data.config_value) : {}; } catch {}
+            return json({ settings: cleanPaymentSettings(settings).settings, fields: PUBLIC_PAYMENT_FIELDS });
+          }
+          if (input.action === "set-payments") {
+            const r = cleanPaymentSettings((input as any).settings);
+            if (r.rejected.length) return json({ error: "Secret keys can't be saved here. Only public keys and bank details are allowed.", rejected: r.rejected }, 400);
+            const { error } = await (db as any).from("project_fn_config").upsert({ ...payKey, config_value: JSON.stringify(r.settings), updated_at: new Date().toISOString() }, { onConflict: "project_id,account_id,config_key" });
+            if (error) return json({ error: "internal_error" }, 500);
+            return json({ ok: true, settings: r.settings });
+          }
+          return json({ error: "invalid_body" }, 400);
+        }
         if (name === "mail-store") {
           // Per-account app data blob (mailboxes, hashed passwords, messages) synced across devices.
           const key = { ...scope, config_key: "mail_state" };

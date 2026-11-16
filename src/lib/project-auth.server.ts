@@ -98,7 +98,13 @@ export async function signUp(
     .single();
   if (error) throw new Error("Could not create the account.");
   if (mustVerify) {
-    await sendEmailCode(projectId, data, "verify");
+    try {
+      await sendEmailCode(projectId, data, "verify");
+    } catch (e) {
+      // Don't leave a half-made account behind, so the person can simply try again later.
+      await db.from("project_accounts").delete().eq("id", data.id).then(() => {}, () => {});
+      throw e;
+    }
     return { verificationRequired: true as const, email: data.email as string };
   }
   await sendProjectWelcome(projectId, data);
