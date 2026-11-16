@@ -743,6 +743,33 @@ export type Database = {
           },
         ]
       }
+      project_code_protection: {
+        Row: {
+          block_copy: boolean
+          hide_code: boolean
+          obfuscate_publish: boolean
+          project_id: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          block_copy?: boolean
+          hide_code?: boolean
+          obfuscate_publish?: boolean
+          project_id: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          block_copy?: boolean
+          hide_code?: boolean
+          obfuscate_publish?: boolean
+          project_id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       project_email_codes: {
         Row: {
           account_id: string
