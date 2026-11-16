@@ -15,7 +15,7 @@ const ENDPOINTS: Record<ProjectKeyProvider, { chat: string; models: string; mode
     models: "https://generativelanguage.googleapis.com/v1beta/openai/models",
     model: "gemini-3.8-flash",
   },
-  grok: { chat: "https://api.x.ai/v1/chat/completions", models: "https://api.x.ai/v1/models", model: "grok-3-mini" },
+  grok: { chat: "https://api.x.ai/v1/chat/completions", models: "https://api.x.ai/v1/models", model: "grok-build-0.1" },
   lovable: {
     chat: "https://ai.gateway.lovable.dev/v1/chat/completions",
     models: "https://ai.gateway.lovable.dev/v1/models",

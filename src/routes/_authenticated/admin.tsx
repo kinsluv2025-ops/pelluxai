@@ -492,7 +492,7 @@ function ProviderCard({
           {options.some((o) => o.id === model) ? null : <option value={model}>{model}</option>}
           {options.map((o) => (
             <option key={o.id} value={o.id}>
-              {o.label}
+              {o.id}
             </option>
           ))}
         </select>
@@ -990,7 +990,7 @@ function UsagePanel({
             >
               {MODELS_BY_KIND[s.kind].map((m) => (
                 <option key={m.id} value={m.id}>
-                  {m.label}
+                  {m.id}
                 </option>
               ))}
             </select>

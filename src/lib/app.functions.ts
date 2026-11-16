@@ -1073,7 +1073,12 @@ export const proposeProjectChanges = createServerFn({ method: "POST" })
       for (const provider of keys.BUILD_ORDER) {
         if (result !== null) break;
         if (!controls.providers[provider]) continue;
-        const key = row?.[keys.PROJECT_KEY_COLUMNS[provider]] as string | null | undefined;
+        let key = row?.[keys.PROJECT_KEY_COLUMNS[provider]] as string | null | undefined;
+        // xAI: use the admin's platform Grok key when the project has none.
+        if (!key && provider === "grok" && (await keys.getBuilderFallback())) {
+          const { resolveStoredKey } = await import("@/lib/ai/providers.server");
+          key = await resolveStoredKey("grok");
+        }
         if (!key) continue;
         try {
           result = await keys.projectKeyText(provider, key, [...buildMessages], model);
