@@ -46,3 +46,4 @@
 - Long videos are built as a series of provider-sized clips sharing a seriesId in generation metadata, each charged as one video; the studio plays them back to back because the server runtime cannot join video files.
 - Projects without their own database (e.g. Isokan African) store app data in service-role-only `project_app_rows` through the `app-data` project function, with read/write rules decided server-side in `app-data.server.ts`, so moved apps keep working without exposing other accounts' private rows.
 - Project media files go through /api/public/project-storage/$projectId/<bucket>/<path> (S3/R2 when Admin storage keys are set, private Cloud bucket otherwise); members may only write under their own account-id folder.
+- Voice provider failures return handled 503 JSON after refunding credits, never 502, so preview gateway diagnostics do not misclassify a rejected provider key as a pre-handler crash.

@@ -5,6 +5,7 @@ import { authenticateRequest } from "@/lib/auth.server";
 import { isSuspended, SUSPENDED_MESSAGE } from "@/lib/active-user.server";
 import { enforceRateLimit, jsonError } from "@/lib/api-guard.server";
 import { VOICES } from "@/lib/voices";
+import { voiceProviderError } from "@/lib/voice-provider-error";
 
 const Body = z.object({
   text: z.string().trim().min(1).max(2500),
@@ -49,10 +50,8 @@ export const Route = createFileRoute("/api/voice")({
           await refundCredits(auth.userId, "image");
           const status = res?.status ?? 0;
           console.error("voice provider failed", status);
-          return jsonError(
-            status === 401 ? "The ElevenLabs key was refused. Check it in Admin." : "The voice service couldn't make this audio. Your credits were returned.",
-            502,
-          );
+          const failure = voiceProviderError(status);
+          return jsonError(failure.message, failure.status);
         }
         return new Response(res.body, { headers: { "content-type": "audio/mpeg", "cache-control": "no-store" } });
       },
