@@ -33,9 +33,11 @@ import { Route as AuthenticatedRunRouteImport } from './routes/_authenticated/ru
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as AuthenticatedUsageRouteImport } from './routes/_authenticated/usage'
 import { Route as AuthenticatedVideosRouteImport } from './routes/_authenticated/videos'
+import { Route as AuthenticatedVoiceRouteImport } from './routes/_authenticated/voice'
 import { Route as ApiChatRouteImport } from './routes/api/chat'
 import { Route as ApiEditImageRouteImport } from './routes/api/edit-image'
 import { Route as ApiTranscribeRouteImport } from './routes/api/transcribe'
+import { Route as ApiVoiceRouteImport } from './routes/api/voice'
 import { Route as DocsIndexRouteImport } from './routes/docs.index'
 import { Route as DocsApiRouteImport } from './routes/docs.api'
 import { Route as PSlugRouteImport } from './routes/p.$slug'
@@ -187,6 +189,11 @@ const AuthenticatedVideosRoute = AuthenticatedVideosRouteImport.update({
   path: '/videos',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedVoiceRoute = AuthenticatedVoiceRouteImport.update({
+  id: '/voice',
+  path: '/voice',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const ApiChatRoute = ApiChatRouteImport.update({
   id: '/api/chat',
   path: '/api/chat',
@@ -200,6 +207,11 @@ const ApiEditImageRoute = ApiEditImageRouteImport.update({
 const ApiTranscribeRoute = ApiTranscribeRouteImport.update({
   id: '/api/transcribe',
   path: '/api/transcribe',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiVoiceRoute = ApiVoiceRouteImport.update({
+  id: '/api/voice',
+  path: '/api/voice',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DocsIndexRoute = DocsIndexRouteImport.update({
@@ -388,9 +400,11 @@ export interface FileRoutesByFullPath {
   '/settings': typeof AuthenticatedSettingsRoute
   '/usage': typeof AuthenticatedUsageRoute
   '/videos': typeof AuthenticatedVideosRoute
+  '/voice': typeof AuthenticatedVoiceRoute
   '/api/chat': typeof ApiChatRoute
   '/api/edit-image': typeof ApiEditImageRoute
   '/api/transcribe': typeof ApiTranscribeRoute
+  '/api/voice': typeof ApiVoiceRoute
   '/docs/api': typeof DocsApiRoute
   '/p/$slug': typeof PSlugRouteWithChildren
   '/project-auth/connect': typeof ProjectAuthConnectRoute
@@ -446,9 +460,11 @@ export interface FileRoutesByTo {
   '/settings': typeof AuthenticatedSettingsRoute
   '/usage': typeof AuthenticatedUsageRoute
   '/videos': typeof AuthenticatedVideosRoute
+  '/voice': typeof AuthenticatedVoiceRoute
   '/api/chat': typeof ApiChatRoute
   '/api/edit-image': typeof ApiEditImageRoute
   '/api/transcribe': typeof ApiTranscribeRoute
+  '/api/voice': typeof ApiVoiceRoute
   '/docs/api': typeof DocsApiRoute
   '/p/$slug': typeof PSlugRouteWithChildren
   '/project-auth/connect': typeof ProjectAuthConnectRoute
@@ -506,9 +522,11 @@ export interface FileRoutesById {
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/_authenticated/usage': typeof AuthenticatedUsageRoute
   '/_authenticated/videos': typeof AuthenticatedVideosRoute
+  '/_authenticated/voice': typeof AuthenticatedVoiceRoute
   '/api/chat': typeof ApiChatRoute
   '/api/edit-image': typeof ApiEditImageRoute
   '/api/transcribe': typeof ApiTranscribeRoute
+  '/api/voice': typeof ApiVoiceRoute
   '/docs/api': typeof DocsApiRoute
   '/p/$slug': typeof PSlugRouteWithChildren
   '/project-auth/connect': typeof ProjectAuthConnectRoute
@@ -566,9 +584,11 @@ export interface FileRouteTypes {
     | '/settings'
     | '/usage'
     | '/videos'
+    | '/voice'
     | '/api/chat'
     | '/api/edit-image'
     | '/api/transcribe'
+    | '/api/voice'
     | '/docs/api'
     | '/p/$slug'
     | '/project-auth/connect'
@@ -624,9 +644,11 @@ export interface FileRouteTypes {
     | '/settings'
     | '/usage'
     | '/videos'
+    | '/voice'
     | '/api/chat'
     | '/api/edit-image'
     | '/api/transcribe'
+    | '/api/voice'
     | '/docs/api'
     | '/p/$slug'
     | '/project-auth/connect'
@@ -683,9 +705,11 @@ export interface FileRouteTypes {
     | '/_authenticated/settings'
     | '/_authenticated/usage'
     | '/_authenticated/videos'
+    | '/_authenticated/voice'
     | '/api/chat'
     | '/api/edit-image'
     | '/api/transcribe'
+    | '/api/voice'
     | '/docs/api'
     | '/p/$slug'
     | '/project-auth/connect'
@@ -736,6 +760,7 @@ export interface RootRouteChildren {
   ApiChatRoute: typeof ApiChatRoute
   ApiEditImageRoute: typeof ApiEditImageRoute
   ApiTranscribeRoute: typeof ApiTranscribeRoute
+  ApiVoiceRoute: typeof ApiVoiceRoute
   DocsApiRoute: typeof DocsApiRoute
   PSlugRoute: typeof PSlugRouteWithChildren
   ProjectAuthConnectRoute: typeof ProjectAuthConnectRoute
@@ -931,6 +956,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedVideosRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/voice': {
+      id: '/_authenticated/voice'
+      path: '/voice'
+      fullPath: '/voice'
+      preLoaderRoute: typeof AuthenticatedVoiceRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/api/chat': {
       id: '/api/chat'
       path: '/api/chat'
@@ -950,6 +982,13 @@ declare module '@tanstack/react-router' {
       path: '/api/transcribe'
       fullPath: '/api/transcribe'
       preLoaderRoute: typeof ApiTranscribeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/voice': {
+      id: '/api/voice'
+      path: '/api/voice'
+      fullPath: '/api/voice'
+      preLoaderRoute: typeof ApiVoiceRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/docs/': {
@@ -1176,6 +1215,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
   AuthenticatedUsageRoute: typeof AuthenticatedUsageRoute
   AuthenticatedVideosRoute: typeof AuthenticatedVideosRoute
+  AuthenticatedVoiceRoute: typeof AuthenticatedVoiceRoute
   AuthenticatedDomainsAdminProjectIdRoute: typeof AuthenticatedDomainsAdminProjectIdRoute
   AuthenticatedProjectsIdRoute: typeof AuthenticatedProjectsIdRoute
   AuthenticatedProjectsIndexRoute: typeof AuthenticatedProjectsIndexRoute
@@ -1192,6 +1232,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
   AuthenticatedUsageRoute: AuthenticatedUsageRoute,
   AuthenticatedVideosRoute: AuthenticatedVideosRoute,
+  AuthenticatedVoiceRoute: AuthenticatedVoiceRoute,
   AuthenticatedDomainsAdminProjectIdRoute:
     AuthenticatedDomainsAdminProjectIdRoute,
   AuthenticatedProjectsIdRoute: AuthenticatedProjectsIdRoute,
@@ -1256,6 +1297,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiChatRoute: ApiChatRoute,
   ApiEditImageRoute: ApiEditImageRoute,
   ApiTranscribeRoute: ApiTranscribeRoute,
+  ApiVoiceRoute: ApiVoiceRoute,
   DocsApiRoute: DocsApiRoute,
   PSlugRoute: PSlugRouteWithChildren,
   ProjectAuthConnectRoute: ProjectAuthConnectRoute,

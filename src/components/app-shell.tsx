@@ -17,6 +17,7 @@ import {
   Menu,
   X,
   Store,
+  Mic,
 } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
@@ -29,6 +30,7 @@ const NAV = [
   { to: "/chat", label: "Chat", icon: MessageSquare },
   { to: "/images", label: "Image Studio", icon: ImageIcon },
   { to: "/videos", label: "Video Studio", icon: Video },
+  { to: "/voice", label: "Voice Studio", icon: Mic },
   { to: "/code", label: "Code", icon: Code2 },
   { to: "/run", label: "Run", icon: Play },
   { to: "/projects", label: "Projects", icon: FolderKanban },
