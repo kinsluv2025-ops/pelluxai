@@ -1123,7 +1123,7 @@ function ApiKeysPanel() {
         </p>
       </div>
       <p className="text-xs text-muted-foreground">
-        Saved keys are private. Only configured status is shown. Every change is written to the audit log.
+        Saved keys are private. Only a masked preview (first and last 4 characters) is shown. Every change is written to the audit log.
       </p>
     </section>
   );
@@ -1137,7 +1137,7 @@ function KeyForm({
 }: {
   kind: (typeof KEY_ORDER)[number];
   status:
-    | { configured: boolean; source: string; baseUrl: string | null; updatedAt: string | null }
+    | { configured: boolean; source: string; preview?: string | null; baseUrl: string | null; updatedAt: string | null }
     | undefined;
   saving: boolean;
   onSave: (input: { kind: string; apiKey?: string; baseUrl?: string; clear?: boolean }) => void;
@@ -1166,6 +1166,9 @@ function KeyForm({
               ? `Configured (${status.source === "admin" ? `saved in Admin${status.updatedAt ? ` on ${new Date(status.updatedAt).toLocaleString()}` : ""}` : "from server environment"})`
               : "Not configured"}
           </p>
+          {status?.preview && (
+            <code className="mt-1 inline-block rounded bg-muted px-2 py-0.5 text-xs text-foreground">{status.preview}</code>
+          )}
         </div>
         <Input
           type="password"

@@ -591,6 +591,12 @@ export async function providerStatusDetailed() {
       configured: Boolean(row?.api_key) || envConfigured,
       source: row?.api_key ? ("admin" as const) : envConfigured ? ("env" as const) : ("none" as const),
       lastFour: row?.last_four ?? null,
+      // Display-only: first 4 + last 4 characters, never the full key.
+      preview: row?.api_key
+        ? row.api_key.length > 12
+          ? `${row.api_key.slice(0, 4)}••••${row.api_key.slice(-4)}`
+          : "••••••••"
+        : null,
       baseUrl: row?.base_url ?? null,
       updatedAt: row?.updated_at ?? null,
     };
