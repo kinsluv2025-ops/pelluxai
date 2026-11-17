@@ -101,7 +101,7 @@ export const saveProjectAuthSettings = createServerFn({ method: "POST" })
     z.object({
       projectId: z.string().uuid(),
       email: z.boolean(), phone: z.boolean(), google: z.boolean(), apple: z.boolean(),
-      googleClientId: z.string().trim().max(200).refine((v) => !v || /\.apps\.googleusercontent\.com$/.test(v), "Client ID must end with .apps.googleusercontent.com"),
+      googleClientId: z.string().trim().max(200).transform((v) => v.replace(/^(client\s*)?id[:\s]*(?=\d)/i, "")).refine((v) => !v || /^\d+-[a-z0-9]+\.apps\.googleusercontent\.com$/.test(v), "Client ID should look like 1234-abc.apps.googleusercontent.com"),
       googleClientSecret: z.string().trim().max(200).optional(),
       clearGoogle: z.boolean().optional(),
       requireEmailVerification: z.boolean().optional(),
