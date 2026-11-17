@@ -385,7 +385,7 @@ export const listGenerations = createServerFn({ method: "GET" })
           : row.type === "image" && row.status === "completed"
             ? "data:"
             : null,
-    })) as unknown as Array<{ id: string; type: string; provider: string | null; model: string | null; prompt: string; status: string; output_url: string | null; metadata: unknown; created_at: string }>;
+    })) as unknown as Array<{ id: string; type: string; provider: string | null; model: string | null; prompt: string; status: string; output_url: string | null; metadata: Record<string, string | number | boolean | null> | null; created_at: string }>;
     // Keep the full saved image intact; deliver its bytes separately through an
     // owner-authenticated raw route, below the server-function output limit.
     return (rows ?? []).map((row) => ({

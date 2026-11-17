@@ -7,7 +7,7 @@ export const Route = createFileRoute("/api/public/video/$jobId")({
     handlers: {
       GET: async ({ params }) => {
         if (!/^video_[a-z0-9]{10,}$/i.test(params.jobId)) return new Response("Not found", { status: 404 });
-        const key = process.env.LOVABLE_API_KEY;
+        const key = process.env["LOVABLE_API_KEY"];
         if (!key) return new Response("Video unavailable", { status: 503 });
         const res = await fetch(
           `https://ai.gateway.lovable.dev/v1/videos/${encodeURIComponent(params.jobId)}/content`,
