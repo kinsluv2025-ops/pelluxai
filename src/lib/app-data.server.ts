@@ -81,7 +81,7 @@ export function test(row: Record<string, any>, f: Filter): boolean {
 }
 /** Parses PostgREST "a.eq.1,b.ilike.%x%" or-strings into filters (one level, no nesting). */
 export function parseOr(s: string): Filter[] {
-  return s.split(",").map((part) => {
+  return s.split(/,(?![^()]*\))/).map((part) => {
     const [col, ...rest] = part.split(".");
     let op = rest.shift() ?? "eq";
     if (op === "not") op = "not." + (rest.shift() ?? "eq");
@@ -96,7 +96,7 @@ export function matches(row: Record<string, any>, q: Pick<AppQuery, "filters" | 
   return true;
 }
 
-const view = (r: Stored) => ({ ...r.data, id: r.data.id ?? r.id });
+const view = (r: Stored): Record<string, any> => ({ ...r.data, id: r.data["id"] ?? r.id });
 
 export async function runAppQuery(db: any, projectId: string, a: Actor, q: AppQuery) {
   if (!TABLE_RE.test(q.table)) return { error: "invalid_table", status: 400 };
@@ -132,8 +132,8 @@ export async function runAppQuery(db: any, projectId: string, a: Actor, q: AppQu
         result.push(view({ ...existing, data }));
         continue;
       }
-      const id = typeof v.id === "string" && v.id ? v.id : crypto.randomUUID();
-      if (rows.some((r) => String(view(r).id) === id)) return { error: "duplicate key", status: 409 };
+      const id = typeof v["id"] === "string" && v["id"] ? v["id"] : crypto.randomUUID();
+      if (rows.some((r) => String(view(r)["id"]) === id)) return { error: "duplicate key", status: 409 };
       const data = { created_at: now, updated_at: now, ...v, id };
       const { error: e } = await db.from("project_app_rows").insert({ project_id: projectId, tbl: table, owner: a.accountId, data });
       if (e) return { error: "internal_error", status: 500 };
@@ -152,7 +152,7 @@ export async function runAppQuery(db: any, projectId: string, a: Actor, q: AppQu
     return { data: targets.map(view) };
   }
   const patch = (list[0] ?? {}) as Record<string, any>;
-  delete patch.id;
+  delete patch["id"];
   const result: any[] = [];
   for (const r of targets) {
     const data = { ...r.data, ...patch, updated_at: now };

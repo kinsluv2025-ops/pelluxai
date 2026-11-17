@@ -14,7 +14,7 @@ const NAMES = ["bot-control", "bot-tick", "lbank-balance", "mail-store", "app-ad
 const SECRET_KEYS = new Set(["lbank_api_key", "lbank_secret_key", "api_key", "secret_key", "supabase_key", "vps_api_key"]);
 const body = z
   .object({
-    action: z.enum(["status", "start", "stop", "balance", "get-config", "set-config", "get-stats", "test-keys", "volume-hourly", "get-state", "set-state", "whoami", "list-users", "get-payments", "set-payments", "set-password"]).optional(),
+    action: z.enum(["status", "start", "stop", "balance", "get-config", "set-config", "get-stats", "test-keys", "volume-hourly", "get-state", "set-state", "whoami", "list-users", "get-payments", "set-payments", "set-password", "query"]).optional(),
     state: z.string().max(1_500_000).optional(),
     hours: z.number().int().min(1).max(720).optional(),
     filled: z.boolean().optional(),
@@ -24,12 +24,12 @@ const body = z
   .passthrough();
 
 const hits = new Map<string, number[]>();
-function limited(key: string) {
+function limited(key: string, max = 30) {
   const now = Date.now();
   const arr = (hits.get(key) ?? []).filter((t) => now - t < 60_000);
   arr.push(now);
   hits.set(key, arr);
-  return arr.length > 30;
+  return arr.length > max;
 }
 
 export const Route = createFileRoute("/api/public/project-fn/$projectId/$name")({
@@ -54,7 +54,7 @@ export const Route = createFileRoute("/api/public/project-fn/$projectId/$name")(
           const { getSessionUser: gsu } = await import("@/lib/project-auth.server");
           const acct: any = token ? await gsu(projectId, token).catch(() => null) : null;
           if (token && !acct?.id) return json({ error: "unauthorized" }, 401);
-          if (limited(`${projectId}:${acct?.id ?? request.headers.get("cf-connecting-ip") ?? "anon"}:data`)) return json({ error: "rate_limited" }, 429);
+          if (limited(`${projectId}:${acct?.id ?? request.headers.get("cf-connecting-ip") ?? "anon"}:data`, 300)) return json({ error: "rate_limited" }, 429);
           const { data: proj } = await (adb as any).from("projects").select("id").eq("id", projectId).maybeSingle();
           if (!proj) return json({ error: "not_found" }, 404);
           const isAdmin = acct?.id ? await (await import("@/lib/app-admin.server")).checkAppAdmin(adb, projectId, acct.id) : false;
