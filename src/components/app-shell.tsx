@@ -4,7 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   MessageSquare,
   ImageIcon,
-  Video,
+  Clapperboard,
   Code2,
   FolderKanban,
   History,
@@ -28,7 +28,7 @@ import { cn } from "@/lib/utils";
 const NAV = [
   { to: "/chat", label: "Chat", icon: MessageSquare },
   { to: "/images", label: "Image Studio", icon: ImageIcon },
-  { to: "/videos", label: "Video & Audio", icon: Video },
+  { to: "/videos", label: "Video & Audio", icon: Clapperboard },
   { to: "/code", label: "Code", icon: Code2 },
   { to: "/run", label: "Run", icon: Play },
   { to: "/projects", label: "Projects", icon: FolderKanban },
