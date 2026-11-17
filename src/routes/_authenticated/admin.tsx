@@ -1055,6 +1055,13 @@ const KEY_LABELS: Record<string, { title: string; hint: string; withBase?: boole
   lovable: { title: "Lovable AI Gateway key", hint: "Platform AI gateway key." },
   resend: { title: "Resend API key", hint: "Sends emails (starts with re_)." },
   elevenlabs: { title: "ElevenLabs API key", hint: "Voice and text-to-speech." },
+  storage_endpoint: {
+    title: "File storage endpoint",
+    hint: "S3-compatible address, e.g. https://<account>.r2.cloudflarestorage.com or https://s3.amazonaws.com.",
+  },
+  storage_bucket: { title: "File storage bucket name", hint: "Where uploaded photos and videos are kept." },
+  storage_access_key: { title: "File storage access key ID", hint: "From your S3 / R2 dashboard." },
+  storage_secret_key: { title: "File storage secret access key", hint: "Stays on the server." },
 };
 
 const KEY_ORDER = [
@@ -1075,6 +1082,10 @@ const KEY_ORDER = [
   "lovable",
   "resend",
   "elevenlabs",
+  "storage_endpoint",
+  "storage_bucket",
+  "storage_access_key",
+  "storage_secret_key",
 ] as const;
 
 /** Write-only key management: values are stored server-side and never read back. */

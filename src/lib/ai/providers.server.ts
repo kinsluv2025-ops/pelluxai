@@ -58,6 +58,10 @@ export type CredentialKind =
   | "anthropic"
   | "lovable"
   | "resend"
+  | "storage_endpoint"
+  | "storage_bucket"
+  | "storage_access_key"
+  | "storage_secret_key"
   | "elevenlabs";
 
 interface StoredCredential {
@@ -540,6 +544,10 @@ const EXTRA_KINDS = {
   lovable: { provider: "lovable", envVar: "LOVABLE_API_KEY" },
   resend: { provider: "resend", envVar: "RESEND_API_KEY" },
   elevenlabs: { provider: "elevenlabs", envVar: "ELEVENLABS_API_KEY" },
+  storage_endpoint: { provider: "s3-storage", envVar: "STORAGE_ENDPOINT" },
+  storage_bucket: { provider: "s3-storage", envVar: "STORAGE_BUCKET" },
+  storage_access_key: { provider: "s3-storage", envVar: "STORAGE_ACCESS_KEY_ID" },
+  storage_secret_key: { provider: "s3-storage", envVar: "STORAGE_SECRET_ACCESS_KEY" },
 } as const;
 
 export type StoredCredentialKind = "text" | "image" | "video" | keyof typeof EXTRA_KINDS;

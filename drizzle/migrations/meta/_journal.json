@@ -218,6 +218,13 @@
       "when": 1794923743793,
       "tag": "0030_project_app_rows",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1794950000000,
+      "tag": "0031_storage_credential_kinds",
+      "breakpoints": true
     }
   ]
 }
