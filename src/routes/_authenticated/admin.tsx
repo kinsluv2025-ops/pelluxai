@@ -1082,10 +1082,6 @@ const KEY_ORDER = [
   "lovable",
   "resend",
   "elevenlabs",
-  "storage_endpoint",
-  "storage_bucket",
-  "storage_access_key",
-  "storage_secret_key",
 ] as const;
 
 /** Write-only key management: values are stored server-side and never read back. */
