@@ -63,6 +63,7 @@ import { Route as ApiPublicProjectAiProjectIdChatRouteImport } from './routes/ap
 import { Route as ApiPublicProjectAuthGoogleCallbackRouteImport } from './routes/api/public/project-auth.google.callback'
 import { Route as ApiPublicProjectAuthGoogleStartRouteImport } from './routes/api/public/project-auth.google.start'
 import { Route as ApiPublicProjectFnProjectIdNameRouteImport } from './routes/api/public/project-fn.$projectId.$name'
+import { Route as ApiPublicProjectStorageProjectIdSplatRouteImport } from './routes/api/public/project-storage.$projectId.$'
 import { Route as ApiPublicV1ChatCompletionsRouteImport } from './routes/api/public/v1/chat.completions'
 import { Route as ApiPublicV1LivekitTokenRouteImport } from './routes/api/public/v1/livekit/token'
 
@@ -345,6 +346,12 @@ const ApiPublicProjectFnProjectIdNameRoute =
     path: '/api/public/project-fn/$projectId/$name',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicProjectStorageProjectIdSplatRoute =
+  ApiPublicProjectStorageProjectIdSplatRouteImport.update({
+    id: '/api/public/project-storage/$projectId/$',
+    path: '/api/public/project-storage/$projectId/$',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicV1ChatCompletionsRoute =
   ApiPublicV1ChatCompletionsRouteImport.update({
     id: '/completions',
@@ -411,6 +418,7 @@ export interface FileRoutesByFullPath {
   '/api/public/project-auth/google/callback': typeof ApiPublicProjectAuthGoogleCallbackRoute
   '/api/public/project-auth/google/start': typeof ApiPublicProjectAuthGoogleStartRoute
   '/api/public/project-fn/$projectId/$name': typeof ApiPublicProjectFnProjectIdNameRoute
+  '/api/public/project-storage/$projectId/$': typeof ApiPublicProjectStorageProjectIdSplatRoute
   '/api/public/v1/chat/completions': typeof ApiPublicV1ChatCompletionsRoute
   '/api/public/v1/livekit/token': typeof ApiPublicV1LivekitTokenRoute
 }
@@ -468,6 +476,7 @@ export interface FileRoutesByTo {
   '/api/public/project-auth/google/callback': typeof ApiPublicProjectAuthGoogleCallbackRoute
   '/api/public/project-auth/google/start': typeof ApiPublicProjectAuthGoogleStartRoute
   '/api/public/project-fn/$projectId/$name': typeof ApiPublicProjectFnProjectIdNameRoute
+  '/api/public/project-storage/$projectId/$': typeof ApiPublicProjectStorageProjectIdSplatRoute
   '/api/public/v1/chat/completions': typeof ApiPublicV1ChatCompletionsRoute
   '/api/public/v1/livekit/token': typeof ApiPublicV1LivekitTokenRoute
 }
@@ -527,6 +536,7 @@ export interface FileRoutesById {
   '/api/public/project-auth/google/callback': typeof ApiPublicProjectAuthGoogleCallbackRoute
   '/api/public/project-auth/google/start': typeof ApiPublicProjectAuthGoogleStartRoute
   '/api/public/project-fn/$projectId/$name': typeof ApiPublicProjectFnProjectIdNameRoute
+  '/api/public/project-storage/$projectId/$': typeof ApiPublicProjectStorageProjectIdSplatRoute
   '/api/public/v1/chat/completions': typeof ApiPublicV1ChatCompletionsRoute
   '/api/public/v1/livekit/token': typeof ApiPublicV1LivekitTokenRoute
 }
@@ -586,6 +596,7 @@ export interface FileRouteTypes {
     | '/api/public/project-auth/google/callback'
     | '/api/public/project-auth/google/start'
     | '/api/public/project-fn/$projectId/$name'
+    | '/api/public/project-storage/$projectId/$'
     | '/api/public/v1/chat/completions'
     | '/api/public/v1/livekit/token'
   fileRoutesByTo: FileRoutesByTo
@@ -643,6 +654,7 @@ export interface FileRouteTypes {
     | '/api/public/project-auth/google/callback'
     | '/api/public/project-auth/google/start'
     | '/api/public/project-fn/$projectId/$name'
+    | '/api/public/project-storage/$projectId/$'
     | '/api/public/v1/chat/completions'
     | '/api/public/v1/livekit/token'
   id:
@@ -701,6 +713,7 @@ export interface FileRouteTypes {
     | '/api/public/project-auth/google/callback'
     | '/api/public/project-auth/google/start'
     | '/api/public/project-fn/$projectId/$name'
+    | '/api/public/project-storage/$projectId/$'
     | '/api/public/v1/chat/completions'
     | '/api/public/v1/livekit/token'
   fileRoutesById: FileRoutesById
@@ -744,6 +757,7 @@ export interface RootRouteChildren {
   LovableEmailTransactionalPreviewRoute: typeof LovableEmailTransactionalPreviewRoute
   ApiPublicProjectAiProjectIdChatRoute: typeof ApiPublicProjectAiProjectIdChatRoute
   ApiPublicProjectFnProjectIdNameRoute: typeof ApiPublicProjectFnProjectIdNameRoute
+  ApiPublicProjectStorageProjectIdSplatRoute: typeof ApiPublicProjectStorageProjectIdSplatRoute
   ApiPublicV1LivekitTokenRoute: typeof ApiPublicV1LivekitTokenRoute
 }
 
@@ -1127,6 +1141,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicProjectFnProjectIdNameRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/project-storage/$projectId/$': {
+      id: '/api/public/project-storage/$projectId/$'
+      path: '/api/public/project-storage/$projectId/$'
+      fullPath: '/api/public/project-storage/$projectId/$'
+      preLoaderRoute: typeof ApiPublicProjectStorageProjectIdSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/v1/chat/completions': {
       id: '/api/public/v1/chat/completions'
       path: '/completions'
@@ -1256,6 +1277,8 @@ const rootRouteChildren: RootRouteChildren = {
   LovableEmailTransactionalPreviewRoute: LovableEmailTransactionalPreviewRoute,
   ApiPublicProjectAiProjectIdChatRoute: ApiPublicProjectAiProjectIdChatRoute,
   ApiPublicProjectFnProjectIdNameRoute: ApiPublicProjectFnProjectIdNameRoute,
+  ApiPublicProjectStorageProjectIdSplatRoute:
+    ApiPublicProjectStorageProjectIdSplatRoute,
   ApiPublicV1LivekitTokenRoute: ApiPublicV1LivekitTokenRoute,
 }
 export const routeTree = rootRouteImport
