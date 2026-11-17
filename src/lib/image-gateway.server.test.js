@@ -4,6 +4,8 @@ mock.module("@/lib/ai/providers.server", () => ({
   ProviderError: class extends Error {
   },
   readProviderSettings: async () => ({ image: { enabled: true } }),
+  isProviderCoolingDown: () => false,
+  noteProviderFailure: () => {},
   resolveStoredKey: async (kind) => kind === "openai" ? useOwnKey ? "test-key" : "" : kind === "image" ? "test-gateway-key" : ""
 }));
 const { editUploadedMedia } = await import("./image-gateway.server");

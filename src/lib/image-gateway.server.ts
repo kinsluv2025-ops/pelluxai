@@ -1,4 +1,4 @@
-import { ProviderError, readProviderSettings, resolveStoredKey } from "@/lib/ai/providers.server";
+import { ProviderError, isProviderCoolingDown, noteProviderFailure, readProviderSettings, resolveStoredKey } from "@/lib/ai/providers.server";
 
 const BASE_URL = "https://ai.gateway.lovable.dev/v1";
 export const IMAGE_EDIT_MODEL = "openai/gpt-image-2.5-sunburst";
@@ -182,7 +182,7 @@ export async function editUploadedMedia(input: {
   ]);
 
   const attempts: Array<{ label: string; run: () => Promise<Response> }> = [];
-  if (geminiKey) attempts.push({ label: "gemini", run: () => geminiEdit(geminiKey, input) });
+  if (geminiKey && !isProviderCoolingDown("gemini")) attempts.push({ label: "gemini", run: () => geminiEdit(geminiKey, input) });
   if (openAiKey && input.kind === "image")
     attempts.push({ label: "openai", run: () => openAiEdit(openAiKey, input) });
   if (gatewayKey) attempts.push({ label: "gateway", run: () => gatewayEdit(gatewayKey, input) });
@@ -200,6 +200,7 @@ export async function editUploadedMedia(input: {
       if (!shouldFailOver(res.status, text)) return res;
       lastStatus = res.status;
       lastMessage = errorMessage(res.status, text);
+      noteProviderFailure(attempt.label, res.status, text);
       console.error("[image] provider failed over", attempt.label, res.status);
     } catch (error) {
       const status = error instanceof FailoverError ? error.status : 502;
@@ -207,6 +208,7 @@ export async function editUploadedMedia(input: {
       if (!shouldFailOver(status, message)) throw error;
       lastStatus = status;
       lastMessage = message;
+      noteProviderFailure(attempt.label, status, message);
       console.error("[image] provider failed over", attempt.label, status);
     }
   }

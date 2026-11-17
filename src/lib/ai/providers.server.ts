@@ -242,6 +242,21 @@ function canFailOver(error: unknown) {
   );
 }
 
+// When a provider key reports it is out of quota, skip it for a while so each
+// request goes straight to the next key instead of waiting on a known failure.
+const QUOTA_COOLDOWN_MS = 30 * 60 * 1000;
+const quotaCooldown = new Map<string, number>();
+export function isProviderCoolingDown(label: string) {
+  const until = quotaCooldown.get(label);
+  if (!until) return false;
+  if (Date.now() > until) { quotaCooldown.delete(label); return false; }
+  return true;
+}
+export function noteProviderFailure(label: string, status: number, message: string) {
+  if (status === 429 || status === 402 || /quota|billing|credit|exceeded|exhausted/i.test(message))
+    quotaCooldown.set(label, Date.now() + QUOTA_COOLDOWN_MS);
+}
+
 /** Image generation with the owner's own Gemini key, billed to their Google account. */
 async function ownGeminiImage(key: string, prompt: string) {
   for (const model of ["gemini-3.1-flash-image", "gemini-2.5-flash-image"]) {
@@ -370,7 +385,7 @@ export const gatewayImageProvider: ImageProvider = {
     ]);
 
     const attempts: Array<{ label: string; run: () => Promise<{ url: string }> }> = [];
-    if (ownGemini) attempts.push({ label: "gemini", run: () => ownGeminiImage(ownGemini, fullPrompt) });
+    if (ownGemini && !isProviderCoolingDown("gemini")) attempts.push({ label: "gemini", run: () => ownGeminiImage(ownGemini, fullPrompt) });
     if (ownOpenAi)
       attempts.push({ label: "openai", run: () => ownOpenAiImage(ownOpenAi, fullPrompt, size) });
     if (gatewayKey) attempts.push({ label: "gateway", run: () => runGateway(gatewayKey) });
@@ -385,6 +400,7 @@ export const gatewayImageProvider: ImageProvider = {
       } catch (error) {
         lastError = error;
         if (!canFailOver(error)) throw error;
+        noteProviderFailure(attempt.label, (error as { status?: number })?.status ?? 0, error instanceof Error ? error.message : "");
         console.error("[ai] image provider failed over", attempt.label);
       }
     }
