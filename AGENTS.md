@@ -43,3 +43,4 @@
 - Project code-protection flags live in `project_code_protection` (service-role writes, owner-verified server functions); published-page hardening is applied only inside renderPublishedHtml so preview stays unchanged.
 - Imported-project security regression fixtures contain only repaired functions, not entire customer files; Luxmail rendering uses sanitized fragments and closed-list data actions so no inline handlers need sanitizer exceptions.
 - Project-app admin access is decided server-side by the app-admin project function (verified project account whose email matches the Pellux project owner); the page only hides admin UI, and payment settings accept public keys only, so admin can never be unlocked from the browser.
+- Long videos are built as a series of provider-sized clips sharing a seriesId in generation metadata, each charged as one video; the studio plays them back to back because the server runtime cannot join video files.

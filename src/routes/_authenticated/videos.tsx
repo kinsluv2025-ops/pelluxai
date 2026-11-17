@@ -19,6 +19,8 @@ import {
 } from "@/lib/app.functions";
 import { VIDEO_MODELS, DEFAULT_VIDEO_MODEL } from "@/lib/ai/types";
 import { describeVideoFailure } from "@/lib/video-errors";
+import { getPublicPricing } from "@/lib/public-pricing.functions";
+import { DURATION_CHOICES, durationLabel, planClips } from "@/lib/video-length";
 
 const MAX_AUTO_ATTEMPTS = 3;
 const MAX_UPLOAD_BYTES = 4 * 1024 * 1024;
@@ -113,6 +115,10 @@ function VideoStudio() {
   }, [pending.map((j) => j.id).join(","), queryClient, live]);
 
   const configured = status.data?.video.configured ?? false;
+  const pricing = useQuery({ queryKey: ["public-pricing"], queryFn: () => getPublicPricing() });
+  const perClip = pricing.data?.creditCosts.video ?? null;
+  const clips = planClips(duration, model);
+  const totalCost = perClip === null ? null : clips.length * perClip;
 
   const retry = useMutation({
     mutationFn: (id: string) => retryVideoJob({ data: { id } }),
@@ -124,19 +130,49 @@ function VideoStudio() {
   });
 
   const create = useMutation({
-    mutationFn: () =>
-      createVideoJob({
-        data: {
-          prompt,
-          model,
-          durationSeconds: duration,
-          aspectRatio,
-          ...(source ? { sourceUrl: source.url, sourceKind: source.kind } : {}),
-        },
-      }),
+    mutationFn: async () => {
+      if (clips.length === 1) {
+        return createVideoJob({
+          data: {
+            prompt,
+            model,
+            durationSeconds: duration,
+            aspectRatio,
+            ...(source ? { sourceUrl: source.url, sourceKind: source.kind } : {}),
+          },
+        });
+      }
+      const seriesId = crypto.randomUUID();
+      let made = 0;
+      for (const [i, seconds] of clips.entries()) {
+        const result = await createVideoJob({
+          data: {
+            prompt,
+            model,
+            durationSeconds: seconds,
+            aspectRatio,
+            seriesId,
+            part: i + 1,
+            parts: clips.length,
+            ...(source && i === 0 ? { sourceUrl: source.url, sourceKind: source.kind } : {}),
+          },
+        });
+        if (result.ok === false) {
+          return {
+            ok: false as const,
+            error: made
+              ? `Started ${made} of ${clips.length} parts, then stopped: ${result.error}`
+              : result.error,
+          };
+        }
+        made += 1;
+        await queryClient.invalidateQueries({ queryKey: ["generations", "video"] });
+      }
+      return { ok: true as const };
+    },
     onSuccess: async (result) => {
       if (result.ok === false) toast.error(result.error);
-      else toast.success("Video job created");
+      else toast.success(clips.length > 1 ? `Started ${clips.length} parts` : "Video job created");
       await queryClient.invalidateQueries({ queryKey: ["generations", "video"] });
     },
     onError: (error) =>
@@ -183,16 +219,16 @@ function VideoStudio() {
           />
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="duration">Duration (s)</Label>
+          <Label htmlFor="duration">Duration</Label>
           <select
             id="duration"
             className="w-full rounded-md border border-input bg-background px-2 py-2 text-sm"
             value={duration}
             onChange={(e) => setDuration(Number(e.target.value))}
           >
-            {[5, 8, 10, 15].map((d) => (
+            {DURATION_CHOICES.map((d) => (
               <option key={d} value={d}>
-                {d}
+                {durationLabel(d)}
               </option>
             ))}
           </select>
@@ -223,10 +259,19 @@ function VideoStudio() {
             ))}
           </select>
         </div>
-        <div className="flex items-end">
+        <div className="flex flex-col justify-end gap-2">
+          <p className="text-xs text-muted-foreground" aria-live="polite">
+            {clips.length > 1
+              ? `${clips.length} clips of up to ${Math.max(...clips)} sec, played as one video. `
+              : ""}
+            Cost:{" "}
+            <span className="font-medium text-foreground">
+              {totalCost === null ? "…" : `${totalCost} credits`}
+            </span>
+          </p>
           <Button type="submit" className="w-full" disabled={create.isPending || !configured}>
             {create.isPending ? <Loader2 className="size-4 animate-spin" /> : null}
-            Generate video
+            {totalCost === null ? "Generate video" : `Generate · ${totalCost} credits`}
           </Button>
         </div>
 
@@ -293,7 +338,9 @@ function VideoStudio() {
 
       <div className="mt-6 space-y-3">
         {jobs.data?.length ? (
-          jobs.data.map((job) => {
+          groupSeries(jobs.data).map((entry) => {
+            if (entry.kind === "series") return <SeriesCard key={entry.id} parts={entry.parts} />;
+            const job = entry.job;
             const meta = (job.metadata ?? {}) as Record<string, unknown>;
             const attempts = Number(meta["attempts"] ?? 1);
             const lastError = typeof meta["lastError"] === "string" ? meta["lastError"] : null;
@@ -510,6 +557,103 @@ function VideoProgress({
       {pollError && (
         <p className="flex items-center gap-2 text-xs text-amber-500">
           <AlertTriangle className="size-3.5" /> Status check problem: {pollError}
+        </p>
+      )}
+    </div>
+  );
+}
+
+type VideoRow = {
+  id: string;
+  prompt: string;
+  status: string;
+  output_url: string | null;
+  metadata: unknown;
+};
+
+function seriesOf(job: VideoRow) {
+  const m = (job.metadata ?? {}) as Record<string, unknown>;
+  return typeof m["seriesId"] === "string" && Number(m["parts"]) > 1
+    ? { id: m["seriesId"] as string, part: Number(m["part"] ?? 1), parts: Number(m["parts"]) }
+    : null;
+}
+
+function groupSeries<T extends VideoRow>(rows: T[]) {
+  const out: Array<{ kind: "single"; job: T } | { kind: "series"; id: string; parts: T[] }> = [];
+  const seen = new Map<string, T[]>();
+  for (const job of rows) {
+    const s = seriesOf(job);
+    if (!s) {
+      out.push({ kind: "single", job });
+      continue;
+    }
+    let list = seen.get(s.id);
+    if (!list) {
+      list = [];
+      seen.set(s.id, list);
+      out.push({ kind: "series", id: s.id, parts: list });
+    }
+    list.push(job);
+  }
+  for (const list of seen.values()) list.sort((a, b) => seriesOf(a)!.part - seriesOf(b)!.part);
+  return out;
+}
+
+/** Plays every finished part back to back, so the clips watch as one video. */
+function SeriesCard({ parts }: { parts: VideoRow[] }) {
+  const total = seriesOf(parts[0]!)?.parts ?? parts.length;
+  const ready = parts.filter((p) => p.output_url);
+  const failedCount = parts.filter((p) => p.status === "failed").length;
+  const [index, setIndex] = useState(0);
+  const current = ready[Math.min(index, ready.length - 1)];
+  const allReady = ready.length === total;
+
+  return (
+    <div className="rounded-xl border border-border bg-card p-4">
+      <div className="flex items-center justify-between gap-3">
+        <p className="line-clamp-1 text-sm">{parts[0]!.prompt}</p>
+        <span className="rounded-full border border-border px-2 py-0.5 text-xs">
+          {allReady
+            ? `Completed · ${total} parts`
+            : failedCount
+              ? `${failedCount} part(s) failed`
+              : `${ready.length} of ${total} parts ready`}
+        </span>
+      </div>
+      {current ? (
+        <div className="mt-3 space-y-2">
+          <video
+            key={current.id}
+            controls
+            playsInline
+            autoPlay={index > 0}
+            preload="auto"
+            src={current.output_url!}
+            onEnded={() => {
+              if (index + 1 < ready.length) setIndex(index + 1);
+            }}
+            className="w-full rounded-lg border border-border bg-black"
+          />
+          <p className="text-xs text-muted-foreground">
+            Playing part {Math.min(index, ready.length - 1) + 1} of {total}. Parts play one after
+            another as one video.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant="outline" onClick={() => setIndex(0)}>
+              Play from start
+            </Button>
+            {ready.map((p, i) => (
+              <Button key={p.id} size="sm" variant="ghost" asChild>
+                <a href={p.output_url!} download target="_blank" rel="noreferrer">
+                  <Download className="size-3.5" /> Part {i + 1}
+                </a>
+              </Button>
+            ))}
+          </div>
+        </div>
+      ) : (
+        <p className="mt-3 flex items-center gap-2 text-xs text-muted-foreground">
+          <Loader2 className="size-3.5 animate-spin" /> Making your parts…
         </p>
       )}
     </div>

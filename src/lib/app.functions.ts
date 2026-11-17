@@ -431,7 +431,18 @@ export const createVideoJob = createServerFn({ method: "POST" })
     const resolvedVideo = await resolveProvider("video", data.model);
     let job: { id: string; status: string };
     try {
-      job = await videoProvider.createVideo({ ...data, model: resolvedVideo.model });
+      const { seriesId: _s, part, parts, ...request } = data;
+      const providerPrompt =
+        parts && parts > 1
+          ? `${data.prompt}\n\n(This is part ${part} of ${parts} of one continuous video. Keep the same subjects, style and setting, and continue smoothly from the previous part.)`
+          : data.prompt;
+      job = await videoProvider.createVideo({
+        ...request,
+        prompt: providerPrompt,
+        // Only the first part starts from the uploaded photo or clip.
+        ...(part && part > 1 ? { sourceUrl: undefined, sourceKind: undefined } : {}),
+        model: resolvedVideo.model,
+      });
     } catch (error) {
       await refundCredits(context.userId, "video");
       const message = friendly(error, "Video job could not be created.");
@@ -466,6 +477,9 @@ export const createVideoJob = createServerFn({ method: "POST" })
           // Only remember links; uploaded files are too large to store here.
           sourceKind: data.sourceUrl ? (data.sourceKind ?? "image") : null,
           sourceUrl: data.sourceUrl?.startsWith("https://") ? data.sourceUrl : null,
+          seriesId: data.seriesId ?? null,
+          part: data.part ?? null,
+          parts: data.parts ?? null,
         },
       })
       .select("id, status, job_id")

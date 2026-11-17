@@ -109,6 +109,10 @@ export const videoRequestSchema = z.object({
     )
     .optional(),
   sourceKind: z.enum(["image", "video"]).optional(),
+  // Long videos: several clips in a row that play back as one video.
+  seriesId: z.string().uuid().optional(),
+  part: z.number().int().min(1).max(40).optional(),
+  parts: z.number().int().min(1).max(40).optional(),
 });
 
 export const fileOperationSchema = z.discriminatedUnion("type", [
