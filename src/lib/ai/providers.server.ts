@@ -584,6 +584,10 @@ export async function providerStatusDetailed() {
     "lovable",
     "resend",
     "elevenlabs",
+    "storage_endpoint",
+    "storage_bucket",
+    "storage_access_key",
+    "storage_secret_key",
   ] as const;
   const stored = await Promise.all(kinds.map((k) => storedCredential(k as CredentialKind)));
   return kinds.map((kind, i) => {
