@@ -38,6 +38,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { ErrorState } from "@/components/app-shell";
 import { GithubExportDialog } from "@/components/github-export-dialog";
 import { PublishProjectDialog } from "@/components/publish-project-dialog";
+import { RepublishButton } from "@/components/republish-button";
 import { ProjectSettingsDialog } from "@/components/project-settings-dialog";
 import { ProjectSecretsButton } from "@/components/project-secrets-button";
 import { ProjectUsersButton } from "@/components/project-users-button";
@@ -655,6 +656,7 @@ function ProjectWorkspace() {
                 }}
                 onDomains={() => { setSettingsTab("domains"); setSettingsOpen(true); }}
               />
+              <RepublishButton projectId={id} />
               <ProjectZipButton name={project.data?.project.name ?? "project"} files={files} />
               <ProjectHistoryDialog versions={versions.data ?? []} restoring={restore.isPending} onRestore={(v) => restore.mutate(v)} open={historyOpen} onOpenChange={setHistoryOpen} />
               <ProjectSecretsButton projectId={id} />
