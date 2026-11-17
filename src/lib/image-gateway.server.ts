@@ -125,7 +125,7 @@ async function openAiEdit(
   const body = new FormData();
   body.append("image[]", input.file, input.file.name);
   for (const extra of input.extraFiles ?? []) body.append("image[]", extra, extra.name);
-  body.set("model", "gpt-image-1");
+  body.set("model", "gpt-image-2.5-sunburst");
   body.set("prompt", input.prompt);
   if (input.size) body.set("size", input.size);
   if (input.quality) body.set("quality", input.quality);
