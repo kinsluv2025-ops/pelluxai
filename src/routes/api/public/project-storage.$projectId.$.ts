@@ -21,7 +21,7 @@ async function caller(projectId: string, request: Request) {
   return { id: String(acct.id), isAdmin: await checkAppAdmin(supabaseAdmin, projectId, acct.id) };
 }
 
-function target(params: { projectId: string; _splat?: string }) {
+function target(params: { projectId: string; _splat?: string | undefined }) {
   if (!z.string().uuid().safeParse(params.projectId).success) return null;
   const [bucket, ...rest] = (params._splat ?? "").split("/");
   return { bucket: bucket ?? "", path: rest.join("/") };
