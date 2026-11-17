@@ -455,8 +455,9 @@ export const videoProvider: VideoProvider = {
       body: JSON.stringify({
         model: model || DEFAULT_VIDEO_MODEL,
         prompt,
-        ...(durationSeconds ? { duration_seconds: durationSeconds } : {}),
-        ...(aspectRatio ? { aspect_ratio: aspectRatio } : {}),
+        duration: Math.min(10, Math.max(3, Math.round(durationSeconds || 5))),
+        resolution: "720p",
+        aspect_ratio: aspectRatio === "9:16" ? "9:16" : aspectRatio === "1:1" ? "1:1" : "16:9",
         ...(sourceUrl
           ? sourceKind === "video"
             ? { video_url: sourceUrl }
