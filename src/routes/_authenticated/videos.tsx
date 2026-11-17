@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, Download, Loader2, RotateCcw, Radio, Upload, Wand2, X } from "lucide-react";
 import { toast } from "sonner";
 
+import { MediaStudioTabs } from "@/components/media-studio-tabs";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -181,6 +182,7 @@ function VideoStudio() {
 
   return (
     <div className="mx-auto max-w-5xl p-6">
+      <MediaStudioTabs />
       <PageHeader
         title="Video Studio"
         description="Video generation runs as an asynchronous job. Status updates as the provider reports progress."

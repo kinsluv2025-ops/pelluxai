@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { PageHeader } from "@/components/app-shell";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { MediaStudioTabs } from "@/components/media-studio-tabs";
 import { supabase } from "@/integrations/supabase/client";
 import { VOICES } from "@/lib/voices";
 import { cn } from "@/lib/utils";
@@ -59,6 +60,7 @@ function VoicePage() {
 
   return (
     <div className="mx-auto w-full max-w-3xl space-y-6 p-4 md:p-8">
+      <MediaStudioTabs />
       <PageHeader title="Voice Studio" description="Type anything and hear it spoken in a natural voice." />
       <Textarea
         value={text}

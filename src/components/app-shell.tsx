@@ -17,7 +17,6 @@ import {
   Menu,
   X,
   Store,
-  Mic,
 } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
@@ -29,8 +28,7 @@ import { cn } from "@/lib/utils";
 const NAV = [
   { to: "/chat", label: "Chat", icon: MessageSquare },
   { to: "/images", label: "Image Studio", icon: ImageIcon },
-  { to: "/videos", label: "Video Studio", icon: Video },
-  { to: "/voice", label: "Voice Studio", icon: Mic },
+  { to: "/videos", label: "Video & Audio", icon: Video },
   { to: "/code", label: "Code", icon: Code2 },
   { to: "/run", label: "Run", icon: Play },
   { to: "/projects", label: "Projects", icon: FolderKanban },
@@ -122,7 +120,7 @@ export function AppShell({
               to={item.to}
               className={cn(
                 "flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-                pathname.startsWith(item.to) && "bg-accent text-foreground",
+                (pathname.startsWith(item.to) || (item.to === "/videos" && pathname.startsWith("/voice"))) && "bg-accent text-foreground",
               )}
             >
               <item.icon className="size-4" aria-hidden />
