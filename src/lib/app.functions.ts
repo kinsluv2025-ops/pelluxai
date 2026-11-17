@@ -1037,12 +1037,6 @@ export const proposeProjectChanges = createServerFn({ method: "POST" })
       const { data: ok } = await (supabaseAdmin as any).rpc("claim_free_fix", { _user_id: context.userId, _limit: FREE_FIX_DAILY_LIMIT });
       free = ok === true;
     }
-    // Workspace admins (SUPER_ADMIN / ADMIN) build on the admin allowance, so their balance is never charged.
-    let adminFree = false;
-    if (!free) {
-      const { isWorkspaceAdmin } = await import("@/lib/livekit.server");
-      if (await isWorkspaceAdmin(context.userId).catch(() => false)) free = adminFree = true;
-    }
     const creditsSpent = free ? 0 : (rules.costs[creditAction] ?? 1);
     let balanceAfter: number | null = null;
     try {
@@ -1060,9 +1054,7 @@ export const proposeProjectChanges = createServerFn({ method: "POST" })
       };
     }
     const fail_ = (error: string) => {
-      if (adminFree) {
-        /* admin builds charge nothing, so nothing to give back */
-      } else if (free) {
+      if (free) {
         void import("@/integrations/supabase/client.server").then(({ supabaseAdmin }) =>
           (supabaseAdmin as any).rpc("release_free_fix", { _user_id: context.userId }),
         );
