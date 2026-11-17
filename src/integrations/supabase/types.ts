@@ -699,6 +699,36 @@ export type Database = {
           },
         ]
       }
+      project_app_rows: {
+        Row: {
+          created_at: string
+          data: Json
+          id: string
+          owner: string | null
+          project_id: string
+          tbl: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          data?: Json
+          id?: string
+          owner?: string | null
+          project_id: string
+          tbl: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          data?: Json
+          id?: string
+          owner?: string | null
+          project_id?: string
+          tbl?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       project_auth_settings: {
         Row: {
           apple_enabled: boolean

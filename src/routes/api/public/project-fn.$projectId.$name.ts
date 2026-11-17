@@ -10,7 +10,7 @@ const CORS = {
 };
 const json = (b: unknown, status = 200) => Response.json(b, { status, headers: CORS });
 
-const NAMES = ["bot-control", "bot-tick", "lbank-balance", "mail-store", "app-admin"] as const;
+const NAMES = ["bot-control", "bot-tick", "lbank-balance", "mail-store", "app-admin", "app-data"] as const;
 const SECRET_KEYS = new Set(["lbank_api_key", "lbank_secret_key", "api_key", "secret_key", "supabase_key", "vps_api_key"]);
 const body = z
   .object({
@@ -47,6 +47,27 @@ export const Route = createFileRoute("/api/public/project-fn/$projectId/$name")(
         if (input.health) return json({ status: "ok", function: name, host: "pellux" });
 
         const token = (request.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
+        if (name === "app-data") {
+          // Generic app rows: anonymous callers may only read public tables; access rules live in app-data.server.
+          const { supabaseAdmin: adb } = await import("@/integrations/supabase/client.server");
+          const ad = await import("@/lib/app-data.server");
+          const { getSessionUser: gsu } = await import("@/lib/project-auth.server");
+          const acct: any = token ? await gsu(projectId, token).catch(() => null) : null;
+          if (token && !acct?.id) return json({ error: "unauthorized" }, 401);
+          if (limited(`${projectId}:${acct?.id ?? request.headers.get("cf-connecting-ip") ?? "anon"}:data`)) return json({ error: "rate_limited" }, 429);
+          const { data: proj } = await (adb as any).from("projects").select("id").eq("id", projectId).maybeSingle();
+          if (!proj) return json({ error: "not_found" }, 404);
+          const isAdmin = acct?.id ? await (await import("@/lib/app-admin.server")).checkAppAdmin(adb, projectId, acct.id) : false;
+          if (input.action === "whoami") {
+            if (acct?.id) await ad.ensureProfile(adb, projectId, acct);
+            return json({ isAdmin, user: acct ?? null });
+          }
+          const q = (input as any).query;
+          if (!q || typeof q !== "object" || !["select", "insert", "upsert", "update", "delete"].includes(q.op) || typeof q.table !== "string") return json({ error: "invalid_body" }, 400);
+          const r: any = await ad.runAppQuery(adb, projectId, { accountId: acct?.id ?? null, isAdmin }, q);
+          if (r.error) return json({ error: r.error }, r.status ?? 400);
+          return json({ data: r.data, count: r.count ?? null });
+        }
         if (!token) return json({ error: "unauthorized" }, 401);
         const { getSessionUser } = await import("@/lib/project-auth.server");
         const user = await getSessionUser(projectId, token).catch(() => null);

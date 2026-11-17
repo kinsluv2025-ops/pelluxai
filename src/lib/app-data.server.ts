@@ -1,0 +1,174 @@
+// Generic row store for apps hosted on Pellux (no own database). Rows live in project_app_rows,
+// scoped per project; visibility and write rights are decided here, never by the browser.
+export type Filter = { op: string; col: string; val: unknown };
+export type AppQuery = {
+  op: "select" | "insert" | "upsert" | "update" | "delete";
+  table: string;
+  filters?: Filter[];
+  or?: string | null;
+  order?: { col: string; asc: boolean }[];
+  limit?: number | null;
+  offset?: number | null;
+  values?: unknown;
+  onConflict?: string | null;
+  count?: boolean;
+};
+export type Actor = { accountId: string | null; isAdmin: boolean };
+
+export const TABLE_RE = /^[a-z_][a-z0-9_]{0,62}$/;
+const ALIASES: Record<string, string> = { user_pages_safe: "user_pages", public_developer_apps: "developer_oauth_clients" };
+/** Readable by anyone (signed in or not). Everything else: only the owner, people named in the row, or the admin. */
+export const PUBLIC_READ = new Set([
+  "profiles", "posts", "post_likes", "post_comments", "post_views", "page_posts", "page_post_likes", "page_post_comments",
+  "page_post_views", "user_pages", "page_followers", "page_likes", "page_comments", "user_follows", "stories", "story_reactions",
+  "reels", "reel_likes", "reel_comments", "reel_views", "audio_rooms", "audio_room_listeners", "audio_room_speakers",
+  "live_streams", "live_stream_guests", "live_stream_likes", "live_stream_comments", "live_stream_messages", "page_live_streams",
+  "music_tracks", "audio", "videos", "app_settings", "app_releases", "creator_profiles", "marketplace_listings",
+  "highlight_pins", "milestones", "developer_profiles",
+]);
+/** Only the admin may change these. */
+export const ADMIN_WRITE = new Set(["app_settings", "app_releases", "user_roles", "product_eligibility_rules", "milestones", "payouts_admin"]);
+const MAX_ROWS = 5000;
+
+export const realTable = (t: string) => ALIASES[t] ?? t;
+
+type Stored = { id: string; owner: string | null; data: Record<string, any> };
+
+export function canRead(table: string, r: Stored, a: Actor) {
+  if (a.isAdmin || PUBLIC_READ.has(table)) return true;
+  if (!a.accountId) return false;
+  if (r.owner === a.accountId) return true;
+  return Object.values(r.data).some((v) => v === a.accountId);
+}
+export function canWrite(table: string, r: Stored | null, a: Actor) {
+  if (!a.accountId) return false;
+  if (a.isAdmin) return true;
+  if (ADMIN_WRITE.has(table)) return false;
+  return !r || r.owner === a.accountId;
+}
+
+const cmp = (x: any, y: any) => (x === y ? 0 : x == null ? -1 : y == null ? 1 : x < y ? -1 : 1);
+function likeRe(p: string, i: boolean) {
+  return new RegExp("^" + p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/%/g, ".*").replace(/_/g, ".") + "$", i ? "i" : "");
+}
+function parseVal(v: string): unknown {
+  if (v === "null") return null;
+  if (v === "true") return true;
+  if (v === "false") return false;
+  return v;
+}
+export function test(row: Record<string, any>, f: Filter): boolean {
+  const v = row[f.col];
+  const w: any = f.val;
+  const loose = (a: any, b: any) => a === b || (a != null && b != null && String(a) === String(b));
+  switch (f.op) {
+    case "eq": return loose(v, w);
+    case "neq": return !loose(v, w);
+    case "gt": return v != null && cmp(v, w) > 0;
+    case "gte": return v != null && cmp(v, w) >= 0;
+    case "lt": return v != null && cmp(v, w) < 0;
+    case "lte": return v != null && cmp(v, w) <= 0;
+    case "in": return Array.isArray(w) && w.some((x) => loose(v, x));
+    case "is": return w === null ? v == null : v === w;
+    case "not.is": return w === null ? v != null : v !== w;
+    case "not.eq": return !loose(v, w);
+    case "not.in": return !(Array.isArray(w) && w.some((x) => loose(v, x)));
+    case "like": return typeof v === "string" && likeRe(String(w), false).test(v);
+    case "ilike": return typeof v === "string" && likeRe(String(w), true).test(v);
+    case "contains": return Array.isArray(v) && Array.isArray(w) && w.every((x) => v.includes(x));
+    default: return true;
+  }
+}
+/** Parses PostgREST "a.eq.1,b.ilike.%x%" or-strings into filters (one level, no nesting). */
+export function parseOr(s: string): Filter[] {
+  return s.split(",").map((part) => {
+    const [col, ...rest] = part.split(".");
+    let op = rest.shift() ?? "eq";
+    if (op === "not") op = "not." + (rest.shift() ?? "eq");
+    let raw = rest.join(".");
+    const val = /^\(.*\)$/.test(raw) ? raw.slice(1, -1).split(",").map(parseVal) : parseVal(raw);
+    return { col: col!, op, val };
+  });
+}
+export function matches(row: Record<string, any>, q: Pick<AppQuery, "filters" | "or">) {
+  if (!(q.filters ?? []).every((f) => test(row, f))) return false;
+  if (q.or) return parseOr(q.or).some((f) => test(row, f));
+  return true;
+}
+
+const view = (r: Stored) => ({ ...r.data, id: r.data.id ?? r.id });
+
+export async function runAppQuery(db: any, projectId: string, a: Actor, q: AppQuery) {
+  if (!TABLE_RE.test(q.table)) return { error: "invalid_table", status: 400 };
+  const table = realTable(q.table);
+  const { data: raw, error } = await db.from("project_app_rows").select("id, owner, data").eq("project_id", projectId).eq("tbl", table).order("created_at", { ascending: false }).limit(MAX_ROWS);
+  if (error) return { error: "internal_error", status: 500 };
+  const rows: Stored[] = raw ?? [];
+  const now = new Date().toISOString();
+
+  if (q.op === "select") {
+    let out = rows.filter((r) => canRead(table, r, a)).map(view).filter((r) => matches(r, q));
+    for (const o of [...(q.order ?? [])].reverse()) out.sort((x, y) => (o.asc ? 1 : -1) * cmp(x[o.col], y[o.col]));
+    const total = out.length;
+    const off = Math.max(0, q.offset ?? 0);
+    out = out.slice(off, q.limit != null ? off + Math.max(0, q.limit) : undefined);
+    return { data: out, count: q.count ? total : null };
+  }
+
+  if (!a.accountId) return { error: "Sign in first.", status: 401 };
+  const list = (Array.isArray(q.values) ? q.values : [q.values]).filter((v) => v && typeof v === "object") as Record<string, any>[];
+
+  if (q.op === "insert" || q.op === "upsert") {
+    if (!canWrite(table, null, a)) return { error: "forbidden", status: 403 };
+    const keys = (q.onConflict || "id").split(",").map((s) => s.trim());
+    const result: any[] = [];
+    for (const v of list.slice(0, 500)) {
+      const existing = q.op === "upsert" && keys.every((k) => v[k] != null) ? rows.find((r) => keys.every((k) => String(view(r)[k]) === String(v[k]))) : undefined;
+      if (existing) {
+        if (!canWrite(table, existing, a)) return { error: "forbidden", status: 403 };
+        const data = { ...existing.data, ...v, updated_at: now };
+        const { error: e } = await db.from("project_app_rows").update({ data, updated_at: now }).eq("id", existing.id);
+        if (e) return { error: "internal_error", status: 500 };
+        result.push(view({ ...existing, data }));
+        continue;
+      }
+      const id = typeof v.id === "string" && v.id ? v.id : crypto.randomUUID();
+      if (rows.some((r) => String(view(r).id) === id)) return { error: "duplicate key", status: 409 };
+      const data = { created_at: now, updated_at: now, ...v, id };
+      const { error: e } = await db.from("project_app_rows").insert({ project_id: projectId, tbl: table, owner: a.accountId, data });
+      if (e) return { error: "internal_error", status: 500 };
+      result.push(data);
+    }
+    return { data: result };
+  }
+
+  const targets = rows.filter((r) => canRead(table, r, a) && matches(view(r), q));
+  if (targets.some((r) => !canWrite(table, r, a))) return { error: "forbidden", status: 403 };
+  if (q.op === "delete") {
+    if (targets.length) {
+      const { error: e } = await db.from("project_app_rows").delete().in("id", targets.map((r) => r.id));
+      if (e) return { error: "internal_error", status: 500 };
+    }
+    return { data: targets.map(view) };
+  }
+  const patch = (list[0] ?? {}) as Record<string, any>;
+  delete patch.id;
+  const result: any[] = [];
+  for (const r of targets) {
+    const data = { ...r.data, ...patch, updated_at: now };
+    const { error: e } = await db.from("project_app_rows").update({ data, updated_at: now }).eq("id", r.id);
+    if (e) return { error: "internal_error", status: 500 };
+    result.push(view({ ...r, data }));
+  }
+  return { data: result };
+}
+
+/** Creates the signed-in account's profile row the first time it is seen. */
+export async function ensureProfile(db: any, projectId: string, acct: { id: string; email?: string | null; display_name?: string | null }) {
+  const { data } = await db.from("project_app_rows").select("id").eq("project_id", projectId).eq("tbl", "profiles").eq("owner", acct.id).limit(1);
+  if (data?.length) return;
+  const now = new Date().toISOString();
+  const name = acct.display_name || (acct.email ? acct.email.split("@")[0] : "Member");
+  const username = String(name).toLowerCase().replace(/[^a-z0-9_]/g, "") + acct.id.slice(0, 4);
+  await db.from("project_app_rows").insert({ project_id: projectId, tbl: "profiles", owner: acct.id, data: { id: acct.id, user_id: acct.id, full_name: name, display_name: name, username, avatar_url: null, created_at: now, updated_at: now } });
+}

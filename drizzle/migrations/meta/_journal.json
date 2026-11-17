@@ -211,6 +211,13 @@
       "when": 1794692920034,
       "tag": "0029_provider_kinds_extra",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1794923743793,
+      "tag": "0030_project_app_rows",
+      "breakpoints": true
     }
   ]
 }
