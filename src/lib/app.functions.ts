@@ -366,12 +366,26 @@ export const listGenerations = createServerFn({ method: "GET" })
   .handler(async ({ data, context }) => {
     let query = context.supabase
       .from("generations")
-      .select("id, type, provider, model, prompt, status, output_url, metadata, created_at")
+      // Image rows hold megabytes of inline data; never pull it in a list (it times out).
+      .select(
+        data.type === "video"
+          ? "id, type, provider, model, prompt, status, output_url, metadata, created_at"
+          : "id, type, provider, model, prompt, status, metadata, created_at",
+      )
       .order("created_at", { ascending: false })
       .limit(60);
     if (data.type) query = query.eq("type", data.type);
-    const { data: rows, error } = await query;
+    const { data: rawRows, error } = await query;
     fail(error);
+    const rows = ((rawRows ?? []) as unknown as Array<Record<string, unknown> & { id: string; type: string; status: string; output_url?: string | null }>).map((row) => ({
+      ...row,
+      output_url:
+        row.output_url !== undefined
+          ? row.output_url
+          : row.type === "image" && row.status === "completed"
+            ? "data:"
+            : null,
+    })) as unknown as Array<{ id: string; type: string; provider: string | null; model: string | null; prompt: string; status: string; output_url: string | null; metadata: unknown; created_at: string }>;
     // Keep the full saved image intact; deliver its bytes separately through an
     // owner-authenticated raw route, below the server-function output limit.
     return (rows ?? []).map((row) => ({

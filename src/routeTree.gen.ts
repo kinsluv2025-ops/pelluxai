@@ -55,6 +55,7 @@ import { Route as ApiPublicGithubCallbackRouteImport } from './routes/api/public
 import { Route as ApiPublicV1ChatRouteImport } from './routes/api/public/v1/chat'
 import { Route as ApiPublicV1ImagesRouteImport } from './routes/api/public/v1/images'
 import { Route as ApiPublicV1ModelsRouteImport } from './routes/api/public/v1/models'
+import { Route as ApiPublicVideoJobIdRouteImport } from './routes/api/public/video/$jobId'
 import { Route as LovableEmailAuthPreviewRouteImport } from './routes/lovable/email/auth/preview'
 import { Route as LovableEmailAuthWebhookRouteImport } from './routes/lovable/email/auth/webhook'
 import { Route as LovableEmailTransactionalPreviewRouteImport } from './routes/lovable/email/transactional/preview'
@@ -299,6 +300,11 @@ const ApiPublicV1ModelsRoute = ApiPublicV1ModelsRouteImport.update({
   path: '/api/public/v1/models',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicVideoJobIdRoute = ApiPublicVideoJobIdRouteImport.update({
+  id: '/api/public/video/$jobId',
+  path: '/api/public/video/$jobId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LovableEmailAuthPreviewRoute = LovableEmailAuthPreviewRouteImport.update({
   id: '/lovable/email/auth/preview',
   path: '/lovable/email/auth/preview',
@@ -397,6 +403,7 @@ export interface FileRoutesByFullPath {
   '/api/public/v1/chat': typeof ApiPublicV1ChatRouteWithChildren
   '/api/public/v1/images': typeof ApiPublicV1ImagesRoute
   '/api/public/v1/models': typeof ApiPublicV1ModelsRoute
+  '/api/public/video/$jobId': typeof ApiPublicVideoJobIdRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
@@ -453,6 +460,7 @@ export interface FileRoutesByTo {
   '/api/public/v1/chat': typeof ApiPublicV1ChatRouteWithChildren
   '/api/public/v1/images': typeof ApiPublicV1ImagesRoute
   '/api/public/v1/models': typeof ApiPublicV1ModelsRoute
+  '/api/public/video/$jobId': typeof ApiPublicVideoJobIdRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
@@ -511,6 +519,7 @@ export interface FileRoutesById {
   '/api/public/v1/chat': typeof ApiPublicV1ChatRouteWithChildren
   '/api/public/v1/images': typeof ApiPublicV1ImagesRoute
   '/api/public/v1/models': typeof ApiPublicV1ModelsRoute
+  '/api/public/video/$jobId': typeof ApiPublicVideoJobIdRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
@@ -569,6 +578,7 @@ export interface FileRouteTypes {
     | '/api/public/v1/chat'
     | '/api/public/v1/images'
     | '/api/public/v1/models'
+    | '/api/public/video/$jobId'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
     | '/lovable/email/transactional/preview'
@@ -625,6 +635,7 @@ export interface FileRouteTypes {
     | '/api/public/v1/chat'
     | '/api/public/v1/images'
     | '/api/public/v1/models'
+    | '/api/public/video/$jobId'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
     | '/lovable/email/transactional/preview'
@@ -682,6 +693,7 @@ export interface FileRouteTypes {
     | '/api/public/v1/chat'
     | '/api/public/v1/images'
     | '/api/public/v1/models'
+    | '/api/public/video/$jobId'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
     | '/lovable/email/transactional/preview'
@@ -726,6 +738,7 @@ export interface RootRouteChildren {
   ApiPublicV1ChatRoute: typeof ApiPublicV1ChatRouteWithChildren
   ApiPublicV1ImagesRoute: typeof ApiPublicV1ImagesRoute
   ApiPublicV1ModelsRoute: typeof ApiPublicV1ModelsRoute
+  ApiPublicVideoJobIdRoute: typeof ApiPublicVideoJobIdRoute
   LovableEmailAuthPreviewRoute: typeof LovableEmailAuthPreviewRoute
   LovableEmailAuthWebhookRoute: typeof LovableEmailAuthWebhookRoute
   LovableEmailTransactionalPreviewRoute: typeof LovableEmailTransactionalPreviewRoute
@@ -1058,6 +1071,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicV1ModelsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/video/$jobId': {
+      id: '/api/public/video/$jobId'
+      path: '/api/public/video/$jobId'
+      fullPath: '/api/public/video/$jobId'
+      preLoaderRoute: typeof ApiPublicVideoJobIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/lovable/email/auth/preview': {
       id: '/lovable/email/auth/preview'
       path: '/lovable/email/auth/preview'
@@ -1230,6 +1250,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicV1ChatRoute: ApiPublicV1ChatRouteWithChildren,
   ApiPublicV1ImagesRoute: ApiPublicV1ImagesRoute,
   ApiPublicV1ModelsRoute: ApiPublicV1ModelsRoute,
+  ApiPublicVideoJobIdRoute: ApiPublicVideoJobIdRoute,
   LovableEmailAuthPreviewRoute: LovableEmailAuthPreviewRoute,
   LovableEmailAuthWebhookRoute: LovableEmailAuthWebhookRoute,
   LovableEmailTransactionalPreviewRoute: LovableEmailTransactionalPreviewRoute,

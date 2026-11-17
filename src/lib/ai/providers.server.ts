@@ -276,7 +276,7 @@ async function ownOpenAiImage(key: string, prompt: string, size?: string) {
     method: "POST",
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
     body: JSON.stringify({
-      model: "gpt-image-1",
+      model: "gpt-image-2.5-sunburst",
       prompt,
       ...(openAiSize(size) ? { size: openAiSize(size) } : {}),
     }),
@@ -496,7 +496,11 @@ export const videoProvider: VideoProvider = {
     });
     if (!res.ok) throw mapUpstreamError(res.status, "Could not read the video job status.");
     const job = readJob((await res.json()) as Record<string, unknown>);
-    return { ...job, id: job.id || id };
+    const jobId = job.id || id;
+    // The gateway serves the finished MP4 from /content; point at our proxy so the link never expires early.
+    if (job.status === "completed" && !job.url && /^video_[a-z0-9]+$/i.test(jobId))
+      return { ...job, id: jobId, url: `/api/public/video/${jobId}` };
+    return { ...job, id: jobId };
   },
 };
 
