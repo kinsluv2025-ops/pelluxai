@@ -1056,6 +1056,18 @@ function ProjectWorkspace() {
                 ))}
               </div>
             )}
+            {buildError && (
+              <ErrorCard
+                title="Build failed"
+                message={buildError}
+                onFix={() => fixWithAi(`The last build failed with: ${buildError}`)}
+                onEdit={openEditor}
+                onDismiss={() => setBuildError(null)}
+                onConnect={() => connectToBuild(`The last build failed with: ${buildError}`)}
+                busy={propose.isPending}
+              />
+            )}
+            <BuildDetailsTimeline runs={runs} onPreview={() => { setShowPreview(true); setMobileTab("canvas"); }} />
             {plan && planOptions.length > 1 && (
               <div className="space-y-2 text-xs">
                 <p className="font-medium">Choose how to build ({planOptions.length} options)</p>
@@ -1112,18 +1124,6 @@ function ProjectWorkspace() {
                 </div>
               </div>
             )}
-            {buildError && (
-              <ErrorCard
-                title="Build failed"
-                message={buildError}
-                onFix={() => fixWithAi(`The last build failed with: ${buildError}`)}
-                onEdit={openEditor}
-                onDismiss={() => setBuildError(null)}
-                onConnect={() => connectToBuild(`The last build failed with: ${buildError}`)}
-                busy={propose.isPending}
-              />
-            )}
-            <BuildDetailsTimeline runs={runs} onPreview={() => { setShowPreview(true); setMobileTab("canvas"); }} />
             {proposal && (
               <div className="space-y-2 rounded-lg border border-border p-3 text-xs">
                 <p className="text-muted-foreground">{proposal.summary}</p>
