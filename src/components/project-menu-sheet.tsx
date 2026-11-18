@@ -1,7 +1,7 @@
 import { useState, type ComponentType } from "react";
 import { Link } from "@tanstack/react-router";
 import {
-  ArrowLeft, Bot, ChartLine, Copy, CreditCard, Database, FileText, Globe, HardDrive, Mail, Menu,
+  ArrowLeft, Bot, Cloud, ChartLine, Copy, CreditCard, Database, FileText, Globe, HardDrive, Mail, Menu,
   PencilLine, Plug, Sparkles, Users,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -14,7 +14,7 @@ import { ProjectAiKeySettings } from "@/components/project-ai-key-settings";
 import { SITE_URL } from "@/lib/site";
 
 type Section =
-  | "analytics" | "database" | "users" | "storage" | "ai" | "agents" | "payments" | "emails";
+  | "cloud" | "analytics" | "database" | "users" | "storage" | "ai" | "agents" | "payments" | "emails";
 
 type Item = { id: string; label: string; icon: ComponentType<{ className?: string }> };
 
@@ -23,6 +23,7 @@ const TOP: Item[] = [
   { id: "files", label: "Files", icon: FileText },
 ];
 const MAIN: Item[] = [
+  { id: "cloud", label: "Cloud", icon: Cloud },
   { id: "analytics", label: "Analytics", icon: ChartLine },
   { id: "database", label: "Database", icon: Database },
   { id: "users", label: "Users", icon: Users },
@@ -54,6 +55,15 @@ function CopyRow({ label, value }: { label: string; value: string }) {
 function SectionBody({ section, projectId }: { section: Section; projectId: string }) {
   const fnBase = `${SITE_URL}/api/public/project-fn/${projectId}`;
   switch (section) {
+    case "cloud":
+      return (
+        <div className="space-y-6">
+          <p className="text-sm text-muted-foreground">Your app's Pellux Cloud: saved data, files and bot settings in one place.</p>
+          <DatabasePanel projectId={projectId} />
+          <StoragePanel projectId={projectId} />
+          <CopyRow label="Bot settings address" value={`${fnBase}/bot-control`} />
+        </div>
+      );
     case "analytics":
       return <div className="space-y-6"><BuildPanel projectId={projectId} /><SeoPanel projectId={projectId} /><SecurityPanel projectId={projectId} /></div>;
     case "database":
