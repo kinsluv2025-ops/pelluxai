@@ -24,13 +24,13 @@ export const RUNTIME_PROFILES = {
   },
   node: {
     label: "Node.js (npm start)",
-    command: "npm install --no-audit --no-fund --legacy-peer-deps && PORT=3000 npm start",
+    command: "(sudo swapon --show | grep -q swapfile || (sudo fallocate -l 1G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile)) >/dev/null 2>&1; NODE_OPTIONS=--max-old-space-size=384 npm install --omit=dev --no-audit --no-fund --legacy-peer-deps && PORT=3000 npm start",
     port: 3000,
     workdir: "/home/user/app",
   },
   vite: {
     label: "Vite dev server",
-    command: "npm install --no-audit --no-fund --legacy-peer-deps && npm run dev -- --host 0.0.0.0 --port 3000",
+    command: "(sudo swapon --show | grep -q swapfile || (sudo fallocate -l 1G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile)) >/dev/null 2>&1; NODE_OPTIONS=--max-old-space-size=384 npm install --omit=dev --no-audit --no-fund --legacy-peer-deps && npm run dev -- --host 0.0.0.0 --port 3000",
     port: 3000,
     workdir: "/home/user/app",
   },
@@ -237,7 +237,7 @@ export const e2bSandboxProvider: SandboxProvider = {
     const envd = e2bHost(externalId, 49983);
     const tag = `/tmp/pellux-cmd-${Date.now()}`;
     const envdAuth = { "X-Access-Token": await e2bEnvdToken(externalId) };
-    const wrapped = `cd /home/user/app 2>/dev/null; (${command}) > ${tag}.out 2>&1; echo $? > ${tag}.done`;
+    const wrapped = `(sudo swapon --show | grep -q swapfile || (sudo fallocate -l 1G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile)) >/dev/null 2>&1; export NODE_OPTIONS=--max-old-space-size=384; cd /home/user/app 2>/dev/null; (${command}) > ${tag}.out 2>&1; echo $? > ${tag}.done`;
     const start = await e2bStartProcess(externalId, envdAuth, { cmd: "/bin/bash", args: ["-lc", wrapped], cwd: "/home/user" });
     if (!start.ok) throw new SandboxError("The sandbox could not run that command.", 502);
     const read = async (path: string) => {
