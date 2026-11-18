@@ -41,6 +41,7 @@ import { PublishProjectDialog } from "@/components/publish-project-dialog";
 import { RepublishButton } from "@/components/republish-button";
 import { ProjectSettingsDialog } from "@/components/project-settings-dialog";
 import { ProjectSecretsButton } from "@/components/project-secrets-button";
+import { AppDataExplorerButton } from "@/components/app-data-explorer-button";
 import { ProjectUsersButton } from "@/components/project-users-button";
 import { ProjectSecurityButton } from "@/components/project-security-button";
 import { PreviewErrorsPanel } from "@/components/preview-errors-panel";
@@ -660,6 +661,7 @@ function ProjectWorkspace() {
               <ProjectZipButton name={project.data?.project.name ?? "project"} files={files} />
               <ProjectHistoryDialog versions={versions.data ?? []} restoring={restore.isPending} onRestore={(v) => restore.mutate(v)} open={historyOpen} onOpenChange={setHistoryOpen} />
               <ProjectSecretsButton projectId={id} />
+              <AppDataExplorerButton projectId={id} />
               <Button variant="outline" size="icon" aria-label="Settings" title="Settings" aria-expanded={toolsOpen} onClick={() => setToolsOpen((v) => !v)}>
                 <Settings2 className="size-4" />
               </Button>

@@ -53,6 +53,8 @@ export const TEXT_MODELS = [
   { id: "openai/gpt-5.5", label: "Pellux Genius (leading reasoning)" },
   { id: "google/gemini-3.1-pro-preview", label: "Pellux Chat Pro (deep reasoning)" },
   { id: "google/gemini-3.1-flash-lite", label: "Pellux Chat Lite (cheapest)" },
+  { id: "anthropic/claude-sonnet-4-5", label: "Pellux Claude Sonnet" },
+  { id: "anthropic/claude-opus-4-1", label: "Pellux Claude Opus" },
 ] as const;
 
 export const IMAGE_MODELS = [

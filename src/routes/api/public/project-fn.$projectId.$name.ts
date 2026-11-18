@@ -10,7 +10,7 @@ const CORS = {
 };
 const json = (b: unknown, status = 200) => Response.json(b, { status, headers: CORS });
 
-const NAMES = ["bot-control", "bot-tick", "lbank-balance", "mail-store", "app-admin", "app-data"] as const;
+const NAMES = ["bot-control", "bot-tick", "lbank-balance", "mail-store", "app-admin", "app-data", "send-email"] as const;
 const SECRET_KEYS = new Set(["lbank_api_key", "lbank_secret_key", "api_key", "secret_key", "supabase_key", "vps_api_key"]);
 const body = z
   .object({
@@ -66,7 +66,43 @@ export const Route = createFileRoute("/api/public/project-fn/$projectId/$name")(
           if (!q || typeof q !== "object" || !["select", "insert", "upsert", "update", "delete"].includes(q.op) || typeof q.table !== "string") return json({ error: "invalid_body" }, 400);
           const r: any = await ad.runAppQuery(adb, projectId, { accountId: acct?.id ?? null, isAdmin }, q);
           if (r.error) return json({ error: r.error }, r.status ?? 400);
+          if (q.op !== "select") {
+            const { broadcastAppChange } = await import("@/lib/project-realtime.server");
+            await broadcastAppChange(projectId, ad.realTable(q.table), q.op);
+          }
           return json({ data: r.data, count: r.count ?? null });
+        }
+        if (name === "send-email") {
+          // Apps send plain emails from Pellux's sender. Members may only email themselves; the verified owner may email anyone.
+          const mail = z.object({ to: z.string().trim().max(254), subject: z.string().trim().min(1).max(150), message: z.string().trim().min(1).max(5000) }).safeParse(input);
+          if (!mail.success) return json({ error: "invalid_body" }, 400);
+          if (!token) return json({ error: "unauthorized" }, 401);
+          const { getSessionUser: gsu2 } = await import("@/lib/project-auth.server");
+          const acct: any = await gsu2(projectId, token).catch(() => null);
+          if (!acct?.id) return json({ error: "unauthorized" }, 401);
+          const rules = await import("@/lib/project-email");
+          if (limited(`${projectId}:${acct.id}:mail`, rules.EMAIL_PER_MINUTE)) return json({ error: "rate_limited" }, 429);
+          const { supabaseAdmin: mdb } = await import("@/integrations/supabase/client.server");
+          const isAdmin = await (await import("@/lib/app-admin.server")).checkAppAdmin(mdb, projectId, acct.id);
+          const allowed = rules.emailAllowed(mail.data.to, acct.email, isAdmin);
+          if (!allowed.ok) return json({ error: allowed.error }, 403);
+          const since = new Date(Date.now() - 86_400_000).toISOString();
+          const { count } = await (mdb as any).from("project_app_rows").select("id", { count: "exact", head: true }).eq("project_id", projectId).eq("tbl", rules.EMAIL_LOG_TABLE).gte("created_at", since);
+          if (!rules.underDailyCap(count ?? 0)) return json({ error: "daily_limit_reached" }, 429);
+          const { data: proj } = await (mdb as any).from("projects").select("name").eq("id", projectId).maybeSingle();
+          if (!proj) return json({ error: "not_found" }, 404);
+          let status = "sent";
+          try {
+            const { sendTemplateEmail } = await import("@/lib/email-templates/send-email");
+            const res = await sendTemplateEmail("project-message", mail.data.to, { templateData: { subject: mail.data.subject, message: mail.data.message, appName: proj.name } });
+            if (!res.sent) status = res.reason;
+          } catch (e: any) {
+            status = e?.code ?? "send_failed";
+          }
+          const now = new Date().toISOString();
+          await (mdb as any).from("project_app_rows").insert({ project_id: projectId, tbl: rules.EMAIL_LOG_TABLE, owner: acct.id, data: { to: mail.data.to, subject: mail.data.subject, status, created_at: now } });
+          if (status !== "sent") return json({ ok: false, error: status }, 503);
+          return json({ ok: true });
         }
         if (!token) return json({ error: "unauthorized" }, 401);
         const { getSessionUser } = await import("@/lib/project-auth.server");

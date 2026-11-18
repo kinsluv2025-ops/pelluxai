@@ -7,10 +7,12 @@ export async function streamChatReply(messages: ChatMessage[], model: string | u
   const gemini = await resolveStoredKey("gemini", process.env["GEMINI_API_KEY"]);
   const openai = await resolveStoredKey("openai", process.env["OPENAI_API_KEY"]);
   const gateway = await resolveStoredKey("text", process.env["TEXT_AI_API_KEY"] || process.env["LOVABLE_API_KEY"]);
+  const claude = model?.startsWith("anthropic/") ? await resolveStoredKey("anthropic", process.env["ANTHROPIC_API_KEY"]) : null;
   const candidates = [
+    ...(claude && model ? [{ key: claude, url: "https://api.anthropic.com/v1/chat/completions", model: model.slice(10) }] : []),
     { key: gemini, url: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", model: "gemini-3.8-flash" },
     { key: openai, url: "https://api.openai.com/v1/chat/completions", model: "gpt-4o-mini" },
-    { key: gateway, url: "https://ai.gateway.lovable.dev/v1/chat/completions", model: model || DEFAULT_TEXT_MODEL },
+    { key: gateway, url: "https://ai.gateway.lovable.dev/v1/chat/completions", model: model && !model.startsWith("anthropic/") ? model : DEFAULT_TEXT_MODEL },
   ];
   let lastError: unknown;
   for (const candidate of candidates) {
@@ -22,8 +24,8 @@ export async function streamChatReply(messages: ChatMessage[], model: string | u
       const response = await fetch(candidate.url, {
         method: "POST",
         signal: attemptSignal,
-        headers: { Authorization: `Bearer ${candidate.key}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ model: candidate.model, messages, stream: true }),
+        headers: { Authorization: `Bearer ${candidate.key}`, "x-api-key": candidate.key, "Content-Type": "application/json" },
+        body: JSON.stringify({ model: candidate.model, messages, stream: true, ...(candidate.url.includes("anthropic") ? { max_tokens: 8192 } : {}) }),
       });
       if (!response.ok || !response.body) {
         await response.body?.cancel();

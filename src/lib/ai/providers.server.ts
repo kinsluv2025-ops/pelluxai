@@ -116,6 +116,21 @@ export const gatewayTextProvider: TextProvider = {
   id: "lovable-ai-gateway",
   isConfigured: () => Boolean(textKey()),
   async generateText({ messages, model, stream }) {
+    if (model?.startsWith("anthropic/")) {
+      // Claude via Anthropic's OpenAI-compatible endpoint, using the admin's Anthropic key.
+      const akey = await resolveStoredKey("anthropic");
+      if (!akey) throw new ProviderError("Add an Anthropic key in Admin to use Claude.", 503);
+      const res = await fetch("https://api.anthropic.com/v1/chat/completions", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${akey}`, "x-api-key": akey, "Content-Type": "application/json" },
+        body: JSON.stringify({ model: model.slice(10), messages, stream: Boolean(stream), max_tokens: 8192 }),
+      });
+      if (!res.ok) {
+        console.error("[ai] anthropic text error", res.status);
+        throw mapUpstreamError(res.status, "Claude could not complete this request.");
+      }
+      return res;
+    }
     const key = await resolveKey("text", textKey());
     if (!key) throw new ProviderError("Text generation is not configured yet.", 503);
 
@@ -159,7 +174,10 @@ async function ownKeyText(url: string, key: string, model: string, messages: Cha
  * models, then the admin's own Gemini / OpenAI / Grok keys.
  */
 export async function generateTextOnce(messages: ChatMessage[], model?: string): Promise<string> {
-  const models = [model || DEFAULT_TEXT_MODEL, ...TEXT_MODELS.map((m) => m.id)].filter(
+  const models = [
+    model || DEFAULT_TEXT_MODEL,
+    ...TEXT_MODELS.map((m) => m.id).filter((id) => !id.startsWith("anthropic/")),
+  ].filter(
     (m, i, all) => all.indexOf(m) === i,
   );
   let lastError: unknown;

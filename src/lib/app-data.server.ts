@@ -99,7 +99,8 @@ export function matches(row: Record<string, any>, q: Pick<AppQuery, "filters" | 
 const view = (r: Stored): Record<string, any> => ({ ...r.data, id: r.data["id"] ?? r.id });
 
 export async function runAppQuery(db: any, projectId: string, a: Actor, q: AppQuery) {
-  if (!TABLE_RE.test(q.table)) return { error: "invalid_table", status: 400 };
+  // Tables starting with "_" are reserved for Pellux (e.g. the email log) and never reachable from apps.
+  if (!TABLE_RE.test(q.table) || q.table.startsWith("_")) return { error: "invalid_table", status: 400 };
   const table = realTable(q.table);
   const { data: raw, error } = await db.from("project_app_rows").select("id, owner, data").eq("project_id", projectId).eq("tbl", table).order("created_at", { ascending: false }).limit(MAX_ROWS);
   if (error) return { error: "internal_error", status: 500 };

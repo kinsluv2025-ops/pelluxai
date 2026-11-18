@@ -3,7 +3,8 @@ import { SITE_URL } from "@/lib/site";
 
 // Drop-in SDK for apps built in Pellux projects:
 // <script src="https://pelluxai.com/pellux-auth.js" data-project="PROJECT_ID"></script>
-const sdk = (base: string) => `(function(){
+const sdk = (base: string, rt: { url: string; key: string }) => `(function(){
+var RT=${JSON.stringify(rt)};
 var s=document.currentScript;var P=(s&&s.dataset.project)||window.PELLUX_PROJECT_ID;var B=${JSON.stringify(base)};
 var C={email:true,phone:true,google:true,apple:true,googleCustom:false};var K="pellux_auth_"+P;var L=[];var user=null;
 function wn(){try{return JSON.parse(window.name||"{}")}catch(e){return {}}}
@@ -31,8 +32,10 @@ resetPassword:function(email,code,password){return call({action:"reset",email:em
 getUser:function(){var t=tok();if(!t)return Promise.resolve(null);return call({action:"session",token:t}).then(function(r){user=r.user;if(!user)store(null);emit();return user}).catch(function(){return null})},
 onChange:function(f){L.push(f);return function(){L=L.filter(function(g){return g!==f})}}
 };
-window.PelluxAuth.invoke=function(name,body){name=String(name||"").replace(/^\\/+|\\/+$/g,"");var sl=name.indexOf("/");if(sl>0){var act=name.slice(sl+1);name=name.slice(0,sl);body=Object.assign({},body||{});if(act&&!body.action)body.action=act;}if(["bot-control","bot-tick","lbank-balance","mail-store","app-admin"].indexOf(name)<0)return Promise.reject(new Error("Unknown Pellux function"));var t=tok();if(!t)return Promise.reject(new Error("Sign in to your project first"));return fetch(B+"/api/public/project-fn/"+P+"/"+name,{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+t},body:JSON.stringify(body||{})}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||"Pellux function failed");return j})})};
+window.PelluxAuth.invoke=function(name,body){name=String(name||"").replace(/^\\/+|\\/+$/g,"");var sl=name.indexOf("/");if(sl>0){var act=name.slice(sl+1);name=name.slice(0,sl);body=Object.assign({},body||{});if(act&&!body.action)body.action=act;}if(["bot-control","bot-tick","lbank-balance","mail-store","app-admin","app-data","send-email"].indexOf(name)<0)return Promise.reject(new Error("Unknown Pellux function"));var t=tok();if(!t)return Promise.reject(new Error("Sign in to your project first"));return fetch(B+"/api/public/project-fn/"+P+"/"+name,{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+t},body:JSON.stringify(body||{})}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||"Pellux function failed");return j})})};
 window.pelluxAI={chat:function(messages,opts){opts=opts||{};var t=tok();if(!t)return Promise.reject(new Error("Sign in to your project first"));var b={messages:typeof messages==="string"?[{role:"user",content:messages}]:messages};if(opts.model)b.model=opts.model;if(opts.provider)b.provider=opts.provider;return fetch(B+"/api/public/project-ai/"+P+"/chat",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+t},body:JSON.stringify(b)}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.message||j.error||"AI request failed");return j.choices&&j.choices[0]&&j.choices[0].message?j.choices[0].message.content:""})})}};
+window.PelluxAuth.sendEmail=function(to,subject,message){return window.PelluxAuth.invoke("send-email",{to:to,subject:subject,message:message})};
+window.PelluxAuth.realtime={on:function(table,cb){if(!RT.url||!RT.key||typeof WebSocket==="undefined")return function(){};var ws,hb,stop=false,ref=0,topic="realtime:app:"+P+":"+table;function open(){ws=new WebSocket(RT.url.replace(/^http/,"ws")+"/realtime/v1/websocket?apikey="+encodeURIComponent(RT.key)+"&vsn=1.0.0");ws.onopen=function(){ws.send(JSON.stringify({topic:topic,event:"phx_join",payload:{config:{broadcast:{self:false},private:false}},ref:String(++ref)}));hb=setInterval(function(){try{ws.send(JSON.stringify({topic:"phoenix",event:"heartbeat",payload:{},ref:String(++ref)}))}catch(e){}},25000)};ws.onmessage=function(m){try{var d=JSON.parse(m.data);if(d.event==="broadcast"&&d.payload&&d.payload.event==="change")cb(d.payload.payload)}catch(e){}};ws.onclose=function(){clearInterval(hb);if(!stop)setTimeout(open,3000)}}open();return function(){stop=true;clearInterval(hb);try{ws.close()}catch(e){}}}};
 window.PelluxAuth.methods=call({action:"config"}).then(function(c){C=c;return c}).catch(function(){return C});
 window.PelluxAuth.ready=window.PelluxAuth.getUser();
 })();`;
@@ -43,7 +46,8 @@ export const Route = createFileRoute("/pellux-auth.js")({
       GET: async ({ request }) => {
         const origin = new URL(request.url).origin;
         const base = /localhost|lovable\.app/.test(origin) ? origin : SITE_URL;
-        return new Response(sdk(base), {
+        const rt = { url: process.env["SUPABASE_URL"] ?? "", key: process.env["SUPABASE_PUBLISHABLE_KEY"] ?? process.env["VITE_SUPABASE_PUBLISHABLE_KEY"] ?? "" };
+        return new Response(sdk(base, rt), {
           headers: {
             "content-type": "application/javascript; charset=utf-8",
             "access-control-allow-origin": "*",
