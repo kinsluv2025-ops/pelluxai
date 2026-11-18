@@ -5,3 +5,4 @@
 - Code runs try each configured sandbox (E2B, Daytona, Fly.io) in order via createSandboxWithFailover, and status/stop use the provider saved on the row, so one outage never blocks runs.
 - Visitors reach an app's own database only through the `app-db` project function, with owner-set per-table rules in `app_db_rules` (default closed) and SQL built server-side from validated identifiers, so apps never send raw SQL.
 - App scheduled jobs (`app_cron_jobs`) run from the shared per-minute bot-cron call and are claimed by moving `next_run_at` first, so overlapping cron calls can't run a job twice.
+- Custom AI platforms: provider_credentials kind `custom:<slug>`, base_url `<endpoint>#model=<id>`, tried last in build failover.
