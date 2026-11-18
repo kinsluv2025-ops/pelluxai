@@ -9,17 +9,15 @@ import { getProjectAuthSettings, saveProjectAuthSettings } from "@/lib/project-a
 import { SITE_URL } from "@/lib/site";
 
 type Methods = { email: boolean; phone: boolean; google: boolean; apple: boolean };
-const LABELS: Record<keyof Methods, string> = {
+const LABELS: Partial<Record<keyof Methods, string>> = {
   email: "Email & password",
-  phone: "Phone number",
   google: "Google",
-  apple: "Apple",
 };
 
 export function ProjectAuthSettings({ projectId }: { projectId: string }) {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [m, setM] = useState<Methods>({ email: true, phone: true, google: true, apple: true });
+  const [m, setM] = useState<Methods>({ email: true, phone: false, google: true, apple: false });
   const [mode, setMode] = useState<"quick" | "custom">("quick");
   const [clientId, setClientId] = useState("");
   const [secret, setSecret] = useState("");
@@ -31,7 +29,7 @@ export function ProjectAuthSettings({ projectId }: { projectId: string }) {
   useEffect(() => {
     getProjectAuthSettings({ data: { projectId } })
       .then((r) => {
-        setM({ email: r.email, phone: r.phone, google: r.google, apple: r.apple });
+        setM({ email: r.email, phone: false, google: r.google, apple: false });
         setClientId(r.googleClientId);
         setHasSecret(r.hasGoogleSecret);
         setVerify(r.requireEmailVerification);

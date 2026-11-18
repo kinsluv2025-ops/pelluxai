@@ -63,7 +63,7 @@ function timeAgo(iso: string) {
 }
 
 const AUTH_PROMPT = `Also include REAL user accounts using the Pellux Auth SDK. Add this exact tag in <head>: <script src="https://pelluxai.com/pellux-auth.js" data-project="__PELLUX_PROJECT_ID__"></script>
-It exposes window.PelluxAuth with promise methods: signUp(emailOrPhone, password, name?), signIn(emailOrPhone, password), signInWithGoogle(), signInWithApple(), signOut(), getUser() (returns {id,email,phone,provider,displayName} or null), onChange(cb), and PelluxAuth.ready (promise resolving to the current user). Phone numbers must start with + and country code. Build a polished Sign in / Sign up screen with 'Continue with Google' and 'Continue with Apple' buttons, an 'or' divider, a tab switch between Email and Phone, password field, a Sign in/Sign up toggle, a Terms/Privacy checkbox on sign up, and visible error messages (catch errors and show err.message). On load await PelluxAuth.ready to restore the session; show the user's email or phone with a Sign out button in the header. Do NOT use localStorage for accounts or fake auth.`;
+It exposes window.PelluxAuth with promise methods: signUp(email, password, name?), signIn(email, password), signInWithGoogle(), signOut(), getUser() (returns {id,email,provider,displayName} or null), onChange(cb), and PelluxAuth.ready (promise resolving to the current user). Build a polished Sign in / Sign up screen with ONLY email & password and a 'Continue with Google' button (no phone and no Apple sign-in), an 'or' divider, email and password fields, a Sign in/Sign up toggle, a Terms/Privacy checkbox on sign up, and visible error messages (catch errors and show err.message). On load await PelluxAuth.ready to restore the session; show the user's email with a Sign out button in the header. Do NOT use localStorage for accounts or fake auth.`;
 
 function ProjectsPage() {
   const queryClient = useQueryClient();
@@ -223,7 +223,7 @@ function ProjectsPage() {
                   <span>
                     <span className="font-medium">Add sign-up & login</span>
                     <span className="block text-xs text-muted-foreground">
-                      Email, phone, Google and Apple sign-up with real saved accounts.
+                      Email & password and Google sign-up with real saved accounts.
                     </span>
                   </span>
                 </label>
