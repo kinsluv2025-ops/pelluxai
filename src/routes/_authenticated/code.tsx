@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useDraft } from "@/hooks/use-draft";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation } from "@tanstack/react-query";
 import Editor from "@monaco-editor/react";
@@ -41,7 +42,7 @@ function CodeStudio() {
   const [action, setAction] = useState<(typeof ACTIONS)[number]["id"]>("generate");
   const [language, setLanguage] = useState("typescript");
   const [filename, setFilename] = useState("example.ts");
-  const [instruction, setInstruction] = useState("");
+  const [instruction, setInstruction] = useDraft("code-instruction");
   const [code, setCode] = useState("// paste code here\n");
   const [result, setResult] = useState("");
 

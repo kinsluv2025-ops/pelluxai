@@ -1,4 +1,5 @@
 import { openSandboxedTab } from "@/lib/sandboxed-tab";
+import { useDraft } from "@/hooks/use-draft";
 import { Maximize2, Minimize2 } from "lucide-react";
 import { detectBuildProject } from "@/lib/project-build-detect";
 import { inlineLocalAssets } from "@/lib/inline-assets";
@@ -203,7 +204,7 @@ function ProjectWorkspace() {
   const [settingsTab, setSettingsTab] = useState("general");
   const [editorDraft, setEditorDraft] = useState<EditorDraft>({ path: null, content: "", baseline: "" });
   const draft = editorDraft.path === activePath ? editorDraft.content : "";
-  const [instruction, setInstruction] = useState("");
+  const [instruction, setInstruction] = useDraft(`project-chat:${id}`);
   const [proposal, setProposal] = useState<{ summary: string; operations: Operation[] } | null>(null);
   const [showPreview, setShowPreview] = useState(true);
   const [mobileTab, setMobileTab] = useState<"chat" | "canvas">("chat");

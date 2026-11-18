@@ -1,4 +1,5 @@
 import { ProjectIcon } from "@/components/project-icon";
+import { useDraft } from "@/hooks/use-draft";
 import { AuthConnectorCard } from "@/components/auth-connector-card";
 import { ImportGuideDialog } from "@/components/import-guide-dialog";
 import { ProjectBannerDialog } from "@/components/project-banner-dialog";
@@ -69,7 +70,7 @@ function ProjectsPage() {
   const navigate = useNavigate();
   const [tab, setTab] = useState<Tab>("generate");
   const [name, setName] = useState("");
-  const [prompt, setPrompt] = useState("");
+  const [prompt, setPrompt] = useDraft("new-project");
   const [withAuth, setWithAuth] = useState(true);
   const [search, setSearch] = useState("");
   const [showAll, setShowAll] = useState(false);

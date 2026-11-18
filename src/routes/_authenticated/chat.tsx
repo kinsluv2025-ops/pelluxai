@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useDraft } from "@/hooks/use-draft";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Markdown from "react-markdown";
@@ -138,7 +139,7 @@ function ChatPage() {
   const queryClient = useQueryClient();
 
   const [model, setModel] = useState<string>(DEFAULT_TEXT_MODEL);
-  const [input, setInput] = useState("");
+  const [input, setInput] = useDraft(`chat:${c ?? "new"}`);
   const [streaming, setStreaming] = useState("");
   const [busy, setBusy] = useState(false);
   const [submitting, setSubmitting] = useState(false);
