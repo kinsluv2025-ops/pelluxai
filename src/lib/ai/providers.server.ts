@@ -161,6 +161,7 @@ async function ownKeyText(url: string, key: string, model: string, messages: Cha
     method: "POST",
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
     body: JSON.stringify({ model, messages }),
+    signal: AbortSignal.timeout(90_000),
   });
   if (!res.ok) {
     console.error("[ai] own-key text error", model, res.status);
@@ -185,7 +186,7 @@ export async function generateTextOnce(messages: ChatMessage[], model?: string):
   );
   let lastError: unknown;
 
-  for (const candidate of models) {
+  gateway: for (const candidate of models) {
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
         const res = await gatewayTextProvider.generateText({ messages, model: candidate, stream: false });
@@ -198,6 +199,8 @@ export async function generateTextOnce(messages: ChatMessage[], model?: string):
         lastError = error;
         if (!canFailOver(error)) throw error;
         const status = error instanceof ProviderError ? error.status : 502;
+        // Out of credits applies to every gateway model, so go straight to the owner keys.
+        if (status === 402) break gateway;
         // Retry the same model once only for transient overload; otherwise move on.
         if (attempt === 0 && (status === 429 || status >= 500)) {
           await new Promise((r) => setTimeout(r, 1200 + Math.random() * 500));
@@ -208,6 +211,17 @@ export async function generateTextOnce(messages: ChatMessage[], model?: string):
     }
   }
 
+  const hasPictures = messages.some((m) => Array.isArray(m.content) && m.content.some((c) => c.type === "image_url"));
+  if (hasPictures) {
+    const openaiFirst = await resolveStoredKey("openai");
+    if (openaiFirst) {
+      try {
+        return await ownKeyText("https://api.openai.com/v1/chat/completions", openaiFirst, "gpt-4o", messages);
+      } catch (error) {
+        lastError = error;
+      }
+    }
+  }
   const gemini = await resolveStoredKey("gemini");
   if (gemini) {
     try {
