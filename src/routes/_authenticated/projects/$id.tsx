@@ -343,8 +343,11 @@ function ProjectWorkspace() {
     onError: (_e, text) => propose.mutate(text),
   });
   /** Build from the typed box: a free review first, so unclear requests get questions before credits are spent. */
+  const pendingShots = useRef<string[]>([]);
   const startBuild = () => {
     enterBuild();
+    // Keep attached pictures while option questions are answered.
+    pendingShots.current = attachRef.current?.images() ?? [];
     if (plan) { propose.mutate(undefined); return; }
     review.mutate(instruction);
   };
@@ -390,21 +393,10 @@ function ProjectWorkspace() {
       const freeFix = typeof override === "object" && override !== null && override.freeFix === true;
       const approach = typeof override === "object" && override !== null ? override.approach : undefined;
       let text = typeof override === "string" ? override : typeof override === "object" && override !== null ? override.text : instruction;
-      const shots = attachRef.current?.images() ?? [];
-      if (shots.length) {
-        // Builds read text only, so turn attached screenshots into an exact written description first.
-        const seen = await askProjectQuestion({
-          data: {
-            projectId: id,
-            tier,
-            images: shots,
-            question: `The owner attached ${shots.length} picture(s) with this request: "${text.slice(0, 2000)}".\nDescribe each picture so a developer can build it without seeing it: layout and sections from top to bottom, colors (hex if possible), fonts and sizes, buttons, images, icons, spacing, and every visible text copied word for word. If it shows an error, copy the error text exactly. Then say how the picture relates to the request.`,
-          },
-        });
-        if (!seen.ok) throw new Error(seen.error ? `Could not read your picture: ${seen.error}` : "Could not read your picture. Try again or remove it.");
-        text = `${text}\n\nAttached picture(s) show:\n${seen.answer}\n\nFollow the picture(s) closely.`;
-        attachRef.current?.clear();
-      }
+      // Pictures go straight to the builder with the text, like a chat message.
+      const shots = pendingShots.current.length ? pendingShots.current : attachRef.current?.images() ?? [];
+      pendingShots.current = [];
+      attachRef.current?.clear();
       if (modeRef.current === "chat") throw new Error("Chat mode never changes files. Switch to Build to make changes.");
       setBuildError(null);
       const runId = crypto.randomUUID();
@@ -412,7 +404,7 @@ function ProjectWorkspace() {
       setRuns((all): BuildRun[] => [
         {
           id: runId,
-          prompt: text.slice(0, 120),
+          prompt: (shots.length ? `🖼 ${shots.length} picture(s) · ` : "") + text.slice(0, 120),
           tier,
           startedAt: Date.now(),
           notes: [...(approach ? [approach] : []), `I'll look through your project files first so I understand how it's built, then ${willApply ? "make the changes" : "prepare changes for you to review"}.`],
@@ -444,7 +436,7 @@ function ProjectWorkspace() {
             ? { projectId: id, instruction: text, tier: "deep", escalate: true, autoApply: willApply }
             : freeFix
             ? { projectId: id, instruction: text, tier: "fast", freeFix: true, autoApply: willApply }
-            : plan ? { projectId: id, instruction: text, tier, plan, autoApply: willApply } : { projectId: id, instruction: text, tier, autoApply: willApply },
+            : plan ? { projectId: id, instruction: text, tier, plan, autoApply: willApply, ...(shots.length ? { images: shots } : {}) } : { projectId: id, instruction: text, tier, autoApply: willApply, ...(shots.length ? { images: shots } : {}) },
         });
       } catch (e) {
         clearInterval(ticker);
@@ -1027,7 +1019,7 @@ function ProjectWorkspace() {
                 ))}
                 <div className="flex gap-2">
                   <Button size="sm" onClick={answerQuestions} disabled={propose.isPending}><Wand2 className="size-4" /> Build with these answers</Button>
-                  <Button size="sm" variant="ghost" onClick={() => setQuestions(null)}>Cancel</Button>
+                  <Button size="sm" variant="ghost" onClick={() => { pendingShots.current = []; setQuestions(null); }}>Cancel</Button>
                 </div>
               </div>
             )}

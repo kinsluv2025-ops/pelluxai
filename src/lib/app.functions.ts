@@ -992,7 +992,7 @@ export const generateProject = createServerFn({ method: "POST" })
 export const proposeProjectChanges = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
   .inputValidator(
-    (input: { projectId: string; instruction: string; tier?: "fast" | "deep"; plan?: string; freeFix?: boolean; escalate?: boolean; autoApply?: boolean }) =>
+    (input: { projectId: string; instruction: string; tier?: "fast" | "deep"; plan?: string; freeFix?: boolean; escalate?: boolean; autoApply?: boolean; images?: string[] }) =>
       z
         .object({
           autoApply: z.boolean().optional(),
@@ -1002,6 +1002,7 @@ export const proposeProjectChanges = createServerFn({ method: "POST" })
           plan: z.string().max(8_000).optional(),
           freeFix: z.boolean().optional(),
           escalate: z.boolean().optional(),
+          images: z.array(z.string().regex(/^data:image\/(png|jpe?g|webp|gif);base64,/).max(6_000_000)).max(4).optional(),
         })
         .parse(input),
   )
@@ -1088,7 +1089,12 @@ export const proposeProjectChanges = createServerFn({ method: "POST" })
       },
       {
         role: "user",
-        content: `Project files:\n${context_}\n\nRequest: ${data.instruction}${data.plan ? `\n\nFollow this approved plan:\n${data.plan}` : ""}`,
+        content: (data.images?.length
+          ? [
+              { type: "text", text: `Project files:\n${context_}\n\nRequest (the owner attached ${data.images.length} picture(s) — follow their layout, colors, text and details closely, or fix any error they show): ${data.instruction}${data.plan ? `\n\nFollow this approved plan:\n${data.plan}` : ""}` },
+              ...data.images.map((url) => ({ type: "image_url", image_url: { url } })),
+            ]
+          : `Project files:\n${context_}\n\nRequest: ${data.instruction}${data.plan ? `\n\nFollow this approved plan:\n${data.plan}` : ""}`) as any,
       },
     ] as const;
     try {
