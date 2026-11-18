@@ -27,7 +27,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { EmptyState, PageHeader } from "@/components/app-shell";
-import { createProject, deleteProject, generateProject, listProjects } from "@/lib/app.functions";
+import { DeleteProjectDialog } from "@/components/delete-project-dialog";
+import { createProject, generateProject, listProjects } from "@/lib/app.functions";
 import { importGithubRepo, importProjectFiles } from "@/lib/project-import.functions";
 
 export const Route = createFileRoute("/_authenticated/projects/")({
@@ -139,10 +140,6 @@ function ProjectsPage() {
       return open(res.projectId);
     },
     onError: onErr,
-  });
-  const remove = useMutation({
-    mutationFn: (id: string) => deleteProject({ data: { id } }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["projects"] }),
   });
 
   const filtered = useMemo(() => {
@@ -408,16 +405,11 @@ function ProjectsPage() {
                   <Button asChild size="sm" variant="secondary">
                     <Link to="/projects/$id" params={{ id: project.id }}>Open</Link>
                   </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    aria-label="Delete project"
-                    onClick={() => {
-                      if (window.confirm(`Delete "${project.name}" and all its files?`)) remove.mutate(project.id);
-                    }}
-                  >
-                    <Trash2 className="size-4" />
-                  </Button>
+                  <DeleteProjectDialog
+                    projectId={project.id}
+                    projectName={project.name}
+                    trigger={<Button size="sm" variant="ghost" aria-label="Delete project"><Trash2 className="size-4" /></Button>}
+                  />
                 </div>
               </div>
               </div>

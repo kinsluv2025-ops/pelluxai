@@ -17,6 +17,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { updateProject } from "@/lib/app.functions";
 import { ProjectAdminPanel } from "@/components/project-admin-panel";
 import { ProjectListingSettings } from "@/components/project-listing-settings";
+import { DeleteProjectDialog } from "@/components/delete-project-dialog";
+import { useNavigate } from "@tanstack/react-router";
 import { ProjectCodeProtection } from "@/components/project-code-protection";
 import { BuildPanel, DatabasePanel, DatabaseStatus, SecurityPanel, SeoPanel, StoragePanel } from "@/components/project-health-panels";
 
@@ -55,6 +57,7 @@ export function ProjectSettingsDialog({
   projectDescription?: string | null | undefined;
   projectIconUrl?: string | null | undefined;
 }) {
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const saveIcon = useMutation({
     mutationFn: (iconUrl: string | null) =>
@@ -235,6 +238,11 @@ export function ProjectSettingsDialog({
             )}
             <div className="flex justify-between"><span className="text-muted-foreground">Custom domain</span><span>{saved ?? "None"}</span></div>
             {live && <p className="text-xs text-muted-foreground">Saved code edits show on the public link right away.</p>}
+            <div className="mt-4 space-y-2 rounded-md border border-destructive/40 p-3">
+              <p className="font-medium text-destructive">Delete project</p>
+              <p className="text-xs text-muted-foreground">Permanently remove this project and everything in it.</p>
+              <DeleteProjectDialog projectId={projectId} projectName={projectName} onDeleted={() => { onOpenChange?.(false); void navigate({ to: "/projects" }); }} />
+            </div>
           </TabsContent>
 
           <TabsContent value="domains" className="space-y-3 pt-3">
