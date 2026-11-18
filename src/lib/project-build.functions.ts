@@ -242,3 +242,32 @@ export const askProjectQuestion = createServerFn({ method: "POST" })
       return { ok: false as const, answer: "", error: e instanceof Error ? e.message : "Could not answer." };
     }
   });
+
+/** Free pre-build check: explains the approach and asks questions only when the request is genuinely unclear. */
+export const reviewBuildRequest = createServerFn({ method: "POST" })
+  .middleware([requireActiveUser])
+  .inputValidator((input: { projectId: string; instruction: string }) =>
+    z.object({ projectId: z.string().uuid(), instruction: z.string().min(2).max(20_000) }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { generateTextOnce } = await import("@/lib/ai/providers.server");
+    const { parseBuildReview } = await import("@/lib/build-review");
+    const { data: files } = await context.supabase.from("project_files").select("path").eq("project_id", data.projectId);
+    const list = (files ?? []).slice(0, 80).map((f) => f.path).join("\n");
+    try {
+      const raw = await generateTextOnce(
+        [
+          {
+            role: "system",
+            content:
+              'You review a request before an AI builder edits a web project. Reply with JSON only: {"clear": boolean, "approach": string, "questions": [{"question": string, "options": [string]}]}. "approach": 1-3 friendly plain sentences saying what you will build. Set clear=false ONLY if the request is so vague that building would mean guessing major things (purpose, main features, style); then give 1-3 short questions with 2-4 concrete options each. Small or specific requests, fixes and error reports are always clear=true with no questions.',
+          },
+          { role: "user", content: `Project files:\n${list || "(empty project)"}\n\nRequest: ${data.instruction.slice(0, 4_000)}` },
+        ],
+        "google/gemini-3.8-flash",
+      );
+      return parseBuildReview(raw);
+    } catch {
+      return { clear: true, approach: "", questions: [] };
+    }
+  });

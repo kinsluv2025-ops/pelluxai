@@ -64,7 +64,9 @@ import {
 } from "@/lib/app.functions";
 import { ProjectHistoryDialog } from "@/components/project-history-dialog";
 import { BuildDetailsTimeline, type BuildRun, type BuildStep } from "@/components/build-details-timeline";
-import { askProjectQuestion, planProjectChanges } from "@/lib/project-build.functions";
+import { askProjectQuestion, planProjectChanges, reviewBuildRequest } from "@/lib/project-build.functions";
+import { getProjectAiKeyStatus } from "@/lib/project-ai-key.functions";
+import { withAnswers, type BuildQuestion } from "@/lib/build-review";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { isSafePath, normalizeProjectPath } from "@/lib/validation";
@@ -328,6 +330,41 @@ function ProjectWorkspace() {
       setMode("instant");
     }
   };
+  const [questions, setQuestions] = useState<{ text: string; approach: string; items: BuildQuestion[]; picks: Record<number, string> } | null>(null);
+  const keyStatus = useQuery({ queryKey: ["project-ai-key-status", id], queryFn: () => getProjectAiKeyStatus({ data: { projectId: id } }), retry: false });
+  const hasOwnKey = Boolean(keyStatus.data && (keyStatus.data.lovable || keyStatus.data.openai || keyStatus.data.gemini || keyStatus.data.grok));
+  const KEY_Q = "How should Pellux pay for this build?";
+  const review = useMutation({
+    mutationFn: (text: string) => reviewBuildRequest({ data: { projectId: id, instruction: text } }),
+    onSuccess: (res, text) => {
+      let asked = false;
+      try { asked = localStorage.getItem(`pellux-key-choice-${id}`) === "1"; } catch { asked = true; }
+      const items = [...(res.clear ? [] : res.questions)];
+      if (!asked && !hasOwnKey) items.push({ question: KEY_Q, options: ["Use my Pellux credits", "Use my own AI key"] });
+      if (!items.length) { propose.mutate({ text, approach: res.approach }); return; }
+      setQuestions({ text, approach: res.approach, items, picks: {} });
+    },
+    onError: (_e, text) => propose.mutate(text),
+  });
+  /** Build from the typed box: a free review first, so unclear requests get questions before credits are spent. */
+  const startBuild = () => {
+    enterBuild();
+    if (plan || attachRef.current?.images().length) { propose.mutate(undefined); return; }
+    review.mutate(instruction);
+  };
+  const answerQuestions = () => {
+    if (!questions) return;
+    const answers = questions.items.map((q, i) => ({ question: q.question, answer: questions.picks[i] ?? q.options[0] ?? "" }));
+    const keyAnswer = answers.find((a) => a.question === KEY_Q);
+    try { localStorage.setItem(`pellux-key-choice-${id}`, "1"); } catch { /* storage blocked */ }
+    setQuestions(null);
+    if (keyAnswer?.answer === "Use my own AI key") {
+      toast.info("Add your OpenAI, Gemini or Grok key in Settings → Advanced, then press Build again.", { duration: 8000 });
+      setSettingsOpen(true);
+      return;
+    }
+    propose.mutate({ text: withAnswers(questions.text, answers.filter((a) => a.question !== KEY_Q)), approach: questions.approach });
+  };
   const [lastBuild, setLastBuild] = useState<{ summary: string; operations: Operation[] } | null>(null);
 
   const draftPlan = useMutation({
@@ -345,9 +382,10 @@ function ProjectWorkspace() {
     setRuns((all) => all.map((r) => (r.id === runId ? fn(r) : r)));
 
   const propose = useMutation({
-    mutationFn: async (override?: string | { text: string; freeFix?: true; escalate?: true }) => {
+    mutationFn: async (override?: string | { text: string; freeFix?: true; escalate?: true; approach?: string }) => {
       const escalate = typeof override === "object" && override !== null && override.escalate === true;
-      const freeFix = typeof override === "object" && override !== null && !escalate;
+      const freeFix = typeof override === "object" && override !== null && override.freeFix === true;
+      const approach = typeof override === "object" && override !== null ? override.approach : undefined;
       let text = typeof override === "string" ? override : typeof override === "object" && override !== null ? override.text : instruction;
       const shots = attachRef.current?.images() ?? [];
       if (shots.length) {
@@ -368,7 +406,7 @@ function ProjectWorkspace() {
           prompt: text.slice(0, 120),
           tier,
           startedAt: Date.now(),
-          notes: [`I'll look through your project files first so I understand how it's built, then ${willApply ? "make the changes" : "prepare changes for you to review"}.`],
+          notes: [...(approach ? [approach] : []), `I'll look through your project files first so I understand how it's built, then ${willApply ? "make the changes" : "prepare changes for you to review"}.`],
           steps: [
             { label: "Reading project files", status: "running" as const },
             { label: tier === "deep" ? "Thinking deeply & writing changes" : "Writing changes", status: "pending" as const },
@@ -383,6 +421,9 @@ function ProjectWorkspace() {
       const t0 = Date.now();
       // Reading is quick and happens server-side; mark it after a beat so the timeline moves.
       setTimeout(() => setStep(1, { status: "running" }), 300);
+      const liveNotes = ["Reading how your project is put together…", "Working out which files need to change…", "Writing the new code now…", "Still writing — bigger changes take a little longer…", "Checking the changes fit together…"];
+      let li = 0;
+      const ticker = setInterval(() => { if (li < liveNotes.length) note(liveNotes[li++]!); }, 6000);
       let data;
       try {
         data = await proposeProjectChanges({
@@ -393,10 +434,12 @@ function ProjectWorkspace() {
             : plan ? { projectId: id, instruction: text, tier, plan } : { projectId: id, instruction: text, tier },
         });
       } catch (e) {
+        clearInterval(ticker);
         setStep(0, { status: "done" });
         setStep(1, { status: "error", ms: Date.now() - t0 });
         throw e;
       }
+      clearInterval(ticker);
       const t1 = Date.now();
       setStep(0, { status: "done", ms: 300, detail: `${data.filesRead ?? 0} file(s) read` });
       setStep(1, data.ok
@@ -890,7 +933,7 @@ function ProjectWorkspace() {
               onChange={(e) => setInstruction(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && !e.shiftKey && instruction.trim() && (e.preventDefault(), true))
-                  mode === "chat" ? ask.mutate(instruction) : mode === "plan" && !plan ? draftPlan.mutate() : (enterBuild(), propose.mutate(undefined));
+                  mode === "chat" ? ask.mutate(instruction) : mode === "plan" && !plan ? draftPlan.mutate() : startBuild();
               }}
               placeholder="Add a dark mode toggle to the header"
               aria-label="Change instruction"
@@ -919,12 +962,41 @@ function ProjectWorkspace() {
                 className="w-full"
                 aria-label={plan ? "Approve & build" : autoRoll ? "Build changes" : "Propose changes"}
                 title={plan ? "Approve & build" : autoRoll ? "Build changes" : "Propose changes"}
-                onClick={() => { enterBuild(); propose.mutate(undefined); }}
-                disabled={propose.isPending || !instruction.trim()}
+                onClick={startBuild}
+                disabled={propose.isPending || review.isPending || !instruction.trim()}
               >
-                {propose.isPending ? <Loader2 className="size-4 animate-spin" /> : <Wand2 className="size-4" />}
+                {propose.isPending || review.isPending ? <Loader2 className="size-4 animate-spin" /> : <Wand2 className="size-4" />}
 
               </Button>
+            )}
+            {review.isPending && (
+              <p className="flex items-center gap-2 rounded-lg border border-border bg-background px-3 py-2 text-xs text-muted-foreground"><Loader2 className="size-3.5 animate-spin" /> Reading your request to make sure I understand it…</p>
+            )}
+            {questions && (
+              <div className="space-y-3 rounded-lg border border-primary/40 bg-primary/5 p-3 text-xs">
+                {questions.approach && <p className="text-muted-foreground">{questions.approach}</p>}
+                <p className="font-medium">A few quick questions before I build:</p>
+                {questions.items.map((q, i) => (
+                  <div key={i} className="space-y-1.5">
+                    <p>{q.question}</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {q.options.map((o) => {
+                        const on = (questions.picks[i] ?? q.options[0]) === o;
+                        return (
+                          <button key={o} type="button" onClick={() => setQuestions((v) => v && { ...v, picks: { ...v.picks, [i]: o } })}
+                            className={cn("rounded-full border px-2.5 py-1 transition-colors", on ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background hover:border-primary/50")}>
+                            {o}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
+                <div className="flex gap-2">
+                  <Button size="sm" onClick={answerQuestions} disabled={propose.isPending}><Wand2 className="size-4" /> Build with these answers</Button>
+                  <Button size="sm" variant="ghost" onClick={() => setQuestions(null)}>Cancel</Button>
+                </div>
+              </div>
             )}
             {chatLog.length > 0 && (
               <div className="max-h-[28rem] space-y-3 overflow-y-auto text-xs">
