@@ -1163,3 +1163,18 @@ export const adminAdjustCredits = createServerFn({ method: "POST" })
     await audit(context.userId, "CREDITS_ADJUSTED", "user", data.userId, { amount: data.amount, balance: next });
     return { ok: true, purchased: next };
   });
+
+/** On-demand live ping of the platform AI (one tiny request). Returns latency only, never key material. */
+export const adminLivePlatformAi = createServerFn({ method: "POST" })
+  .middleware([requireActiveUser])
+  .handler(async ({ context }) => {
+    await requireAdmin(context as never);
+    const { generateTextOnce } = await import("@/lib/ai/providers.server");
+    const started = Date.now();
+    try {
+      const reply = await generateTextOnce([{ role: "user", content: "Reply with the single word: ok" }] as never);
+      return { ok: Boolean(reply?.trim()), ms: Date.now() - started };
+    } catch {
+      return { ok: false, ms: Date.now() - started };
+    }
+  });

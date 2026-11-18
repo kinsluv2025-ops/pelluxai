@@ -10,6 +10,7 @@ import {
   adminSetBuilderFallback,
   adminSetProjectKey,
   adminTestProjectKey,
+  adminLivePlatformAi,
   adminBuilderStatus,
   adminSetBuilderControls,
 } from "@/lib/admin.functions";
@@ -47,6 +48,11 @@ export function AdminProjectKeysPanel() {
     mutationFn: (data: BuilderControls) => adminSetBuilderControls({ data }),
     onSuccess: async () => { toast.success("Project AI settings saved"); await qc.invalidateQueries({ queryKey: ["admin", "builder-status"] }); },
     onError: (e) => toast.error(e instanceof Error ? e.message : "Could not save project AI settings."),
+  });
+  const live = useMutation({
+    mutationFn: () => adminLivePlatformAi(),
+    onSuccess: (r) => r.ok ? toast.success(`Platform AI is live · replied in ${r.ms} ms`) : toast.error("Platform AI did not reply. Check your keys or credits."),
+    onError: (e) => toast.error(e instanceof Error ? e.message : "Live test failed."),
   });
   const refresh = () => qc.invalidateQueries({ queryKey: ["admin", "project-keys"] });
 
@@ -89,7 +95,7 @@ export function AdminProjectKeysPanel() {
       </div>
       {agent.isError && <p role="alert" className="text-sm text-destructive">Could not load project AI settings. <Button variant="ghost" size="sm" onClick={() => void agent.refetch()}>Retry</Button></p>}
       <dl className="grid gap-4 border-b border-border pb-4 sm:grid-cols-3">
-        <div><dt className="text-xs text-muted-foreground">Platform AI</dt><dd className="text-sm font-medium">{agent.data ? (agent.data.gatewayConfigured ? "Active" : "Not configured") : "Checking…"}</dd></div>
+        <div><dt className="text-xs text-muted-foreground">Platform AI</dt><dd className="flex items-center gap-2 text-sm font-medium">{agent.data ? (agent.data.gatewayConfigured ? "Active" : "Not configured") : "Checking…"}<Button size="sm" variant="outline" className="h-6 px-2 text-xs" disabled={live.isPending} onClick={() => live.mutate()}>{live.isPending ? "Testing…" : live.data ? (live.data.ok ? `Live · ${live.data.ms} ms` : "Not live") : "Live"}</Button></dd></div>
         <div><dt className="text-xs text-muted-foreground">E2B execution</dt><dd className="text-sm font-medium">{agent.data ? (agent.data.sandboxConfigured ? "Active" : "Key required") : "Checking…"}</dd></div>
         <div><dt className="text-xs text-muted-foreground">Latest AI result</dt><dd className="text-sm font-medium">{agent.data?.activity[0] ? new Date(agent.data.activity[0].created_at).toLocaleString() : "No recorded results"}</dd></div>
       </dl>
