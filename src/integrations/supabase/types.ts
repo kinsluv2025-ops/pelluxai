@@ -77,6 +77,63 @@ export type Database = {
         }
         Relationships: []
       }
+      app_databases: {
+        Row: {
+          created_at: string
+          created_by: string
+          project_id: string
+          schema_name: string
+        }
+        Insert: {
+          created_at?: string
+          created_by: string
+          project_id: string
+          schema_name: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          project_id?: string
+          schema_name?: string
+        }
+        Relationships: []
+      }
+      app_db_migrations: {
+        Row: {
+          applied_at: string
+          applied_by: string | null
+          error: string | null
+          id: string
+          name: string
+          project_id: string
+          sql: string
+          status: string
+          version: number
+        }
+        Insert: {
+          applied_at?: string
+          applied_by?: string | null
+          error?: string | null
+          id?: string
+          name: string
+          project_id: string
+          sql: string
+          status?: string
+          version: number
+        }
+        Update: {
+          applied_at?: string
+          applied_by?: string | null
+          error?: string | null
+          id?: string
+          name?: string
+          project_id?: string
+          sql?: string
+          status?: string
+          version?: number
+        }
+        Relationships: []
+      }
       bot_cron_key: {
         Row: {
           id: number
@@ -1362,6 +1419,15 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      appdb_exec: {
+        Args: { _params?: Json; _project_id: string; _sql: string }
+        Returns: Json
+      }
+      appdb_provision: {
+        Args: { _project_id: string; _user: string }
+        Returns: string
+      }
+      appdb_schema: { Args: { _project_id: string }; Returns: Json }
       claim_bot_tick: {
         Args: {
           _account_id: string
