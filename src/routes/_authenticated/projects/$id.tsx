@@ -592,8 +592,8 @@ function ProjectWorkspace() {
   }, [compiled, propose.isPending]);
 
   return (
-    <div className="mx-auto max-w-[1600px] p-3 lg:p-4">
-      <div className="mb-3 flex items-center justify-between gap-3 rounded-2xl border border-border bg-gradient-to-br from-card to-primary/10 px-4 py-3 shadow-sm">
+    <div className="mx-auto max-w-[1600px] p-3 pb-20 lg:p-4 lg:pb-20">
+      <div className="sticky top-0 z-30 mb-3 flex items-center justify-between gap-3 rounded-2xl border border-border bg-card bg-gradient-to-br from-card to-primary/10 px-4 py-3 shadow-sm">
         <div className="min-w-0">
           <h1 className="truncate text-base font-semibold tracking-tight sm:text-lg">{project.data?.project.name ?? "Project"}</h1>
           <p className="truncate text-xs text-muted-foreground">
@@ -703,26 +703,14 @@ function ProjectWorkspace() {
         <section className="min-w-0 space-y-3">
           {toolsOpen && (
             <div className="flex items-center gap-1.5 overflow-x-auto rounded-2xl border border-border bg-card p-1.5 shadow-sm">
-              <ProjectUsersButton projectId={id} />
-              <ProjectSecurityButton files={files} busy={propose.isPending} freeLeft={freeLeft} projectId={id} onEscalate={(p, n) => { fixWithLovable(p, n); setMobileTab("chat"); }} onFix={(p) => { fixWithAi(p, "security"); setMobileTab("chat"); }} />
               <GithubExportDialog projectId={id} projectName={project.data?.project.name ?? "project"} />
               <PublishProjectDialog projectId={id} projectName={project.data?.project.name ?? "project"} />
               <ImportGuideDialog iconOnly />
-              <Button variant="ghost" size="icon" aria-label="Project settings" title="Project settings" onClick={() => { setSettingsOpen(true); }}><SlidersHorizontal className="size-4" /></Button>
             </div>
           )}
           <div className="flex items-center gap-2 rounded-2xl border border-border bg-card p-1.5 shadow-sm">
             <p className="hidden max-w-40 truncate px-2 font-mono text-xs text-muted-foreground sm:block">{activePath ?? "No file selected"}</p>
             <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto sm:justify-end [&::-webkit-scrollbar]:hidden">
-              <ProjectMenuSheet
-                projectId={id}
-                onDrafts={() => setHistoryOpen(true)}
-                onFiles={() => {
-                  setFilesExpanded(true);
-                  document.getElementById("project-file-list")?.scrollIntoView({ behavior: "smooth", block: "start" });
-                }}
-                onDomains={() => { setSettingsTab("domains"); setSettingsOpen(true); }}
-              />
               <RepublishButton projectId={id} />
               <ProjectZipButton name={project.data?.project.name ?? "project"} files={files} />
               <ProjectHistoryDialog versions={versions.data ?? []} restoring={restore.isPending} onRestore={(v) => restore.mutate(v)} open={historyOpen} onOpenChange={setHistoryOpen} />
@@ -915,7 +903,7 @@ function ProjectWorkspace() {
         <aside className={cn("space-y-4 lg:order-1 lg:block lg:sticky lg:top-4 lg:self-start lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto", mobileTab === "chat" ? "block" : "hidden", chatFull && "fixed inset-0 z-50 !block overflow-y-auto bg-background p-3 sm:p-6 lg:!fixed lg:!inset-0 lg:!top-0 lg:!max-h-none [&>*]:mx-auto [&>*]:max-w-3xl")}>
           <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-3 shadow-sm sm:p-4">
             <h2 className="flex items-center gap-2 text-sm font-semibold"><Wand2 className="size-4 text-primary" /> Ask for changes<button type="button" onClick={() => setChatFull((v) => !v)} aria-label={chatFull ? "Exit full screen" : "Full screen chat"} title={chatFull ? "Exit full screen" : "Full screen chat"} className="ml-auto rounded-md p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">{chatFull ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}</button></h2>
-            <div className="order-last sticky bottom-0 z-10 space-y-3 border-t border-border bg-card pt-3">
+            <div className="order-last sticky bottom-16 z-10 space-y-3 border-t border-border bg-card pt-3">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <button className="flex w-full items-center justify-between rounded-lg border border-border bg-background px-3 py-2 text-sm transition-colors hover:border-primary/50" aria-label="Mode">
@@ -1157,6 +1145,22 @@ function ProjectWorkspace() {
 
         </aside>
       </div>
+      <nav aria-label="Project tools" className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card">
+        <div className="mx-auto flex max-w-[1600px] items-center justify-around gap-2 px-3 py-2">
+              <ProjectMenuSheet
+                projectId={id}
+                onDrafts={() => setHistoryOpen(true)}
+                onFiles={() => {
+                  setFilesExpanded(true);
+                  document.getElementById("project-file-list")?.scrollIntoView({ behavior: "smooth", block: "start" });
+                }}
+                onDomains={() => { setSettingsTab("domains"); setSettingsOpen(true); }}
+              />
+          <ProjectUsersButton projectId={id} />
+          <ProjectSecurityButton files={files} busy={propose.isPending} freeLeft={freeLeft} projectId={id} onEscalate={(p, n) => { fixWithLovable(p, n); setMobileTab("chat"); }} onFix={(p) => { fixWithAi(p, "security"); setMobileTab("chat"); }} />
+          <Button variant="ghost" size="icon" aria-label="Project settings" title="Project settings" onClick={() => { setSettingsOpen(true); }}><SlidersHorizontal className="size-5" /></Button>
+        </div>
+      </nav>
     </div>
   );
 }
