@@ -24,13 +24,13 @@ export const RUNTIME_PROFILES = {
   },
   node: {
     label: "Node.js (npm start)",
-    command: "npm install --no-audit --no-fund && PORT=3000 npm start",
+    command: "npm install --no-audit --no-fund --legacy-peer-deps && PORT=3000 npm start",
     port: 3000,
     workdir: "/home/user/app",
   },
   vite: {
     label: "Vite dev server",
-    command: "npm install --no-audit --no-fund && npm run dev -- --host 0.0.0.0 --port 3000",
+    command: "npm install --no-audit --no-fund --legacy-peer-deps && npm run dev -- --host 0.0.0.0 --port 3000",
     port: 3000,
     workdir: "/home/user/app",
   },
@@ -110,6 +110,46 @@ async function e2bJson<T>(path: string, init: RequestInit): Promise<T> {
   return (await res.json()) as T;
 }
 
+/** envd (in-sandbox) calls need the per-sandbox access token, not the API key. */
+async function e2bEnvdToken(sandboxId: string): Promise<string> {
+  for (const [path, method] of [[`/sandboxes/${encodeURIComponent(sandboxId)}/connect`, "POST"], [`/sandboxes/${encodeURIComponent(sandboxId)}`, "GET"]] as const) {
+    const res = await fetch(`${E2B_API}${path}`, {
+      method,
+      headers: { "X-API-KEY": e2bKey(), "Content-Type": "application/json" },
+      ...(method === "POST" ? { body: JSON.stringify({ timeout: SANDBOX_LIMITS.timeoutSeconds }) } : {}),
+    });
+    if (res.ok) {
+      const body = (await res.json()) as { envdAccessToken?: string };
+      if (body.envdAccessToken) return body.envdAccessToken;
+    }
+  }
+  return "";
+}
+
+/** Starts a process via envd's Connect streaming endpoint; returns once the server accepts it. */
+async function e2bStartProcess(sandboxId: string, auth: Record<string, string>, process: Record<string, unknown>) {
+  const json = new TextEncoder().encode(JSON.stringify({ process }));
+  const frame = new Uint8Array(5 + json.length);
+  new DataView(frame.buffer).setUint32(1, json.length);
+  frame.set(json, 5);
+  const res = await fetch(`${e2bHost(sandboxId, 49983)}/process.Process/Start`, {
+    method: "POST",
+    headers: { "Content-Type": "application/connect+json", "Connect-Protocol-Version": "1", ...auth },
+    body: frame,
+  });
+  // The stream stays open while the process runs; read only the first event, then let it go.
+  let first = "";
+  try {
+    const reader = res.body?.getReader();
+    const chunk = reader ? await Promise.race([reader.read(), new Promise<null>((r) => setTimeout(() => r(null), 5000))]) : null;
+    if (chunk && "value" in chunk && chunk.value) first = new TextDecoder().decode(chunk.value.slice(5));
+    reader?.cancel().catch(() => undefined);
+  } catch {
+    // ignore stream errors once the request was accepted
+  }
+  return { ok: res.ok && !/"error"/.test(first), text: first };
+}
+
 export const e2bSandboxProvider: SandboxProvider = {
   id: "e2b",
   isConfigured: () => Boolean(e2bKey()),
@@ -119,7 +159,7 @@ export const e2bSandboxProvider: SandboxProvider = {
     assertSafeFiles(files);
     const runPort = port ?? SANDBOX_LIMITS.defaultPort;
 
-    const created = await e2bJson<{ sandboxID: string; clientID?: string; endAt?: string }>(
+    const created = await e2bJson<{ sandboxID: string; clientID?: string; endAt?: string; envdAccessToken?: string }>(
       "/sandboxes",
       {
         method: "POST",
@@ -134,31 +174,26 @@ export const e2bSandboxProvider: SandboxProvider = {
     const sandboxId = created.sandboxID;
     const envd = e2bHost(sandboxId, 49983);
     const workdir = "/home/user/app";
+    const envdAuth = { "X-Access-Token": created.envdAccessToken ?? "" };
 
-    for (const file of files) {
+    // Upload in multipart batches; each part's filename is its absolute destination path.
+    for (let i = 0; i < files.length; i += 100) {
       const form = new FormData();
-      form.append("file", new Blob([file.content], { type: "text/plain" }), file.path.split("/").pop()!);
-      const res = await fetch(
-        `${envd}/files?path=${encodeURIComponent(`${workdir}/${file.path}`)}&username=user`,
-        { method: "POST", headers: { "X-API-KEY": e2bKey() }, body: form },
-      );
+      for (const file of files.slice(i, i + 100)) {
+        form.append("file", new Blob([file.content], { type: "text/plain" }), `${workdir}/${file.path}`);
+      }
+      const res = await fetch(`${envd}/files?username=user`, { method: "POST", headers: envdAuth, body: form });
       if (!res.ok) throw new SandboxError("Could not upload project files to the sandbox.", 502);
     }
 
     let logs = "";
-    const start = await fetch(`${envd}/process.Process/Start`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "X-API-KEY": e2bKey() },
-      body: JSON.stringify({
-        process: {
-          cmd: "/bin/bash",
-          args: ["-lc", startCommand ?? RUNTIME_PROFILES.static.command],
-          cwd: workdir,
-          envs: { PORT: String(runPort) },
-        },
-      }),
+    const start = await e2bStartProcess(sandboxId, envdAuth, {
+      cmd: "/bin/bash",
+      args: ["-lc", startCommand ?? RUNTIME_PROFILES.static.command],
+      cwd: workdir,
+      envs: { PORT: String(runPort) },
     });
-    logs = (await start.text()).slice(0, 8000);
+    logs = start.text.slice(0, 8000);
     if (!start.ok) {
       return {
         externalId: sandboxId,
@@ -201,15 +236,12 @@ export const e2bSandboxProvider: SandboxProvider = {
     if (!e2bKey()) throw new SandboxError("Sandbox execution is not configured yet.", 503);
     const envd = e2bHost(externalId, 49983);
     const tag = `/tmp/pellux-cmd-${Date.now()}`;
+    const envdAuth = { "X-Access-Token": await e2bEnvdToken(externalId) };
     const wrapped = `cd /home/user/app 2>/dev/null; (${command}) > ${tag}.out 2>&1; echo $? > ${tag}.done`;
-    const start = await fetch(`${envd}/process.Process/Start`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "X-API-KEY": e2bKey() },
-      body: JSON.stringify({ process: { cmd: "/bin/bash", args: ["-lc", wrapped], cwd: "/home/user" } }),
-    });
+    const start = await e2bStartProcess(externalId, envdAuth, { cmd: "/bin/bash", args: ["-lc", wrapped], cwd: "/home/user" });
     if (!start.ok) throw new SandboxError("The sandbox could not run that command.", 502);
     const read = async (path: string) => {
-      const r = await fetch(`${envd}/files?path=${encodeURIComponent(path)}&username=user`, { headers: { "X-API-KEY": e2bKey() } });
+      const r = await fetch(`${envd}/files?path=${encodeURIComponent(path)}&username=user`, { headers: envdAuth });
       return r.ok ? await r.text() : null;
     };
     let code: string | null = null;
@@ -271,6 +303,8 @@ export const daytonaSandboxProvider: SandboxProvider = {
       method: "POST",
       body: JSON.stringify({
         snapshot: process.env["DAYTONA_SNAPSHOT"] || undefined,
+        // Organizations without a default region reject creation unless a target is given.
+        target: process.env["DAYTONA_TARGET"] || undefined,
         public: true,
         autoStopInterval: Math.ceil((timeoutSeconds ?? SANDBOX_LIMITS.timeoutSeconds) / 60),
         labels: { app: "click-ai" },

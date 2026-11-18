@@ -36,9 +36,9 @@ export interface SandboxProvider {
 
 /** Limits applied before anything is sent to the sandbox provider. */
 export const SANDBOX_LIMITS = {
-  maxFiles: 60,
-  maxFileBytes: 200_000,
-  maxTotalBytes: 2_000_000,
+  maxFiles: 1500,
+  maxFileBytes: 2_000_000,
+  maxTotalBytes: 20_000_000,
   defaultPort: 3000,
   timeoutSeconds: 600,
 } as const;
