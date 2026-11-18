@@ -63,7 +63,7 @@ export const Route = createFileRoute("/api/public/project-storage/$projectId/$")
         if (len > st.MAX_UPLOAD_BYTES) return json({ error: "too_large" }, 413);
         const body = await request.arrayBuffer();
         if (body.byteLength > st.MAX_UPLOAD_BYTES) return json({ error: "too_large" }, 413);
-        const type = (request.headers.get("Content-Type") || "application/octet-stream").split(";")[0].trim().toLowerCase();
+        const type = (request.headers.get("Content-Type") || "application/octet-stream").split(";")[0]!.trim().toLowerCase();
         if (!ALLOWED_TYPES.has(type)) return json({ error: "unsupported_type", message: "This file type can't be uploaded" }, 415);
         try {
           await st.putObject(params.projectId, key, body, type);

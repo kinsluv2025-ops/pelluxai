@@ -25,7 +25,7 @@ async function verifyAppleToken(jwt: string): Promise<ApplePayload | null> {
   const { keys } = (await res.json()) as { keys: Array<JsonWebKey & { kid?: string }> };
   const jwk = keys.find((k) => k.kid === header.kid);
   if (!jwk) return null;
-  const key = await crypto.subtle.importKey("jwk", { kty: jwk.kty, n: jwk.n, e: jwk.e, alg: "RS256", ext: true }, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
+  const key = await crypto.subtle.importKey("jwk", { kty: jwk.kty, n: jwk.n, e: jwk.e, alg: "RS256", ext: true } as JsonWebKey, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
   const ok = await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, b64u(sig), new TextEncoder().encode(`${h}.${p}`));
   if (!ok) return null;
   const payload = JSON.parse(new TextDecoder().decode(b64u(p))) as ApplePayload;
