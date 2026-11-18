@@ -14,7 +14,7 @@ import {
   adminBuilderStatus,
   adminSetBuilderControls,
 } from "@/lib/admin.functions";
-import type { BuilderControls } from "@/lib/builder-controls";
+import type { BuilderControls, PrimaryBuilder } from "@/lib/builder-controls";
 import { AdminBuilderKeys } from "@/components/admin-builder-keys";
 import { AdminCustomProviders } from "@/components/admin-custom-providers";
 
@@ -105,7 +105,7 @@ export function AdminProjectKeysPanel() {
           <p className="text-xs text-muted-foreground">Answers every build first. The others stay as backups.</p>
         </div>
         <select aria-label="First AI for builds" className="h-9 rounded-md border border-input bg-background px-2 text-sm" value={agent.data?.controls.primary ?? "grok"} disabled={!agent.data || controls.isPending} onChange={(e) => {
-          if (agent.data) controls.mutate({ ...agent.data.controls, primary: e.target.value as BuilderControls["primary"] });
+          if (agent.data) controls.mutate({ ...agent.data.controls, primary: e.target.value as PrimaryBuilder });
         }}>
           <option value="grok">xAI Grok</option>
           <option value="openai">OpenAI</option>
