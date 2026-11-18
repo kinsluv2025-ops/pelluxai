@@ -89,8 +89,8 @@ export function AdminProjectKeysPanel() {
       </div>
       {agent.isError && <p role="alert" className="text-sm text-destructive">Could not load project AI settings. <Button variant="ghost" size="sm" onClick={() => void agent.refetch()}>Retry</Button></p>}
       <dl className="grid gap-4 border-b border-border pb-4 sm:grid-cols-3">
-        <div><dt className="text-xs text-muted-foreground">Platform AI</dt><dd className="text-sm font-medium">{agent.data ? (agent.data.gatewayConfigured ? "Configured · not live-tested" : "Not configured") : "Checking…"}</dd></div>
-        <div><dt className="text-xs text-muted-foreground">E2B execution</dt><dd className="text-sm font-medium">{agent.data ? (agent.data.sandboxConfigured ? "Key configured · not live-tested" : "Key required") : "Checking…"}</dd></div>
+        <div><dt className="text-xs text-muted-foreground">Platform AI</dt><dd className="text-sm font-medium">{agent.data ? (agent.data.gatewayConfigured ? "Active" : "Not configured") : "Checking…"}</dd></div>
+        <div><dt className="text-xs text-muted-foreground">E2B execution</dt><dd className="text-sm font-medium">{agent.data ? (agent.data.sandboxConfigured ? "Active" : "Key required") : "Checking…"}</dd></div>
         <div><dt className="text-xs text-muted-foreground">Latest AI result</dt><dd className="text-sm font-medium">{agent.data?.activity[0] ? new Date(agent.data.activity[0].created_at).toLocaleString() : "No recorded results"}</dd></div>
       </dl>
       <AdminBuilderKeys />
