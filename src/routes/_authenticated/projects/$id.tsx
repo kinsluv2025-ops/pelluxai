@@ -7,7 +7,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { readPreviewStorage, updatePreviewStorage } from "@/lib/preview-storage";
 import { DEMO_PREVIEW_PROJECT_IDS } from "@/lib/ghd-preview-demo";
 import { MYNDELY_PREVIEW_PROJECT_ID } from "@/lib/myndely-preview";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
+import { parseShortProjectId, shortProjectIdRange } from "@/lib/short-project-id";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Editor from "@monaco-editor/react";
 import {
@@ -94,6 +95,14 @@ const MODES = [
 ] as const;
 
 export const Route = createFileRoute("/_authenticated/projects/$id")({
+  beforeLoad: async ({ params }) => {
+    const prefix = parseShortProjectId(params.id);
+    if (!prefix || typeof window === "undefined") return;
+    const { supabase } = await import("@/integrations/supabase/client");
+    const [lo, hi] = shortProjectIdRange(prefix);
+    const { data } = await supabase.from("projects").select("id").gte("id", lo).lte("id", hi).limit(1).maybeSingle();
+    if (data?.id) throw redirect({ to: "/projects/$id", params: { id: data.id }, replace: true });
+  },
   head: () => ({
     meta: [
       { title: "Project workspace — Pellux AI" },
