@@ -22,6 +22,7 @@ import { VIDEO_MODELS, DEFAULT_VIDEO_MODEL } from "@/lib/ai/types";
 import { describeVideoFailure } from "@/lib/video-errors";
 import { getPublicPricing } from "@/lib/public-pricing.functions";
 import { DURATION_CHOICES, durationLabel, planClips } from "@/lib/video-length";
+import { submitVideoPart } from "@/lib/video-submission";
 
 const MAX_AUTO_ATTEMPTS = 3;
 const MAX_UPLOAD_BYTES = 4 * 1024 * 1024;
@@ -32,6 +33,10 @@ export const Route = createFileRoute("/_authenticated/videos")({
     meta: [
       { title: "Video Studio — Pellux AI" },
       { name: "description", content: "Create video generation jobs and track their status." },
+      { property: "og:title", content: "Video Studio — Pellux AI" },
+      { property: "og:description", content: "Create videos and follow every part through completion in Pellux AI." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
       { name: "robots", content: "noindex" },
     ],
   }),
@@ -133,7 +138,7 @@ function VideoStudio() {
   const create = useMutation({
     mutationFn: async () => {
       if (clips.length === 1) {
-        return createVideoJob({
+        return submitVideoPart(() => createVideoJob({
           data: {
             prompt,
             model,
@@ -141,12 +146,12 @@ function VideoStudio() {
             aspectRatio,
             ...(source ? { sourceUrl: source.url, sourceKind: source.kind } : {}),
           },
-        });
+        }));
       }
       const seriesId = crypto.randomUUID();
       let made = 0;
       for (const [i, seconds] of clips.entries()) {
-        const result = await createVideoJob({
+        const result = await submitVideoPart(() => createVideoJob({
           data: {
             prompt,
             model,
@@ -157,7 +162,7 @@ function VideoStudio() {
             parts: clips.length,
             ...(source && i === 0 ? { sourceUrl: source.url, sourceKind: source.kind } : {}),
           },
-        });
+        }));
         if (result.ok === false) {
           return {
             ok: false as const,

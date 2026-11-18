@@ -412,7 +412,17 @@ export const createVideoJob = createServerFn({ method: "POST" })
     const { spendCredits, refundCredits, InsufficientCreditsError } = await import(
       "@/lib/credits.server"
     );
-    enforceRateLimit("video", context.userId);
+    const { RateLimitError } = await import("@/lib/rate-limit.server");
+    // A deferred clip has not spent credits or reached the provider. The studio
+    // can safely wait and submit this same part without replaying earlier parts.
+    try {
+      enforceRateLimit("video", context.userId);
+    } catch (error) {
+      if (error instanceof RateLimitError) {
+        return { ok: false as const, error: error.message, retryAfterMs: error.retryAfterMs };
+      }
+      throw error;
+    }
     if (!videoProvider.isConfigured()) {
       // Honest configuration state — reported, never thrown, so the page stays up.
       return {
