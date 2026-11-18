@@ -260,7 +260,7 @@ export const reviewBuildRequest = createServerFn({ method: "POST" })
           {
             role: "system",
             content:
-              'You review a request before an AI builder edits a web project. Reply with JSON only: {"clear": boolean, "approach": string, "questions": [{"question": string, "options": [string]}]}. "approach": 1-3 friendly plain sentences saying what you will build. Set clear=false ONLY if the request is so vague that building would mean guessing major things (purpose, main features, style); then give 1-3 short questions with 2-4 concrete options each. Small or specific requests, fixes and error reports are always clear=true with no questions.',
+              'You review a request before an AI builder edits a web project. Reply with JSON only: {"clear": boolean, "approach": string, "questions": [{"question": string, "options": [string]}]}. "approach": 1-3 friendly plain sentences saying what you will build. Building is always paid with Pellux credits, so never ask about payment or the builder's own AI key. Set clear=false when the request is vague OR has several genuinely different ways to build it; then give 1-3 short questions with 2-4 concrete options each about how the app should work, e.g. whether it needs a real third-party API key (OpenAI, Stripe, maps, weather...) or should start with demo data, how users sign in, where data is saved, which main features or layout. Small or specific requests, fixes and error reports are always clear=true with no questions.',
           },
           { role: "user", content: `Project files:\n${list || "(empty project)"}\n\nRequest: ${data.instruction.slice(0, 4_000)}` },
         ],

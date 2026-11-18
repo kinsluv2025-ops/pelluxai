@@ -65,7 +65,6 @@ import {
 import { ProjectHistoryDialog } from "@/components/project-history-dialog";
 import { BuildDetailsTimeline, type BuildRun, type BuildStep } from "@/components/build-details-timeline";
 import { askProjectQuestion, planProjectChanges, reviewBuildRequest } from "@/lib/project-build.functions";
-import { getProjectAiKeyStatus } from "@/lib/project-ai-key.functions";
 import { withAnswers, type BuildQuestion } from "@/lib/build-review";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
@@ -331,16 +330,10 @@ function ProjectWorkspace() {
     }
   };
   const [questions, setQuestions] = useState<{ text: string; approach: string; items: BuildQuestion[]; picks: Record<number, string> } | null>(null);
-  const keyStatus = useQuery({ queryKey: ["project-ai-key-status", id], queryFn: () => getProjectAiKeyStatus({ data: { projectId: id } }), retry: false });
-  const hasOwnKey = Boolean(keyStatus.data && (keyStatus.data.lovable || keyStatus.data.openai || keyStatus.data.gemini || keyStatus.data.grok));
-  const KEY_Q = "How should Pellux pay for this build?";
   const review = useMutation({
     mutationFn: (text: string) => reviewBuildRequest({ data: { projectId: id, instruction: text } }),
     onSuccess: (res, text) => {
-      let asked = false;
-      try { asked = localStorage.getItem(`pellux-key-choice-${id}`) === "1"; } catch { asked = true; }
       const items = [...(res.clear ? [] : res.questions)];
-      if (!asked && !hasOwnKey) items.push({ question: KEY_Q, options: ["Use my Pellux credits", "Use my own AI key"] });
       if (!items.length) { propose.mutate({ text, approach: res.approach }); return; }
       setQuestions({ text, approach: res.approach, items, picks: {} });
     },
@@ -355,15 +348,8 @@ function ProjectWorkspace() {
   const answerQuestions = () => {
     if (!questions) return;
     const answers = questions.items.map((q, i) => ({ question: q.question, answer: questions.picks[i] ?? q.options[0] ?? "" }));
-    const keyAnswer = answers.find((a) => a.question === KEY_Q);
-    try { localStorage.setItem(`pellux-key-choice-${id}`, "1"); } catch { /* storage blocked */ }
     setQuestions(null);
-    if (keyAnswer?.answer === "Use my own AI key") {
-      toast.info("Add your OpenAI, Gemini or Grok key in Settings → Advanced, then press Build again.", { duration: 8000 });
-      setSettingsOpen(true);
-      return;
-    }
-    propose.mutate({ text: withAnswers(questions.text, answers.filter((a) => a.question !== KEY_Q)), approach: questions.approach });
+    propose.mutate({ text: withAnswers(questions.text, answers), approach: questions.approach });
   };
   const [lastBuild, setLastBuild] = useState<{ summary: string; operations: Operation[] } | null>(null);
 
