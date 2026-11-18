@@ -279,11 +279,17 @@ export async function listCustomProviders(): Promise<Array<{ slug: string; endpo
     return (data ?? []).flatMap((r) => {
       const [endpoint = "", frag = ""] = (r.base_url ?? "").split("#model=");
       if (!endpoint || !frag) return [];
-      return [{ slug: r.kind.slice(7), endpoint, model: decodeURIComponent(frag), apiKey: r.api_key, updatedAt: r.updated_at }];
+      return [{ slug: r.kind.slice(7), endpoint: normalizeChatEndpoint(endpoint), model: decodeURIComponent(frag), apiKey: r.api_key, updatedAt: r.updated_at }];
     });
   } catch {
     return [];
   }
+}
+
+/** Accept a bare base URL (".../v1") as well as the full chat-completions URL. */
+export function normalizeChatEndpoint(url: string) {
+  const u = url.trim().replace(/\/+$/, "");
+  return /\/chat\/completions$/.test(u) ? u : `${u}/chat/completions`;
 }
 
 const IMAGES_URL = "https://ai.gateway.lovable.dev/v1/images/generations";
