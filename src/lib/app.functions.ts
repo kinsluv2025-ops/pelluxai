@@ -1047,10 +1047,14 @@ export const proposeProjectChanges = createServerFn({ method: "POST" })
       const { data: ok } = await (supabaseAdmin as any).rpc("claim_free_fix", { _user_id: context.userId, _limit: FREE_FIX_DAILY_LIMIT });
       free = ok === true;
     }
-    const creditsSpent = free ? 0 : (rules.costs[creditAction] ?? 1);
+    // Fast builds hold the top micro-credit price, then settle to the real size of the change.
+    const { buildCreditCost, BUILD_HOLD } = await import("@/lib/build-cost.js");
+    const micro = creditAction === "chat";
+    const held = free ? 0 : micro ? BUILD_HOLD : (rules.costs[creditAction] ?? 1);
+    let creditsSpent = held;
     let balanceAfter: number | null = null;
     try {
-      if (!free) balanceAfter = (await spendCredits(context.userId, creditAction)).total;
+      if (!free) balanceAfter = (await spendCredits(context.userId, creditAction, held)).total;
     } catch (error) {
       return {
         ok: false as const,
@@ -1068,7 +1072,7 @@ export const proposeProjectChanges = createServerFn({ method: "POST" })
         void import("@/integrations/supabase/client.server").then(({ supabaseAdmin }) =>
           (supabaseAdmin as any).rpc("release_free_fix", { _user_id: context.userId }),
         );
-      } else void refundCredits(context.userId, creditAction);
+      } else void refundCredits(context.userId, creditAction, held);
       return { ok: false as const, error, summary: "", operations: [], creditsSpent: 0, balanceAfter, filesRead: (files ?? []).length, model };
     };
     let raw: string;
@@ -1216,6 +1220,14 @@ export const proposeProjectChanges = createServerFn({ method: "POST" })
           );
         parsed.summary = `${parsed.summary}\n\nSkipped ${broken.length} file(s) that failed a syntax check: ${[...bad].join(", ")}.`.trim();
       }
+    }
+    if (!free && micro) {
+      const actual = buildCreditCost(operations as { type: string; path: string; content?: string }[]);
+      if (actual < held) {
+        await refundCredits(context.userId, creditAction, held - actual);
+        if (balanceAfter !== null) balanceAfter += held - actual;
+      }
+      creditsSpent = actual;
     }
     await context.supabase.from("api_usage").insert({ user_id: context.userId, provider: "project-builder", operation: "project-change" });
     return {

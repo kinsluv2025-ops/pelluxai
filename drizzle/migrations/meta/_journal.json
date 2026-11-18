@@ -281,6 +281,13 @@
       "when": 1794969547661,
       "tag": "0039_notification_emails",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1794999010404,
+      "tag": "0040_fractional_credits_carry",
+      "breakpoints": true
     }
   ]
 }

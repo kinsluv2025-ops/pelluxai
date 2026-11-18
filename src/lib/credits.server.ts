@@ -65,14 +65,14 @@ export async function getCreditRules() {
 export async function readBalance(userId: string): Promise<CreditBalance> {
   const rules = await getCreditRules();
   const client = await db();
-  const { data } = await client.rpc("spend_credits", {
+  const { data } = await (client as any).rpc("spend_credits_frac", {
     _user_id: userId,
     _amount: 0,
     _allow_free: true,
   });
   const row = Array.isArray(data) ? data[0] : null;
   const daily = row?.daily_credits ?? 0;
-  const purchased = row?.purchased_credits ?? 0;
+  const purchased = (row?.purchased_credits ?? 0) + Number(row?.carry ?? 0);
   return { daily, purchased, total: daily + purchased, dailyAllowance: rules.daily };
 }
 
@@ -80,11 +80,11 @@ export async function readBalance(userId: string): Promise<CreditBalance> {
  * Charges the user for an action. Throws InsufficientCreditsError when the
  * balance cannot cover it, so callers can return a clean 402.
  */
-export async function spendCredits(userId: string, action: CreditAction): Promise<CreditBalance> {
+export async function spendCredits(userId: string, action: CreditAction, amountOverride?: number): Promise<CreditBalance> {
   const rules = await getCreditRules();
-  const amount = rules.costs[action] ?? CREDIT_COSTS[action];
+  const amount = amountOverride ?? rules.costs[action] ?? CREDIT_COSTS[action];
   const client = await db();
-  const { data, error } = await client.rpc("spend_credits", {
+  const { data, error } = await (client as any).rpc("spend_credits_frac", {
     _user_id: userId,
     _amount: amount,
     _allow_free: FREE_ALLOWED[action],
@@ -100,7 +100,7 @@ export async function spendCredits(userId: string, action: CreditAction): Promis
     );
   }
   const daily = row.daily_credits ?? 0;
-  const purchased = row.purchased_credits ?? 0;
+  const purchased = (row.purchased_credits ?? 0) + Number(row.carry ?? 0);
   const total = daily + purchased;
   const { crossedLowCredit } = await import("@/lib/notify-prefs.js");
   if (amount > 0 && crossedLowCredit(total + amount, total)) {
@@ -116,11 +116,13 @@ export async function spendCredits(userId: string, action: CreditAction): Promis
 }
 
 /** Refunds credits after a failed job (goes back to the purchased bucket). */
-export async function refundCredits(userId: string, action: CreditAction) {
+export async function refundCredits(userId: string, action: CreditAction, amountOverride?: number) {
   try {
     const rules = await getCreditRules();
     const client = await db();
-    await client.rpc("grant_credits", { _user_id: userId, _amount: rules.costs[action] ?? CREDIT_COSTS[action] });
+    const amount = amountOverride ?? rules.costs[action] ?? CREDIT_COSTS[action];
+    if (amount <= 0) return;
+    await (client as any).rpc("grant_credits_frac", { _user_id: userId, _amount: amount });
   } catch {
     /* refunds are best effort */
   }

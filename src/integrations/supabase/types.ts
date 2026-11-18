@@ -786,6 +786,7 @@ export type Database = {
         Row: {
           avatar_url: string | null
           created_at: string
+          credit_carry: number
           daily_credits: number
           daily_credits_reset_on: string
           default_image_model: string | null
@@ -799,6 +800,7 @@ export type Database = {
         Insert: {
           avatar_url?: string | null
           created_at?: string
+          credit_carry?: number
           daily_credits?: number
           daily_credits_reset_on?: string
           default_image_model?: string | null
@@ -812,6 +814,7 @@ export type Database = {
         Update: {
           avatar_url?: string | null
           created_at?: string
+          credit_carry?: number
           daily_credits?: number
           daily_credits_reset_on?: string
           default_image_model?: string | null
@@ -1603,6 +1606,10 @@ export type Database = {
         Args: { _amount: number; _user_id: string }
         Returns: number
       }
+      grant_credits_frac: {
+        Args: { _amount: number; _user_id: string }
+        Returns: number
+      }
       project_fn_volume_hourly: {
         Args: {
           _account_id: string
@@ -1626,6 +1633,15 @@ export type Database = {
       spend_credits: {
         Args: { _allow_free?: boolean; _amount: number; _user_id: string }
         Returns: {
+          daily_credits: number
+          ok: boolean
+          purchased_credits: number
+        }[]
+      }
+      spend_credits_frac: {
+        Args: { _allow_free?: boolean; _amount: number; _user_id: string }
+        Returns: {
+          carry: number
           daily_credits: number
           ok: boolean
           purchased_credits: number
