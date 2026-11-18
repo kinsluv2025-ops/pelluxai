@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { PageHeader } from "@/components/app-shell";
 import { getProfile, getProviderStatus, getUsage, updateProfile } from "@/lib/app.functions";
 import { DeveloperKeysPanel } from "@/components/developer-keys";
+import { NotificationSettings } from "@/components/notification-settings";
 import { DEFAULT_IMAGE_MODEL, DEFAULT_TEXT_MODEL, IMAGE_MODELS, TEXT_MODELS } from "@/lib/ai/types";
 
 export const Route = createFileRoute("/_authenticated/settings")({
@@ -155,6 +156,8 @@ function SettingsPage() {
           </div>
         </form>
       </section>
+
+      <NotificationSettings />
 
       <DeveloperKeysPanel />
 

@@ -686,6 +686,81 @@ export type Database = {
           },
         ]
       }
+      notification_preferences: {
+        Row: {
+          email_builds: boolean
+          email_credits: boolean
+          email_product: boolean
+          email_publish: boolean
+          email_security: boolean
+          in_app: boolean
+          notify_domains: boolean
+          notify_publish: boolean
+          toasts: boolean
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          email_builds?: boolean
+          email_credits?: boolean
+          email_product?: boolean
+          email_publish?: boolean
+          email_security?: boolean
+          in_app?: boolean
+          notify_domains?: boolean
+          notify_publish?: boolean
+          toasts?: boolean
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          email_builds?: boolean
+          email_credits?: boolean
+          email_product?: boolean
+          email_publish?: boolean
+          email_security?: boolean
+          in_app?: boolean
+          notify_domains?: boolean
+          notify_publish?: boolean
+          toasts?: boolean
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      notifications: {
+        Row: {
+          body: string | null
+          created_at: string
+          id: string
+          kind: string
+          link: string | null
+          read_at: string | null
+          title: string
+          user_id: string
+        }
+        Insert: {
+          body?: string | null
+          created_at?: string
+          id?: string
+          kind?: string
+          link?: string | null
+          read_at?: string | null
+          title: string
+          user_id: string
+        }
+        Update: {
+          body?: string | null
+          created_at?: string
+          id?: string
+          kind?: string
+          link?: string | null
+          read_at?: string | null
+          title?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       pricing_settings: {
         Row: {
           data: Json

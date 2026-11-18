@@ -267,6 +267,13 @@
       "when": 1794966745516,
       "tag": "0037_app_db_rules_and_cron",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1794969431714,
+      "tag": "0038_notifications",
+      "breakpoints": true
     }
   ]
 }

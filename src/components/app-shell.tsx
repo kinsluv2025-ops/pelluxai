@@ -23,6 +23,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { CreditBadge } from "@/components/credit-badge";
 import { BrandLogo } from "@/components/brand-logo";
+import { NotificationsBell } from "@/components/notifications-bell";
 import { cn } from "@/lib/utils";
 
 const NAV = [
@@ -106,11 +107,14 @@ export function AppShell({
         </div>
 
         <div className="px-3">
-          <Button asChild className="w-full justify-start" size="sm">
-            <Link to="/chat" search={{ c: undefined }}>
-              <MessageSquare className="size-4" /> New chat
-            </Link>
-          </Button>
+          <div className="flex items-center gap-1">
+            <Button asChild className="flex-1 justify-start" size="sm">
+              <Link to="/chat" search={{ c: undefined }}>
+                <MessageSquare className="size-4" /> New chat
+              </Link>
+            </Button>
+            <NotificationsBell />
+          </div>
         </div>
 
         <nav className="mt-4 flex-1 space-y-1 overflow-y-auto px-3 pb-4">
@@ -177,7 +181,7 @@ export function AppShell({
             <Menu className="size-5" />
           </button>
           <ClickLogo />
-          <CreditBadge className="ml-auto" />
+          <div className="ml-auto flex items-center gap-1"><NotificationsBell /><CreditBadge /></div>
           {isAdmin && (
             <Link
               to="/admin"
