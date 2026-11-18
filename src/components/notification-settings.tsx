@@ -56,7 +56,7 @@ export function NotificationSettings() {
       .from("notification_preferences")
       .upsert({ ...row, user_id: u.user?.id, updated_at: new Date().toISOString() });
     setSaving(false);
-    if (error) return toast.error("Could not save notification settings.");
+    if (error) { toast.error("Could not save notification settings."); return; }
     toast.success("Notification settings saved");
     await qc.invalidateQueries({ queryKey: ["notification-prefs"] });
   }
