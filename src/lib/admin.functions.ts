@@ -487,6 +487,66 @@ export const adminSetProviderKey = createServerFn({ method: "POST" })
     return { ok: true, configured: true };
   });
 
+/** Custom AI providers / gateways for project building. Keys are never returned, only a masked hint. */
+export const adminListCustomProviders = createServerFn({ method: "GET" })
+  .middleware([requireActiveUser])
+  .handler(async ({ context }) => {
+    await requireAdmin(context as never);
+    const { listCustomProviders } = await import("@/lib/ai/providers.server");
+    return (await listCustomProviders()).map((c) => ({
+      slug: c.slug,
+      endpoint: c.endpoint,
+      model: c.model,
+      preview: c.apiKey.length > 10 ? `${c.apiKey.slice(0, 4)}••••${c.apiKey.slice(-4)}` : "••••",
+      updatedAt: c.updatedAt,
+    }));
+  });
+
+export const adminSetCustomProvider = createServerFn({ method: "POST" })
+  .middleware([requireActiveUser])
+  .inputValidator((input: { slug: string; endpoint?: string; model?: string; apiKey?: string; clear?: boolean }) =>
+    z
+      .object({
+        slug: z.string().trim().toLowerCase().regex(/^[a-z0-9][a-z0-9-]{1,30}$/, "Name: letters, numbers and dashes only."),
+        endpoint: z.string().url().max(300).refine((u) => u.startsWith("https://"), "Gateway address must start with https://").optional(),
+        model: z.string().trim().min(1).max(120).optional(),
+        apiKey: z.string().trim().min(8).max(400).optional(),
+        clear: z.boolean().default(false),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    await requireAdmin(context as never, ["SUPER_ADMIN"]);
+    const db = await admin();
+    const kind = `custom:${data.slug}`;
+    if (data.clear) {
+      const { error } = await db.from("provider_credentials").delete().eq("kind", kind);
+      if (error) throw new Error(error.message);
+      await audit(context.userId, "PROVIDER_KEY_CLEARED", "provider", kind, {});
+      return { ok: true };
+    }
+    if (!data.endpoint || !data.model) throw new Error("Enter the gateway address and model.");
+    let apiKey = data.apiKey;
+    if (!apiKey) {
+      const { data: row } = await db.from("provider_credentials").select("api_key").eq("kind", kind).maybeSingle();
+      apiKey = row?.api_key;
+      if (!apiKey) throw new Error("Enter an API key.");
+    }
+    let endpoint = data.endpoint.replace(/\/+$/, "");
+    if (!/\/chat\/completions$/.test(endpoint)) endpoint += "/chat/completions";
+    const { error } = await db.from("provider_credentials").upsert({
+      kind,
+      api_key: apiKey,
+      base_url: `${endpoint}#model=${encodeURIComponent(data.model)}`,
+      last_four: null,
+      updated_at: new Date().toISOString(),
+      updated_by: context.userId,
+    });
+    if (error) throw new Error(error.message);
+    await audit(context.userId, "PROVIDER_KEY_UPDATED", "provider", kind, { base_url: endpoint, model: data.model });
+    return { ok: true };
+  });
+
 /**
  * Phase 2 sandbox controls. Real execution runs in a separate isolated
  * service; the admin action is always recorded here so it stays traceable.

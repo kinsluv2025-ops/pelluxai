@@ -251,9 +251,39 @@ export async function generateTextOnce(messages: ChatMessage[], model?: string):
       lastError = error;
     }
   }
+  // Admin-added custom providers / gateways (OpenAI-compatible), tried last.
+  for (const c of await listCustomProviders()) {
+    try {
+      return await ownKeyText(c.endpoint, c.apiKey, c.model, messages);
+    } catch (error) {
+      lastError = error;
+    }
+  }
   throw lastError instanceof Error
     ? lastError
     : new ProviderError("The AI provider could not complete this request.", 502);
+}
+
+/**
+ * Custom providers are rows with kind "custom:<slug>"; base_url holds the
+ * OpenAI-compatible chat endpoint plus "#model=<id>" so no schema change is needed.
+ */
+export async function listCustomProviders(): Promise<Array<{ slug: string; endpoint: string; model: string; apiKey: string; updatedAt: string | null }>> {
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data } = await supabaseAdmin
+      .from("provider_credentials")
+      .select("kind, api_key, base_url, updated_at")
+      .like("kind", "custom:%")
+      .order("updated_at", { ascending: true });
+    return (data ?? []).flatMap((r) => {
+      const [endpoint = "", frag = ""] = (r.base_url ?? "").split("#model=");
+      if (!endpoint || !frag) return [];
+      return [{ slug: r.kind.slice(7), endpoint, model: decodeURIComponent(frag), apiKey: r.api_key, updatedAt: r.updated_at }];
+    });
+  } catch {
+    return [];
+  }
 }
 
 const IMAGES_URL = "https://ai.gateway.lovable.dev/v1/images/generations";
