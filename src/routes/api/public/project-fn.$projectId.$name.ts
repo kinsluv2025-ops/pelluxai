@@ -10,7 +10,7 @@ const CORS = {
 };
 const json = (b: unknown, status = 200) => Response.json(b, { status, headers: CORS });
 
-const NAMES = ["bot-control", "bot-tick", "lbank-balance", "mail-store", "app-admin", "app-data", "send-email"] as const;
+const NAMES = ["bot-control", "bot-tick", "lbank-balance", "mail-store", "app-admin", "app-data", "send-email", "app-db"] as const;
 const SECRET_KEYS = new Set(["lbank_api_key", "lbank_secret_key", "api_key", "secret_key", "supabase_key", "vps_api_key"]);
 const body = z
   .object({
@@ -71,6 +71,36 @@ export const Route = createFileRoute("/api/public/project-fn/$projectId/$name")(
             await broadcastAppChange(projectId, ad.realTable(q.table), q.op);
           }
           return json({ data: r.data, count: r.count ?? null });
+        }
+        if (name === "app-db") {
+          // The app's own isolated database; per-table access rules live in app_db_rules (see app-db-client.server).
+          const { supabaseAdmin: adb } = await import("@/integrations/supabase/client.server");
+          const { getSessionUser: gsu } = await import("@/lib/project-auth.server");
+          const acct: any = token ? await gsu(projectId, token).catch(() => null) : null;
+          if (token && !acct?.id) return json({ error: "unauthorized" }, 401);
+          if (limited(`${projectId}:${acct?.id ?? request.headers.get("cf-connecting-ip") ?? "anon"}:db`, 300)) return json({ error: "rate_limited" }, 429);
+          const { data: has } = await (adb as any).from("app_databases").select("project_id").eq("project_id", projectId).maybeSingle();
+          if (!has) return json({ error: "not_found" }, 404);
+          const isAdmin = acct?.id ? await (await import("@/lib/app-admin.server")).checkAppAdmin(adb, projectId, acct.id) : false;
+          const { runAppDbQuery } = await import("@/lib/app-db-client.server");
+          const r: any = await runAppDbQuery(adb, projectId, { accountId: acct?.id ?? null, isAdmin }, (input as any).query);
+          if (r.error) return json({ error: r.error }, r.status ?? 400);
+          return json({ data: r.data, count: r.count });
+        }
+        if (name === "app-db") {
+          // The app's own isolated database; per-table access rules live in app_db_rules (see app-db-client.server).
+          const { supabaseAdmin: adb } = await import("@/integrations/supabase/client.server");
+          const { getSessionUser: gsu } = await import("@/lib/project-auth.server");
+          const acct: any = token ? await gsu(projectId, token).catch(() => null) : null;
+          if (token && !acct?.id) return json({ error: "unauthorized" }, 401);
+          if (limited(`${projectId}:${acct?.id ?? request.headers.get("cf-connecting-ip") ?? "anon"}:db`, 300)) return json({ error: "rate_limited" }, 429);
+          const { data: has } = await (adb as any).from("app_databases").select("project_id").eq("project_id", projectId).maybeSingle();
+          if (!has) return json({ error: "not_found" }, 404);
+          const isAdmin = acct?.id ? await (await import("@/lib/app-admin.server")).checkAppAdmin(adb, projectId, acct.id) : false;
+          const { runAppDbQuery } = await import("@/lib/app-db-client.server");
+          const r: any = await runAppDbQuery(adb, projectId, { accountId: acct?.id ?? null, isAdmin }, (input as any).query);
+          if (r.error) return json({ error: r.error }, r.status ?? 400);
+          return json({ data: r.data, count: r.count });
         }
         if (name === "send-email") {
           // Apps send plain emails from Pellux's sender. Members may only email themselves; the verified owner may email anyone.

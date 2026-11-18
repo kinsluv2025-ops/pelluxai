@@ -34,7 +34,9 @@ export const Route = createFileRoute("/api/public/bot-cron")({
             summary.push({ project: scope.project_id, ok: false });
           }
         }
-        return Response.json({ ran: summary.length, summary });
+        let jobs = 0;
+        try { jobs = await (await import("@/lib/app-cron.server")).runDueAppJobs(db); } catch { console.error("[app-cron] failed"); }
+        return Response.json({ ran: summary.length, summary, jobs });
       },
     },
   },

@@ -30,6 +30,8 @@ export interface SandboxProvider {
   }): Promise<SandboxHandle>;
   status(externalId: string): Promise<SandboxHandle>;
   stop(externalId: string): Promise<void>;
+  /** Runs one shell command inside a running sandbox (owner terminal). */
+  exec?(externalId: string, command: string): Promise<{ output: string; exitCode: number | null }>;
 }
 
 /** Limits applied before anything is sent to the sandbox provider. */

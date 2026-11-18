@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { AppDbAccessRules, AppDbJobs } from "@/components/app-db-extras";
 import { applyAppMigration, createAppDatabase, getAppDatabase, runAppSql } from "@/lib/app-database.functions";
 
 type Col = { name: string; type: string; nullable: boolean; default: string | null };
@@ -67,11 +68,15 @@ export function AppDatabaseButton({ projectId }: { projectId: string }) {
         )}
         {info.data?.active && (
           <Tabs defaultValue="sql">
-            <TabsList>
+            <TabsList className="flex h-auto flex-wrap">
               <TabsTrigger value="sql">SQL editor</TabsTrigger>
               <TabsTrigger value="tables">Tables ({tables.length})</TabsTrigger>
               <TabsTrigger value="migrations">Migrations ({info.data.migrations.length})</TabsTrigger>
+              <TabsTrigger value="access">Access</TabsTrigger>
+              <TabsTrigger value="jobs">Jobs</TabsTrigger>
             </TabsList>
+            <TabsContent value="access"><AppDbAccessRules projectId={projectId} tables={tables.map((t) => t.table)} /></TabsContent>
+            <TabsContent value="jobs"><AppDbJobs projectId={projectId} /></TabsContent>
             <TabsContent value="sql" className="space-y-2">
               <Textarea className="min-h-40 font-mono text-xs" value={sql} onChange={(e) => setSql(e.target.value)}
                 onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key === "Enter") run.mutate(); }} />

@@ -260,6 +260,13 @@
       "when": 1794965488011,
       "tag": "0036_fly_credential_kinds",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1794966745516,
+      "tag": "0037_app_db_rules_and_cron",
+      "breakpoints": true
     }
   ]
 }

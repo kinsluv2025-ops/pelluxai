@@ -77,6 +77,54 @@ export type Database = {
         }
         Relationships: []
       }
+      app_cron_jobs: {
+        Row: {
+          active: boolean
+          created_at: string
+          every_minutes: number
+          id: string
+          kind: string
+          last_output: string | null
+          last_run_at: string | null
+          last_status: string | null
+          name: string
+          next_run_at: string
+          project_id: string
+          target: string
+          user_id: string
+        }
+        Insert: {
+          active?: boolean
+          created_at?: string
+          every_minutes: number
+          id?: string
+          kind: string
+          last_output?: string | null
+          last_run_at?: string | null
+          last_status?: string | null
+          name: string
+          next_run_at?: string
+          project_id: string
+          target: string
+          user_id: string
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          every_minutes?: number
+          id?: string
+          kind?: string
+          last_output?: string | null
+          last_run_at?: string | null
+          last_status?: string | null
+          name?: string
+          next_run_at?: string
+          project_id?: string
+          target?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       app_databases: {
         Row: {
           created_at: string
@@ -131,6 +179,30 @@ export type Database = {
           sql?: string
           status?: string
           version?: number
+        }
+        Relationships: []
+      }
+      app_db_rules: {
+        Row: {
+          project_id: string
+          read_rule: string
+          table_name: string
+          updated_at: string
+          write_rule: string
+        }
+        Insert: {
+          project_id: string
+          read_rule?: string
+          table_name: string
+          updated_at?: string
+          write_rule?: string
+        }
+        Update: {
+          project_id?: string
+          read_rule?: string
+          table_name?: string
+          updated_at?: string
+          write_rule?: string
         }
         Relationships: []
       }

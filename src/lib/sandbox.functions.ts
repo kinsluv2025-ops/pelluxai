@@ -166,3 +166,30 @@ export const stopProjectSandbox = createServerFn({ method: "POST" })
       .eq("id", row.id);
     return { ok: true };
   });
+
+/** Owner terminal: runs one command in the caller's own running sandbox container. */
+export const runSandboxCommand = createServerFn({ method: "POST" })
+  .middleware([requireActiveUser])
+  .inputValidator((input: { sandboxId: string; command: string }) =>
+    z.object({ sandboxId: z.string().uuid(), command: z.string().trim().min(1).max(4000) }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    enforceRateLimit("project", context.userId);
+    const { data: row } = await context.supabase
+      .from("sandboxes")
+      .select("id, external_id, provider, status")
+      .eq("id", data.sandboxId)
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    if (!row?.external_id || row.status !== "running") return { ok: false as const, error: "Start the sandbox first." };
+    const { sandboxProviderById, primeSandboxCredentials, SandboxError } = await import("@/lib/sandbox/providers.server");
+    await primeSandboxCredentials();
+    const provider = sandboxProviderById(row.provider);
+    if (!provider.exec) return { ok: false as const, error: "This sandbox service has no terminal." };
+    try {
+      const r = await provider.exec(row.external_id, data.command);
+      return { ok: true as const, output: r.output, exitCode: r.exitCode };
+    } catch (err) {
+      return { ok: false as const, error: err instanceof SandboxError ? err.message : "The sandbox could not run that command." };
+    }
+  });

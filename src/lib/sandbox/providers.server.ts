@@ -197,6 +197,29 @@ export const e2bSandboxProvider: SandboxProvider = {
     };
   },
 
+  async exec(externalId, command) {
+    if (!e2bKey()) throw new SandboxError("Sandbox execution is not configured yet.", 503);
+    const envd = e2bHost(externalId, 49983);
+    const tag = `/tmp/pellux-cmd-${Date.now()}`;
+    const wrapped = `cd /home/user/app 2>/dev/null; (${command}) > ${tag}.out 2>&1; echo $? > ${tag}.done`;
+    const start = await fetch(`${envd}/process.Process/Start`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-API-KEY": e2bKey() },
+      body: JSON.stringify({ process: { cmd: "/bin/bash", args: ["-lc", wrapped], cwd: "/home/user" } }),
+    });
+    if (!start.ok) throw new SandboxError("The sandbox could not run that command.", 502);
+    const read = async (path: string) => {
+      const r = await fetch(`${envd}/files?path=${encodeURIComponent(path)}&username=user`, { headers: { "X-API-KEY": e2bKey() } });
+      return r.ok ? await r.text() : null;
+    };
+    let code: string | null = null;
+    for (let i = 0; i < 45 && code === null; i++) {
+      await new Promise((r) => setTimeout(r, 1000));
+      code = await read(`${tag}.done`);
+    }
+    const output = (await read(`${tag}.out`)) ?? "";
+    return { output: output.slice(-20000) + (code === null ? "\n[still running after 45s — output so far]" : ""), exitCode: code === null ? null : Number(code.trim()) };
+  },
   async stop(externalId) {
     if (!e2bKey()) return;
     await fetch(`${E2B_API}/sandboxes/${encodeURIComponent(externalId)}`, {
@@ -310,6 +333,15 @@ export const daytonaSandboxProvider: SandboxProvider = {
     return { externalId, previewUrl, status: running ? "running" : "stopped", logs: "" };
   },
 
+  async exec(externalId, command) {
+    if (!daytonaKey()) throw new SandboxError("Sandbox execution is not configured yet.", 503);
+    const res = await daytonaFetch(`/toolbox/${encodeURIComponent(externalId)}/toolbox/process/execute`, {
+      method: "POST",
+      body: JSON.stringify({ command: `bash -lc ${JSON.stringify(command + " 2>&1")}`, cwd: "/home/daytona/app", timeout: 50 }),
+    });
+    const body = (await res.json()) as { exitCode?: number; result?: string };
+    return { output: String(body.result ?? "").slice(-20000), exitCode: body.exitCode ?? null };
+  },
   async stop(externalId) {
     if (!daytonaKey()) return;
     await fetch(`${daytonaApi()}/sandbox/${encodeURIComponent(externalId)}`, {
@@ -421,6 +453,15 @@ export const flySandboxProvider: SandboxProvider = {
     };
   },
 
+  async exec(externalId, command) {
+    if (!flyToken() || !flyApp()) throw new SandboxError("Sandbox execution is not configured yet.", 503);
+    const res = await flyFetch(`/machines/${encodeURIComponent(externalId)}/exec`, {
+      method: "POST",
+      body: JSON.stringify({ command: ["bash", "-lc", `cd /home/user/app 2>/dev/null; ${command} 2>&1`], timeout: 50 }),
+    });
+    const body = (await res.json()) as { stdout?: string; stderr?: string; exit_code?: number };
+    return { output: `${body.stdout ?? ""}${body.stderr ?? ""}`.slice(-20000), exitCode: body.exit_code ?? null };
+  },
   async stop(externalId) {
     if (!flyToken() || !flyApp()) return;
     await fetch(

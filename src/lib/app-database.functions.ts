@@ -64,3 +64,64 @@ export const applyAppMigration = createServerFn({ method: "POST" })
     if (error) throw new Error(`Migration failed and was not applied: ${cleanErr(error)}`);
     return { ok: true, version };
   });
+
+const RULE = z.enum(["public", "members", "owner", "admin"]);
+const IDENT = /^[a-z_][a-z0-9_]{0,62}$/;
+
+export const listAppDbExtras = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: { projectId: string }) => idInput.parse(i))
+  .handler(async ({ data, context }) => {
+    const db = await ownerDb(context, data.projectId);
+    const { data: rules } = await db.from("app_db_rules").select("table_name, read_rule, write_rule").eq("project_id", data.projectId);
+    const { data: jobs } = await db.from("app_cron_jobs").select("id, name, every_minutes, kind, target, active, next_run_at, last_run_at, last_status, last_output").eq("project_id", data.projectId).order("created_at");
+    return {
+      rules: (rules ?? []) as { table_name: string; read_rule: string; write_rule: string }[],
+      jobs: (jobs ?? []) as { id: string; name: string; every_minutes: number; kind: string; target: string; active: boolean; next_run_at: string; last_run_at: string | null; last_status: string | null; last_output: string | null }[],
+    };
+  });
+
+export const setAppDbRule = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: { projectId: string; table: string; read: string; write: string }) =>
+    idInput.extend({ table: z.string().regex(IDENT), read: RULE, write: RULE }).parse(i),
+  )
+  .handler(async ({ data, context }) => {
+    const db = await ownerDb(context, data.projectId);
+    const { error } = await db.from("app_db_rules").upsert({ project_id: data.projectId, table_name: data.table, read_rule: data.read, write_rule: data.write, updated_at: new Date().toISOString() });
+    if (error) throw new Error("Could not save the rule.");
+    return { ok: true };
+  });
+
+export const saveAppJob = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: { projectId: string; name: string; everyMinutes: number; kind: "sql" | "http"; target: string }) =>
+    idInput.extend({ name: z.string().trim().min(1).max(80), everyMinutes: z.number().int().min(1).max(10080), kind: z.enum(["sql", "http"]), target: z.string().trim().min(1).max(10_000) }).parse(i),
+  )
+  .handler(async ({ data, context }) => {
+    const db = await ownerDb(context, data.projectId);
+    if (data.kind === "http") {
+      const { safeJobUrl } = await import("@/lib/app-cron.server");
+      if (!safeJobUrl(data.target)) throw new Error("Use a public https:// address.");
+    }
+    const { count } = await db.from("app_cron_jobs").select("id", { count: "exact", head: true }).eq("project_id", data.projectId);
+    if ((count ?? 0) >= 20) throw new Error("An app can have up to 20 jobs.");
+    const { error } = await db.from("app_cron_jobs").insert({ project_id: data.projectId, user_id: context.userId, name: data.name, every_minutes: data.everyMinutes, kind: data.kind, target: data.target });
+    if (error) throw new Error("Could not save the job.");
+    return { ok: true };
+  });
+
+export const updateAppJob = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: { projectId: string; jobId: string; action: "pause" | "resume" | "delete" | "run" }) =>
+    idInput.extend({ jobId: z.string().uuid(), action: z.enum(["pause", "resume", "delete", "run"]) }).parse(i),
+  )
+  .handler(async ({ data, context }) => {
+    const db = await ownerDb(context, data.projectId);
+    const q = db.from("app_cron_jobs");
+    const scoped = (b: any) => b.eq("id", data.jobId).eq("project_id", data.projectId);
+    if (data.action === "delete") await scoped(q.delete());
+    else if (data.action === "run") await scoped(q.update({ next_run_at: new Date().toISOString(), active: true }));
+    else await scoped(q.update({ active: data.action === "resume" }));
+    return { ok: true };
+  });
