@@ -62,6 +62,8 @@ const E2B_API = "https://api.e2b.dev";
 /** Key saved by an admin in Admin → Providers, loaded before each sandbox call. */
 let adminSandboxKey = "";
 let adminDaytonaKey = "";
+let adminFlyToken = "";
+let adminFlyApp = "";
 
 /** Loads the admin-saved sandbox key so isConfigured()/create() can see it. */
 export async function primeSandboxCredentials() {
@@ -69,7 +71,11 @@ export async function primeSandboxCredentials() {
     const { resolveStoredKey } = await import("@/lib/ai/providers.server");
     adminSandboxKey = await resolveStoredKey("sandbox", process.env["E2B_API_KEY"]);
     adminDaytonaKey = await resolveStoredKey("daytona", process.env["DAYTONA_API_KEY"]);
+    adminFlyToken = await resolveStoredKey("fly_token", process.env["FLY_API_TOKEN"]);
+    adminFlyApp = await resolveStoredKey("fly_app", process.env["FLY_APP_NAME"]);
   } catch {
+    adminFlyToken = "";
+    adminFlyApp = "";
     adminSandboxKey = "";
     adminDaytonaKey = "";
   }
@@ -313,17 +319,178 @@ export const daytonaSandboxProvider: SandboxProvider = {
   },
 };
 
+// -------------------------------------------------------------- Fly.io -----
+
+const FLY_API = "https://api.machines.dev/v1";
+function flyToken() {
+  return adminFlyToken || process.env["FLY_API_TOKEN"] || "";
+}
+function flyApp() {
+  return (adminFlyApp || process.env["FLY_APP_NAME"] || "").trim();
+}
+
+async function flyFetch(path: string, init: RequestInit = {}) {
+  const res = await fetch(`${FLY_API}/apps/${encodeURIComponent(flyApp())}${path}`, {
+    ...init,
+    headers: {
+      Authorization: `Bearer ${flyToken()}`,
+      "Content-Type": "application/json",
+      ...(init.headers as Record<string, string> | undefined),
+    },
+  });
+  if (!res.ok) {
+    throw new SandboxError(
+      res.status === 401 || res.status === 403
+        ? "The sandbox service rejected the configured credentials."
+        : "The sandbox service could not complete this request.",
+      502,
+    );
+  }
+  return res;
+}
+
+function toBase64(text: string) {
+  const bytes = new TextEncoder().encode(text);
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+
+export const flySandboxProvider: SandboxProvider = {
+  id: "fly",
+  isConfigured: () => Boolean(flyToken() && flyApp()),
+
+  async create({ files, startCommand, port, timeoutSeconds }) {
+    if (!flyToken() || !flyApp()) throw new SandboxError("Sandbox execution is not configured yet.", 503);
+    assertSafeFiles(files);
+    const runPort = port ?? SANDBOX_LIMITS.defaultPort;
+    const workdir = "/home/user/app";
+    const minutes = Math.ceil((timeoutSeconds ?? SANDBOX_LIMITS.timeoutSeconds) / 60);
+    const command = startCommand ?? RUNTIME_PROFILES.static.command;
+    const res = await flyFetch("/machines", {
+      method: "POST",
+      body: JSON.stringify({
+        config: {
+          image: process.env["FLY_SANDBOX_IMAGE"] || "nikolaik/python-nodejs:python3.12-nodejs20-slim",
+          auto_destroy: true,
+          restart: { policy: "no" },
+          guest: { cpu_kind: "shared", cpus: 1, memory_mb: 1024 },
+          env: { PORT: String(runPort) },
+          files: files.map((f) => ({ guest_path: `${workdir}/${f.path}`, raw_value: toBase64(f.content) })),
+          init: {
+            cmd: ["bash", "-lc", `cd ${workdir} && (timeout ${minutes}m bash -lc ${JSON.stringify(command)})`],
+          },
+          services: [
+            {
+              protocol: "tcp",
+              internal_port: runPort,
+              ports: [
+                { port: 443, handlers: ["tls", "http"] },
+                { port: 80, handlers: ["http"] },
+              ],
+            },
+          ],
+          metadata: { app: "click-ai" },
+        },
+      }),
+    });
+    const created = (await res.json()) as { id: string };
+    return {
+      externalId: created.id,
+      previewUrl: `https://${flyApp()}.fly.dev`,
+      status: "running",
+      logs: "",
+    };
+  },
+
+  async status(externalId) {
+    if (!flyToken() || !flyApp()) throw new SandboxError("Sandbox execution is not configured yet.", 503);
+    const res = await fetch(`${FLY_API}/apps/${encodeURIComponent(flyApp())}/machines/${encodeURIComponent(externalId)}`, {
+      headers: { Authorization: `Bearer ${flyToken()}` },
+    });
+    if (res.status === 404) return { externalId, previewUrl: null, status: "stopped", logs: "" };
+    if (!res.ok) throw new SandboxError("Could not read the sandbox status.", 502);
+    const body = (await res.json()) as { state?: string };
+    const state = body.state ?? "";
+    const running = state === "started" || state === "starting" || state === "created";
+    return {
+      externalId,
+      previewUrl: running ? `https://${flyApp()}.fly.dev` : null,
+      status: running ? "running" : "stopped",
+      logs: "",
+    };
+  },
+
+  async stop(externalId) {
+    if (!flyToken() || !flyApp()) return;
+    await fetch(
+      `${FLY_API}/apps/${encodeURIComponent(flyApp())}/machines/${encodeURIComponent(externalId)}?force=true`,
+      { method: "DELETE", headers: { Authorization: `Bearer ${flyToken()}` } },
+    ).catch(() => undefined);
+  },
+};
+
+// ------------------------------------------------------------ Failover -----
+
+const ALL_PROVIDERS: SandboxProvider[] = [e2bSandboxProvider, daytonaSandboxProvider, flySandboxProvider];
+
+/** Provider that owns an existing sandbox row (falls back to the active one). */
+export function sandboxProviderById(id: string | null | undefined): SandboxProvider {
+  return ALL_PROVIDERS.find((p) => p.id === id) ?? activeSandboxProvider();
+}
+
+/** Configured providers in try order: SANDBOX_PROVIDER first, then E2B, Daytona, Fly.io. */
+export function orderedSandboxProviders(): SandboxProvider[] {
+  const preferred = (process.env["SANDBOX_PROVIDER"] || "").toLowerCase();
+  const list = ALL_PROVIDERS.filter((p) => p.isConfigured());
+  list.sort((a, b) => Number(b.id === preferred) - Number(a.id === preferred));
+  return list;
+}
+
+/**
+ * Starts a sandbox on the first provider that works. Credential, quota or
+ * outage errors move on to the next configured provider; bad project input
+ * (4xx SandboxError) stops immediately because every provider would refuse it.
+ */
+export async function createSandboxWithFailover(
+  request: Parameters<SandboxProvider["create"]>[0],
+  providers: SandboxProvider[] = orderedSandboxProviders(),
+): Promise<{ provider: SandboxProvider; handle: SandboxHandle }> {
+  if (!providers.length) throw new SandboxError("Sandbox execution is not configured yet.", 503);
+  let lastError: unknown = null;
+  for (const provider of providers) {
+    try {
+      const handle = await provider.create(request);
+      if (handle.status === "failed" && provider !== providers[providers.length - 1]) {
+        void provider.stop(handle.externalId);
+        lastError = new SandboxError(handle.logs || "The sandbox could not start the project.", 502);
+        continue;
+      }
+      return { provider, handle };
+    } catch (err) {
+      if (err instanceof SandboxError && err.status >= 400 && err.status < 500) throw err;
+      lastError = err;
+    }
+  }
+  throw lastError instanceof SandboxError
+    ? lastError
+    : new SandboxError("The sandbox service is unavailable.", 502);
+}
+
 /** Swap providers with SANDBOX_PROVIDER=e2b|daytona; falls back to whichever is configured. */
 export function activeSandboxProvider(): SandboxProvider {
   const preferred = (process.env["SANDBOX_PROVIDER"] || "").toLowerCase();
   if (preferred === "daytona") return daytonaSandboxProvider;
   if (preferred === "e2b") return e2bSandboxProvider;
   if (e2bSandboxProvider.isConfigured()) return e2bSandboxProvider;
+  if (preferred === "fly") return flySandboxProvider;
   if (daytonaSandboxProvider.isConfigured()) return daytonaSandboxProvider;
+  if (flySandboxProvider.isConfigured()) return flySandboxProvider;
   return e2bSandboxProvider;
 }
 
 export function sandboxStatusSummary() {
   const provider = activeSandboxProvider();
-  return { provider: provider.id, configured: provider.isConfigured() };
+  const ready = orderedSandboxProviders().map((p) => p.id);
+  return { provider: provider.id, configured: ready.length > 0, providers: ready };
 }

@@ -37,7 +37,7 @@ export default defineTool({
     }
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { activeSandboxProvider, RUNTIME_PROFILES, SandboxError, primeSandboxCredentials } =
+    const { activeSandboxProvider, createSandboxWithFailover, RUNTIME_PROFILES, SandboxError, primeSandboxCredentials } =
       await import("@/lib/sandbox/providers.server");
     await primeSandboxCredentials();
     const provider = activeSandboxProvider();
@@ -52,7 +52,7 @@ export default defineTool({
       return { content: [{ type: "text", text: "Could not start a sandbox." }], isError: true };
 
     try {
-      const handle = await provider.create({
+      const { provider: used, handle } = await createSandboxWithFailover({
         files: files.map((f) => ({ path: f.path, content: f.content })),
         startCommand: runtime.command,
         port: runtime.port,
@@ -60,6 +60,7 @@ export default defineTool({
       await supabaseAdmin
         .from("sandboxes")
         .update({
+          provider: used.id,
           external_id: handle.externalId,
           status: handle.status,
           preview_url: handle.previewUrl,
@@ -71,7 +72,7 @@ export default defineTool({
 
       void supabaseAdmin.from("api_usage").insert({
         user_id: userId,
-        provider: provider.id,
+        provider: used.id,
         model: null,
         operation: "mcp-sandbox",
       });

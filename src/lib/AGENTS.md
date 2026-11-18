@@ -2,3 +2,4 @@
 - Hosted-app live updates are data-free broadcasts on `app:<projectId>:<table>` after app-data writes; clients re-fetch so read rules apply.
 - `anthropic/` models use the Admin Anthropic key and are excluded from text failover so Claude runs only when chosen.
 - Each app can get its own isolated Postgres schema + NOLOGIN role (`appdb_*`), reached only by owner server functions via service-role `appdb_exec`, which switches to that role so app SQL cannot touch other schemas.
+- Code runs try each configured sandbox (E2B, Daytona, Fly.io) in order via createSandboxWithFailover, and status/stop use the provider saved on the row, so one outage never blocks runs.

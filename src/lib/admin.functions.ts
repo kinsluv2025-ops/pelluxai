@@ -442,6 +442,8 @@ export const adminSetProviderKey = createServerFn({ method: "POST" })
           "resend",
           "elevenlabs",
           "daytona",
+          "fly_token",
+          "fly_app",
           "storage_endpoint",
           "storage_bucket",
           "storage_access_key",

@@ -44,11 +44,11 @@ export const getProjectSandbox = createServerFn({ method: "GET" })
 
     if (row.status === "running" && row.external_id) {
       try {
-        const { activeSandboxProvider, primeSandboxCredentials } = await import(
+        const { sandboxProviderById, primeSandboxCredentials } = await import(
           "@/lib/sandbox/providers.server"
         );
         await primeSandboxCredentials();
-        const live = await activeSandboxProvider().status(row.external_id);
+        const live = await sandboxProviderById(row.provider).status(row.external_id);
         if (live.status !== row.status) {
           const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
           await supabaseAdmin
@@ -89,7 +89,7 @@ export const startProjectSandbox = createServerFn({ method: "POST" })
     if (error) throw new Error("Could not read the project files.");
     if (!files?.length) return { ok: false as const, error: "This project has no files to run." };
 
-    const { activeSandboxProvider, RUNTIME_PROFILES, SandboxError, primeSandboxCredentials } =
+    const { activeSandboxProvider, createSandboxWithFailover, RUNTIME_PROFILES, SandboxError, primeSandboxCredentials } =
       await import("@/lib/sandbox/providers.server");
     await primeSandboxCredentials();
     const provider = activeSandboxProvider();
@@ -109,7 +109,7 @@ export const startProjectSandbox = createServerFn({ method: "POST" })
     if (insertError || !created) return { ok: false as const, error: "Could not start a sandbox." };
 
     try {
-      const handle = await provider.create({
+      const { provider: used, handle } = await createSandboxWithFailover({
         files: files.map((f) => ({ path: f.path, content: f.content })),
         startCommand: profile.command,
         port: profile.port,
@@ -117,6 +117,7 @@ export const startProjectSandbox = createServerFn({ method: "POST" })
       await supabaseAdmin
         .from("sandboxes")
         .update({
+          provider: used.id,
           external_id: handle.externalId,
           status: handle.status,
           preview_url: handle.previewUrl,
@@ -145,18 +146,18 @@ export const stopProjectSandbox = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { data: row } = await context.supabase
       .from("sandboxes")
-      .select("id, external_id, user_id")
+      .select("id, external_id, user_id, provider")
       .eq("id", data.sandboxId)
       .eq("user_id", context.userId)
       .maybeSingle();
     if (!row) throw new Error("Sandbox not found.");
 
     if (row.external_id) {
-      const { activeSandboxProvider, primeSandboxCredentials } = await import(
+      const { sandboxProviderById, primeSandboxCredentials } = await import(
         "@/lib/sandbox/providers.server"
       );
       await primeSandboxCredentials();
-      await activeSandboxProvider().stop(row.external_id);
+      await sandboxProviderById(row.provider).stop(row.external_id);
     }
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     await supabaseAdmin

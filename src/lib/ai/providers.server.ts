@@ -63,7 +63,9 @@ export type CredentialKind =
   | "storage_access_key"
   | "storage_secret_key"
   | "elevenlabs"
-  | "daytona";
+  | "daytona"
+  | "fly_token"
+  | "fly_app";
 
 interface StoredCredential {
   api_key: string;
@@ -564,6 +566,8 @@ const EXTRA_KINDS = {
   resend: { provider: "resend", envVar: "RESEND_API_KEY" },
   elevenlabs: { provider: "elevenlabs", envVar: "ELEVENLABS_API_KEY" },
   daytona: { provider: "daytona", envVar: "DAYTONA_API_KEY" },
+  fly_token: { provider: "fly", envVar: "FLY_API_TOKEN" },
+  fly_app: { provider: "fly", envVar: "FLY_APP_NAME" },
   storage_endpoint: { provider: "s3-storage", envVar: "STORAGE_ENDPOINT" },
   storage_bucket: { provider: "s3-storage", envVar: "STORAGE_BUCKET" },
   storage_access_key: { provider: "s3-storage", envVar: "STORAGE_ACCESS_KEY_ID" },
@@ -605,6 +609,8 @@ export async function providerStatusDetailed() {
     "resend",
     "elevenlabs",
     "daytona",
+    "fly_token",
+    "fly_app",
     "storage_endpoint",
     "storage_bucket",
     "storage_access_key",
