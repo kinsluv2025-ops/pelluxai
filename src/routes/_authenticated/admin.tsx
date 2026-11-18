@@ -199,7 +199,7 @@ function AdminPage() {
         description={overview.data ? `Signed in as ${overview.data.role}` : "Operational overview"}
       />
 
-      <div className="mb-6 flex flex-wrap gap-2">
+      <nav aria-label="Admin sections" className="sticky top-0 z-20 -mx-6 mb-6 flex gap-2 overflow-x-auto border-b border-border bg-background/95 px-6 py-2 backdrop-blur">
         {(
           [
             { id: "dashboard", label: "Dashboard" },
@@ -210,11 +210,11 @@ function AdminPage() {
             { id: "project-keys", label: "Project AI Agent" },
           ] as Array<{ id: typeof tab; label: string }>
         ).map((t) => (
-          <Button key={t.id} size="sm" variant={tab === t.id ? "default" : "outline"} onClick={() => setTab(t.id)}>
+          <Button key={t.id} size="sm" className="shrink-0" variant={tab === t.id ? "default" : "outline"} onClick={() => { setTab(t.id); window.scrollTo({ top: 0, behavior: "smooth" }); }}>
             {t.label}
           </Button>
         ))}
-      </div>
+      </nav>
 
       {tab === "dashboard" && overview.data && (
         <div className="space-y-6">

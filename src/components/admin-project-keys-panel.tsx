@@ -15,6 +15,7 @@ import {
 } from "@/lib/admin.functions";
 import type { BuilderControls } from "@/lib/builder-controls";
 import { AdminBuilderKeys } from "@/components/admin-builder-keys";
+import { AdminCustomProviders } from "@/components/admin-custom-providers";
 
 const PROVIDERS = [
   { id: "openai", label: "OpenAI" },
@@ -93,6 +94,7 @@ export function AdminProjectKeysPanel() {
         <div><dt className="text-xs text-muted-foreground">Latest AI result</dt><dd className="text-sm font-medium">{agent.data?.activity[0] ? new Date(agent.data.activity[0].created_at).toLocaleString() : "No recorded results"}</dd></div>
       </dl>
       <AdminBuilderKeys />
+      <AdminCustomProviders />
       <div className="grid gap-3 sm:grid-cols-2">
         {PROVIDERS.map((provider) => <div key={provider.id} className="flex items-center justify-between gap-3 rounded-lg border border-border p-3">
           <span className="text-sm font-medium">{provider.label} project keys</span>
