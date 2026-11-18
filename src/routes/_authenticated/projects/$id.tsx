@@ -345,7 +345,7 @@ function ProjectWorkspace() {
   /** Build from the typed box: a free review first, so unclear requests get questions before credits are spent. */
   const startBuild = () => {
     enterBuild();
-    if (plan || attachRef.current?.images().length) { propose.mutate(undefined); return; }
+    if (plan) { propose.mutate(undefined); return; }
     review.mutate(instruction);
   };
   const answerQuestions = () => {
@@ -394,9 +394,15 @@ function ProjectWorkspace() {
       if (shots.length) {
         // Builds read text only, so turn attached screenshots into an exact written description first.
         const seen = await askProjectQuestion({
-          data: { projectId: id, question: "Describe exactly what these screenshots show, copying any error text word for word, so a developer can fix it.", tier, images: shots },
+          data: {
+            projectId: id,
+            tier,
+            images: shots,
+            question: `The owner attached ${shots.length} picture(s) with this request: "${text.slice(0, 2000)}".\nDescribe each picture so a developer can build it without seeing it: layout and sections from top to bottom, colors (hex if possible), fonts and sizes, buttons, images, icons, spacing, and every visible text copied word for word. If it shows an error, copy the error text exactly. Then say how the picture relates to the request.`,
+          },
         });
-        if (seen.ok) text = `${text}\n\nAttached screenshot shows:\n${seen.answer}`;
+        if (!seen.ok) throw new Error(seen.error ? `Could not read your picture: ${seen.error}` : "Could not read your picture. Try again or remove it.");
+        text = `${text}\n\nAttached picture(s) show:\n${seen.answer}\n\nFollow the picture(s) closely.`;
         attachRef.current?.clear();
       }
       if (modeRef.current === "chat") throw new Error("Chat mode never changes files. Switch to Build to make changes.");
