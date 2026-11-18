@@ -365,6 +365,18 @@ function ProjectWorkspace() {
   });
 
   const [runs, setRuns] = useState<BuildRun[]>([]);
+  // Keep the build timeline across page changes; a build left running is marked as continuing on the server.
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(`pellux:runs:${id}`) ?? "[]") as BuildRun[];
+      if (saved.length) setRuns(saved.map((r) => r.steps.some((x) => x.status === "running")
+        ? { ...r, notes: [...(r.notes ?? []), "You left while this was building. It kept going on Pellux's side, and finished changes are saved to your project."], steps: r.steps.map((x) => (x.status === "running" || x.status === "pending" ? { ...x, status: "done" as const } : x)) }
+        : r));
+    } catch { /* storage blocked */ }
+  }, [id]);
+  useEffect(() => {
+    try { localStorage.setItem(`pellux:runs:${id}`, JSON.stringify(runs.slice(0, 20))); } catch { /* storage blocked */ }
+  }, [id, runs]);
   const patchRun = (runId: string, fn: (r: BuildRun) => BuildRun) =>
     setRuns((all) => all.map((r) => (r.id === runId ? fn(r) : r)));
 
@@ -415,10 +427,10 @@ function ProjectWorkspace() {
       try {
         data = await proposeProjectChanges({
           data: escalate
-            ? { projectId: id, instruction: text, tier: "deep", escalate: true }
+            ? { projectId: id, instruction: text, tier: "deep", escalate: true, autoApply: willApply }
             : freeFix
-            ? { projectId: id, instruction: text, tier: "fast", freeFix: true }
-            : plan ? { projectId: id, instruction: text, tier, plan } : { projectId: id, instruction: text, tier },
+            ? { projectId: id, instruction: text, tier: "fast", freeFix: true, autoApply: willApply }
+            : plan ? { projectId: id, instruction: text, tier, plan, autoApply: willApply } : { projectId: id, instruction: text, tier, autoApply: willApply },
         });
       } catch (e) {
         clearInterval(ticker);
@@ -444,7 +456,7 @@ function ProjectWorkspace() {
       }
       setStep(2, { status: "running" });
       try {
-        await applyProjectChanges({
+        if (!(data as { applied?: boolean }).applied) await applyProjectChanges({
           data: {
             projectId: id,
             operations: data.operations,

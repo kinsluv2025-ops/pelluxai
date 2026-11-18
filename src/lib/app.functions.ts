@@ -992,9 +992,10 @@ export const generateProject = createServerFn({ method: "POST" })
 export const proposeProjectChanges = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
   .inputValidator(
-    (input: { projectId: string; instruction: string; tier?: "fast" | "deep"; plan?: string; freeFix?: boolean; escalate?: boolean }) =>
+    (input: { projectId: string; instruction: string; tier?: "fast" | "deep"; plan?: string; freeFix?: boolean; escalate?: boolean; autoApply?: boolean }) =>
       z
         .object({
+          autoApply: z.boolean().optional(),
           projectId: z.string().uuid(),
           instruction: z.string().min(2),
           tier: z.enum(["fast", "deep"]).optional(),
@@ -1230,7 +1231,14 @@ export const proposeProjectChanges = createServerFn({ method: "POST" })
       creditsSpent = actual;
     }
     await context.supabase.from("api_usage").insert({ user_id: context.userId, provider: "project-builder", operation: "project-change" });
+    // Save on the server so the build finishes even if the page is closed mid-build.
+    let applied = false;
+    if (data.autoApply && operations.length) {
+      await saveOperations(context as any, { projectId: data.projectId, operations, description: `AI build: ${data.instruction}`.slice(0, 200) });
+      applied = true;
+    }
     return {
+      applied,
       ok: true as const,
       error: null,
       summary: parsed.summary,
@@ -1260,18 +1268,8 @@ export const getFreeFixStatus = createServerFn({ method: "GET" })
     return { limit: FREE_FIX_DAILY_LIMIT, left: Math.max(0, FREE_FIX_DAILY_LIMIT - used) };
   });
 
-export const applyProjectChanges = createServerFn({ method: "POST" })
-  .middleware([requireActiveUser])
-  .inputValidator((input: { projectId: string; operations: unknown[]; description?: string }) =>
-    z
-      .object({
-        projectId: z.string().uuid(),
-        operations: z.array(fileOperationSchema).min(1).max(MAX_PROJECT_FILES),
-        description: z.string().max(200).optional(),
-      })
-      .parse(input),
-  )
-  .handler(async ({ data, context }) => {
+/** Saves build file changes as a new version; shared by the manual apply and server-side auto-apply. */
+async function saveOperations(context: { supabase: any; userId: string }, data: { projectId: string; operations: z.infer<typeof fileOperationSchema>[]; description?: string | undefined }) {
     await snapshotVersion(
       context.supabase as any,
       context.userId,
@@ -1327,7 +1325,20 @@ export const applyProjectChanges = createServerFn({ method: "POST" })
       );
     }
     return { ok: true, applied, skipped };
-  });
+}
+
+export const applyProjectChanges = createServerFn({ method: "POST" })
+  .middleware([requireActiveUser])
+  .inputValidator((input: { projectId: string; operations: unknown[]; description?: string }) =>
+    z
+      .object({
+        projectId: z.string().uuid(),
+        operations: z.array(fileOperationSchema).min(1).max(MAX_PROJECT_FILES),
+        description: z.string().max(200).optional(),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => saveOperations(context as any, data));
 
 export const saveProjectFile = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
