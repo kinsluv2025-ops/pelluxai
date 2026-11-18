@@ -593,23 +593,23 @@ function ProjectWorkspace() {
 
   return (
     <div className="mx-auto max-w-[1600px] p-3 lg:p-4">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card/60 px-4 py-3 shadow-sm">
+      <div className="mb-3 flex items-center justify-between gap-3 rounded-2xl border border-border bg-gradient-to-br from-card to-primary/10 px-4 py-3 shadow-sm">
         <div className="min-w-0">
-          <h1 className="truncate text-lg font-semibold tracking-tight">{project.data?.project.name ?? "Project"}</h1>
+          <h1 className="truncate text-base font-semibold tracking-tight sm:text-lg">{project.data?.project.name ?? "Project"}</h1>
           <p className="truncate text-xs text-muted-foreground">
             {project.data?.project.description ?? "Describe a change, watch it build live."}
           </p>
         </div>
-        <div className="flex rounded-full border border-border bg-background p-0.5 text-xs lg:hidden" role="group" aria-label="Panel">
+        <div className="flex shrink-0 rounded-full border border-border bg-background/80 p-1 text-xs shadow-inner lg:hidden" role="group" aria-label="Panel">
           {(["chat", "canvas"] as const).map((t) => (
             <button
               key={t}
               aria-label={t === "chat" ? "Chat" : "Preview & code"}
               title={t === "chat" ? "Chat" : "Preview & code"}
-              className={cn("rounded-full px-3 py-1 transition-colors", mobileTab === t ? "bg-primary text-primary-foreground" : "text-muted-foreground")}
+              className={cn("flex items-center gap-1.5 rounded-full px-3 py-1.5 font-medium transition-colors", mobileTab === t ? "bg-primary text-primary-foreground shadow" : "text-muted-foreground hover:text-foreground")}
               onClick={() => setMobileTab(t)}
             >
-              {t === "chat" ? <MessageSquare className="size-4" /> : <Eye className="size-4" />}
+              {t === "chat" ? <><MessageSquare className="size-4" /> Chat</> : <><Eye className="size-4" /> Preview</>}
             </button>
           ))}
         </div>
@@ -702,7 +702,7 @@ function ProjectWorkspace() {
 
         <section className="min-w-0 space-y-3">
           {toolsOpen && (
-            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-card p-2">
+            <div className="flex items-center gap-1.5 overflow-x-auto rounded-2xl border border-border bg-card p-1.5 shadow-sm">
               <ProjectUsersButton projectId={id} />
               <ProjectSecurityButton files={files} busy={propose.isPending} freeLeft={freeLeft} projectId={id} onEscalate={(p, n) => { fixWithLovable(p, n); setMobileTab("chat"); }} onFix={(p) => { fixWithAi(p, "security"); setMobileTab("chat"); }} />
               <GithubExportDialog projectId={id} projectName={project.data?.project.name ?? "project"} />
@@ -711,9 +711,9 @@ function ProjectWorkspace() {
               <Button variant="ghost" size="icon" aria-label="Project settings" title="Project settings" onClick={() => { setSettingsOpen(true); }}><SlidersHorizontal className="size-4" /></Button>
             </div>
           )}
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card p-2">
-            <p className="truncate px-1 font-mono text-xs text-muted-foreground">{activePath ?? "No file selected"}</p>
-            <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-2 rounded-2xl border border-border bg-card p-1.5 shadow-sm">
+            <p className="hidden max-w-40 truncate px-2 font-mono text-xs text-muted-foreground sm:block">{activePath ?? "No file selected"}</p>
+            <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto sm:justify-end [&::-webkit-scrollbar]:hidden">
               <ProjectMenuSheet
                 projectId={id}
                 onDrafts={() => setHistoryOpen(true)}
@@ -913,7 +913,7 @@ function ProjectWorkspace() {
         </div>
 
         <aside className={cn("space-y-4 lg:order-1 lg:block lg:sticky lg:top-4 lg:self-start lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto", mobileTab === "chat" ? "block" : "hidden", chatFull && "fixed inset-0 z-50 !block overflow-y-auto bg-background p-3 sm:p-6 lg:!fixed lg:!inset-0 lg:!top-0 lg:!max-h-none [&>*]:mx-auto [&>*]:max-w-3xl")}>
-          <div className="space-y-3 rounded-xl border border-border bg-card p-4 shadow-sm">
+          <div className="space-y-3 rounded-2xl border border-border bg-card p-3 shadow-sm sm:p-4">
             <h2 className="flex items-center gap-2 text-sm font-semibold"><Wand2 className="size-4 text-primary" /> Ask for changes<button type="button" onClick={() => setChatFull((v) => !v)} aria-label={chatFull ? "Exit full screen" : "Full screen chat"} title={chatFull ? "Exit full screen" : "Full screen chat"} className="ml-auto rounded-md p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">{chatFull ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}</button></h2>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -968,13 +968,13 @@ function ProjectWorkspace() {
               }}
               placeholder="Add a dark mode toggle to the header"
               aria-label="Change instruction"
-              className="min-h-24 resize-none rounded-xl bg-background text-sm"
+              className="min-h-28 resize-none rounded-2xl border-primary/30 bg-background text-sm shadow-inner focus-visible:ring-primary"
             />
             <ChatAttachBar ref={attachRef} onTranscript={(t) => setInstruction((v) => (v ? v + " " : "") + t)} />
             {mode === "chat" ? (
               <Button size="sm" className="w-full rounded-full" aria-label="Ask Pellux (free)" title="Ask Pellux (free)" onClick={() => ask.mutate(instruction)} disabled={ask.isPending || !instruction.trim()}>
                 {ask.isPending ? <Loader2 className="size-4 animate-spin" /> : <Brain className="size-4" />}
-
+                Ask
               </Button>
             ) : mode === "plan" && !plan ? (
               <Button
@@ -989,20 +989,20 @@ function ProjectWorkspace() {
               </Button>
             ) : (
               propose.isPending ? (
-              <Button size="sm" variant="destructive" className="w-full" aria-label="Stop build" title="Stop build" onClick={() => stopRef.current?.abort()}>
-                <Square className="size-4 fill-current" /> Stop
+              <Button size="sm" variant="destructive" className="w-full rounded-full" aria-label="Stop build" title="Stop build" onClick={() => stopRef.current?.abort()}>
+                <Square className="size-4 fill-current" /> Stop building
               </Button>
               ) : (
               <Button
                 size="sm"
-                className="w-full"
+                className="w-full rounded-full shadow-md"
                 aria-label={plan ? "Approve & build" : autoRoll ? "Build changes" : "Propose changes"}
                 title={plan ? "Approve & build" : autoRoll ? "Build changes" : "Propose changes"}
                 onClick={startBuild}
                 disabled={propose.isPending || review.isPending || !instruction.trim()}
               >
                 {propose.isPending || review.isPending ? <Loader2 className="size-4 animate-spin" /> : <Wand2 className="size-4" />}
-
+                {plan ? "Approve & build" : "Build"}
               </Button>
               )
             )}
