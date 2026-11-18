@@ -1,6 +1,6 @@
 import { openSandboxedTab } from "@/lib/sandboxed-tab";
 import { useDraft } from "@/hooks/use-draft";
-import { Maximize2, Minimize2, Square } from "lucide-react";
+import { Maximize2, Minimize2, Square, Palette } from "lucide-react";
 import { detectBuildProject } from "@/lib/project-build-detect";
 import { inlineLocalAssets } from "@/lib/inline-assets";
 import { compileProject } from "@/lib/browser-compiler";
@@ -357,7 +357,7 @@ function ProjectWorkspace() {
   const [lastBuild, setLastBuild] = useState<{ summary: string; operations: Operation[] } | null>(null);
 
   const draftPlan = useMutation({
-    mutationFn: () => planProjectChanges({ data: { projectId: id, instruction, tier } }),
+    mutationFn: (text?: string) => planProjectChanges({ data: { projectId: id, instruction: text ?? instruction, tier } }),
     onSuccess: (res) => {
       if (!res.ok) { toast.error(res.error); return; }
       setPlanOptions(res.options ?? []);
@@ -800,6 +800,24 @@ function ProjectWorkspace() {
                   ))}
                 </select>
                 <span className="mx-1 h-4 w-px bg-border" />
+                <button
+                  aria-label="Redesign this page"
+                  title="Redesign — get 3 looks to pick from"
+                  disabled={draftPlan.isPending || propose.isPending}
+                  className="rounded-full p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-50"
+                  onClick={() => {
+                    const text = "Redesign the visual look of the main page. Offer exactly 3 clearly different design directions (for example: bold modern, minimal clean, warm playful). Each option must describe its colors, fonts, layout and mood. Keep all existing content, features and behavior the same — only change the look.";
+                    setInstruction(text);
+                    setMode("plan");
+                    setPlan(null);
+                    setPlanOptions([]);
+                    setMobileTab("chat");
+                    draftPlan.mutate(text);
+                    toast.info("Creating 3 design options…");
+                  }}
+                >
+                  {draftPlan.isPending ? <Loader2 className="size-4 animate-spin" /> : <Palette className="size-4" />}
+                </button>
                 <button aria-label="Reload preview" title="Reload" className="rounded-full p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground" onClick={() => setReloadKey((k) => k + 1)}>
                   <RotateCw className="size-4" />
                 </button>
@@ -946,7 +964,7 @@ function ProjectWorkspace() {
               onChange={(e) => setInstruction(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && !e.shiftKey && instruction.trim() && (e.preventDefault(), true))
-                  mode === "chat" ? ask.mutate(instruction) : mode === "plan" && !plan ? draftPlan.mutate() : startBuild();
+                  mode === "chat" ? ask.mutate(instruction) : mode === "plan" && !plan ? draftPlan.mutate(undefined) : startBuild();
               }}
               placeholder="Add a dark mode toggle to the header"
               aria-label="Change instruction"
@@ -963,7 +981,7 @@ function ProjectWorkspace() {
                 size="sm"
                 className="w-full"
                 aria-label="Make a plan" title="Make a plan"
-                onClick={() => draftPlan.mutate()}
+                onClick={() => draftPlan.mutate(undefined)}
                 disabled={draftPlan.isPending || !instruction.trim()}
               >
                 {draftPlan.isPending ? <Loader2 className="size-4 animate-spin" /> : <Brain className="size-4" />}
