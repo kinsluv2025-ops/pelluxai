@@ -3,6 +3,7 @@ import { template as welcome } from './welcome'
 import { template as projectWelcome } from './project-welcome'
 import { template as domainOffer } from './domain-offer'
 import { template as projectMessage } from './project-message'
+import { template as accountAlert } from './account-alert'
 import type { ComponentType } from 'react'
 
 export interface TemplateEntry {
@@ -28,6 +29,7 @@ export const TEMPLATES: Record<string, TemplateEntry> = {
   'project-welcome': projectWelcome,
   'domain-offer': domainOffer,
   'project-message': projectMessage,
+  'account-alert': accountAlert,
   // Add templates here as they are created, e.g.:
   // 'welcome': welcomeTemplate,
 }

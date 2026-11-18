@@ -1293,7 +1293,18 @@ export const applyProjectChanges = createServerFn({ method: "POST" })
         fail(error);
       }
     }
-    return { ok: true, applied: data.operations.length - skipped.length, skipped };
+    const applied = data.operations.length - skipped.length;
+    if (applied > 0) {
+      const { data: proj } = await (context.supabase as any).from("projects").select("name").eq("id", data.projectId).maybeSingle();
+      await (await import("@/lib/notify.server")).notifyUser(
+        context.userId,
+        "build",
+        "Build finished",
+        `${applied} file${applied === 1 ? "" : "s"} updated in ${proj?.name ?? "your project"}${skipped.length ? ` (${skipped.length} skipped)` : ""}.`,
+        `/projects/${data.projectId}`,
+      );
+    }
+    return { ok: true, applied, skipped };
   });
 
 export const saveProjectFile = createServerFn({ method: "POST" })

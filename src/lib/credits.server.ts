@@ -101,7 +101,18 @@ export async function spendCredits(userId: string, action: CreditAction): Promis
   }
   const daily = row.daily_credits ?? 0;
   const purchased = row.purchased_credits ?? 0;
-  return { daily, purchased, total: daily + purchased, dailyAllowance: rules.daily };
+  const total = daily + purchased;
+  const { crossedLowCredit } = await import("@/lib/notify-prefs.js");
+  if (amount > 0 && crossedLowCredit(total + amount, total)) {
+    void (await import("@/lib/notify.server")).notifyUser(
+      userId,
+      "credits",
+      "Your credits are running low",
+      `You have ${total} credit${total === 1 ? "" : "s"} left. Top up to keep creating.`,
+      "/pricing",
+    );
+  }
+  return { daily, purchased, total, dailyAllowance: rules.daily };
 }
 
 /** Refunds credits after a failed job (goes back to the purchased bucket). */

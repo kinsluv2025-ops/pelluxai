@@ -89,6 +89,7 @@ export const publishProject = createServerFn({ method: "POST" })
       if (String(error.code) === "23505") throw new Error("That link name is taken. Try another.");
       throw new Error("Could not publish the project.");
     }
+    try { await (await import("@/lib/notify.server")).sendPendingNotificationEmails(context.userId); } catch { /* alert email is best-effort */ }
     return { slug: data.slug };
   });
 
@@ -186,6 +187,9 @@ export const verifyProjectDomain = createServerFn({ method: "POST" })
       .update({ custom_domain_verified: verified })
       .eq("id", data.projectId)
       .eq("user_id", context.userId);
+    if (verified) {
+      try { await (await import("@/lib/notify.server")).sendPendingNotificationEmails(context.userId); } catch { /* best-effort */ }
+    }
     return { verified };
   });
 
