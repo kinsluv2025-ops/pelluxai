@@ -1190,7 +1190,7 @@ export const proposeProjectChanges = createServerFn({ method: "POST" })
         return err ? [{ path: op.path, error: err, content: (op as { content: string }).content }] : [];
       });
     let broken = findBroken();
-    for (let pass = 0; pass < 2 && broken.length; pass++) {
+    for (let pass = 0; pass < 3 && broken.length; pass++) {
       try {
         const repairRaw = await generateTextOnce(
           [

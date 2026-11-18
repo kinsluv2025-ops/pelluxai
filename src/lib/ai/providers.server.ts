@@ -174,8 +174,8 @@ async function ownKeyText(url: string, key: string, model: string, messages: Cha
 }
 
 /**
- * Non-streaming text with failover: requested model, then other gateway
- * models, then the admin's own Gemini / OpenAI / Grok keys.
+ * Non-streaming text with failover: the admin's own OpenAI / Gemini / Grok keys
+ * first (unless Claude was chosen), then gateway models, then custom platforms.
  */
 export async function generateTextOnce(messages: ChatMessage[], model?: string): Promise<string> {
   const models = [
@@ -186,31 +186,8 @@ export async function generateTextOnce(messages: ChatMessage[], model?: string):
   );
   let lastError: unknown;
 
-  gateway: for (const candidate of models) {
-    for (let attempt = 0; attempt < 2; attempt++) {
-      try {
-        const res = await gatewayTextProvider.generateText({ messages, model: candidate, stream: false });
-        const json = (await res.json()) as { choices?: Array<{ message?: { content?: string } }> };
-        const content = json.choices?.[0]?.message?.content ?? "";
-        if (content) return content;
-        lastError = new ProviderError("The AI provider returned an empty answer.", 502);
-        break;
-      } catch (error) {
-        lastError = error;
-        if (!canFailOver(error)) throw error;
-        const status = error instanceof ProviderError ? error.status : 502;
-        // Out of credits applies to every gateway model, so go straight to the owner keys.
-        if (status === 402) break gateway;
-        // Retry the same model once only for transient overload; otherwise move on.
-        if (attempt === 0 && (status === 429 || status >= 500)) {
-          await new Promise((r) => setTimeout(r, 1200 + Math.random() * 500));
-          continue;
-        }
-        break;
-      }
-    }
-  }
-
+  // Your own saved keys (pictures→OpenAI, then Gemini, OpenAI, Grok) go first for fast, reliable builds.
+  if (!model?.startsWith("anthropic/")) {
   const hasPictures = messages.some((m) => Array.isArray(m.content) && m.content.some((c) => c.type === "image_url"));
   if (hasPictures) {
     const openaiFirst = await resolveStoredKey("openai");
@@ -251,6 +228,32 @@ export async function generateTextOnce(messages: ChatMessage[], model?: string):
       lastError = error;
     }
   }
+  }
+  gateway: for (const candidate of models) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const res = await gatewayTextProvider.generateText({ messages, model: candidate, stream: false });
+        const json = (await res.json()) as { choices?: Array<{ message?: { content?: string } }> };
+        const content = json.choices?.[0]?.message?.content ?? "";
+        if (content) return content;
+        lastError = new ProviderError("The AI provider returned an empty answer.", 502);
+        break;
+      } catch (error) {
+        lastError = error;
+        if (!canFailOver(error)) throw error;
+        const status = error instanceof ProviderError ? error.status : 502;
+        // Out of credits applies to every gateway model, so go straight to the owner keys.
+        if (status === 402) break gateway;
+        // Retry the same model once only for transient overload; otherwise move on.
+        if (attempt === 0 && (status === 429 || status >= 500)) {
+          await new Promise((r) => setTimeout(r, 1200 + Math.random() * 500));
+          continue;
+        }
+        break;
+      }
+    }
+  }
+
   // Admin-added custom providers / gateways (OpenAI-compatible), tried last.
   for (const c of await listCustomProviders()) {
     try {
