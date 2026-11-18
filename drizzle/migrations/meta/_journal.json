@@ -246,6 +246,13 @@
       "when": 1794962967324,
       "tag": "0034_app_databases_exec_columns",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1794965058659,
+      "tag": "0035_daytona_credential_kind",
+      "breakpoints": true
     }
   ]
 }

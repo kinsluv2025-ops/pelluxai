@@ -441,6 +441,7 @@ export const adminSetProviderKey = createServerFn({ method: "POST" })
           "lovable",
           "resend",
           "elevenlabs",
+          "daytona",
           "storage_endpoint",
           "storage_bucket",
           "storage_access_key",

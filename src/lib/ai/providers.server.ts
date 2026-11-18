@@ -62,7 +62,8 @@ export type CredentialKind =
   | "storage_bucket"
   | "storage_access_key"
   | "storage_secret_key"
-  | "elevenlabs";
+  | "elevenlabs"
+  | "daytona";
 
 interface StoredCredential {
   api_key: string;
@@ -562,6 +563,7 @@ const EXTRA_KINDS = {
   lovable: { provider: "lovable", envVar: "LOVABLE_API_KEY" },
   resend: { provider: "resend", envVar: "RESEND_API_KEY" },
   elevenlabs: { provider: "elevenlabs", envVar: "ELEVENLABS_API_KEY" },
+  daytona: { provider: "daytona", envVar: "DAYTONA_API_KEY" },
   storage_endpoint: { provider: "s3-storage", envVar: "STORAGE_ENDPOINT" },
   storage_bucket: { provider: "s3-storage", envVar: "STORAGE_BUCKET" },
   storage_access_key: { provider: "s3-storage", envVar: "STORAGE_ACCESS_KEY_ID" },
@@ -602,6 +604,7 @@ export async function providerStatusDetailed() {
     "lovable",
     "resend",
     "elevenlabs",
+    "daytona",
     "storage_endpoint",
     "storage_bucket",
     "storage_access_key",

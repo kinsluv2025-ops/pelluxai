@@ -61,14 +61,17 @@ const E2B_API = "https://api.e2b.dev";
 
 /** Key saved by an admin in Admin → Providers, loaded before each sandbox call. */
 let adminSandboxKey = "";
+let adminDaytonaKey = "";
 
 /** Loads the admin-saved sandbox key so isConfigured()/create() can see it. */
 export async function primeSandboxCredentials() {
   try {
     const { resolveStoredKey } = await import("@/lib/ai/providers.server");
     adminSandboxKey = await resolveStoredKey("sandbox", process.env["E2B_API_KEY"]);
+    adminDaytonaKey = await resolveStoredKey("daytona", process.env["DAYTONA_API_KEY"]);
   } catch {
     adminSandboxKey = "";
+    adminDaytonaKey = "";
   }
 }
 
@@ -200,7 +203,7 @@ export const e2bSandboxProvider: SandboxProvider = {
 // ------------------------------------------------------------- Daytona -----
 
 function daytonaKey() {
-  return process.env["DAYTONA_API_KEY"] ?? "";
+  return adminDaytonaKey || process.env["DAYTONA_API_KEY"] || "";
 }
 function daytonaApi() {
   return (process.env["DAYTONA_API_URL"] || "https://app.daytona.io/api").replace(/\/$/, "");
