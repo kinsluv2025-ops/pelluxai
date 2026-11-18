@@ -1123,11 +1123,12 @@ export const adminSetBuilderControls = createServerFn({ method: "POST" })
   .inputValidator((input: BuilderControls) => z.object({
     enabled: z.boolean(),
     providers: z.object({ openai: z.boolean(), gemini: z.boolean(), grok: z.boolean(), lovable: z.boolean() }),
+    primary: z.enum(["grok", "openai", "gemini", "platform"]).optional(),
   }).parse(input))
   .handler(async ({ data, context }) => {
     await requireAdmin(context as never, WRITE_ROLES);
     const { readSettingsBlob, writeSettingsBlob } = await import("@/lib/pricing.server");
-    await writeSettingsBlob({ ...(await readSettingsBlob()), builderControls: data });
+    await writeSettingsBlob({ ...(await readSettingsBlob()), builderControls: { ...data, primary: data.primary ?? "grok" } });
     await audit(context.userId, "BUILDER_CONTROLS_UPDATED", "settings", null, { ...data });
     return { ok: true };
   });

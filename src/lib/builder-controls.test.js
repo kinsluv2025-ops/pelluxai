@@ -12,3 +12,8 @@ describe("project-agent controls", () => {
     expect(builderControlsFrom({}).enabled).toBe(true);
   });
 });
+import { primaryBuilderFrom } from "./builder-controls";
+describe("primary builder", () => {
+  it("defaults to Grok", () => expect(primaryBuilderFrom({})).toBe("grok"));
+  it("keeps the admin's choice", () => expect(primaryBuilderFrom({ builderControls: { primary: "platform" } })).toBe("platform"));
+});

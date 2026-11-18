@@ -199,31 +199,21 @@ export async function generateTextOnce(messages: ChatMessage[], model?: string):
       }
     }
   }
-  const gemini = await resolveStoredKey("gemini");
-  if (gemini) {
+  const { readSettingsBlob } = await import("@/lib/pricing.server");
+  const { primaryBuilderFrom } = await import("@/lib/builder-controls");
+  const primary = primaryBuilderFrom(await readSettingsBlob().catch(() => ({})));
+  const own = {
+    grok: ["https://api.x.ai/v1/chat/completions", "grok-4.20-0309-non-reasoning"],
+    openai: ["https://api.openai.com/v1/chat/completions", "gpt-4o-mini"],
+    gemini: ["https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", "gemini-3.8-flash"],
+  } as const;
+  // Chosen builder first; "platform" skips own keys here and uses them after the gateway.
+  const order = primary === "platform" ? [] : [primary, ...(["grok", "openai", "gemini"] as const).filter((k) => k !== primary)];
+  for (const kind of order) {
+    const key = await resolveStoredKey(kind);
+    if (!key) continue;
     try {
-      return await ownKeyText(
-        "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
-        gemini,
-        "gemini-3.8-flash",
-        messages,
-      );
-    } catch (error) {
-      lastError = error;
-    }
-  }
-  const openai = await resolveStoredKey("openai");
-  if (openai) {
-    try {
-      return await ownKeyText("https://api.openai.com/v1/chat/completions", openai, "gpt-4o-mini", messages);
-    } catch (error) {
-      lastError = error;
-    }
-  }
-  const grok = await resolveStoredKey("grok");
-  if (grok) {
-    try {
-      return await ownKeyText("https://api.x.ai/v1/chat/completions", grok, "grok-4.20-0309-non-reasoning", messages);
+      return await ownKeyText(own[kind][0], key, own[kind][1], messages);
     } catch (error) {
       lastError = error;
     }
@@ -254,6 +244,19 @@ export async function generateTextOnce(messages: ChatMessage[], model?: string):
     }
   }
 
+  // Platform AI chosen first: own keys are the backup after the gateway.
+  if (!model?.startsWith("anthropic/")) {
+    const { readSettingsBlob } = await import("@/lib/pricing.server");
+    const { primaryBuilderFrom } = await import("@/lib/builder-controls");
+    if (primaryBuilderFrom(await readSettingsBlob().catch(() => ({}))) === "platform") {
+      const own = [["grok", "https://api.x.ai/v1/chat/completions", "grok-4.20-0309-non-reasoning"], ["openai", "https://api.openai.com/v1/chat/completions", "gpt-4o-mini"], ["gemini", "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", "gemini-3.8-flash"]] as const;
+      for (const [kind, url, m] of own) {
+        const key = await resolveStoredKey(kind);
+        if (!key) continue;
+        try { return await ownKeyText(url, key, m, messages); } catch (error) { lastError = error; }
+      }
+    }
+  }
   // Admin-added custom providers / gateways (OpenAI-compatible), tried last.
   for (const c of await listCustomProviders()) {
     try {

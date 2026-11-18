@@ -99,6 +99,20 @@ export function AdminProjectKeysPanel() {
         <div><dt className="text-xs text-muted-foreground">E2B execution</dt><dd className="text-sm font-medium">{agent.data ? (agent.data.sandboxConfigured ? "Active" : "Key required") : "Checking…"}</dd></div>
         <div><dt className="text-xs text-muted-foreground">Latest AI result</dt><dd className="text-sm font-medium">{agent.data?.activity[0] ? new Date(agent.data.activity[0].created_at).toLocaleString() : "No recorded results"}</dd></div>
       </dl>
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border p-3">
+        <div>
+          <p className="text-sm font-medium">First AI for builds</p>
+          <p className="text-xs text-muted-foreground">Answers every build first. The others stay as backups.</p>
+        </div>
+        <select aria-label="First AI for builds" className="h-9 rounded-md border border-input bg-background px-2 text-sm" value={agent.data?.controls.primary ?? "grok"} disabled={!agent.data || controls.isPending} onChange={(e) => {
+          if (agent.data) controls.mutate({ ...agent.data.controls, primary: e.target.value as BuilderControls["primary"] });
+        }}>
+          <option value="grok">xAI Grok</option>
+          <option value="openai">OpenAI</option>
+          <option value="gemini">Google Gemini</option>
+          <option value="platform">Platform AI</option>
+        </select>
+      </div>
       <AdminBuilderKeys />
       <AdminCustomProviders />
       <div className="grid gap-3 sm:grid-cols-2">
