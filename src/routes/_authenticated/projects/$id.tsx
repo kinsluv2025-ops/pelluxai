@@ -913,8 +913,9 @@ function ProjectWorkspace() {
         </div>
 
         <aside className={cn("space-y-4 lg:order-1 lg:block lg:sticky lg:top-4 lg:self-start lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto", mobileTab === "chat" ? "block" : "hidden", chatFull && "fixed inset-0 z-50 !block overflow-y-auto bg-background p-3 sm:p-6 lg:!fixed lg:!inset-0 lg:!top-0 lg:!max-h-none [&>*]:mx-auto [&>*]:max-w-3xl")}>
-          <div className="space-y-3 rounded-2xl border border-border bg-card p-3 shadow-sm sm:p-4">
+          <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-3 shadow-sm sm:p-4">
             <h2 className="flex items-center gap-2 text-sm font-semibold"><Wand2 className="size-4 text-primary" /> Ask for changes<button type="button" onClick={() => setChatFull((v) => !v)} aria-label={chatFull ? "Exit full screen" : "Full screen chat"} title={chatFull ? "Exit full screen" : "Full screen chat"} className="ml-auto rounded-md p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">{chatFull ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}</button></h2>
+            <div className="order-last sticky bottom-0 z-10 space-y-3 border-t border-border bg-card pt-3">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <button className="flex w-full items-center justify-between rounded-lg border border-border bg-background px-3 py-2 text-sm transition-colors hover:border-primary/50" aria-label="Mode">
@@ -1009,6 +1010,7 @@ function ProjectWorkspace() {
             {review.isPending && (
               <p className="flex items-center gap-2 rounded-lg border border-border bg-background px-3 py-2 text-xs text-muted-foreground"><Loader2 className="size-3.5 animate-spin" /> Reading your request to make sure I understand it…</p>
             )}
+            </div>
             {questions && (
               <div className="space-y-3 rounded-lg border border-primary/40 bg-primary/5 p-3 text-xs">
                 {questions.approach && <p className="text-muted-foreground">{questions.approach}</p>}

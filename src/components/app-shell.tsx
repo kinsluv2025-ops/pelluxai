@@ -182,35 +182,15 @@ export function AppShell({
           </button>
           <ClickLogo />
           <div className="ml-auto flex items-center gap-1"><NotificationsBell /><CreditBadge /></div>
-          {isAdmin && (
-            <Link
-              to="/admin"
-              className="ml-auto flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1.5 text-xs text-muted-foreground"
-            >
-              <Shield className="size-4" aria-hidden />
-              Admin
-            </Link>
-          )}
-          {adminStatus === "error" && (
-            <button
-              type="button"
-              onClick={onRetryAdmin}
-              disabled={adminRetrying}
-              className="ml-auto flex items-center gap-1.5 rounded-lg border border-destructive/40 px-2.5 py-1.5 text-xs text-destructive"
-            >
-              <Shield className="size-4" aria-hidden />
-              {adminRetrying ? "Checking…" : "Retry admin"}
-            </button>
-          )}
         </header>
 
-        <main className="min-w-0 flex-1 pb-20 md:pb-0">{children}</main>
+        <main className={cn("min-w-0 flex-1 md:pb-0", /^\/projects\/./.test(pathname) ? "pb-0" : "pb-20")}>{children}</main>
 
         {/* Mobile bottom bar — Admin panel always within thumb reach */}
         <nav
           className={cn(
             "fixed inset-x-0 bottom-0 z-20 flex items-stretch border-t border-border bg-card/95 backdrop-blur md:hidden",
-            open && "hidden",
+            (open || /^\/projects\/./.test(pathname)) && "hidden",
           )}
         >
           {BOTTOM_NAV.map((item) => (
@@ -226,29 +206,6 @@ export function AppShell({
               {item.label}
             </Link>
           ))}
-          {isAdmin && (
-            <Link
-              to="/admin"
-              className={cn(
-                "flex flex-1 flex-col items-center gap-1 py-2 text-[10px] text-muted-foreground",
-                pathname.startsWith("/admin") && "text-foreground",
-              )}
-            >
-              <Shield className="size-5" aria-hidden />
-              Admin
-            </Link>
-          )}
-          {adminStatus === "error" && (
-            <button
-              type="button"
-              onClick={onRetryAdmin}
-              disabled={adminRetrying}
-              className="flex flex-1 flex-col items-center gap-1 py-2 text-[10px] text-destructive"
-            >
-              <Shield className="size-5" aria-hidden />
-              {adminRetrying ? "Checking…" : "Retry"}
-            </button>
-          )}
         </nav>
       </div>
     </div>

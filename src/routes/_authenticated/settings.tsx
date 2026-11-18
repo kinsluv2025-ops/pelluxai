@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { Shield } from "lucide-react";
+import { getMyAdminRoles } from "@/lib/admin.functions";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
@@ -28,6 +30,7 @@ function SettingsPage() {
   const queryClient = useQueryClient();
   const profile = useQuery({ queryKey: ["profile"], queryFn: () => getProfile() });
   const usage = useQuery({ queryKey: ["usage"], queryFn: () => getUsage({ data: {} }) });
+  const adminRoles = useQuery({ queryKey: ["admin-roles"], queryFn: () => getMyAdminRoles(), staleTime: 60_000 });
   const providers = useQuery({ queryKey: ["providers"], queryFn: () => getProviderStatus() });
 
   const [displayName, setDisplayName] = useState("");
@@ -82,6 +85,11 @@ function SettingsPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-6 p-6">
       <PageHeader title="Settings" description="Profile, model defaults, security and usage." />
+      {(adminRoles.data?.roles.length ?? 0) > 0 && (
+        <Link to="/admin" className="flex items-center gap-2 rounded-xl border border-primary/40 bg-primary/5 p-4 text-sm font-medium hover:bg-primary/10">
+          <Shield className="size-4 text-primary" /> Open Admin panel
+        </Link>
+      )}
 
       <section className="space-y-3 rounded-xl border border-border bg-card p-4">
         <h2 className="text-sm font-medium">Profile & defaults</h2>
