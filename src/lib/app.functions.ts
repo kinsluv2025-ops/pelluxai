@@ -1006,6 +1006,9 @@ export const proposeProjectChanges = createServerFn({ method: "POST" })
         .parse(input),
   )
   .handler(async ({ data, context }) => {
+    // The build keeps running and saving even if the page is closed mid-request.
+    const { keepAlive } = await import("@/lib/background.server");
+    return keepAlive((async () => {
     const { generateTextOnce } = await import("@/lib/ai/providers.server");
     const { assertBuilderEnabled, builderControlsFrom } = await import("@/lib/builder-controls");
     const { readSettingsBlob } = await import("@/lib/pricing.server");
@@ -1249,6 +1252,7 @@ export const proposeProjectChanges = createServerFn({ method: "POST" })
       filesRead: (files ?? []).length,
       model,
     };
+    })());
   });
 
 /** How many free "Try to fix" error repairs the signed-in user has left today. */

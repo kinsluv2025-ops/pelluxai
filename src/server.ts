@@ -61,7 +61,8 @@ export default {
       const custom = await serveCustomDomain(request).catch(() => null);
       if (custom) return custom;
       const handler = await getServerEntry();
-      const response = await handler.fetch(request, env, ctx);
+      const { requestCtx } = await import("./lib/background.server");
+      const response = await requestCtx.run((ctx ?? {}) as { waitUntil?: (p: Promise<unknown>) => void }, () => handler.fetch(request, env, ctx));
       return await normalizeCatastrophicSsrResponse(response, request);
     } catch (error) {
       // The visitor navigated away or reloaded mid-request: the connection is
