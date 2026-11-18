@@ -29,10 +29,10 @@ function fmt(ms: number) {
   return s >= 60 ? `${Math.floor(s / 60)}m ${s % 60}s` : `${s}s`;
 }
 
-function RunCard({ r, onPreview }: { r: BuildRun; onPreview?: (() => void) | undefined }) {
+function RunCard({ r, onPreview, latest }: { r: BuildRun; onPreview?: (() => void) | undefined; latest: boolean }) {
   const running = r.steps.some((s) => s.status === "running" || s.status === "pending") && !r.steps.some((s) => s.status === "error");
   const failed = r.steps.some((s) => s.status === "error");
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(latest);
   const [tab, setTab] = useState<"timeline" | "changes">("timeline");
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
@@ -104,7 +104,7 @@ export function BuildDetailsTimeline({ runs, onPreview }: { runs: BuildRun[]; on
   if (!runs.length) return null;
   return (
     <div className="space-y-4">
-      {[...runs].reverse().map((r) => <RunCard key={r.id} r={r} onPreview={onPreview} />)}
+      {[...runs].reverse().map((r, i, all) => <RunCard key={r.id} r={r} onPreview={onPreview} latest={i === all.length - 1} />)}
     </div>
   );
 }

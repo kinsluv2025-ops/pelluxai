@@ -370,6 +370,12 @@ function ProjectWorkspace() {
   });
 
   const [runs, setRuns] = useState<BuildRun[]>([]);
+  const chatEndRef = useRef<HTMLDivElement>(null);
+  // Like Lovable: always show the latest message and build step.
+  useEffect(() => {
+    const t = setTimeout(() => chatEndRef.current?.scrollIntoView({ block: "end", behavior: "smooth" }), 50);
+    return () => clearTimeout(t);
+  }, [runs, chatLog, mobileTab]);
   // Keep the build timeline across page changes; a build left running is marked as continuing on the server.
   useEffect(() => {
     try {
@@ -900,7 +906,7 @@ function ProjectWorkspace() {
 
         <aside className={cn("space-y-4 lg:order-1 lg:block lg:sticky lg:top-4 lg:self-start lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto", mobileTab === "chat" ? "block" : "hidden", chatFull && "fixed inset-0 z-50 !block overflow-y-auto bg-background p-3 sm:p-6 lg:!fixed lg:!inset-0 lg:!top-0 lg:!max-h-none [&>*]:mx-auto [&>*]:max-w-3xl")}>
           <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-3 shadow-sm sm:p-4">
-            <h2 className="flex items-center gap-2 text-sm font-semibold"><Wand2 className="size-4 text-primary" /> Ask for changes<button type="button" onClick={() => setChatFull((v) => !v)} aria-label={chatFull ? "Exit full screen" : "Full screen chat"} title={chatFull ? "Exit full screen" : "Full screen chat"} className="ml-auto rounded-md p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">{chatFull ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}</button></h2>
+            <div className="flex justify-end"><button type="button" onClick={() => setChatFull((v) => !v)} aria-label={chatFull ? "Exit full screen" : "Full screen chat"} title={chatFull ? "Exit full screen" : "Full screen chat"} className="rounded-md p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">{chatFull ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}</button></div>
             <div className="order-last sticky bottom-16 z-10 space-y-3 border-t border-border bg-card pt-3">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -1139,6 +1145,7 @@ function ProjectWorkspace() {
                 </div>
               </div>
             )}
+            <div ref={chatEndRef} aria-hidden className="scroll-mb-96" />
           </div>
 
         </aside>
