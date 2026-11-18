@@ -872,7 +872,7 @@ async function snapshotVersion(
 export const generateProject = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
   .inputValidator((input: { prompt: string; projectId?: string }) =>
-    z.object({ prompt: z.string().min(4).max(4_000), projectId: z.string().uuid().optional() }).parse(
+    z.object({ prompt: z.string().min(4).max(40_000), projectId: z.string().uuid().optional() }).parse(
       input,
     ),
   )

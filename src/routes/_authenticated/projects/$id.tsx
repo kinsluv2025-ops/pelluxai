@@ -1,6 +1,6 @@
 import { openSandboxedTab } from "@/lib/sandboxed-tab";
 import { useDraft } from "@/hooks/use-draft";
-import { Maximize2, Minimize2 } from "lucide-react";
+import { Maximize2, Minimize2, Square } from "lucide-react";
 import { detectBuildProject } from "@/lib/project-build-detect";
 import { inlineLocalAssets } from "@/lib/inline-assets";
 import { compileProject } from "@/lib/browser-compiler";
@@ -190,7 +190,9 @@ function ProjectWorkspace() {
   const queryClient = useQueryClient();
 
   const project = useQuery({ queryKey: ["project", id], queryFn: () => getProject({ data: { id } }) });
+  const [bgWatch, setBgWatch] = useState(0);
   const versions = useQuery({
+    refetchInterval: () => (Date.now() < bgWatch ? 5000 : false),
     queryKey: ["project-versions", id],
     queryFn: () => listProjectVersions({ data: { projectId: id } }),
   });
@@ -369,6 +371,7 @@ function ProjectWorkspace() {
   useEffect(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(`pellux:runs:${id}`) ?? "[]") as BuildRun[];
+      if (saved.some((r) => r.steps.some((x) => x.status === "running") && Date.now() - r.startedAt < 10 * 60_000)) setBgWatch(Date.now() + 5 * 60_000);
       if (saved.length) setRuns(saved.map((r) => r.steps.some((x) => x.status === "running")
         ? { ...r, notes: [...(r.notes ?? []), "You left while this was building. It kept going on Pellux's side, and finished changes are saved to your project."], steps: r.steps.map((x) => (x.status === "running" || x.status === "pending" ? { ...x, status: "done" as const } : x)) }
         : r));
@@ -380,6 +383,7 @@ function ProjectWorkspace() {
   const patchRun = (runId: string, fn: (r: BuildRun) => BuildRun) =>
     setRuns((all) => all.map((r) => (r.id === runId ? fn(r) : r)));
 
+  const stopRef = useRef<AbortController | null>(null);
   const propose = useMutation({
     mutationFn: async (override?: string | { text: string; freeFix?: true; escalate?: true; approach?: string }) => {
       const escalate = typeof override === "object" && override !== null && override.escalate === true;
@@ -424,8 +428,12 @@ function ProjectWorkspace() {
       let li = 0;
       const ticker = setInterval(() => { if (li < liveNotes.length) note(liveNotes[li++]!); }, 6000);
       let data;
+      const ctl = new AbortController();
+      stopRef.current = ctl;
+      setBgWatch(Date.now() + 5 * 60_000);
       try {
         data = await proposeProjectChanges({
+          signal: ctl.signal,
           data: escalate
             ? { projectId: id, instruction: text, tier: "deep", escalate: true, autoApply: willApply }
             : freeFix
@@ -435,6 +443,12 @@ function ProjectWorkspace() {
       } catch (e) {
         clearInterval(ticker);
         setStep(0, { status: "done" });
+        if (ctl.signal.aborted) {
+          setStep(1, { status: "error", ms: Date.now() - t0, detail: "Stopped" });
+          setStep(2, { status: "error", detail: "Stopped" });
+          note("You stopped this build.");
+          throw new Error("Build stopped.");
+        }
         setStep(1, { status: "error", ms: Date.now() - t0 });
         throw e;
       }
@@ -956,6 +970,11 @@ function ProjectWorkspace() {
 
               </Button>
             ) : (
+              propose.isPending ? (
+              <Button size="sm" variant="destructive" className="w-full" aria-label="Stop build" title="Stop build" onClick={() => stopRef.current?.abort()}>
+                <Square className="size-4 fill-current" /> Stop
+              </Button>
+              ) : (
               <Button
                 size="sm"
                 className="w-full"
@@ -967,6 +986,7 @@ function ProjectWorkspace() {
                 {propose.isPending || review.isPending ? <Loader2 className="size-4 animate-spin" /> : <Wand2 className="size-4" />}
 
               </Button>
+              )
             )}
             {review.isPending && (
               <p className="flex items-center gap-2 rounded-lg border border-border bg-background px-3 py-2 text-xs text-muted-foreground"><Loader2 className="size-3.5 animate-spin" /> Reading your request to make sure I understand it…</p>
