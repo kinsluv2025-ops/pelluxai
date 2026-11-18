@@ -94,7 +94,8 @@ export async function signUp(
       password_hash: await hashPassword(input.password),
       provider: input.email ? "email" : "phone",
       display_name: input.displayName ?? null,
-      email_verified: !mustVerify,
+      // Only a mailbox code (or a verified Google/Apple email) proves ownership of an address.
+      email_verified: false,
       phone_verified: !mustVerifyPhone,
     })
     .select("*")

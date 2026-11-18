@@ -6,10 +6,31 @@ const page = (msg: string, ok: boolean) =>
     { status: ok ? 200 : 400, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } },
   );
 
-function decodePayload(jwt: string) {
-  const part = jwt.split(".")[1] ?? "";
+function b64u(part: string) {
   const b = part.replace(/-/g, "+").replace(/_/g, "/");
-  return JSON.parse(atob(b + "=".repeat((4 - (b.length % 4)) % 4))) as { aud?: unknown; iss?: unknown; email?: unknown; email_verified?: unknown };
+  const bin = atob(b + "=".repeat((4 - (b.length % 4)) % 4));
+  return Uint8Array.from(bin, (c) => c.charCodeAt(0));
+}
+
+type ApplePayload = { aud?: unknown; iss?: unknown; exp?: unknown; nonce?: unknown; email?: unknown; email_verified?: unknown };
+
+/** Verifies Apple's RS256 signature against Apple's published keys before trusting any claim. */
+async function verifyAppleToken(jwt: string): Promise<ApplePayload | null> {
+  const [h, p, sig] = jwt.split(".");
+  if (!h || !p || !sig) return null;
+  const header = JSON.parse(new TextDecoder().decode(b64u(h))) as { kid?: string; alg?: string };
+  if (header.alg !== "RS256" || !header.kid) return null;
+  const res = await fetch("https://appleid.apple.com/auth/keys");
+  if (!res.ok) return null;
+  const { keys } = (await res.json()) as { keys: Array<JsonWebKey & { kid?: string }> };
+  const jwk = keys.find((k) => k.kid === header.kid);
+  if (!jwk) return null;
+  const key = await crypto.subtle.importKey("jwk", { kty: jwk.kty, n: jwk.n, e: jwk.e, alg: "RS256", ext: true }, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
+  const ok = await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, b64u(sig), new TextEncoder().encode(`${h}.${p}`));
+  if (!ok) return null;
+  const payload = JSON.parse(new TextDecoder().decode(b64u(p))) as ApplePayload;
+  if (typeof payload.exp !== "number" || payload.exp * 1000 < Date.now()) return null;
+  return payload;
 }
 
 // Finishes Apple sign-in (Apple posts the form back here); the app picks up the login by polling.
@@ -41,9 +62,8 @@ export const Route = createFileRoute("/api/public/project-auth/apple/callback")(
           });
           const t = (await tok.json()) as { id_token?: string };
           if (!tok.ok || !t.id_token) return page("Apple didn't accept these app keys. Check the Services ID, Team ID, Key ID and key.", false);
-          // Token came straight from Apple over TLS in exchange for our signed secret.
-          const p = decodePayload(t.id_token);
-          if (p.aud !== row.apple_services_id || p.iss !== "https://appleid.apple.com") return page("Could not verify Apple sign-in.", false);
+          const p = await verifyAppleToken(t.id_token);
+          if (!p || p.aud !== row.apple_services_id || p.iss !== "https://appleid.apple.com") return page("Could not verify Apple sign-in.", false);
           const email = typeof p.email === "string" ? p.email.toLowerCase() : "";
           if (!email || (p.email_verified !== true && p.email_verified !== "true")) return page("Your Apple ID has no verified email.", false);
           let name: string | null = null;

@@ -1,4 +1,4 @@
-- Hosted-app email goes only via the `send-email` project function (members to self, verified owner to anyone, capped, logged in `_email_log`); app-data rejects `_` tables so apps can't read reserved rows.
+- Hosted-app email goes only via the `send-email` project function (members to self, verified owner to verified app members only, capped, logged in `_email_log`); app-data rejects `_` tables so apps can't read reserved rows.
 - Hosted-app live updates are data-free broadcasts on `app:<projectId>:<table>` after app-data writes; clients re-fetch so read rules apply.
 - `anthropic/` models use the Admin Anthropic key and are excluded from text failover so Claude runs only when chosen.
 - Each app can get its own isolated Postgres schema + NOLOGIN role (`appdb_*`), reached only by owner server functions via service-role `appdb_exec`, which switches to that role so app SQL cannot touch other schemas.

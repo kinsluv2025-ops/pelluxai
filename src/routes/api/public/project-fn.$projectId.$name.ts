@@ -114,7 +114,12 @@ export const Route = createFileRoute("/api/public/project-fn/$projectId/$name")(
           if (limited(`${projectId}:${acct.id}:mail`, rules.EMAIL_PER_MINUTE)) return json({ error: "rate_limited" }, 429);
           const { supabaseAdmin: mdb } = await import("@/integrations/supabase/client.server");
           const isAdmin = await (await import("@/lib/app-admin.server")).checkAppAdmin(mdb, projectId, acct.id);
-          const allowed = rules.emailAllowed(mail.data.to, acct.email, isAdmin);
+          let toIsMember = false;
+          if (isAdmin) {
+            const { data: m } = await (mdb as any).from("project_accounts").select("id").eq("project_id", projectId).eq("email", mail.data.to.toLowerCase()).eq("email_verified", true).maybeSingle();
+            toIsMember = Boolean(m);
+          }
+          const allowed = rules.emailAllowed(mail.data.to, acct.email, isAdmin, toIsMember);
           if (!allowed.ok) return json({ error: allowed.error }, 403);
           const since = new Date(Date.now() - 86_400_000).toISOString();
           const { count } = await (mdb as any).from("project_app_rows").select("id", { count: "exact", head: true }).eq("project_id", projectId).eq("tbl", rules.EMAIL_LOG_TABLE).gte("created_at", since);

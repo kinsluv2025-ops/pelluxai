@@ -6,8 +6,9 @@ describe("project email rules", () => {
     expect(emailAllowed("me@x.com", "Me@X.com", false).ok).toBe(true);
     expect(emailAllowed("other@x.com", "me@x.com", false)).toEqual({ ok: false, error: "only_own_email" });
   });
-  it("lets the app owner email anyone", () => {
-    expect(emailAllowed("anyone@y.org", "owner@x.com", true).ok).toBe(true);
+  it("lets the app owner email only verified members", () => {
+    expect(emailAllowed("anyone@y.org", "owner@x.com", true).ok).toBe(false);
+    expect(emailAllowed("member@y.org", "owner@x.com", true, true).ok).toBe(true);
   });
   it("rejects bad addresses", () => {
     expect(emailAllowed("nope", "nope", true).ok).toBe(false);
