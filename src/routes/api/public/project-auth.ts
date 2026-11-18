@@ -31,6 +31,8 @@ const schema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("resend"), projectId: z.string().uuid(), email: z.string().trim().email().max(255) }),
   z.object({ action: z.literal("forgot"), projectId: z.string().uuid(), email: z.string().trim().email().max(255) }),
   z.object({ action: z.literal("reset"), projectId: z.string().uuid(), email: z.string().trim().email().max(255), code: z.string().regex(/^\d{6}$/, "Enter the 6-digit code"), password: z.string().min(8).max(200) }),
+  z.object({ action: z.literal("verify-phone"), projectId: z.string().uuid(), phone, code: z.string().regex(/^\d{6}$/, "Enter the 6-digit code") }),
+  z.object({ action: z.literal("resend-phone"), projectId: z.string().uuid(), phone }),
   z.object({ action: z.literal("claim"), projectId: z.string().uuid(), nonce: z.string().regex(/^[a-f0-9]{32,64}$/) }),
 ]);
 
@@ -67,6 +69,14 @@ export const Route = createFileRoute("/api/public/project-auth")({
             if (d.action === "reset") return json(await auth.resetPassword(d.projectId, d.email, d.code, d.password));
             if (d.action === "resend") await auth.resendVerification(d.projectId, d.email);
             else await auth.requestPasswordReset(d.projectId, d.email);
+            return json({ ok: true });
+          }
+          if (d.action === "verify-phone" || d.action === "resend-phone") {
+            const ip = request.headers.get("cf-connecting-ip") ?? "anon";
+            const { enforceRateLimit } = await import("@/lib/api-guard.server");
+            enforceRateLimit("project-auth", `${ip}:${d.projectId}`);
+            if (d.action === "verify-phone") return json(await auth.verifyPhone(d.projectId, d.phone, d.code));
+            await auth.resendPhoneCode(d.projectId, d.phone);
             return json({ ok: true });
           }
           if (d.action === "session") return json({ user: await auth.getSessionUser(d.projectId, d.token) });

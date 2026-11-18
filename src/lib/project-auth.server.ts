@@ -84,6 +84,7 @@ export async function signUp(
   if (await findAccount(projectId, input)) throw new Error("An account with these details already exists. Sign in instead.");
   const db = await admin();
   const mustVerify = Boolean(input.email) && (await requiresEmailVerification(projectId));
+  const mustVerifyPhone = Boolean(input.phone) && !input.email;
   const { data, error } = await db
     .from("project_accounts")
     .insert({
@@ -94,6 +95,7 @@ export async function signUp(
       provider: input.email ? "email" : "phone",
       display_name: input.displayName ?? null,
       email_verified: !mustVerify,
+      phone_verified: !mustVerifyPhone,
     })
     .select("*")
     .single();
@@ -108,6 +110,15 @@ export async function signUp(
     }
     return { verificationRequired: true as const, email: data.email as string };
   }
+  if (mustVerifyPhone) {
+    try {
+      await sendPhoneCode(projectId, data);
+    } catch (e) {
+      await db.from("project_accounts").delete().eq("id", data.id).then(() => {}, () => {});
+      throw e;
+    }
+    return { verificationRequired: true as const, phone: data.phone as string };
+  }
   await sendProjectWelcome(projectId, data);
   return { token: await createSession(projectId, data.id), user: toPublic(data) };
 }
@@ -120,6 +131,10 @@ export async function signIn(projectId: string, input: { email?: string | undefi
   if (acct.email && acct.email_verified === false && (await requiresEmailVerification(projectId))) {
     await sendEmailCode(projectId, acct, "verify");
     return { verificationRequired: true as const, email: acct.email as string };
+  }
+  if (acct.phone && !acct.email && acct.phone_verified === false) {
+    await sendPhoneCode(projectId, acct);
+    return { verificationRequired: true as const, phone: acct.phone as string };
   }
   return { token: await createSession(projectId, acct.id), user: toPublic(acct) };
 }
@@ -194,7 +209,14 @@ export async function claimHandoff(projectId: string, nonce: string) {
   return { token: await createSession(projectId, data.account_id), user: toPublic(data.project_accounts) };
 }
 
-export type AuthMethods = { email: boolean; phone: boolean; google: boolean; apple: boolean; googleCustom: boolean };
+export type AuthMethods = { email: boolean; phone: boolean; google: boolean; apple: boolean; googleCustom: boolean; appleCustom: boolean };
+
+export function twilioReady(r: any) {
+  return Boolean(r?.twilio_account_sid && r?.twilio_auth_token && r?.twilio_from);
+}
+export function appleReady(r: any) {
+  return Boolean(r?.apple_services_id && r?.apple_team_id && r?.apple_key_id && r?.apple_private_key);
+}
 
 export async function getAuthSettingsRow(projectId: string) {
   const db = await admin();
@@ -207,10 +229,11 @@ export async function getAuthMethods(projectId: string): Promise<AuthMethods> {
   const r = await getAuthSettingsRow(projectId);
   return {
     email: r?.email_enabled ?? true,
-    phone: r?.phone_enabled ?? true,
+    phone: Boolean(r?.phone_enabled) && twilioReady(r),
     google: r?.google_enabled ?? true,
-    apple: r?.apple_enabled ?? true,
+    apple: Boolean(r?.apple_enabled) && appleReady(r),
     googleCustom: Boolean(r?.google_client_id && r?.google_client_secret),
+    appleCustom: appleReady(r),
   };
 }
 
@@ -300,6 +323,84 @@ export async function sendEmailCode(projectId: string, acct: any, purpose: "veri
     await db.from("project_email_codes").delete().eq("id", row.id).then(() => {}, () => {});
     throw new Error(codeDeliveryMessage(e));
   }
+}
+
+// ---- Phone verification by SMS (owner's own Twilio account) ----
+export async function sendPhoneCode(projectId: string, acct: any) {
+  if (!acct?.phone) return;
+  const r = await getAuthSettingsRow(projectId);
+  if (!twilioReady(r)) throw new Error("Phone sign-in isn't set up for this app.");
+  const db = await admin();
+  const purpose = "verify";
+  const code = String(crypto.getRandomValues(new Uint32Array(1))[0]! % 1_000_000).padStart(6, "0");
+  await db.from("project_email_codes").delete().eq("account_id", acct.id).eq("purpose", purpose);
+  const { data: row, error } = await db
+    .from("project_email_codes")
+    .insert({
+      project_id: projectId,
+      account_id: acct.id,
+      purpose,
+      code_hash: await sha256(`${acct.id}:${purpose}:${code}`),
+      expires_at: new Date(Date.now() + CODE_MINUTES * 60_000).toISOString(),
+    })
+    .select("id")
+    .single();
+  if (error) throw new Error("Could not create a code.");
+  const from = String(r.twilio_from);
+  const body = new URLSearchParams({ To: acct.phone, Body: `${code} is your ${await projectName(projectId)} code. It expires in ${CODE_MINUTES} minutes.` });
+  if (from.startsWith("MG")) body.set("MessagingServiceSid", from);
+  else body.set("From", from);
+  let ok = false;
+  try {
+    const res = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(r.twilio_account_sid)}/Messages.json`, {
+      method: "POST",
+      headers: {
+        authorization: `Basic ${btoa(`${r.twilio_account_sid}:${r.twilio_auth_token}`)}`,
+        "content-type": "application/x-www-form-urlencoded",
+      },
+      body,
+    });
+    ok = res.ok;
+    if (!ok) console.error("project sms failed", res.status);
+  } catch {
+    console.error("project sms failed", "network");
+  }
+  if (!ok) {
+    await db.from("project_email_codes").delete().eq("id", row.id).then(() => {}, () => {});
+    throw new Error("We couldn't send a text to this number. Check it and try again, or contact the app owner.");
+  }
+}
+
+export async function verifyPhone(projectId: string, phone: string, code: string) {
+  const acct = await findAccount(projectId, { phone });
+  if (!acct) throw new Error("Wrong code. Check the text and try again.");
+  await checkCode(projectId, acct, "verify", code);
+  const db = await admin();
+  await db.from("project_accounts").update({ phone_verified: true }).eq("id", acct.id);
+  return { token: await createSession(projectId, acct.id), user: toPublic(acct) };
+}
+
+export async function resendPhoneCode(projectId: string, phone: string) {
+  const acct = await findAccount(projectId, { phone });
+  if (acct && acct.phone_verified === false) await sendPhoneCode(projectId, acct);
+}
+
+// ---- Apple sign-in (owner's own Apple Developer keys) ----
+function b64url(bytes: Uint8Array | string) {
+  const b = typeof bytes === "string" ? btoa(bytes) : btoa(String.fromCharCode(...bytes));
+  return b.replace(/=+$/, "").replace(/\+/g, "-").replace(/\//g, "_");
+}
+
+/** Apple requires a short-lived ES256 JWT, signed with the owner's .p8 key, as the client secret. */
+export async function appleClientSecret(r: any) {
+  const pem = String(r.apple_private_key).replace(/-----[^-]+-----/g, "").replace(/\s+/g, "");
+  const der = Uint8Array.from(atob(pem), (c) => c.charCodeAt(0));
+  const key = await crypto.subtle.importKey("pkcs8", der, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
+  const now = Math.floor(Date.now() / 1000);
+  const head = b64url(JSON.stringify({ alg: "ES256", kid: r.apple_key_id }));
+  const body = b64url(JSON.stringify({ iss: r.apple_team_id, iat: now, exp: now + 300, aud: "https://appleid.apple.com", sub: r.apple_services_id }));
+  const sig = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, enc.encode(`${head}.${body}`));
+  return `${head}.${body}.${b64url(new Uint8Array(sig))}`;
 }
 
 async function checkCode(projectId: string, acct: any, purpose: "verify" | "reset", code: string) {

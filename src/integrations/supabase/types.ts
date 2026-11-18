@@ -837,6 +837,7 @@ export type Database = {
           last_sign_in_at: string | null
           password_hash: string | null
           phone: string | null
+          phone_verified: boolean
           project_id: string
           provider: string
         }
@@ -849,6 +850,7 @@ export type Database = {
           last_sign_in_at?: string | null
           password_hash?: string | null
           phone?: string | null
+          phone_verified?: boolean
           project_id: string
           provider?: string
         }
@@ -861,6 +863,7 @@ export type Database = {
           last_sign_in_at?: string | null
           password_hash?: string | null
           phone?: string | null
+          phone_verified?: boolean
           project_id?: string
           provider?: string
         }
@@ -942,6 +945,10 @@ export type Database = {
       project_auth_settings: {
         Row: {
           apple_enabled: boolean
+          apple_key_id: string | null
+          apple_private_key: string | null
+          apple_services_id: string | null
+          apple_team_id: string | null
           email_enabled: boolean
           google_client_id: string | null
           google_client_secret: string | null
@@ -949,10 +956,17 @@ export type Database = {
           phone_enabled: boolean
           project_id: string
           require_email_verification: boolean
+          twilio_account_sid: string | null
+          twilio_auth_token: string | null
+          twilio_from: string | null
           updated_at: string
         }
         Insert: {
           apple_enabled?: boolean
+          apple_key_id?: string | null
+          apple_private_key?: string | null
+          apple_services_id?: string | null
+          apple_team_id?: string | null
           email_enabled?: boolean
           google_client_id?: string | null
           google_client_secret?: string | null
@@ -960,10 +974,17 @@ export type Database = {
           phone_enabled?: boolean
           project_id: string
           require_email_verification?: boolean
+          twilio_account_sid?: string | null
+          twilio_auth_token?: string | null
+          twilio_from?: string | null
           updated_at?: string
         }
         Update: {
           apple_enabled?: boolean
+          apple_key_id?: string | null
+          apple_private_key?: string | null
+          apple_services_id?: string | null
+          apple_team_id?: string | null
           email_enabled?: boolean
           google_client_id?: string | null
           google_client_secret?: string | null
@@ -971,6 +992,9 @@ export type Database = {
           phone_enabled?: boolean
           project_id?: string
           require_email_verification?: boolean
+          twilio_account_sid?: string | null
+          twilio_auth_token?: string | null
+          twilio_from?: string | null
           updated_at?: string
         }
         Relationships: [

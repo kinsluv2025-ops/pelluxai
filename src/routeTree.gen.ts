@@ -62,6 +62,8 @@ import { Route as LovableEmailAuthPreviewRouteImport } from './routes/lovable/em
 import { Route as LovableEmailAuthWebhookRouteImport } from './routes/lovable/email/auth/webhook'
 import { Route as LovableEmailTransactionalPreviewRouteImport } from './routes/lovable/email/transactional/preview'
 import { Route as ApiPublicProjectAiProjectIdChatRouteImport } from './routes/api/public/project-ai.$projectId.chat'
+import { Route as ApiPublicProjectAuthAppleCallbackRouteImport } from './routes/api/public/project-auth.apple.callback'
+import { Route as ApiPublicProjectAuthAppleStartRouteImport } from './routes/api/public/project-auth.apple.start'
 import { Route as ApiPublicProjectAuthGoogleCallbackRouteImport } from './routes/api/public/project-auth.google.callback'
 import { Route as ApiPublicProjectAuthGoogleStartRouteImport } from './routes/api/public/project-auth.google.start'
 import { Route as ApiPublicProjectFnProjectIdNameRouteImport } from './routes/api/public/project-fn.$projectId.$name'
@@ -340,6 +342,18 @@ const ApiPublicProjectAiProjectIdChatRoute =
     path: '/api/public/project-ai/$projectId/chat',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicProjectAuthAppleCallbackRoute =
+  ApiPublicProjectAuthAppleCallbackRouteImport.update({
+    id: '/apple/callback',
+    path: '/apple/callback',
+    getParentRoute: () => ApiPublicProjectAuthRoute,
+  } as any)
+const ApiPublicProjectAuthAppleStartRoute =
+  ApiPublicProjectAuthAppleStartRouteImport.update({
+    id: '/apple/start',
+    path: '/apple/start',
+    getParentRoute: () => ApiPublicProjectAuthRoute,
+  } as any)
 const ApiPublicProjectAuthGoogleCallbackRoute =
   ApiPublicProjectAuthGoogleCallbackRouteImport.update({
     id: '/google/callback',
@@ -429,6 +443,8 @@ export interface FileRoutesByFullPath {
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
   '/api/public/project-ai/$projectId/chat': typeof ApiPublicProjectAiProjectIdChatRoute
+  '/api/public/project-auth/apple/callback': typeof ApiPublicProjectAuthAppleCallbackRoute
+  '/api/public/project-auth/apple/start': typeof ApiPublicProjectAuthAppleStartRoute
   '/api/public/project-auth/google/callback': typeof ApiPublicProjectAuthGoogleCallbackRoute
   '/api/public/project-auth/google/start': typeof ApiPublicProjectAuthGoogleStartRoute
   '/api/public/project-fn/$projectId/$name': typeof ApiPublicProjectFnProjectIdNameRoute
@@ -489,6 +505,8 @@ export interface FileRoutesByTo {
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
   '/api/public/project-ai/$projectId/chat': typeof ApiPublicProjectAiProjectIdChatRoute
+  '/api/public/project-auth/apple/callback': typeof ApiPublicProjectAuthAppleCallbackRoute
+  '/api/public/project-auth/apple/start': typeof ApiPublicProjectAuthAppleStartRoute
   '/api/public/project-auth/google/callback': typeof ApiPublicProjectAuthGoogleCallbackRoute
   '/api/public/project-auth/google/start': typeof ApiPublicProjectAuthGoogleStartRoute
   '/api/public/project-fn/$projectId/$name': typeof ApiPublicProjectFnProjectIdNameRoute
@@ -551,6 +569,8 @@ export interface FileRoutesById {
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
   '/api/public/project-ai/$projectId/chat': typeof ApiPublicProjectAiProjectIdChatRoute
+  '/api/public/project-auth/apple/callback': typeof ApiPublicProjectAuthAppleCallbackRoute
+  '/api/public/project-auth/apple/start': typeof ApiPublicProjectAuthAppleStartRoute
   '/api/public/project-auth/google/callback': typeof ApiPublicProjectAuthGoogleCallbackRoute
   '/api/public/project-auth/google/start': typeof ApiPublicProjectAuthGoogleStartRoute
   '/api/public/project-fn/$projectId/$name': typeof ApiPublicProjectFnProjectIdNameRoute
@@ -613,6 +633,8 @@ export interface FileRouteTypes {
     | '/lovable/email/auth/webhook'
     | '/lovable/email/transactional/preview'
     | '/api/public/project-ai/$projectId/chat'
+    | '/api/public/project-auth/apple/callback'
+    | '/api/public/project-auth/apple/start'
     | '/api/public/project-auth/google/callback'
     | '/api/public/project-auth/google/start'
     | '/api/public/project-fn/$projectId/$name'
@@ -673,6 +695,8 @@ export interface FileRouteTypes {
     | '/lovable/email/auth/webhook'
     | '/lovable/email/transactional/preview'
     | '/api/public/project-ai/$projectId/chat'
+    | '/api/public/project-auth/apple/callback'
+    | '/api/public/project-auth/apple/start'
     | '/api/public/project-auth/google/callback'
     | '/api/public/project-auth/google/start'
     | '/api/public/project-fn/$projectId/$name'
@@ -734,6 +758,8 @@ export interface FileRouteTypes {
     | '/lovable/email/auth/webhook'
     | '/lovable/email/transactional/preview'
     | '/api/public/project-ai/$projectId/chat'
+    | '/api/public/project-auth/apple/callback'
+    | '/api/public/project-auth/apple/start'
     | '/api/public/project-auth/google/callback'
     | '/api/public/project-auth/google/start'
     | '/api/public/project-fn/$projectId/$name'
@@ -1159,6 +1185,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicProjectAiProjectIdChatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/project-auth/apple/callback': {
+      id: '/api/public/project-auth/apple/callback'
+      path: '/apple/callback'
+      fullPath: '/api/public/project-auth/apple/callback'
+      preLoaderRoute: typeof ApiPublicProjectAuthAppleCallbackRouteImport
+      parentRoute: typeof ApiPublicProjectAuthRoute
+    }
+    '/api/public/project-auth/apple/start': {
+      id: '/api/public/project-auth/apple/start'
+      path: '/apple/start'
+      fullPath: '/api/public/project-auth/apple/start'
+      preLoaderRoute: typeof ApiPublicProjectAuthAppleStartRouteImport
+      parentRoute: typeof ApiPublicProjectAuthRoute
+    }
     '/api/public/project-auth/google/callback': {
       id: '/api/public/project-auth/google/callback'
       path: '/google/callback'
@@ -1253,11 +1293,16 @@ const PSlugRouteChildren: PSlugRouteChildren = {
 const PSlugRouteWithChildren = PSlugRoute._addFileChildren(PSlugRouteChildren)
 
 interface ApiPublicProjectAuthRouteChildren {
+  ApiPublicProjectAuthAppleCallbackRoute: typeof ApiPublicProjectAuthAppleCallbackRoute
+  ApiPublicProjectAuthAppleStartRoute: typeof ApiPublicProjectAuthAppleStartRoute
   ApiPublicProjectAuthGoogleCallbackRoute: typeof ApiPublicProjectAuthGoogleCallbackRoute
   ApiPublicProjectAuthGoogleStartRoute: typeof ApiPublicProjectAuthGoogleStartRoute
 }
 
 const ApiPublicProjectAuthRouteChildren: ApiPublicProjectAuthRouteChildren = {
+  ApiPublicProjectAuthAppleCallbackRoute:
+    ApiPublicProjectAuthAppleCallbackRoute,
+  ApiPublicProjectAuthAppleStartRoute: ApiPublicProjectAuthAppleStartRoute,
   ApiPublicProjectAuthGoogleCallbackRoute:
     ApiPublicProjectAuthGoogleCallbackRoute,
   ApiPublicProjectAuthGoogleStartRoute: ApiPublicProjectAuthGoogleStartRoute,

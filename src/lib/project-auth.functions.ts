@@ -89,6 +89,13 @@ export const getProjectAuthSettings = createServerFn({ method: "POST" })
       googleClientId: (r?.google_client_id as string | null) ?? "",
       hasGoogleSecret: Boolean(r?.google_client_secret),
       requireEmailVerification: Boolean(r?.require_email_verification),
+      twilioAccountSid: (r?.twilio_account_sid as string | null) ?? "",
+      twilioFrom: (r?.twilio_from as string | null) ?? "",
+      hasTwilioToken: Boolean(r?.twilio_auth_token),
+      appleServicesId: (r?.apple_services_id as string | null) ?? "",
+      appleTeamId: (r?.apple_team_id as string | null) ?? "",
+      appleKeyId: (r?.apple_key_id as string | null) ?? "",
+      hasAppleKey: Boolean(r?.apple_private_key),
     };
   });
 
@@ -97,6 +104,8 @@ export const saveProjectAuthSettings = createServerFn({ method: "POST" })
   .inputValidator((i: {
     projectId: string; email: boolean; phone: boolean; google: boolean; apple: boolean;
     googleClientId: string; googleClientSecret?: string; clearGoogle?: boolean; requireEmailVerification?: boolean;
+    twilioAccountSid?: string; twilioAuthToken?: string; twilioFrom?: string;
+    appleServicesId?: string; appleTeamId?: string; appleKeyId?: string; applePrivateKey?: string;
   }) =>
     z.object({
       projectId: z.string().uuid(),
@@ -105,6 +114,13 @@ export const saveProjectAuthSettings = createServerFn({ method: "POST" })
       googleClientSecret: z.string().trim().max(200).optional(),
       clearGoogle: z.boolean().optional(),
       requireEmailVerification: z.boolean().optional(),
+      twilioAccountSid: z.string().trim().max(64).refine((v) => !v || /^AC[0-9a-f]{32}$/i.test(v), "Twilio Account SID starts with AC and has 34 characters").optional(),
+      twilioAuthToken: z.string().trim().max(128).optional(),
+      twilioFrom: z.string().trim().max(64).refine((v) => !v || /^\+[1-9]\d{6,14}$/.test(v) || /^MG[0-9a-f]{32}$/i.test(v), "Use a phone number like +15551234567 or a Messaging Service SID (MG...)").optional(),
+      appleServicesId: z.string().trim().max(200).optional(),
+      appleTeamId: z.string().trim().max(20).refine((v) => !v || /^[A-Z0-9]{10}$/.test(v), "Team ID has 10 letters and numbers").optional(),
+      appleKeyId: z.string().trim().max(20).refine((v) => !v || /^[A-Z0-9]{10}$/.test(v), "Key ID has 10 letters and numbers").optional(),
+      applePrivateKey: z.string().trim().max(4000).refine((v) => !v || v.includes("BEGIN PRIVATE KEY"), "Paste the whole .p8 file, including the BEGIN PRIVATE KEY line").optional(),
     }).parse(i),
   )
   .handler(async ({ data, context }) => {
@@ -116,6 +132,18 @@ export const saveProjectAuthSettings = createServerFn({ method: "POST" })
       require_email_verification: data.requireEmailVerification ?? false,
       updated_at: new Date().toISOString(),
     };
+    if (data.twilioAccountSid !== undefined) row["twilio_account_sid"] = data.twilioAccountSid || null;
+    if (data.twilioFrom !== undefined) row["twilio_from"] = data.twilioFrom || null;
+    if (data.twilioAuthToken) row["twilio_auth_token"] = data.twilioAuthToken;
+    if (data.appleServicesId !== undefined) row["apple_services_id"] = data.appleServicesId || null;
+    if (data.appleTeamId !== undefined) row["apple_team_id"] = data.appleTeamId || null;
+    if (data.appleKeyId !== undefined) row["apple_key_id"] = data.appleKeyId || null;
+    if (data.applePrivateKey) row["apple_private_key"] = data.applePrivateKey;
+    const { data: cur } = await db.from("project_auth_settings").select("*").eq("project_id", data.projectId).maybeSingle();
+    const merged = { ...(cur ?? {}), ...row };
+    const { twilioReady, appleReady } = await import("@/lib/project-auth.server");
+    if (data.phone && !twilioReady(merged)) throw new Error("Add your Twilio Account SID, Auth Token and sending number to turn on phone sign-in.");
+    if (data.apple && !appleReady(merged)) throw new Error("Add your Apple Services ID, Team ID, Key ID and .p8 key to turn on Apple sign-in.");
     if (data.clearGoogle) row["google_client_secret"] = null;
     else if (data.googleClientSecret) row["google_client_secret"] = data.googleClientSecret;
     const { error } = await db.from("project_auth_settings").upsert(row, { onConflict: "project_id" });
