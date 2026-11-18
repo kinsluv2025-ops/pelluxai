@@ -47,6 +47,6 @@
 - Projects without their own database (e.g. Isokan African) store app data in service-role-only `project_app_rows` through the `app-data` project function, with read/write rules decided server-side in `app-data.server.ts`, so moved apps keep working without exposing other accounts' private rows.
 - Project media files go through /api/public/project-storage/$projectId/<bucket>/<path> (S3/R2 when Admin storage keys are set, private Cloud bucket otherwise); members may only write under their own account-id folder.
 - Voice provider failures return handled 503 JSON after refunding credits, never 502, so preview gateway diagnostics do not misclassify a rejected provider key as a pre-handler crash.
-- Hosted apps send email only through the `send-email` project function (members to their own address, verified owner to anyone, rate- and daily-capped, logged in reserved `_email_log` rows); app-data rejects `_`-prefixed tables so apps can never read Pellux-reserved rows.
-- Hosted-app live updates are data-free public broadcasts on `app:<projectId>:<table>` sent after app-data writes; subscribers re-fetch through app-data so read rules still apply.
-- Claude models use `anthropic/` ids routed to Anthropic's OpenAI-compatible endpoint with the Admin Anthropic key, and are excluded from automatic text failover so they only run when chosen.
+- Hosted-app email goes only via the `send-email` project function (members to self, verified owner to anyone, capped, logged in `_email_log`); app-data rejects `_` tables so apps can't read reserved rows.
+- Hosted-app live updates are data-free broadcasts on `app:<projectId>:<table>` after app-data writes; clients re-fetch so read rules apply.
+- `anthropic/` models use the Admin Anthropic key and are excluded from text failover so Claude runs only when chosen.
