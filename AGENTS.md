@@ -49,3 +49,5 @@
 - Project media files go through /api/public/project-storage/$projectId/<bucket>/<path> (S3/R2 when Admin storage keys are set, private Cloud bucket otherwise); members may only write under their own account-id folder.
 - Voice provider failures return handled 503 JSON after refunding credits, never 502, so preview gateway diagnostics do not misclassify a rejected provider key as a pre-handler crash.
 - Fast builds hold the top micro-credit price, then settle to change size; fractions live in profiles.credit_carry so integer balance columns stay unchanged.
+
+- Builder text calls try the admin's own OpenAI/Gemini/Grok keys before gateway models (except when Claude is chosen), so builds don't stall on gateway credit or queue limits.
