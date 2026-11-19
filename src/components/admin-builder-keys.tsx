@@ -4,7 +4,7 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { adminProviderKeys, adminSetProviderKey, adminSetBuilderControls, adminSetBuilderFallback } from "@/lib/admin.functions";
+import { adminProviderKeys, adminSetProviderKey, adminSetBuilderControls, adminSetBuilderFallback, adminLiveKey } from "@/lib/admin.functions";
 
 const BUILDER_KEYS = [
   { kind: "openai", label: "OpenAI API key" },
@@ -77,6 +77,7 @@ export function AdminBuilderKeys() {
                   {s?.source === "admin" && (
                     <Button size="sm" variant="ghost" disabled={save.isPending} onClick={() => save.mutate({ kind: k.kind, clear: true })}>Clear</Button>
                   )}
+                  {s?.configured && k.kind !== "lovable" && <LiveKeyButton kind={k.kind as "grok" | "openai" | "gemini" | "anthropic"} />}
                 </div>
               )}
             </div>
@@ -84,5 +85,26 @@ export function AdminBuilderKeys() {
         })}
       </div>
     </section>
+  );
+}
+
+function LiveKeyButton({ kind }: { kind: "grok" | "openai" | "gemini" | "anthropic" }) {
+  const [result, setResult] = useState<string | null>(null);
+  const live = useMutation({
+    mutationFn: () => adminLiveKey({ data: { kind } }),
+    onSuccess: (r) => {
+      const label = r.ok ? `Live · ${r.ms} ms` : r.status === 429 ? "Out of quota" : r.status === 401 || r.status === 403 ? "Key rejected" : "Not live";
+      setResult(label);
+      if (r.ok) toast.success(label); else toast.error(label);
+    },
+    onError: () => { setResult("Not live"); toast.error("Test failed"); },
+  });
+  return (
+    <span className="ml-auto flex items-center gap-1">
+      <span className="text-xs text-primary">Active</span>
+      <Button size="sm" variant="secondary" disabled={live.isPending} onClick={() => live.mutate()}>
+        {live.isPending ? "Testing…" : result ?? "Live"}
+      </Button>
+    </span>
   );
 }

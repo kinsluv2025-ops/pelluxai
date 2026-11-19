@@ -761,3 +761,35 @@ export async function resolveProvider(kind: ProviderKind, requestedModel?: strin
   }
   return { model: requestedModel || settings.default_model || undefined };
 }
+
+/** One tiny request with a single saved key, so Admin can see whether that key answers. */
+export async function liveTestOwnKey(kind: "grok" | "openai" | "gemini" | "anthropic") {
+  const key = await resolveStoredKey(kind);
+  if (!key) return { ok: false, ms: 0, status: 0 };
+  const started = Date.now();
+  const ping = [{ role: "user", content: "Reply with the single word: ok" }];
+  const targets = {
+    grok: ["https://api.x.ai/v1/chat/completions", "grok-4.20-0309-non-reasoning"],
+    openai: ["https://api.openai.com/v1/chat/completions", "gpt-4o-mini"],
+    gemini: ["https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", "gemini-3.8-flash"],
+  } as const;
+  try {
+    const res = kind === "anthropic"
+      ? await fetch("https://api.anthropic.com/v1/messages", {
+          method: "POST",
+          headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "Content-Type": "application/json" },
+          body: JSON.stringify({ model: "claude-haiku-4-5", max_tokens: 8, messages: ping }),
+          signal: AbortSignal.timeout(30_000),
+        })
+      : await fetch(targets[kind][0], {
+          method: "POST",
+          headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+          body: JSON.stringify({ model: targets[kind][1], messages: ping, max_tokens: 8 }),
+          signal: AbortSignal.timeout(30_000),
+        });
+    await res.body?.cancel().catch(() => {});
+    return { ok: res.ok, ms: Date.now() - started, status: res.status };
+  } catch {
+    return { ok: false, ms: Date.now() - started, status: 0 };
+  }
+}

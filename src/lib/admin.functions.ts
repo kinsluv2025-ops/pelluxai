@@ -1179,3 +1179,12 @@ export const adminLivePlatformAi = createServerFn({ method: "POST" })
       return { ok: false, ms: Date.now() - started };
     }
   });
+
+export const adminLiveKey = createServerFn({ method: "POST" })
+  .middleware([requireActiveUser])
+  .inputValidator((d: unknown) => z.object({ kind: z.enum(["grok", "openai", "gemini", "anthropic"]) }).parse(d))
+  .handler(async ({ context, data }) => {
+    await requireAdmin(context as never);
+    const { liveTestOwnKey } = await import("@/lib/ai/providers.server");
+    return liveTestOwnKey(data.kind);
+  });
