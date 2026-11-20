@@ -988,15 +988,33 @@ export const generateProject = createServerFn({ method: "POST" })
     return { projectId: projectId!, name: parsed.name, fileCount: parsed.files.length };
   });
 
-/** AI proposes structured file operations for review — nothing is auto-run. */
+/** Stop is explicit; closing a page alone must not cancel a background build. */
+export const cancelProjectBuild = createServerFn({ method: "POST" })
+  .middleware([requireActiveUser])
+  .inputValidator((input: { projectId: string; buildId: string }) =>
+    z.object({ projectId: z.string().uuid(), buildId: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { data: owned } = await context.supabase.from("projects").select("id")
+      .eq("id", data.projectId).eq("user_id", context.userId).maybeSingle();
+    if (!owned) throw new Error("Project not found.");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: status, error } = await supabaseAdmin.rpc("cancel_project_build", {
+      _id: data.buildId, _project: data.projectId, _user: context.userId,
+    });
+    fail(error);
+    return { cancelled: status === "cancelled", status };
+  });
+
+/** AI proposes structured file operations, with durable cancellation and atomic auto-apply. */
 export const proposeProjectChanges = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
   .inputValidator(
-    (input: { projectId: string; instruction: string; tier?: "fast" | "deep"; plan?: string; freeFix?: boolean; escalate?: boolean; autoApply?: boolean; images?: string[] }) =>
+    (input: { projectId: string; buildId?: string; instruction: string; tier?: "fast" | "deep"; plan?: string; freeFix?: boolean; escalate?: boolean; autoApply?: boolean; images?: string[] }) =>
       z
         .object({
           autoApply: z.boolean().optional(),
           projectId: z.string().uuid(),
+          buildId: z.string().uuid().optional(),
           instruction: z.string().min(2),
           tier: z.enum(["fast", "deep"]).optional(),
           plan: z.string().max(8_000).optional(),
@@ -1010,6 +1028,11 @@ export const proposeProjectChanges = createServerFn({ method: "POST" })
     // The build keeps running and saving even if the page is closed mid-request.
     const { keepAlive } = await import("@/lib/background.server");
     return keepAlive((async () => {
+    const { data: owner } = await context.supabase.from("projects").select("id")
+      .eq("id", data.projectId).eq("user_id", context.userId).maybeSingle();
+    if (!owner) throw new Error("Project not found.");
+    const buildId = data.buildId ?? crypto.randomUUID();
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { generateTextOnce } = await import("@/lib/ai/providers.server");
     const { assertBuilderEnabled, builderControlsFrom } = await import("@/lib/builder-controls");
     const { readSettingsBlob } = await import("@/lib/pricing.server");
@@ -1041,7 +1064,7 @@ export const proposeProjectChanges = createServerFn({ method: "POST" })
 
     const model = data.escalate || data.tier === "deep" ? "google/gemini-3.1-pro-preview" : "google/gemini-3.8-flash";
     // Builds cost credits: Fast uses the chat price, Deep thinking the sandbox price.
-    const { spendCredits, refundCredits, getCreditRules } = await import("@/lib/credits.server");
+    const { getCreditRules } = await import("@/lib/credits.server");
     const creditAction = data.escalate || data.tier === "deep" ? ("sandbox" as const) : ("chat" as const);
     const rules = await getCreditRules();
     // "Try to fix" on an error is free (Fast tier, short error-only request) up to a daily allowance.
@@ -1059,7 +1082,17 @@ export const proposeProjectChanges = createServerFn({ method: "POST" })
     let creditsSpent = held;
     let balanceAfter: number | null = null;
     try {
-      if (!free) balanceAfter = (await spendCredits(context.userId, creditAction, held)).total;
+      const { data: started, error } = await supabaseAdmin.rpc("start_project_build", {
+        _id: buildId, _project: data.projectId, _user: context.userId,
+        _held: held, _allow_free: true, _free_fix: free,
+      });
+      fail(error);
+      const start = started as { status: string; balance?: number };
+      if (start.status === "cancelled") {
+        if (free) await supabaseAdmin.rpc("release_free_fix", { _user_id: context.userId });
+        throw new Error("Build stopped.");
+      }
+      balanceAfter = start.balance ?? null;
     } catch (error) {
       return {
         ok: false as const,
@@ -1072,14 +1105,22 @@ export const proposeProjectChanges = createServerFn({ method: "POST" })
         model,
       };
     }
-    const fail_ = (error: string) => {
-      if (free) {
-        void import("@/integrations/supabase/client.server").then(({ supabaseAdmin }) =>
-          (supabaseAdmin as any).rpc("release_free_fix", { _user_id: context.userId }),
-        );
-      } else void refundCredits(context.userId, creditAction, held);
+    const { watchBuildCancellation } = await import("@/lib/build-cancellation.server");
+    const cancellation = watchBuildCancellation(async () => {
+      const { data: run, error } = await supabaseAdmin.from("project_build_runs")
+        .select("status").eq("id", buildId).eq("user_id", context.userId).single();
+      fail(error);
+      return run?.status !== "running";
+    });
+    const fail_ = async (error: string) => {
+      const { error: refundError } = await supabaseAdmin.rpc("cancel_project_build", {
+        _id: buildId, _project: data.projectId, _user: context.userId, _failed: true,
+      });
+      fail(refundError);
       return { ok: false as const, error, summary: "", operations: [], creditsSpent: 0, balanceAfter, filesRead: (files ?? []).length, model };
     };
+    try {
+    await cancellation.checkpoint();
     let raw: string;
     const buildMessages = [
       {
@@ -1116,13 +1157,15 @@ export const proposeProjectChanges = createServerFn({ method: "POST" })
         const lovableKey = (row?.lovable_api_key as string | undefined) || (cred?.api_key as string | undefined) || process.env["LOVABLE_API_KEY"] || "";
         if (lovableKey) {
           try {
-            result = await keys.projectKeyText("lovable", lovableKey, [...buildMessages], model);
+            await cancellation.checkpoint();
+            result = await keys.projectKeyText("lovable", lovableKey, [...buildMessages], model, cancellation.signal);
           } catch (error) {
             console.error("[build] escalated lovable fix failed over", error instanceof Error ? error.message : "");
           }
         }
       }
       for (const provider of keys.BUILD_ORDER) {
+        await cancellation.checkpoint();
         if (result !== null) break;
         if (!controls.providers[provider]) continue;
         let key = row?.[keys.PROJECT_KEY_COLUMNS[provider]] as string | null | undefined;
@@ -1133,7 +1176,7 @@ export const proposeProjectChanges = createServerFn({ method: "POST" })
         }
         if (!key) continue;
         try {
-          result = await keys.projectKeyText(provider, key, [...buildMessages], model);
+          result = await keys.projectKeyText(provider, key, [...buildMessages], model, cancellation.signal);
           break;
         } catch (error) {
           console.error("[build] project key failed over", provider, error instanceof Error ? error.message : "");
@@ -1142,11 +1185,12 @@ export const proposeProjectChanges = createServerFn({ method: "POST" })
       if (result === null) {
         if (!(await keys.getBuilderFallback()))
           throw new Error("This project has no working AI key and platform keys are turned off. Add a key in Settings → Advanced.");
-        result = await generateTextOnce([...buildMessages], model);
+        await cancellation.checkpoint();
+        result = await generateTextOnce([...buildMessages], model, cancellation.signal);
       }
       raw = result;
     } catch (error) {
-      return fail_(error instanceof Error ? error.message : "The AI provider could not complete this request.");
+      return await fail_(error instanceof Error ? error.message : "The AI provider could not complete this request.");
     }
 
     let parsed: { summary: string; operations: unknown[] };
@@ -1191,6 +1235,7 @@ export const proposeProjectChanges = createServerFn({ method: "POST" })
       });
     let broken = findBroken();
     for (let pass = 0; pass < 3 && broken.length; pass++) {
+      await cancellation.checkpoint();
       try {
         const repairRaw = await generateTextOnce(
           [
@@ -1207,6 +1252,7 @@ export const proposeProjectChanges = createServerFn({ method: "POST" })
             },
           ],
           model,
+          cancellation.signal,
         );
         const fixMap = parseRepairFiles(repairRaw);
         operations = operations.map((op) =>
@@ -1231,20 +1277,25 @@ export const proposeProjectChanges = createServerFn({ method: "POST" })
         parsed.summary = `${parsed.summary}\n\nSkipped ${broken.length} file(s) that failed a syntax check: ${[...bad].join(", ")}.`.trim();
       }
     }
-    if (!free && micro) {
-      const actual = buildCreditCost(operations as { type: string; path: string; content?: string }[]);
-      if (actual < held) {
-        await refundCredits(context.userId, creditAction, held - actual);
-        if (balanceAfter !== null) balanceAfter += held - actual;
-      }
-      creditsSpent = actual;
-    }
+    await cancellation.checkpoint();
+    assertProjectSize(operations.flatMap((op) => op.type === "CREATE_FILE" || op.type === "UPDATE_FILE" ? [{ path: op.path, content: op.content }] : []));
+    creditsSpent = free ? 0 : micro ? buildCreditCost(operations as { type: string; path: string; content?: string }[]) : held;
+    const { data: finished, error: finishError } = await supabaseAdmin.rpc("finish_project_build", {
+      _id: buildId, _user: context.userId, _operations: operations,
+      _apply: Boolean(data.autoApply), _cost: creditsSpent,
+      _description: `AI build: ${data.instruction}`.slice(0, 200),
+    });
+    fail(finishError);
+    const finish = finished as { status: string; balance?: number };
+    if (finish.status === "cancelled") return await fail_("Build stopped.");
+    balanceAfter = finish.balance ?? balanceAfter;
     await context.supabase.from("api_usage").insert({ user_id: context.userId, provider: "project-builder", operation: "project-change" });
     // Save on the server so the build finishes even if the page is closed mid-build.
     let applied = false;
     if (data.autoApply && operations.length) {
-      await saveOperations(context as any, { projectId: data.projectId, operations, description: `AI build: ${data.instruction}`.slice(0, 200) });
       applied = true;
+      void (await import("@/lib/notify.server")).notifyUser(context.userId, "build", "Build finished",
+        `${operations.length} file(s) updated in your project.`, `/projects/${data.projectId}`);
     }
     return {
       applied,
@@ -1258,6 +1309,9 @@ export const proposeProjectChanges = createServerFn({ method: "POST" })
       filesRead: (files ?? []).length,
       model,
     };
+    } catch (error) {
+      return await fail_(error instanceof Error ? error.message : "Could not finish the build.");
+    } finally { cancellation.close(); }
     })());
   });
 

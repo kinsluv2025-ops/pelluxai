@@ -55,6 +55,7 @@ import { ProjectZipButton } from "@/components/project-zip-button";
 import { ProjectMenuSheet } from "@/components/project-menu-sheet";
 import {
   applyProjectChanges,
+  cancelProjectBuild,
   deleteProjectFile,
   getFreeFixStatus,
   getProject,
@@ -393,6 +394,20 @@ function ProjectWorkspace() {
     setRuns((all) => all.map((r) => (r.id === runId ? fn(r) : r)));
 
   const stopRef = useRef<AbortController | null>(null);
+  const activeBuildRef = useRef<string | null>(null);
+  const stopBuild = useMutation({
+    mutationFn: async () => {
+      const buildId = activeBuildRef.current;
+      if (!buildId) return;
+      const result = await cancelProjectBuild({ data: { projectId: id, buildId } });
+      if (result.cancelled) {
+        stopRef.current?.abort();
+        setBgWatch(0);
+        void queryClient.invalidateQueries({ queryKey: ["profile"] });
+      } else toast.info("This build already finished. Its saved version is available in History.");
+    },
+    onError: () => toast.error("Could not stop the build. Please try Stop again."),
+  });
   const propose = useMutation({
     mutationFn: async (override?: string | { text: string; freeFix?: true; escalate?: true; approach?: string }) => {
       const escalate = typeof override === "object" && override !== null && override.escalate === true;
@@ -406,6 +421,7 @@ function ProjectWorkspace() {
       if (modeRef.current === "chat") throw new Error("Chat mode never changes files. Switch to Build to make changes.");
       setBuildError(null);
       const runId = crypto.randomUUID();
+      activeBuildRef.current = runId;
       const willApply = autoRoll;
       setRuns((all): BuildRun[] => [
         {
@@ -427,7 +443,7 @@ function ProjectWorkspace() {
       const note = (n: string) => patchRun(runId, (r) => ({ ...r, notes: [...(r.notes ?? []), n] }));
       const t0 = Date.now();
       // Reading is quick and happens server-side; mark it after a beat so the timeline moves.
-      setTimeout(() => setStep(1, { status: "running" }), 300);
+      const stepTimer = setTimeout(() => setStep(1, { status: "running" }), 300);
       const liveNotes = ["Reading how your project is put together…", "Working out which files need to change…", "Writing the new code now…", "Still writing — bigger changes take a little longer…", "Checking the changes fit together…"];
       let li = 0;
       const ticker = setInterval(() => { if (li < liveNotes.length) note(liveNotes[li++]!); }, 6000);
@@ -439,10 +455,10 @@ function ProjectWorkspace() {
         data = await proposeProjectChanges({
           signal: ctl.signal,
           data: escalate
-            ? { projectId: id, instruction: text, tier: "deep", escalate: true, autoApply: willApply }
+            ? { projectId: id, buildId: runId, instruction: text, tier: "deep", escalate: true, autoApply: willApply }
             : freeFix
-            ? { projectId: id, instruction: text, tier: "fast", freeFix: true, autoApply: willApply }
-            : plan ? { projectId: id, instruction: text, tier, plan, autoApply: willApply, ...(shots.length ? { images: shots } : {}) } : { projectId: id, instruction: text, tier, autoApply: willApply, ...(shots.length ? { images: shots } : {}) },
+            ? { projectId: id, buildId: runId, instruction: text, tier: "fast", freeFix: true, autoApply: willApply }
+            : plan ? { projectId: id, buildId: runId, instruction: text, tier, plan, autoApply: willApply, ...(shots.length ? { images: shots } : {}) } : { projectId: id, buildId: runId, instruction: text, tier, autoApply: willApply, ...(shots.length ? { images: shots } : {}) },
         });
       } catch (e) {
         clearInterval(ticker);
@@ -450,11 +466,16 @@ function ProjectWorkspace() {
         if (ctl.signal.aborted) {
           setStep(1, { status: "error", ms: Date.now() - t0, detail: "Stopped" });
           setStep(2, { status: "error", detail: "Stopped" });
-          note("You stopped this build.");
+          note("You stopped this build. No changes were saved and the held credits were returned.");
           throw new Error("Build stopped.");
         }
         setStep(1, { status: "error", ms: Date.now() - t0 });
         throw e;
+      } finally {
+        clearTimeout(stepTimer);
+        clearInterval(ticker);
+        activeBuildRef.current = null;
+        stopRef.current = null;
       }
       clearInterval(ticker);
       const t1 = Date.now();
@@ -982,8 +1003,8 @@ function ProjectWorkspace() {
               </Button>
             ) : (
               propose.isPending ? (
-              <Button size="sm" variant="destructive" className="w-full rounded-full" aria-label="Stop build" title="Stop build" onClick={() => stopRef.current?.abort()}>
-                <Square className="size-4 fill-current" /> Stop building
+              <Button size="sm" variant="destructive" className="w-full rounded-full" aria-label="Stop build" title="Stop build" disabled={stopBuild.isPending} onClick={() => stopBuild.mutate()}>
+                <Square className="size-4 fill-current" /> {stopBuild.isPending ? "Stopping…" : "Stop building"}
               </Button>
               ) : (
               <Button

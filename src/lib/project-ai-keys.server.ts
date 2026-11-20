@@ -47,13 +47,14 @@ export async function projectKeyText(
   key: string,
   messages: Array<{ role: string; content: string }>,
   model?: string,
+  signal?: AbortSignal,
 ): Promise<string> {
   const ep = ENDPOINTS[provider];
   const res = await fetch(ep.chat, {
     method: "POST",
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
     body: JSON.stringify({ model: provider === "lovable" && model ? model : ep.model, messages }),
-    signal: AbortSignal.timeout(120_000),
+    signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(120_000)]) : AbortSignal.timeout(120_000),
   });
   if (!res.ok) {
     await res.body?.cancel();

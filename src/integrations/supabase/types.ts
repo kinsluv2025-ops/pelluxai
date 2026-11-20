@@ -1007,6 +1007,44 @@ export type Database = {
           },
         ]
       }
+      project_build_runs: {
+        Row: {
+          created_at: string
+          free_fix: boolean
+          held: number
+          id: string
+          project_id: string
+          status: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          free_fix?: boolean
+          held?: number
+          id: string
+          project_id: string
+          status?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          free_fix?: boolean
+          held?: number
+          id?: string
+          project_id?: string
+          status?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "project_build_runs_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       project_code_protection: {
         Row: {
           block_copy: boolean
@@ -1605,6 +1643,15 @@ export type Database = {
         Returns: string
       }
       appdb_schema: { Args: { _project_id: string }; Returns: Json }
+      cancel_project_build: {
+        Args: {
+          _failed?: boolean
+          _id: string
+          _project: string
+          _user: string
+        }
+        Returns: string
+      }
       claim_bot_tick: {
         Args: {
           _account_id: string
@@ -1625,6 +1672,17 @@ export type Database = {
           p_session: string
         }
         Returns: boolean
+      }
+      finish_project_build: {
+        Args: {
+          _apply: boolean
+          _cost: number
+          _description: string
+          _id: string
+          _operations: Json
+          _user: string
+        }
+        Returns: Json
       }
       grant_credits: {
         Args: { _amount: number; _user_id: string }
@@ -1670,6 +1728,17 @@ export type Database = {
           ok: boolean
           purchased_credits: number
         }[]
+      }
+      start_project_build: {
+        Args: {
+          _allow_free: boolean
+          _free_fix: boolean
+          _held: number
+          _id: string
+          _project: string
+          _user: string
+        }
+        Returns: Json
       }
     }
     Enums: {

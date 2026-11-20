@@ -19,6 +19,7 @@ export interface TextProvider {
     messages: ChatMessage[];
     model?: string | undefined;
     stream?: boolean | undefined;
+    signal?: AbortSignal | undefined;
   }): Promise<Response>;
 }
 

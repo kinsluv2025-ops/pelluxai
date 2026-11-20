@@ -118,7 +118,8 @@ function mapUpstreamError(status: number, fallback: string): ProviderError {
 export const gatewayTextProvider: TextProvider = {
   id: "lovable-ai-gateway",
   isConfigured: () => Boolean(textKey()),
-  async generateText({ messages, model, stream }) {
+  async generateText({ messages, model, stream, signal }) {
+    signal?.throwIfAborted();
     if (model?.startsWith("anthropic/")) {
       // Claude via Anthropic's OpenAI-compatible endpoint, using the admin's Anthropic key.
       const akey = await resolveStoredKey("anthropic");
@@ -127,6 +128,7 @@ export const gatewayTextProvider: TextProvider = {
         method: "POST",
         headers: { Authorization: `Bearer ${akey}`, "x-api-key": akey, "Content-Type": "application/json" },
         body: JSON.stringify({ model: model.slice(10), messages, stream: Boolean(stream), max_tokens: 8192 }),
+        signal: signal ?? null,
       });
       if (!res.ok) {
         console.error("[ai] anthropic text error", res.status);
@@ -145,6 +147,7 @@ export const gatewayTextProvider: TextProvider = {
         messages,
         stream: Boolean(stream),
       }),
+      signal: signal ?? null,
     });
 
     if (!res.ok) {
@@ -156,12 +159,13 @@ export const gatewayTextProvider: TextProvider = {
 };
 
 /** OpenAI-compatible chat call with an owner-stored key (Gemini or OpenAI). */
-async function ownKeyText(url: string, key: string, model: string, messages: ChatMessage[]) {
+async function ownKeyText(url: string, key: string, model: string, messages: ChatMessage[], signal?: AbortSignal) {
+  signal?.throwIfAborted();
   const res = await fetch(url, {
     method: "POST",
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
     body: JSON.stringify({ model, messages }),
-    signal: AbortSignal.timeout(90_000),
+    signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(90_000)]) : AbortSignal.timeout(90_000),
   });
   if (!res.ok) {
     console.error("[ai] own-key text error", model, res.status);
@@ -177,7 +181,8 @@ async function ownKeyText(url: string, key: string, model: string, messages: Cha
  * Non-streaming text with failover: the admin's own OpenAI / Gemini / Grok keys
  * first (unless Claude was chosen), then gateway models, then custom platforms.
  */
-export async function generateTextOnce(messages: ChatMessage[], model?: string): Promise<string> {
+export async function generateTextOnce(messages: ChatMessage[], model?: string, signal?: AbortSignal): Promise<string> {
+  signal?.throwIfAborted();
   const models = [
     model || DEFAULT_TEXT_MODEL,
     ...TEXT_MODELS.map((m) => m.id).filter((id) => !id.startsWith("anthropic/")),
@@ -193,7 +198,7 @@ export async function generateTextOnce(messages: ChatMessage[], model?: string):
     const openaiFirst = await resolveStoredKey("openai");
     if (openaiFirst) {
       try {
-        return await ownKeyText("https://api.openai.com/v1/chat/completions", openaiFirst, "gpt-4o", messages);
+        return await ownKeyText("https://api.openai.com/v1/chat/completions", openaiFirst, "gpt-4o", messages, signal);
       } catch (error) {
         lastError = error;
       }
@@ -213,7 +218,7 @@ export async function generateTextOnce(messages: ChatMessage[], model?: string):
     const key = await resolveStoredKey(kind);
     if (!key) continue;
     try {
-      return await ownKeyText(own[kind][0], key, own[kind][1], messages);
+      return await ownKeyText(own[kind][0], key, own[kind][1], messages, signal);
     } catch (error) {
       lastError = error;
     }
@@ -222,13 +227,15 @@ export async function generateTextOnce(messages: ChatMessage[], model?: string):
   gateway: for (const candidate of models) {
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
-        const res = await gatewayTextProvider.generateText({ messages, model: candidate, stream: false });
+        signal?.throwIfAborted();
+        const res = await gatewayTextProvider.generateText({ messages, model: candidate, stream: false, signal });
         const json = (await res.json()) as { choices?: Array<{ message?: { content?: string } }> };
         const content = json.choices?.[0]?.message?.content ?? "";
         if (content) return content;
         lastError = new ProviderError("The AI provider returned an empty answer.", 502);
         break;
       } catch (error) {
+        signal?.throwIfAborted();
         lastError = error;
         if (!canFailOver(error)) throw error;
         const status = error instanceof ProviderError ? error.status : 502;
@@ -253,18 +260,19 @@ export async function generateTextOnce(messages: ChatMessage[], model?: string):
       for (const [kind, url, m] of own) {
         const key = await resolveStoredKey(kind);
         if (!key) continue;
-        try { return await ownKeyText(url, key, m, messages); } catch (error) { lastError = error; }
+        try { return await ownKeyText(url, key, m, messages, signal); } catch (error) { signal?.throwIfAborted(); lastError = error; }
       }
     }
   }
   // Admin-added custom providers / gateways (OpenAI-compatible), tried last.
   for (const c of await listCustomProviders()) {
     try {
-      return await ownKeyText(c.endpoint, c.apiKey, c.model, messages);
+      return await ownKeyText(c.endpoint, c.apiKey, c.model, messages, signal);
     } catch (error) {
       lastError = error;
     }
   }
+  signal?.throwIfAborted();
   throw lastError instanceof Error
     ? lastError
     : new ProviderError("The AI provider could not complete this request.", 502);
