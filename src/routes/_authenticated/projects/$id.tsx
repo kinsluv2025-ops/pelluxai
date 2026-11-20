@@ -1012,13 +1012,13 @@ function ProjectWorkspace() {
             ) : mode === "plan" && !plan ? (
               <Button
                 size="sm"
-                className="w-full"
+                className="w-full rounded-full"
                 aria-label="Make a plan" title="Make a plan"
                 onClick={() => draftPlan.mutate(undefined)}
                 disabled={draftPlan.isPending || !instruction.trim()}
               >
                 {draftPlan.isPending ? <Loader2 className="size-4 animate-spin" /> : <Brain className="size-4" />}
-
+                {draftPlan.isPending ? "Planning…" : "Make a plan"}
               </Button>
             ) : (
               propose.isPending ? (
@@ -1075,7 +1075,7 @@ function ProjectWorkspace() {
                   <div key={i} className="space-y-1">
                     <p className="ml-6 rounded-2xl rounded-br-sm bg-primary/15 px-3 py-2 font-medium">{c.q}</p>
                     <div className="mr-6 space-y-2 rounded-2xl rounded-bl-sm border border-border bg-background px-3 py-2">
-                      <p className="whitespace-pre-wrap text-muted-foreground">{c.a}</p>
+                      <p className="whitespace-pre-wrap text-foreground/90">{c.a}</p>
                       <div className="rounded-lg border border-primary/30 bg-primary/5 p-2">
                         <p className="mb-1.5 text-[11px] text-muted-foreground">Want Pellux to make these changes in your project?</p>
                         <Button
@@ -1088,7 +1088,7 @@ function ProjectWorkspace() {
                             propose.mutate(`${c.q}\n\nApply this agreed approach:\n${c.a}`);
                           }}
                         >
-                          <Wand2 className="size-4" />
+                          <Wand2 className="size-4" /> Switch to Build &amp; apply
                         </Button>
                       </div>
                     </div>
