@@ -93,7 +93,6 @@ const PHONES = [
 
 const MODES = [
   { id: "instant", label: "Build", desc: "Make changes directly" },
-  { id: "review", label: "Review", desc: "See changes before applying" },
   { id: "chat", label: "Chat", desc: "Free — ask anything, explore ideas" },
   { id: "plan", label: "Plan", desc: "Detailed spec for complex builds" },
 ] as const;
@@ -303,7 +302,7 @@ function ProjectWorkspace() {
     },
   });
 
-  const [mode, setMode] = useState<"instant" | "review" | "chat" | "plan">("instant");
+  const [mode, setMode] = useState<"instant" | "chat" | "plan">("instant");
   const [chatLog, setChatLog] = useState<{ q: string; a: string }[]>([]);
   const attachRef = useRef<ChatAttachHandle>(null);
   const ask = useMutation({
@@ -324,10 +323,10 @@ function ProjectWorkspace() {
   const [plan, setPlan] = useState<string | null>(null);
   const [planOptions, setPlanOptions] = useState<{ title: string; summary: string; plan: string }[]>([]);
   const [pendingBuild, setPendingBuild] = useState(false);
-  const autoRoll = mode !== "review";
+  const autoRoll = true;
   const modeRef = useRef(mode);
   modeRef.current = mode;
-  /** Only Build (and its Review variant) may edit files; Chat never does, Plan hands off to Build. */
+  /** Only Build may edit files; Chat never does, Plan hands off to Build. */
   const enterBuild = () => {
     if (modeRef.current === "chat" || modeRef.current === "plan") {
       modeRef.current = "instant";
