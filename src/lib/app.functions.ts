@@ -887,13 +887,15 @@ export const generateProject = createServerFn({ method: "POST" })
       if (!owned) throw new Error("Project not found.");
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const buildId = data.buildId;
-      await (supabaseAdmin as any).from("project_build_runs").insert({ id: buildId, project_id: data.projectId, user_id: context.userId, held: 0, status: "running" });
+      // Track only a brand-new run; an existing id (someone else's build) makes the insert fail and we skip live updates.
+      const { error: runErr } = await (supabaseAdmin as any).from("project_build_runs").insert({ id: buildId, project_id: data.projectId, user_id: context.userId, held: 0, status: "running" });
+      if (runErr) throw new Error("Could not start this build. Please try again.");
       let last = 0; let timer: ReturnType<typeof setTimeout> | null = null; let text = "";
       const push = () => { last = Date.now(); timer = null;
-        void (supabaseAdmin as any).from("project_build_runs").update({ live_text: text.slice(-20_000), live_updated_at: new Date().toISOString() }).eq("id", buildId).then(() => {}, () => {}); };
+        void (supabaseAdmin as any).from("project_build_runs").update({ live_text: text.slice(-20_000), live_updated_at: new Date().toISOString() }).eq("id", buildId).eq("user_id", context.userId).eq("project_id", data.projectId).then(() => {}, () => {}); };
       onText = (t) => { text = t; if (!timer) timer = setTimeout(push, Math.max(0, 900 - (Date.now() - last))); };
       finishLive = async (status) => { if (timer) clearTimeout(timer);
-        await (supabaseAdmin as any).from("project_build_runs").update({ status, live_text: text.slice(-20_000) }).eq("id", buildId).then(() => {}, () => {}); };
+        await (supabaseAdmin as any).from("project_build_runs").update({ status, live_text: text.slice(-20_000) }).eq("id", buildId).eq("user_id", context.userId).eq("project_id", data.projectId).then(() => {}, () => {}); };
     }
     try {
     const { enforceRateLimit } = await import("@/lib/api-guard.server");

@@ -48,8 +48,20 @@ export function canWrite(table: string, r: Stored | null, a: Actor) {
 }
 
 const cmp = (x: any, y: any) => (x === y ? 0 : x == null ? -1 : y == null ? 1 : x < y ? -1 : 1);
-function likeRe(p: string, i: boolean) {
-  return new RegExp("^" + p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/%/g, ".*").replace(/_/g, ".") + "$", i ? "i" : "");
+/** Linear-time SQL LIKE matcher (% = any run, _ = one char); no regex, so patterns can't stall the server. */
+function likeMatch(pattern: string, text: string, i: boolean): boolean {
+  if (pattern.length > 500 || text.length > 100_000) return false;
+  const p = i ? pattern.toLowerCase() : pattern;
+  const t = i ? text.toLowerCase() : text;
+  let pi = 0, ti = 0, star = -1, mark = 0;
+  while (ti < t.length) {
+    if (pi < p.length && (p[pi] === "_" || p[pi] === t[ti])) { pi++; ti++; }
+    else if (pi < p.length && p[pi] === "%") { star = pi++; mark = ti; }
+    else if (star !== -1) { pi = star + 1; ti = ++mark; }
+    else return false;
+  }
+  while (pi < p.length && p[pi] === "%") pi++;
+  return pi === p.length;
 }
 function parseVal(v: string): unknown {
   if (v === "null") return null;
@@ -73,8 +85,8 @@ export function test(row: Record<string, any>, f: Filter): boolean {
     case "not.is": return w === null ? v != null : v !== w;
     case "not.eq": return !loose(v, w);
     case "not.in": return !(Array.isArray(w) && w.some((x) => loose(v, x)));
-    case "like": return typeof v === "string" && likeRe(String(w), false).test(v);
-    case "ilike": return typeof v === "string" && likeRe(String(w), true).test(v);
+    case "like": return typeof v === "string" && likeMatch(String(w), v, false);
+    case "ilike": return typeof v === "string" && likeMatch(String(w), v, true);
     case "contains": return Array.isArray(v) && Array.isArray(w) && w.every((x) => v.includes(x));
     default: return true;
   }
@@ -94,6 +106,21 @@ export function matches(row: Record<string, any>, q: Pick<AppQuery, "filters" | 
   if (!(q.filters ?? []).every((f) => test(row, f))) return false;
   if (q.or) return parseOr(q.or).some((f) => test(row, f));
   return true;
+}
+
+const RESERVED_FIELDS = new Set(["__proto__", "constructor", "prototype", "created_at", "updated_at"]);
+const FIELD_RE = /^[A-Za-z][A-Za-z0-9_]{0,62}$/;
+/** Keeps only plain, well-named fields with bounded size; server owns timestamps. */
+function cleanValues(v: Record<string, any>): Record<string, any> | null {
+  const out: Record<string, any> = {};
+  const keys = Object.keys(v);
+  if (keys.length > 100) return null;
+  for (const k of keys) {
+    if (!FIELD_RE.test(k) || RESERVED_FIELDS.has(k)) continue;
+    out[k] = v[k];
+  }
+  if (JSON.stringify(out).length > 100_000) return null;
+  return out;
 }
 
 const view = (r: Stored): Record<string, any> => ({ ...r.data, id: r.data["id"] ?? r.id });
@@ -117,17 +144,18 @@ export async function runAppQuery(db: any, projectId: string, a: Actor, q: AppQu
   }
 
   if (!a.accountId) return { error: "Sign in first.", status: 401 };
-  const list = (Array.isArray(q.values) ? q.values : [q.values]).filter((v) => v && typeof v === "object") as Record<string, any>[];
+  const list = (Array.isArray(q.values) ? q.values : [q.values]).filter((v) => v && typeof v === "object" && !Array.isArray(v)).map((v) => cleanValues(v as Record<string, any>));
+  if (list.some((v) => v === null)) return { error: "Too many or too large fields.", status: 400 };
 
   if (q.op === "insert" || q.op === "upsert") {
     if (!canWrite(table, null, a)) return { error: "forbidden", status: 403 };
     const keys = (q.onConflict || "id").split(",").map((s) => s.trim());
     const result: any[] = [];
-    for (const v of list.slice(0, 500)) {
+    for (const v of (list as Record<string, any>[]).slice(0, 500)) {
       const existing = q.op === "upsert" && keys.every((k) => v[k] != null) ? rows.find((r) => keys.every((k) => String(view(r)[k]) === String(v[k]))) : undefined;
       if (existing) {
         if (!canWrite(table, existing, a)) return { error: "forbidden", status: 403 };
-        const data = { ...existing.data, ...v, updated_at: now };
+        const data = { ...existing.data, ...v, id: existing.data["id"] ?? v["id"], updated_at: now };
         const { error: e } = await db.from("project_app_rows").update({ data, updated_at: now }).eq("id", existing.id);
         if (e) return { error: "internal_error", status: 500 };
         result.push(view({ ...existing, data }));
@@ -152,7 +180,7 @@ export async function runAppQuery(db: any, projectId: string, a: Actor, q: AppQu
     }
     return { data: targets.map(view) };
   }
-  const patch = (list[0] ?? {}) as Record<string, any>;
+  const patch = { ...((list[0] ?? {}) as Record<string, any>) };
   delete patch["id"];
   const result: any[] = [];
   for (const r of targets) {
