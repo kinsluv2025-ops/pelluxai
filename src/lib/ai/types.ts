@@ -31,6 +31,7 @@ export interface ImageProvider {
     model?: string | undefined;
     size?: string | undefined;
     negativePrompt?: string | undefined;
+    provider?: "auto" | "openai" | "gemini" | "gateway" | undefined;
   }): Promise<{ url: string }>;
 }
 

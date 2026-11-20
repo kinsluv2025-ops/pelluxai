@@ -399,7 +399,7 @@ async function ownOpenAiImage(key: string, prompt: string, size?: string) {
 export const gatewayImageProvider: ImageProvider = {
   id: "lovable-ai-gateway",
   isConfigured: () => Boolean(imageKey()),
-  async generateImage({ prompt, model, size, negativePrompt }) {
+  async generateImage({ prompt, model, size, negativePrompt, provider }) {
     const selected = model || DEFAULT_IMAGE_MODEL;
     const fullPrompt = [prompt, negativePrompt ? `Avoid: ${negativePrompt}.` : "", size ? `Compose for an exact ${size} pixel frame.` : ""]
       .filter(Boolean)
@@ -478,6 +478,20 @@ export const gatewayImageProvider: ImageProvider = {
     if (ownOpenAi)
       attempts.push({ label: "openai", run: () => ownOpenAiImage(ownOpenAi, fullPrompt, size) });
     if (gatewayKey) attempts.push({ label: "gateway", run: () => runGateway(gatewayKey) });
+
+    // Chosen provider goes first; fallbacks follow (OpenAI, then the gateway).
+    const order: Record<string, string[]> = {
+      openai: ["openai", "gateway"],
+      gemini: ["gemini", "openai", "gateway"],
+      gateway: ["gateway", "openai"],
+    };
+    if (provider && provider !== "auto" && order[provider]) {
+      const wanted = order[provider]!;
+      const picked = wanted
+        .map((label) => attempts.find((a) => a.label === label))
+        .filter((a): a is (typeof attempts)[number] => Boolean(a));
+      attempts.splice(0, attempts.length, ...picked);
+    }
 
     if (attempts.length === 0)
       throw new ProviderError("Image generation is not configured yet.", 503);

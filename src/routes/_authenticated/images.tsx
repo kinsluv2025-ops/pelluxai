@@ -96,6 +96,7 @@ function ImageStudio() {
   const [customH, setCustomH] = useState(800);
   const [count, setCount] = useState(1);
   const [model, setModel] = useState<string>(DEFAULT_IMAGE_MODEL);
+  const [provider, setProvider] = useState<"auto" | "openai" | "gemini" | "gateway">("auto");
   const [quality, setQuality] = useState("high");
   const [sources, setSources] = useState<Array<{ file: File; url: string; kind: "image" | "video" }>>([]);
   const source = sources[0] ?? null;
@@ -158,6 +159,7 @@ function ImageStudio() {
           size: chosenSize,
           count,
           model,
+          provider,
         },
       }),
     onSuccess: async () => {
@@ -402,6 +404,26 @@ function ImageStudio() {
               </select>
             </div>}
           </div>
+          {mode === "create" && <div className="space-y-1.5">
+            <Label htmlFor="image-provider">Provider</Label>
+            <select
+              id="image-provider"
+              className="w-full rounded-md border border-input bg-background px-2 py-2 text-sm"
+              value={provider}
+              onChange={(e) => setProvider(e.target.value as typeof provider)}
+            >
+              <option value="auto">Auto (Recommended)</option>
+              <option value="openai">OpenAI</option>
+              <option value="gemini">Google Gemini</option>
+              <option value="gateway">Platform Gateway</option>
+            </select>
+            <p className="text-xs text-muted-foreground">
+              {provider === "auto" ? "Tries the best available provider with automatic fallback."
+                : provider === "openai" ? "Uses your OpenAI key, falling back to Platform Gateway."
+                : provider === "gemini" ? "Uses your Gemini key, falling back to OpenAI, then Platform Gateway."
+                : "Uses platform credits and gateway models."}
+            </p>
+          </div>}
           {mode === "create" && <div className="space-y-1.5">
             <Label htmlFor="model">Model</Label>
             <select

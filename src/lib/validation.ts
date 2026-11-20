@@ -92,6 +92,7 @@ export const imageRequestSchema = z.object({
   model: z.string().max(80).optional(),
   size: z.string().max(20).optional(),
   count: z.number().int().min(1).max(4).optional(),
+  provider: z.enum(["auto", "openai", "gemini", "gateway"]).optional(),
 });
 
 export const videoRequestSchema = z.object({

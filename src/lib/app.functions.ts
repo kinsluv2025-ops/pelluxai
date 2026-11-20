@@ -271,6 +271,7 @@ export const generateImage = createServerFn({ method: "POST" })
           model: resolvedImage.model,
           size: data.size,
           negativePrompt: data.negativePrompt,
+          provider: data.provider,
         });
         const { data: row, error } = await context.supabase
           .from("generations")
