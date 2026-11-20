@@ -89,21 +89,29 @@ export const Route = createFileRoute("/api/public/domains/$projectId")({
       const parsed = schema.safeParse(await request.json().catch(() => null));
       if (!parsed.success) return json({ error: parsed.error.issues[0]?.message ?? "Invalid request" }, 400);
       const token = request.headers.get("authorization")?.replace(/^Bearer /, "") || parsed.data.token || "";
-      if (!token) return json({ error: "Sign in first" }, 401);
+      if (!token) return json({ error: "Sign in to GetDomains with your Pellux AI email first" }, 401);
       const d = parsed.data;
       try {
         if (d.action === "admin" || d.action === "save" || d.action === "delete" || d.action === "registrar_status" || d.action === "registrar_save" || d.action === "registrar_clear" || d.action === "registrar_test" || d.action === "transfer_run" || d.action === "transfer_update") {
           const client = publicClient();
-          const { data: identity } = await client.auth.getUser(token);
-          if (!identity.user) return json({ error: "Sign in to Pellux AI to manage your domains" }, 401);
-          // Project ownership is checked with the caller's authenticated client, not browser state.
-          const url = process.env["SUPABASE_URL"];
-          const key = process.env["SUPABASE_PUBLISHABLE_KEY"];
-          if (!url || !key) throw new Error("Service unavailable");
-          const owner = createClient<Database>(url, key, { auth: { persistSession: false }, global: { headers: { Authorization: `Bearer ${token}` } } });
-          const { data: project } = await owner.from("projects").select("id").eq("id", params.projectId).eq("user_id", identity.user.id).maybeSingle();
-          if (!project) return json({ error: "Only the marketplace owner can manage domains" }, 403);
           const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+          const { data: identity } = await client.auth.getUser(token).catch(() => ({ data: { user: null } }));
+          if (identity.user) {
+            // Project ownership is checked with the caller's authenticated client, not browser state.
+            const url = process.env["SUPABASE_URL"];
+            const key = process.env["SUPABASE_PUBLISHABLE_KEY"];
+            if (!url || !key) throw new Error("Service unavailable");
+            const owner = createClient<Database>(url, key, { auth: { persistSession: false }, global: { headers: { Authorization: `Bearer ${token}` } } });
+            const { data: project } = await owner.from("projects").select("id").eq("id", params.projectId).eq("user_id", identity.user.id).maybeSingle();
+            if (!project) return json({ error: "Only the marketplace owner can manage domains" }, 403);
+          } else {
+            // Owner signed in to the marketplace itself with their verified Pellux AI email.
+            const { getSessionUser } = await import("@/lib/project-auth.server");
+            const { checkAppAdmin } = await import("@/lib/app-admin.server");
+            const member = await getSessionUser(params.projectId, token);
+            if (!member) return json({ error: "Sign in to GetDomains with your Pellux AI email to manage domains" }, 401);
+            if (!(await checkAppAdmin(db, params.projectId, member.id))) return json({ error: "Only the marketplace owner can manage domains" }, 403);
+          }
           if (d.action === "registrar_status" || d.action === "registrar_save" || d.action === "registrar_clear" || d.action === "registrar_test") {
             // Registrar keys are stored service-role-only and only masked previews are returned.
             const sdb = db as any;
