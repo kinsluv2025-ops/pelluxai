@@ -10,7 +10,6 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { BuildPanel, DatabasePanel, SecurityPanel, SeoPanel, StoragePanel } from "@/components/project-health-panels";
 import { ProjectAuthSettings } from "@/components/project-auth-settings";
-import { ProjectAiKeySettings } from "@/components/project-ai-key-settings";
 import { SITE_URL } from "@/lib/site";
 
 type Section =
@@ -75,8 +74,7 @@ function SectionBody({ section, projectId }: { section: Section; projectId: stri
     case "ai":
       return (
         <div className="space-y-3 text-sm">
-          <p className="text-muted-foreground">Your app uses Pellux AI automatically. Add your own keys only if you want to pay the AI provider directly.</p>
-          <ProjectAiKeySettings projectId={projectId} />
+          <p className="text-muted-foreground">Your app uses Pellux AI automatically. No API keys needed — usage comes from your Pellux credits.</p>
         </div>
       );
     case "agents":
