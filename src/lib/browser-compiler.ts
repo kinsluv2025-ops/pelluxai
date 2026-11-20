@@ -147,6 +147,8 @@ export function compileProject(files: File[], options?: { storage?: PreviewStora
       },
     );
 
+  // Plain CSS must stay a normal stylesheet: browsers ignore type="text/tailwindcss" when Tailwind isn't loaded.
+  const cssIsTailwind = Boolean(tailwindConfig) || /"tailwindcss"/.test(byPath.get("package.json") ?? "");
   const queue: string[] = tailwindConfig ? [entry, tailwindConfig] : [entry];
   while (queue.length) {
     const p = queue.pop();
@@ -171,7 +173,7 @@ export function compileProject(files: File[], options?: { storage?: PreviewStora
       const remoteCss = remote.map((u) => `@import url(${JSON.stringify(u)});`).join("");
       out =
         (remoteCss ? `const r=document.createElement("style");r.textContent=${JSON.stringify(remoteCss)};document.head.appendChild(r);` : "") +
-        `const s=document.createElement("style");s.setAttribute("type","text/tailwindcss");s.textContent=${JSON.stringify(local)};document.head.appendChild(s);export default {};`;
+        `const s=document.createElement("style");${cssIsTailwind ? 's.setAttribute("type","text/tailwindcss");' : ""}s.textContent=${JSON.stringify(local)};document.head.appendChild(s);export default {};`;
     } else if (/\.(json)$/.test(p)) {
       out = `export default ${src || "{}"};`;
     } else {

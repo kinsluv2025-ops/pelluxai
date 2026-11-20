@@ -1127,7 +1127,7 @@ export const proposeProjectChanges = createServerFn({ method: "POST" })
       {
         role: "system",
         content:
-          `You modify an existing project. Change only what is needed and only include files you change. Always return the COMPLETE file content for every file you update, never "..." placeholders. When fixing an error: read the error carefully, locate the exact file and line, check imports/exports and missing files, fix the root cause, and create any missing file that is imported. Never emit shell commands or absolute paths.\n\n${FILE_BLOCK_FORMAT}`,
+          `You modify an existing project. Change only what is needed and only include files you change. Always return the COMPLETE file content for every file you update, never "..." placeholders. When fixing an error: read the error carefully, locate the exact file and line, check imports/exports and missing files, fix the root cause, and create any missing file that is imported. When you update a stylesheet, keep every existing rule that the markup still uses (header, nav, buttons, hero, cards, layout) and add new rules alongside them - never replace a stylesheet with only the new styles; every className you use must have matching CSS. Never emit shell commands or absolute paths.\n\n${FILE_BLOCK_FORMAT}`,
       },
       {
         role: "user",
