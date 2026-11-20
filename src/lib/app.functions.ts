@@ -872,13 +872,30 @@ async function snapshotVersion(
 /** AI turns a description into STRUCTURED FILES — never shell commands. */
 export const generateProject = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
-  .inputValidator((input: { prompt: string; projectId?: string }) =>
-    z.object({ prompt: z.string().min(4).max(40_000), projectId: z.string().uuid().optional() }).parse(
+  .inputValidator((input: { prompt: string; projectId?: string; buildId?: string }) =>
+    z.object({ prompt: z.string().min(4).max(40_000), projectId: z.string().uuid().optional(), buildId: z.string().uuid().optional() }).parse(
       input,
     ),
   )
   .handler(async ({ data, context }) => {
     const { generateTextOnce } = await import("@/lib/ai/providers.server");
+    // Live progress for a new project: the page polls this run's text while the AI writes.
+    let onText: ((t: string) => void) | undefined;
+    let finishLive: (status: string) => Promise<void> = async () => {};
+    if (data.buildId && data.projectId) {
+      const { data: owned } = await context.supabase.from("projects").select("id").eq("id", data.projectId).eq("user_id", context.userId).maybeSingle();
+      if (!owned) throw new Error("Project not found.");
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const buildId = data.buildId;
+      await (supabaseAdmin as any).from("project_build_runs").insert({ id: buildId, project_id: data.projectId, user_id: context.userId, held: 0, status: "running" });
+      let last = 0; let timer: ReturnType<typeof setTimeout> | null = null; let text = "";
+      const push = () => { last = Date.now(); timer = null;
+        void (supabaseAdmin as any).from("project_build_runs").update({ live_text: text.slice(-20_000), live_updated_at: new Date().toISOString() }).eq("id", buildId).then(() => {}, () => {}); };
+      onText = (t) => { text = t; if (!timer) timer = setTimeout(push, Math.max(0, 900 - (Date.now() - last))); };
+      finishLive = async (status) => { if (timer) clearTimeout(timer);
+        await (supabaseAdmin as any).from("project_build_runs").update({ status, live_text: text.slice(-20_000) }).eq("id", buildId).then(() => {}, () => {}); };
+    }
+    try {
     const { enforceRateLimit } = await import("@/lib/api-guard.server");
     const { assertBuilderEnabled, builderControlsFrom } = await import("@/lib/builder-controls");
     const { readSettingsBlob } = await import("@/lib/pricing.server");
@@ -892,7 +909,7 @@ export const generateProject = createServerFn({ method: "POST" })
           `You build complete, working, polished web apps. The NAME is a short human title (2-4 words, Title Case, no dashes). Build a static site: index.html at the root plus your own CSS/JS files linked with relative paths (e.g. <link rel="stylesheet" href="styles.css">, <script src="app.js"></script> at the end of <body>); every file you link must be included. Use plain JavaScript (no ES module imports between your own files, no build step); CDN libraries via https <script> tags are fine. Every button and form must actually work, the layout must be responsive on phones, and every file must be COMPLETE - never "..." placeholders. Never include shell commands, binaries, secrets, or absolute paths.\n\n${NEW_PROJECT_BLOCK_FORMAT}`,
       },
       { role: "user", content: data.prompt },
-    ], "google/gemini-3.8-flash");
+    ], "google/gemini-3.8-flash", undefined, onText);
 
     let parsed;
     try {
@@ -986,7 +1003,15 @@ export const generateProject = createServerFn({ method: "POST" })
       operation: "project-generate",
     });
 
+    if (data.buildId && data.projectId && parsed.name) {
+      await context.supabase.from("projects").update({ name: parsed.name, description: parsed.description || null }).eq("id", projectId!);
+    }
+    await finishLive("done");
     return { projectId: projectId!, name: parsed.name, fileCount: parsed.files.length };
+    } catch (error) {
+      await finishLive("failed");
+      throw error;
+    }
   });
 
 /** Stop is explicit; closing a page alone must not cancel a background build. */

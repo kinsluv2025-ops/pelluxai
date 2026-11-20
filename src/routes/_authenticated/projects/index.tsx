@@ -28,6 +28,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { EmptyState, PageHeader } from "@/components/app-shell";
+import { NewProjectBuilder } from "@/components/new-project-builder";
 import { DeleteProjectDialog } from "@/components/delete-project-dialog";
 import { createProject, generateProject, listProjects } from "@/lib/app.functions";
 import { importGithubRepo, importProjectFiles } from "@/lib/project-import.functions";
@@ -72,6 +73,7 @@ function ProjectsPage() {
   const [name, setName] = useState("");
   const [prompt, setPrompt] = useDraft("new-project");
   const [withAuth, setWithAuth] = useState(true);
+  const [creating, setCreating] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [showAll, setShowAll] = useState(false);
   const PREVIEW_COUNT = 6;
@@ -183,13 +185,21 @@ function ProjectsPage() {
         </div>
 
         <div className="p-4">
-          {tab === "generate" && (
+          {tab === "generate" && creating && (
+            <NewProjectBuilder
+              prompt={creating}
+              onDone={(id, n, count) => { toast.success(`Created ${n} with ${count} files`); setPrompt(""); void open(id); }}
+              onCancel={() => { setCreating(null); void queryClient.invalidateQueries({ queryKey: ["projects"] }); }}
+              onError={(e) => { onErr(e); setCreating(null); void queryClient.invalidateQueries({ queryKey: ["projects"] }); }}
+            />
+          )}
+          {tab === "generate" && !creating && (
             <div className="grid gap-4 md:grid-cols-[2fr_1fr]">
               <form
                 className="space-y-3"
                 onSubmit={(e) => {
                   e.preventDefault();
-                  generate.mutate(withAuth ? `${prompt}\n\n${AUTH_PROMPT}` : prompt);
+                  setCreating(withAuth ? `${prompt}\n\n${AUTH_PROMPT}` : prompt);
                 }}
               >
                 <Label htmlFor="prompt">Describe your app</Label>
