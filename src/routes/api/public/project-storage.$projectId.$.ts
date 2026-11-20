@@ -6,7 +6,7 @@ const ALLOWED_TYPES = new Set([
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 
-// Project media files. Reading is public (like public storage URLs); uploads and deletes need a
+// Project media files. Only the "public" bucket is world-readable; other reads, uploads and deletes need a
 // PelluxAuth session for that project, and members may only touch files under their own account folder.
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -39,16 +39,22 @@ export const Route = createFileRoute("/api/public/project-storage/$projectId/$")
   server: {
     handlers: {
       OPTIONS: async () => new Response(null, { status: 204, headers: CORS }),
-      GET: async ({ params }) => {
+      GET: async ({ request, params }) => {
         const t = target(params);
         const st = await import("@/lib/project-storage.server");
         const key = t && st.safeKey(t.bucket, t.path);
-        if (!key) return json({ error: "not_found" }, 404);
+        if (!key || !t) return json({ error: "not_found" }, 404);
+        // Only the "public" bucket is readable by anyone; other files need the owner (or an app admin).
+        if (t.bucket !== "public") {
+          const u = await caller(params.projectId, request);
+          if (!u) return json({ error: "unauthorized" }, 401);
+          if (!owns(u, t.path)) return json({ error: "forbidden" }, 403);
+        }
         const r = await st.getObject(params.projectId, key);
         if (!r) return json({ error: "not_found" }, 404);
         if (r.status === 302) return new Response(null, { status: 302, headers: { ...CORS, Location: r.headers.get("Location")! } });
         return new Response(r.body, {
-          headers: { ...CORS, "Content-Type": r.headers.get("Content-Type") ?? "application/octet-stream", "Cache-Control": "public, max-age=3600", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "sandbox" },
+          headers: { ...CORS, "Content-Type": r.headers.get("Content-Type") ?? "application/octet-stream", "Cache-Control": t.bucket === "public" ? "public, max-age=3600" : "private, no-store", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "sandbox" },
         });
       },
       POST: async ({ request, params }) => {

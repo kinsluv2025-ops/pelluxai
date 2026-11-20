@@ -34,7 +34,7 @@ export function inlineLocalAssets(html: string, files: ProjectFile[]): string {
     if (!/\brel\s*=\s*["']?stylesheet/i.test(tag)) return tag;
     const css = lookup(attr(tag, "href"));
     if (css === null) return tag;
-    const media = attr(tag, "media");
+    const media = attr(tag, "media")?.replace(/[&"<>']/g, (c) => `&#${c.charCodeAt(0)};`);
     return `<style${media ? ` media="${media}"` : ""}>\n${css.replace(/<\/style/gi, "<\\/style")}\n</style>`;
   });
 
