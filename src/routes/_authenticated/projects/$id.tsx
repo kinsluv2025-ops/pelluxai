@@ -109,9 +109,9 @@ export const Route = createFileRoute("/_authenticated/projects/$id")({
   head: () => ({
     meta: [
       { title: "Project workspace — Pellux AI" },
-      { name: "description", content: "Edit generated project files and apply reviewed AI changes." },
+      { name: "description", content: "Edit project files and build apps with AI." },
       { property: "og:title", content: "Project workspace — Pellux AI" },
-      { property: "og:description", content: "Edit generated project files and apply reviewed AI changes." },
+      { property: "og:description", content: "Edit project files and build apps with AI." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { name: "robots", content: "noindex" },
@@ -323,7 +323,6 @@ function ProjectWorkspace() {
   const [plan, setPlan] = useState<string | null>(null);
   const [planOptions, setPlanOptions] = useState<{ title: string; summary: string; plan: string }[]>([]);
   const [pendingBuild, setPendingBuild] = useState(false);
-  const autoRoll = true;
   const modeRef = useRef(mode);
   modeRef.current = mode;
   /** Only Build may edit files; Chat never does, Plan hands off to Build. */
@@ -422,18 +421,18 @@ function ProjectWorkspace() {
       setBuildError(null);
       const runId = crypto.randomUUID();
       activeBuildRef.current = runId;
-      const willApply = autoRoll;
+      const willApply = true;
       setRuns((all): BuildRun[] => [
         {
           id: runId,
           prompt: (shots.length ? `🖼 ${shots.length} picture(s) · ` : "") + text.slice(0, 120),
           tier,
           startedAt: Date.now(),
-          notes: [...(approach ? [approach] : []), `I'll look through your project files first so I understand how it's built, then ${willApply ? "make the changes" : "prepare changes for you to review"}.`],
+          notes: [...(approach ? [approach] : []), `I'll look through your project files first so I understand how it's built, then make the changes.`],
           steps: [
             { label: "Reading project files", status: "running" as const },
             { label: tier === "deep" ? "Thinking deeply & writing changes" : "Writing changes", status: "pending" as const },
-            { label: willApply ? "Applying to files" : "Waiting for your review", status: "pending" as const },
+            { label: "Applying to files", status: "pending" as const },
           ],
         },
         ...all,
@@ -499,8 +498,8 @@ function ProjectWorkspace() {
         patchRun(runId, (r) => ({ ...r, ...(data.summary ? { summary: data.summary } : {}) }));
       } else note(`I hit a problem: ${data.error ?? "the build could not finish."}`);
       setPlan(null);
-      if (!data.ok || !autoRoll || !data.operations.length) {
-        if (data.ok) setStep(2, { status: "done", detail: data.operations.length ? "Review below" : "No changes needed" });
+      if (!data.ok || !data.operations.length) {
+        if (data.ok) setStep(2, { status: "done", detail: "No changes needed" });
         return { data, applied: false };
       }
       setStep(2, { status: "running" });
@@ -1030,8 +1029,8 @@ function ProjectWorkspace() {
               <Button
                 size="sm"
                 className="w-full rounded-full shadow-md"
-                aria-label={plan ? "Approve & build" : autoRoll ? "Build changes" : "Propose changes"}
-                title={plan ? "Approve & build" : autoRoll ? "Build changes" : "Propose changes"}
+                aria-label={plan ? "Approve & build" : "Build changes"}
+                title={plan ? "Approve & build" : "Build changes"}
                 onClick={startBuild}
                 disabled={propose.isPending || review.isPending || !instruction.trim()}
               >
