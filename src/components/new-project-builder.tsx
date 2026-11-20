@@ -21,6 +21,7 @@ export function NewProjectBuilder({ prompt, onDone, onCancel, onError }: {
   const [answers, setAnswers] = useState<Record<number, string>>({});
   const [live, setLive] = useState("");
   const [step, setStep] = useState(0);
+  const [files, setFiles] = useState<string[]>([]);
   const started = useRef(false);
   const logRef = useRef<HTMLPreElement>(null);
 
@@ -65,9 +66,14 @@ export function NewProjectBuilder({ prompt, onDone, onCancel, onError }: {
       .finally(() => { stop = true; clearInterval(timer); });
   }
 
+  // Remember every "=== FILE: CREATE path ===" marker seen, even after it scrolls out of the saved text.
+  useEffect(() => {
+    const found = [...live.matchAll(/=== FILE:\s*(?:CREATE|UPDATE|DELETE)?\s*([^\s=]+)\s*===/gi)].map((m) => m[1]!);
+    if (found.length) setFiles((prev) => Array.from(new Set([...prev, ...found])).slice(0, 30));
+  }, [live]);
+
   useEffect(() => { logRef.current?.scrollTo({ top: logRef.current.scrollHeight }); }, [live]);
 
-  const files = Array.from(new Set([...live.matchAll(/(?:^|\n)[-=#*\s]*(?:FILE:?\s*|path:\s*|```\w*\s+)?([\w./-]+\.(?:html|css|js|json|svg|md))/gi)].map((m) => m[1]!))).slice(0, 20);
   const steps = ["Planning your app", "Writing the files", "Checking the code", "Opening your project"];
 
   return (
