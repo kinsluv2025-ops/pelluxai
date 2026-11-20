@@ -67,6 +67,7 @@ import {
 } from "@/lib/app.functions";
 import { ProjectHistoryDialog } from "@/components/project-history-dialog";
 import { BuildDetailsTimeline, type BuildRun, type BuildStep } from "@/components/build-details-timeline";
+import { PlanDetails } from "@/components/plan-details";
 import { askProjectQuestion, planProjectChanges, reviewBuildRequest } from "@/lib/project-build.functions";
 import { withAnswers, type BuildQuestion } from "@/lib/build-review";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -1126,10 +1127,7 @@ function ProjectWorkspace() {
                       )}
                     </div>
                     {o.summary && <p className="text-muted-foreground">{o.summary}</p>}
-                    <details>
-                      <summary className="cursor-pointer text-muted-foreground">See steps</summary>
-                      <p className="mt-1 whitespace-pre-wrap text-muted-foreground">{o.plan}</p>
-                    </details>
+                    <PlanDetails plan={o.plan} defaultOpen={i === 0} />
                     <Button
                       size="sm"
                       className="w-full"
@@ -1153,7 +1151,7 @@ function ProjectWorkspace() {
             {plan && planOptions.length <= 1 && (
               <div className="space-y-2 rounded-lg border border-border p-3 text-xs">
                 <p className="font-medium">Plan</p>
-                <p className="whitespace-pre-wrap text-muted-foreground">{plan}</p>
+                <PlanDetails plan={plan} defaultOpen />
                 <div className="flex gap-2">
                   <Button size="sm" disabled={propose.isPending} onClick={() => { enterBuild(); propose.mutate(undefined); }}>
                     <Wand2 className="size-4" /> Approve &amp; build
