@@ -48,17 +48,30 @@ export async function projectKeyText(
   messages: Array<{ role: string; content: string }>,
   model?: string,
   signal?: AbortSignal,
+  onText?: (text: string) => void,
 ): Promise<string> {
   const ep = ENDPOINTS[provider];
   const res = await fetch(ep.chat, {
     method: "POST",
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ model: provider === "lovable" && model ? model : ep.model, messages }),
+    body: JSON.stringify({ model: provider === "lovable" && model ? model : ep.model, messages, ...(onText ? { stream: true } : {}) }),
     signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(120_000)]) : AbortSignal.timeout(120_000),
   });
   if (!res.ok) {
     await res.body?.cancel();
     throw new Error(`project-key ${provider} ${res.status}`);
+  }
+  if (onText && res.body) {
+    const { readChatStream } = await import("@/lib/chat-stream");
+    let got = "";
+    try {
+      got = (await readChatStream(res.body, (t) => { got = t; onText(t); }, signal)).text;
+    } catch (error) {
+      signal?.throwIfAborted();
+      if (!got.trim()) throw error;
+    }
+    if (!got.trim()) throw new Error(`project-key ${provider} empty`);
+    return got;
   }
   const json = (await res.json()) as { choices?: Array<{ message?: { content?: string } }> };
   const content = json.choices?.[0]?.message?.content ?? "";

@@ -1013,6 +1013,8 @@ export type Database = {
           free_fix: boolean
           held: number
           id: string
+          live_text: string
+          live_updated_at: string | null
           project_id: string
           status: string
           user_id: string
@@ -1022,6 +1024,8 @@ export type Database = {
           free_fix?: boolean
           held?: number
           id: string
+          live_text?: string
+          live_updated_at?: string | null
           project_id: string
           status?: string
           user_id: string
@@ -1031,6 +1035,8 @@ export type Database = {
           free_fix?: boolean
           held?: number
           id?: string
+          live_text?: string
+          live_updated_at?: string | null
           project_id?: string
           status?: string
           user_id?: string

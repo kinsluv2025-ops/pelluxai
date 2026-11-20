@@ -14,7 +14,51 @@ export type BuildRun = {
   files?: string[];
   notes?: string[];
   summary?: string;
+  /** What the AI has written so far, while it is still building. */
+  live?: string;
 };
+
+/** Turn the raw streamed build reply into readable progress: summary text plus files being written. */
+export function readLive(raw: string) {
+  const files: string[] = [];
+  let summary = "";
+  let current = "";
+  let section = "";
+  for (const line of raw.split("\n")) {
+    const m = line.match(/^=== (SUMMARY|NAME|DESCRIPTION|FILE:\s*(?:CREATE|UPDATE)\s+(.+?)|DELETE:\s*(.+?)|RENAME:\s*(.+?)|END FILE) ===\s*$/);
+    if (m) {
+      section = m[1]!.startsWith("FILE") ? "file" : m[1] === "SUMMARY" ? "summary" : m[1] === "END FILE" ? "" : "other";
+      const path = m[2] || m[3] || m[4];
+      if (path) { files.push(path.trim()); current = path.trim(); }
+      if (m[1] === "END FILE") current = "";
+      continue;
+    }
+    if (section === "summary") summary += (summary ? " " : "") + line.trim();
+  }
+  return { summary: summary.trim(), files, writing: current };
+}
+
+function LiveView({ raw }: { raw: string }) {
+  const { summary, files, writing } = readLive(raw);
+  const plain = !files.length && !summary ? raw.slice(-600) : "";
+  return (
+    <div className="mr-6 space-y-1.5 px-1 text-xs leading-relaxed" aria-live="polite">
+      {(summary || plain) && (
+        <p className="whitespace-pre-wrap text-foreground/90">{summary || plain}<span className="ml-0.5 inline-block h-3 w-1.5 animate-pulse bg-primary align-middle" /></p>
+      )}
+      {files.length > 0 && (
+        <ul className="flex flex-wrap gap-1">
+          {files.map((f, i) => (
+            <li key={i} className={cn("flex items-center gap-1 rounded-full border px-2 py-0.5", f === writing ? "border-primary bg-primary/10" : "border-border text-muted-foreground")}>
+              {f === writing ? <Loader2 className="size-3 animate-spin text-primary" /> : <FileCode2 className="size-3" />}
+              {f === writing ? "Writing " : ""}{f}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
 
 function StepIcon({ s, i }: { s: BuildStep["status"]; i: number }) {
   if (s === "running") return <Loader2 className="size-3.5 animate-spin text-primary" />;
@@ -47,6 +91,7 @@ function RunCard({ r, onPreview, latest }: { r: BuildRun; onPreview?: (() => voi
       {r.notes?.map((n, i) => (
         <p key={i} className="mr-6 whitespace-pre-wrap px-1 text-xs leading-relaxed text-foreground/90">{n}</p>
       ))}
+      {running && r.live ? <LiveView raw={r.live} /> : null}
       <div className="rounded-2xl border border-border bg-card text-xs shadow-sm">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border px-3 py-2 text-muted-foreground">
           <span className="flex items-center gap-1">

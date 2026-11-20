@@ -79,3 +79,9 @@
 - [ ] Blocked: real end-to-end run needs `E2B_API_KEY` (or Daytona) and `VIDEO_AI_API_KEY` — credentials were declined
 
 - GitHub 1-click connect (OAuth keys in Admin) — done; waiting on admin GitHub OAuth app keys
+
+## Lovable-style builder
+- [x] Live build text while the AI writes
+- [ ] Smart suggestions that change after each build
+- [ ] Tap an element in the preview to edit it
+- [ ] Preview error banner with "Fix with AI"

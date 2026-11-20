@@ -1152,6 +1152,22 @@ export const proposeProjectChanges = createServerFn({ method: "POST" })
             .maybeSingle()
         : { data: null };
       let result: string | null = null;
+      // Live build text: save what the AI has written so far about once a second, so the chat can show it.
+      let liveLast = 0;
+      let liveTimer: ReturnType<typeof setTimeout> | null = null;
+      let liveText = "";
+      const pushLive = () => {
+        liveLast = Date.now();
+        liveTimer = null;
+        void (supabaseAdmin as any).from("project_build_runs")
+          .update({ live_text: liveText.slice(-20_000), live_updated_at: new Date().toISOString() })
+          .eq("id", buildId).then(() => {}, () => {});
+      };
+      const onText = (t: string) => {
+        liveText = t;
+        if (liveTimer) return;
+        liveTimer = setTimeout(pushLive, Math.max(0, 900 - (Date.now() - liveLast)));
+      };
       // Escalated fix (same issue unfixed after 3 tries): Lovable AI key first, if the admin allows Lovable.
       if (data.escalate && controls.providers.lovable) {
         const { data: cred } = await (supabaseAdmin as any).from("provider_credentials").select("api_key").eq("kind", "lovable").maybeSingle();
@@ -1159,7 +1175,7 @@ export const proposeProjectChanges = createServerFn({ method: "POST" })
         if (lovableKey) {
           try {
             await cancellation.checkpoint();
-            result = await keys.projectKeyText("lovable", lovableKey, [...buildMessages], model, cancellation.signal);
+            result = await keys.projectKeyText("lovable", lovableKey, [...buildMessages], model, cancellation.signal, onText);
           } catch (error) {
             console.error("[build] escalated lovable fix failed over", error instanceof Error ? error.message : "");
           }
@@ -1177,7 +1193,7 @@ export const proposeProjectChanges = createServerFn({ method: "POST" })
         }
         if (!key) continue;
         try {
-          result = await keys.projectKeyText(provider, key, [...buildMessages], model, cancellation.signal);
+          result = await keys.projectKeyText(provider, key, [...buildMessages], model, cancellation.signal, onText);
           break;
         } catch (error) {
           console.error("[build] project key failed over", provider, error instanceof Error ? error.message : "");
@@ -1187,8 +1203,9 @@ export const proposeProjectChanges = createServerFn({ method: "POST" })
         if (!(await keys.getBuilderFallback()))
           throw new Error("This project has no working AI key and platform keys are turned off. Add a key in Settings → Advanced.");
         await cancellation.checkpoint();
-        result = await generateTextOnce([...buildMessages], model, cancellation.signal);
+        result = await generateTextOnce([...buildMessages], model, cancellation.signal, onText);
       }
+      if (liveTimer) { clearTimeout(liveTimer); pushLive(); }
       raw = result;
     } catch (error) {
       return await fail_(error instanceof Error ? error.message : "The AI provider could not complete this request.");
@@ -1589,4 +1606,21 @@ export const getUsage = createServerFn({ method: "GET" })
         created_at: g.created_at,
       })),
     };
+  });
+
+
+/** What the AI has written so far for a running build (owner only). */
+export const getBuildLiveText = createServerFn({ method: "POST" })
+  .middleware([requireActiveUser])
+  .inputValidator((input: { projectId: string; buildId: string }) =>
+    z.object({ projectId: z.string().uuid(), buildId: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { data: owned } = await context.supabase.from("projects").select("id")
+      .eq("id", data.projectId).eq("user_id", context.userId).maybeSingle();
+    if (!owned) throw new Error("Project not found.");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: run } = await (supabaseAdmin as any).from("project_build_runs")
+      .select("live_text, status").eq("id", data.buildId).eq("project_id", data.projectId)
+      .eq("user_id", context.userId).maybeSingle();
+    return { text: (run?.live_text as string | undefined) ?? "", status: (run?.status as string | undefined) ?? "pending" };
   });

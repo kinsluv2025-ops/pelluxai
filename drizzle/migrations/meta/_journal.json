@@ -302,6 +302,13 @@
       "when": 1795174960712,
       "tag": "0042_cancellable_project_builds",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1795196488435,
+      "tag": "0043_build_live_text",
+      "breakpoints": true
     }
   ]
 }

@@ -61,6 +61,7 @@ import {
   getProject,
   listProjectVersions,
   proposeProjectChanges,
+  getBuildLiveText,
   restoreProjectVersion,
   saveProjectFile,
 } from "@/lib/app.functions";
@@ -446,7 +447,16 @@ function ProjectWorkspace() {
       const stepTimer = setTimeout(() => setStep(1, { status: "running" }), 300);
       const liveNotes = ["Reading how your project is put together…", "Working out which files need to change…", "Writing the new code now…", "Still writing — bigger changes take a little longer…", "Checking the changes fit together…"];
       let li = 0;
-      const ticker = setInterval(() => { if (li < liveNotes.length) note(liveNotes[li++]!); }, 6000);
+      let streaming = false;
+      const ticker = setInterval(() => { if (!streaming && li < liveNotes.length) note(liveNotes[li++]!); }, 6000);
+      // Show what the AI is writing as it writes it.
+      const livePoll = setInterval(() => {
+        void getBuildLiveText({ data: { projectId: id, buildId: runId } }).then((l) => {
+          if (!l.text || activeBuildRef.current !== runId) return;
+          if (!streaming) { streaming = true; setStep(1, { status: "running" }); }
+          patchRun(runId, (r) => ({ ...r, live: l.text }));
+        }, () => {});
+      }, 1200);
       let data;
       const ctl = new AbortController();
       stopRef.current = ctl;
@@ -474,6 +484,7 @@ function ProjectWorkspace() {
       } finally {
         clearTimeout(stepTimer);
         clearInterval(ticker);
+        clearInterval(livePoll);
         activeBuildRef.current = null;
         stopRef.current = null;
       }
