@@ -52,4 +52,3 @@
 
 - Builder text tries own OpenAI/Gemini/Grok keys before gateway (not when Claude chosen) to avoid gateway stalls.
 
-- Domain marketplace registrar keys (Namecheap, GoDaddy, Dynadot, Porkbun) are saved by owner-only domain API actions into service-role-only `project_secrets` as `REGISTRAR_<NAME>_<FIELD>`, returning only masked previews, so keys never reach buyers or the browser.

@@ -1,0 +1,1 @@
+- Domain registrar keys are saved via owner-only domain API actions into service-role-only `project_secrets` (masked previews only), so keys never reach buyers.
