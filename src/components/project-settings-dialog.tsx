@@ -1,3 +1,4 @@
+import { PublishControls } from "@/components/publish-controls";
 import { ProjectIcon, imageFileToIcon } from "@/components/project-icon";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -227,17 +228,8 @@ export function ProjectSettingsDialog({
                 <span className="text-muted-foreground">Project ID</span><CopyCell value={`PLX-PROJECT-${projectId.slice(0, 8).toUpperCase()}`} />
               </div>
             </div>
-            <div className="flex justify-between pt-2"><span className="text-muted-foreground">Status</span><span>{live ? "Published" : "Private"}</span></div>
-            {live && state.data?.slug && (
-              <div className="flex justify-between gap-2">
-                <span className="text-muted-foreground">Public link</span>
-                <a className="truncate text-primary underline" href={`${SITE_URL}/p/${state.data.slug}`} target="_blank" rel="noreferrer">
-                  {target}/p/{state.data.slug}
-                </a>
-              </div>
-            )}
+            <PublishControls projectId={projectId} projectName={projectName} />
             <div className="flex justify-between"><span className="text-muted-foreground">Custom domain</span><span>{saved ?? "None"}</span></div>
-            {live && <p className="text-xs text-muted-foreground">Saved code edits show on the public link right away.</p>}
             <div className="mt-4 space-y-2 rounded-md border border-destructive/40 p-3">
               <p className="font-medium text-destructive">Delete project</p>
               <p className="text-xs text-muted-foreground">Permanently remove this project and everything in it.</p>
