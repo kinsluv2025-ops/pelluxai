@@ -482,7 +482,12 @@ export type Database = {
           status: string
           stripe_session_id: string | null
           total_cents: number
+          transfer_account: string | null
+          transfer_method: string | null
+          transfer_note: string | null
+          transfer_registrar: string | null
           transfer_status: string
+          transfer_updated_at: string | null
         }
         Insert: {
           account_id: string
@@ -493,7 +498,12 @@ export type Database = {
           status?: string
           stripe_session_id?: string | null
           total_cents: number
+          transfer_account?: string | null
+          transfer_method?: string | null
+          transfer_note?: string | null
+          transfer_registrar?: string | null
           transfer_status?: string
+          transfer_updated_at?: string | null
         }
         Update: {
           account_id?: string
@@ -504,7 +514,12 @@ export type Database = {
           status?: string
           stripe_session_id?: string | null
           total_cents?: number
+          transfer_account?: string | null
+          transfer_method?: string | null
+          transfer_note?: string | null
+          transfer_registrar?: string | null
           transfer_status?: string
+          transfer_updated_at?: string | null
         }
         Relationships: [
           {

@@ -309,6 +309,13 @@
       "when": 1795196488435,
       "tag": "0043_build_live_text",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1795197862942,
+      "tag": "0044_domain_order_transfer_details",
+      "breakpoints": true
     }
   ]
 }

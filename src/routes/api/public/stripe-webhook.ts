@@ -39,6 +39,11 @@ export const Route = createFileRoute("/api/public/stripe-webhook")({
             const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
             const { error } = await supabaseAdmin.rpc("complete_domain_order", payment);
             if (error) return new Response("Domain fulfillment needs retry", { status: 500 });
+            try {
+              const { data: o } = await supabaseAdmin.from("domain_orders").select("project_id").eq("id", payment.p_order).maybeSingle();
+              const { runDomainTransfer } = await import("@/lib/domain-transfer.server");
+              if (o) await runDomainTransfer(supabaseAdmin, o.project_id, payment.p_order);
+            } catch { console.error("Domain transfer step failed"); }
             return new Response("ok", { status: 200 });
           }
           if ((obj["metadata"] as Record<string, string> | undefined)?.["domain_order_id"]) {

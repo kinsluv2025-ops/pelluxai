@@ -46,7 +46,9 @@ async function testRegistrar(r: Registrar, v: Record<string, string>): Promise<s
 }
 
 const schema = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("checkout"), ids: z.array(z.string().uuid()).min(1).max(20) }),
+  z.object({ action: z.literal("checkout"), ids: z.array(z.string().uuid()).min(1).max(20), transfer_preference: z.object({ method: z.string().trim().max(40).optional(), registrar: z.string().trim().max(40).optional(), account_identifier: z.string().trim().max(200).optional() }).optional() }),
+  z.object({ action: z.literal("transfer_run"), orderId: z.string().uuid() }),
+  z.object({ action: z.literal("transfer_update"), orderId: z.string().uuid(), status: z.enum(["Transfer pending", "Ready to push", "Pushed", "Delivered", "Transfer problem"]), note: z.string().trim().max(1000).optional() }),
   z.object({ action: z.literal("orders") }),
   z.object({ action: z.literal("offer"), listingId: z.string().uuid(), amount: z.number().int().min(100).max(100000000), message: z.string().max(2000) }),
   z.object({ action: z.literal("admin") }),
@@ -90,7 +92,7 @@ export const Route = createFileRoute("/api/public/domains/$projectId")({
       if (!token) return json({ error: "Sign in first" }, 401);
       const d = parsed.data;
       try {
-        if (d.action === "admin" || d.action === "save" || d.action === "delete" || d.action === "registrar_status" || d.action === "registrar_save" || d.action === "registrar_clear" || d.action === "registrar_test") {
+        if (d.action === "admin" || d.action === "save" || d.action === "delete" || d.action === "registrar_status" || d.action === "registrar_save" || d.action === "registrar_clear" || d.action === "registrar_test" || d.action === "transfer_run" || d.action === "transfer_update") {
           const client = publicClient();
           const { data: identity } = await client.auth.getUser(token);
           if (!identity.user) return json({ error: "Sign in to Pellux AI to manage your domains" }, 401);
@@ -130,6 +132,15 @@ export const Route = createFileRoute("/api/public/domains/$projectId")({
             const status: Record<string, Record<string, string>> = {};
             for (const r of REGISTRARS) { const v = await load(r); status[r] = Object.fromEntries(Object.entries(v).map(([k, val]) => [k, k === "SANDBOX" || k === "CLIENT_IP" ? val : mask(val)])); }
             return json({ registrars: status });
+          }
+          if (d.action === "transfer_run") {
+            const { runDomainTransfer } = await import("@/lib/domain-transfer.server");
+            return json(await runDomainTransfer(db, params.projectId, d.orderId));
+          }
+          if (d.action === "transfer_update") {
+            const { error } = await db.from("domain_orders").update({ transfer_status: d.status, transfer_updated_at: new Date().toISOString(), ...(d.note !== undefined ? { transfer_note: d.note } : {}) }).eq("id", d.orderId).eq("project_id", params.projectId).eq("status", "paid");
+            if (error) throw new Error("Could not update transfer");
+            return json({ ok: true });
           }
           if (d.action === "admin") {
             const [domains, orders, offers] = await Promise.all([
@@ -189,6 +200,8 @@ export const Route = createFileRoute("/api/public/domains/$projectId")({
         const { data: orderId, error } = await db.rpc("reserve_domain_order", { p_project: params.projectId, p_account: user.id, p_ids: [...new Set(d.ids)] });
         if (error || !orderId) throw new Error(error?.message ?? "Could not reserve domains");
         try {
+          const tp = d.transfer_preference;
+          if (tp) await db.from("domain_orders").update({ transfer_method: tp.method ?? null, transfer_registrar: tp.registrar?.toLowerCase() ?? null, transfer_account: tp.account_identifier || null }).eq("id", orderId);
           const { data: items, error: itemError } = await db.from("domain_order_items").select("name,price_cents").eq("order_id", orderId);
           if (itemError || !items?.length) throw new Error("Could not load order");
           const { data: project } = await db.from("projects").select("published_slug").eq("id", params.projectId).maybeSingle();
