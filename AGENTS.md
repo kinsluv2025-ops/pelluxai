@@ -51,4 +51,3 @@
 - Fast builds hold the top micro-credit price, then settle to change size; fractions live in profiles.credit_carry so integer balance columns stay unchanged.
 
 - Builder text tries own OpenAI/Gemini/Grok keys before gateway (not when Claude chosen) to avoid gateway stalls.
-- Builds stream AI text into project_build_runs.live_text (throttled ~1s) and the chat polls getBuildLiveText, so progress survives leaving the page without a held-open connection.
