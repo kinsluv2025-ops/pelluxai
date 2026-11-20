@@ -972,6 +972,16 @@ function ProjectWorkspace() {
                 <Brain className="size-4" />
               </button>
             </div>
+            {!propose.isPending && (
+              <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none]" aria-label="Suggestions">
+                {["Make phone menu links easier to tap", "Show full logo", "Improve the home page design", "Fix layout on phone screens", "Add a contact form"].map((s) => (
+                  <button key={s} type="button" onClick={() => setInstruction(s)}
+                    className="shrink-0 rounded-full border border-border bg-background px-3 py-1.5 text-xs transition-colors hover:border-primary/50">
+                    {s}
+                  </button>
+                ))}
+              </div>
+            )}
             <Textarea
               rows={3}
               value={instruction}
