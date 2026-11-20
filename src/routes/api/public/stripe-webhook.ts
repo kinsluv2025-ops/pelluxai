@@ -131,25 +131,8 @@ export const Route = createFileRoute("/api/public/stripe-webhook")({
 
         // Buy-button credit purchase: no metadata, match the paid amount to a pack.
         let refUser = String(session["client_reference_id"] ?? "");
-        if (!userId && !refUser && session["payment_status"] === "paid") {
-          // Fallback: find the account by the payer's email.
-          const email = String(
-            (session["customer_details"] as { email?: string } | undefined)?.email ??
-              session["customer_email"] ?? "",
-          ).trim().toLowerCase();
-          if (email) {
-            const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-            for (let page = 1; page <= 20 && !refUser; page++) {
-              const { data } = await supabaseAdmin.auth.admin.listUsers({ page, perPage: 200 });
-              const users = data?.users ?? [];
-              const hit = users.find(
-                (u) => (u.email ?? "").toLowerCase() === email && !!u.email_confirmed_at,
-              );
-              if (hit) refUser = hit.id;
-              if (users.length < 200) break;
-            }
-          }
-        }
+        // The payer's email is never used to pick an account: anyone can type any email at checkout.
+        if (!userId && !refUser) console.warn("[stripe] paid session without account reference; not credited", sessionId);
         if (!userId && refUser && sessionId && session["payment_status"] === "paid") {
           const { getPricing } = await import("@/lib/pricing.server");
           const paid = Number(session["amount_subtotal"] ?? session["amount_total"] ?? 0);
