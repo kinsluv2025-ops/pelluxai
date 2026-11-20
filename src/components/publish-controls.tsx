@@ -1,3 +1,5 @@
+import { useEffect, useState } from "react";
+import { Input } from "@/components/ui/input";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Copy, ExternalLink, Globe, Loader2, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
@@ -15,12 +17,15 @@ export function PublishControls({ projectId, projectName }: { projectId: string;
   const state = useQuery({ queryKey: ["publish-state", projectId], queryFn: () => getPublishState({ data: { projectId } }) });
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["publish-state", projectId] });
   const live = Boolean(state.data?.isPublished);
-  const slug = state.data?.slug ?? toSlug(projectName);
-  const url = `${SITE_URL}/p/${slug}`;
+  const savedSlug = state.data?.slug ?? toSlug(projectName);
+  const [slug, setSlug] = useState(savedSlug);
+  useEffect(() => setSlug(savedSlug), [savedSlug]);
+  const url = `${SITE_URL}/p/${savedSlug}`;
+  const changed = slug !== savedSlug;
 
   const publish = useMutation({
     mutationFn: () => publishProject({ data: { projectId, slug } }),
-    onSuccess: async () => { toast.success(live ? "Republished — your live site is updated" : "Your project is live"); await refresh(); },
+    onSuccess: async () => { toast.success(changed ? "Link name saved" : live ? "Republished — your live site is updated" : "Your project is live"); await refresh(); },
     onError: (e) => toast.error(e instanceof Error ? e.message : "Could not publish."),
   });
   const unpublish = useMutation({
@@ -46,11 +51,18 @@ export function PublishControls({ projectId, projectName }: { projectId: string;
           <Button size="icon" variant="ghost" className="size-7" aria-label="Open live site" asChild><a href={url} target="_blank" rel="noreferrer"><ExternalLink className="size-3.5" /></a></Button>
         </div>
       )}
+      <label className="block space-y-1">
+        <span className="text-xs text-muted-foreground">Link name</span>
+        <div className="flex items-center gap-1 text-xs">
+          <span className="shrink-0 text-muted-foreground">{SITE_URL.replace("https://", "")}/p/</span>
+          <Input aria-label="Link name" value={slug} maxLength={48} className="h-8" onChange={(e) => setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))} />
+        </div>
+      </label>
       {live && when && <p className="text-xs text-muted-foreground">Last published {when}</p>}
       <div className="flex flex-wrap gap-2">
-        <Button size="sm" onClick={() => publish.mutate()} disabled={publish.isPending || state.isLoading}>
+        <Button size="sm" onClick={() => publish.mutate()} disabled={publish.isPending || state.isLoading || slug.length < 2}>
           {publish.isPending ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
-          {live ? "Republish" : "Publish"}
+          {changed && live ? "Save link & republish" : live ? "Republish" : "Publish"}
         </Button>
         {live && (
           <Button size="sm" variant="outline" onClick={() => unpublish.mutate()} disabled={unpublish.isPending}>
