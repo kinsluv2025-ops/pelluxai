@@ -243,6 +243,16 @@ export function compileProject(files: File[], options?: { storage?: PreviewStora
     );
   }
 
+  if (external.has("@tanstack/react-router")) {
+    // Browser history can't run in an opaque srcdoc frame, and exact pins may not exist on esm.sh: use a caret range and in-frame memory history.
+    const ver = pkgVersion(deps, "@tanstack/react-router").replace("@", "@^") || "@^1";
+    const url = `https://esm.sh/@tanstack/react-router${ver}?external=${extList}`;
+    imports["@tanstack/react-router"] = toDataUrl(
+      `import * as R from ${JSON.stringify(url)};export * from ${JSON.stringify(url)};` +
+        `export function createRouter(o){return R.createRouter({history:R.createMemoryHistory({initialEntries:["/"]}),...o});}`,
+    );
+  }
+
   if (external.has("react-helmet-async")) {
     // esm.sh serves this package with root-relative imports that break inside the preview frame; use a pass-through shim.
     imports["react-helmet-async"] = toDataUrl(
