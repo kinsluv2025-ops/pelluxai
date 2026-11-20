@@ -32,7 +32,7 @@
 - [x] Open ghdtrading main pages in isolated demo preview and retain temporary data across reloads (dashboard, Admin, saved setting verified).
 
 ## Monitoring review
-- [ ] Verify explicit build cancellation, no saved changes and an exactly-once credit refund; preserve background navigation behavior.
+- [x] Verify explicit build cancellation: real signed-in Stop restored the credit hold, kept original files and created no version after reload; durable cancellation and atomic saving preserve background navigation.
 - [x] Verify and fix editor auto-save losing in-flight typing.
 - [ ] Payment safeguards implemented; checkout remains blocked until the owner provides a valid Stripe secret credential.
 

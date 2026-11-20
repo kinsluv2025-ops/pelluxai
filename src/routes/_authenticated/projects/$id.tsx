@@ -533,7 +533,7 @@ function ProjectWorkspace() {
         setProposal(result);
       }
     },
-    onError: (error) => setBuildError(error instanceof Error ? error.message : "Could not build changes."),
+    onError: (error) => setBuildError(error instanceof Error && error.message === "Build stopped." ? null : error instanceof Error ? error.message : "Could not build changes."),
   });
 
   useEffect(() => {
