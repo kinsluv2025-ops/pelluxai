@@ -6,6 +6,45 @@ import type { Database } from "@/integrations/supabase/types";
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Content-Type, Authorization", "Access-Control-Allow-Methods": "GET, POST, OPTIONS" };
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: cors });
 const listing = z.object({ id: z.string().uuid().optional(), name: z.string().trim().toLowerCase().regex(/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/), price_cents: z.number().int().min(100).max(100000000), description: z.string().trim().max(2000), category: z.enum(["Business", "Technology", "AI", "Creative", "Lifestyle", "Finance"]), status: z.enum(["Available", "Sold"]), is_demo: z.boolean() });
+const REGISTRARS = ["namecheap", "godaddy", "dynadot", "porkbun"] as const;
+type Registrar = (typeof REGISTRARS)[number];
+const REGISTRAR_FIELDS: Record<Registrar, string[]> = {
+  namecheap: ["API_USER", "API_KEY", "CLIENT_IP", "SANDBOX"],
+  godaddy: ["API_KEY", "API_SECRET", "SANDBOX"],
+  dynadot: ["API_KEY"],
+  porkbun: ["API_KEY", "SECRET_KEY"],
+};
+const secretName = (r: Registrar, f: string) => `REGISTRAR_${r.toUpperCase()}_${f}`;
+const mask = (v: string) => (v.length <= 6 ? "••••" : `${v.slice(0, 3)}••••${v.slice(-2)}`);
+
+/** Calls one cheap read-only endpoint of the registrar to confirm the saved keys work. */
+async function testRegistrar(r: Registrar, v: Record<string, string>): Promise<string> {
+  const sandbox = v["SANDBOX"] === "true";
+  const signal = AbortSignal.timeout(15000);
+  if (r === "namecheap") {
+    const host = sandbox ? "api.sandbox.namecheap.com" : "api.namecheap.com";
+    const q = new URLSearchParams({ ApiUser: v["API_USER"] ?? "", ApiKey: v["API_KEY"] ?? "", UserName: v["API_USER"] ?? "", ClientIp: v["CLIENT_IP"] ?? "", Command: "namecheap.users.getBalances" });
+    const text = await (await fetch(`https://${host}/xml.response?${q}`, { signal })).text();
+    if (/Status="OK"/i.test(text)) return "Connected to Namecheap";
+    throw new Error(text.match(/<Error[^>]*>([^<]+)<\/Error>/)?.[1] ?? "Namecheap rejected the keys");
+  }
+  if (r === "godaddy") {
+    const host = sandbox ? "api.ote-godaddy.com" : "api.godaddy.com";
+    const res = await fetch(`https://${host}/v1/domains?limit=1`, { headers: { Authorization: `sso-key ${v["API_KEY"]}:${v["API_SECRET"]}` }, signal });
+    if (res.ok) return "Connected to GoDaddy";
+    throw new Error(`GoDaddy rejected the keys (${res.status})`);
+  }
+  if (r === "dynadot") {
+    const j: any = await (await fetch(`https://api.dynadot.com/api3.json?key=${encodeURIComponent(v["API_KEY"] ?? "")}&command=account_info`, { signal })).json().catch(() => null);
+    const status = j?.AccountInfoResponse?.ResponseCode ?? j?.AccountInfoResponse?.Status;
+    if (String(status) === "0" || status === "success") return "Connected to Dynadot";
+    throw new Error(j?.AccountInfoResponse?.Error ?? "Dynadot rejected the key");
+  }
+  const j: any = await (await fetch("https://api.porkbun.com/api/json/v3/ping", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ apikey: v["API_KEY"], secretapikey: v["SECRET_KEY"] }), signal })).json().catch(() => null);
+  if (j?.status === "SUCCESS") return "Connected to Porkbun";
+  throw new Error(j?.message ?? "Porkbun rejected the keys");
+}
+
 const schema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("checkout"), ids: z.array(z.string().uuid()).min(1).max(20) }),
   z.object({ action: z.literal("orders") }),
@@ -13,6 +52,10 @@ const schema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("admin") }),
   z.object({ action: z.literal("save"), listing }),
   z.object({ action: z.literal("delete"), id: z.string().uuid() }),
+  z.object({ action: z.literal("registrar_status") }),
+  z.object({ action: z.literal("registrar_save"), registrar: z.enum(REGISTRARS), fields: z.record(z.string(), z.string().trim().max(500)) }),
+  z.object({ action: z.literal("registrar_clear"), registrar: z.enum(REGISTRARS) }),
+  z.object({ action: z.literal("registrar_test"), registrar: z.enum(REGISTRARS) }),
 ]).and(z.object({ token: z.string().min(10).max(200).optional() }));
 
 function publicClient() {
@@ -47,7 +90,7 @@ export const Route = createFileRoute("/api/public/domains/$projectId")({
       if (!token) return json({ error: "Sign in first" }, 401);
       const d = parsed.data;
       try {
-        if (d.action === "admin" || d.action === "save" || d.action === "delete") {
+        if (d.action === "admin" || d.action === "save" || d.action === "delete" || d.action === "registrar_status" || d.action === "registrar_save" || d.action === "registrar_clear" || d.action === "registrar_test") {
           const client = publicClient();
           const { data: identity } = await client.auth.getUser(token);
           if (!identity.user) return json({ error: "Sign in to Pellux AI to manage your domains" }, 401);
@@ -59,6 +102,35 @@ export const Route = createFileRoute("/api/public/domains/$projectId")({
           const { data: project } = await owner.from("projects").select("id").eq("id", params.projectId).eq("user_id", identity.user.id).maybeSingle();
           if (!project) return json({ error: "Only the marketplace owner can manage domains" }, 403);
           const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+          if (d.action === "registrar_status" || d.action === "registrar_save" || d.action === "registrar_clear" || d.action === "registrar_test") {
+            // Registrar keys are stored service-role-only and only masked previews are returned.
+            const sdb = db as any;
+            const load = async (r: Registrar) => {
+              const { data: rows } = await sdb.from("project_secrets").select("name,value").eq("project_id", params.projectId).in("name", REGISTRAR_FIELDS[r].map((f) => secretName(r, f)));
+              const out: Record<string, string> = {};
+              for (const row of rows ?? []) out[String(row.name).slice(secretName(r, "").length)] = row.value;
+              return out;
+            };
+            if (d.action === "registrar_save") {
+              const rows = REGISTRAR_FIELDS[d.registrar].filter((f) => d.fields[f]).map((f) => ({ project_id: params.projectId, name: secretName(d.registrar, f), value: d.fields[f], updated_at: new Date().toISOString() }));
+              if (rows.length) { const { error } = await sdb.from("project_secrets").upsert(rows, { onConflict: "project_id,name" }); if (error) throw new Error("Could not save registrar keys"); }
+              return json({ ok: true });
+            }
+            if (d.action === "registrar_clear") {
+              await sdb.from("project_secrets").delete().eq("project_id", params.projectId).in("name", REGISTRAR_FIELDS[d.registrar].map((f) => secretName(d.registrar, f)));
+              return json({ ok: true });
+            }
+            if (d.action === "registrar_test") {
+              const v = await load(d.registrar);
+              const missing = REGISTRAR_FIELDS[d.registrar].filter((f) => f !== "SANDBOX" && !v[f]);
+              if (missing.length) return json({ ok: false, message: `Missing: ${missing.join(", ")}` });
+              try { return json({ ok: true, message: await testRegistrar(d.registrar, v) }); }
+              catch (e) { return json({ ok: false, message: e instanceof Error ? e.message.slice(0, 200) : "Connection failed" }); }
+            }
+            const status: Record<string, Record<string, string>> = {};
+            for (const r of REGISTRARS) { const v = await load(r); status[r] = Object.fromEntries(Object.entries(v).map(([k, val]) => [k, k === "SANDBOX" || k === "CLIENT_IP" ? val : mask(val)])); }
+            return json({ registrars: status });
+          }
           if (d.action === "admin") {
             const [domains, orders, offers] = await Promise.all([
               db.from("domain_listings").select("*").eq("project_id", params.projectId).order("created_at"),

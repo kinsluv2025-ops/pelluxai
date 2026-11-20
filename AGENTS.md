@@ -51,3 +51,5 @@
 - Fast builds hold the top micro-credit price, then settle to change size; fractions live in profiles.credit_carry so integer balance columns stay unchanged.
 
 - Builder text tries own OpenAI/Gemini/Grok keys before gateway (not when Claude chosen) to avoid gateway stalls.
+
+- Domain marketplace registrar keys (Namecheap, GoDaddy, Dynadot, Porkbun) are saved by owner-only domain API actions into service-role-only `project_secrets` as `REGISTRAR_<NAME>_<FIELD>`, returning only masked previews, so keys never reach buyers or the browser.
