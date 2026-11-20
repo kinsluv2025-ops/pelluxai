@@ -47,6 +47,7 @@ export const Route = createFileRoute("/_authenticated/projects/")({
 type Tab = "generate" | "import" | "connectors";
 
 const TEMPLATES = [
+  "A SaaS starter with landing page, pricing, sign up and sign in, a user dashboard, account settings and saved user data — ready to use with no setup or API keys",
   "A crypto wallet dashboard with balances, send, receive and swap",
   "A modern SaaS landing page with pricing and FAQ",
   "A personal portfolio with projects grid and contact form",

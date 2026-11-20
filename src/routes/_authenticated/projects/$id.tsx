@@ -48,6 +48,8 @@ import { AppDatabaseButton } from "@/components/app-database-button";
 import { ProjectUsersButton } from "@/components/project-users-button";
 import { ProjectSecurityButton } from "@/components/project-security-button";
 import { PreviewErrorsPanel } from "@/components/preview-errors-panel";
+import { PreviewConsole, type ConsoleLine } from "@/components/preview-console";
+import { BuildDiffPanel, type DiffFile } from "@/components/build-diff-panel";
 import { fixHints } from "@/lib/error-hints";
 import { escalatedFixPrompt, freeFixPrompt } from "@/lib/free-fix";
 import { ImportGuideDialog } from "@/components/import-guide-dialog";
@@ -123,7 +125,7 @@ export const Route = createFileRoute("/_authenticated/projects/$id")({
   component: ProjectWorkspace,
 });
 
-const ERROR_HOOK = `<script>(function(){function s(m){try{parent.postMessage({type:"pellux-preview-error",message:String(m)},"*")}catch(e){}}window.addEventListener("error",function(e){s((e.message||"Error")+(e.lineno?" (line "+e.lineno+")":""))});window.addEventListener("unhandledrejection",function(e){var r=e.reason;s("Unhandled promise: "+(r&&r.message?r.message:r))});})();</script>`;
+const ERROR_HOOK = `<script>(function(){function post(o){try{parent.postMessage(o,"*")}catch(e){}}function s(m){post({type:"pellux-preview-error",message:String(m)})}function fmt(a){return Array.prototype.map.call(a,function(x){if(typeof x==="string")return x;try{return JSON.stringify(x)}catch(e){return String(x)}}).join(" ")}["log","info","warn","error"].forEach(function(l){var o=console[l];console[l]=function(){post({type:"pellux-console",level:l,text:fmt(arguments).slice(0,2000)});return o.apply(console,arguments)}});window.addEventListener("message",function(e){var d=e.data;if(!d||d.type!=="pellux-console-run")return;try{var r=(0,eval)(d.code);if(r&&typeof r.then==="function"){r.then(function(v){post({type:"pellux-console",level:"info",text:"← "+fmt([v])})},function(err){post({type:"pellux-console",level:"error",text:String(err)})})}else post({type:"pellux-console",level:"info",text:"← "+fmt([r])})}catch(err){post({type:"pellux-console",level:"error",text:String(err)})}});window.addEventListener("error",function(e){s((e.message||"Error")+(e.lineno?" (line "+e.lineno+")":""));post({type:"pellux-console",level:"error",text:e.message||"Error"})});window.addEventListener("unhandledrejection",function(e){var r=e.reason;s("Unhandled promise: "+(r&&r.message?r.message:r))});})();</script>`;
 
 function ErrorCard(props: {
   title: string;
@@ -233,13 +235,20 @@ function ProjectWorkspace() {
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [buildError, setBuildError] = useState<string | null>(null);
   const [runtimeErrors, setRuntimeErrors] = useState<string[]>([]);
+  const [consoleLines, setConsoleLines] = useState<ConsoleLine[]>([]);
+  const [diffFiles, setDiffFiles] = useState<DiffFile[]>([]);
   const dirty = !!activePath && editorDraft.path === activePath && editorDraft.content !== editorDraft.baseline;
 
   useEffect(() => {
     const onMsg = (e: MessageEvent) => {
       if (e.source !== previewRef.current?.contentWindow) return;
       if (updatePreviewStorage(id, e.data)) return;
-      const d = e.data as { type?: string; message?: string } | null;
+      const d = e.data as { type?: string; message?: string; level?: ConsoleLine["level"]; text?: string } | null;
+      if (d?.type === "pellux-console" && typeof d.text === "string") {
+        const line: ConsoleLine = { level: d.level ?? "log", text: d.text, at: Date.now() };
+        setConsoleLines((prev) => [...prev, line].slice(-300));
+        return;
+      }
       if (d?.type === "pellux-preview-error" && typeof d.message === "string") {
         const msg = d.message.slice(0, 500);
         setRuntimeErrors((prev) => (prev.includes(msg) ? prev : [...prev, msg].slice(-10)));
@@ -249,7 +258,7 @@ function ProjectWorkspace() {
     return () => window.removeEventListener("message", onMsg);
   }, [id]);
 
-  useEffect(() => setRuntimeErrors([]), [reloadKey]);
+  useEffect(() => { setRuntimeErrors([]); setConsoleLines([]); }, [reloadKey]);
 
 
   const connectToBuild = (problem: string) => {
@@ -533,6 +542,13 @@ function ProjectWorkspace() {
       const result = data as { summary: string; operations: Operation[] };
       if (applied) {
         setLastBuild(result);
+        setDiffFiles(
+          result.operations.map((op) => {
+            const before = files.find((f) => f.path === op.path)?.content ?? "";
+            const after = op.type === "DELETE_FILE" ? "" : op.type === "RENAME_FILE" ? before : (op.content ?? "");
+            return { path: op.type === "RENAME_FILE" && op.newPath ? `${op.path} → ${op.newPath}` : op.path, before, after, type: op.type };
+          }),
+        );
         setInstruction("");
         setRuntimeErrors([]);
         toast.success(`Built — ${result.operations.length} file(s) changed`);
@@ -888,6 +904,15 @@ function ProjectWorkspace() {
                 onDismiss={(e) => setRuntimeErrors((all) => all.filter((x) => x !== e))}
                 onDismissAll={() => setRuntimeErrors([])}
               />
+              <PreviewConsole
+                lines={consoleLines}
+                onClear={() => setConsoleLines([])}
+                onRun={(code) => {
+                  setConsoleLines((p) => [...p, { level: "log" as const, text: `› ${code}`, at: Date.now() }].slice(-300));
+                  previewRef.current?.contentWindow?.postMessage({ type: "pellux-console-run", code }, "*");
+                }}
+              />
+              <BuildDiffPanel key={diffFiles.map((f) => f.path).join("|")} files={diffFiles} />
               <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-lg">
                 <div className="flex items-center gap-2 border-b border-border bg-muted/40 px-3 py-2">
                   <span className="flex gap-1"><span className="size-2.5 rounded-full bg-destructive/70" /><span className="size-2.5 rounded-full bg-primary/50" /><span className="size-2.5 rounded-full bg-muted-foreground/40" /></span>
