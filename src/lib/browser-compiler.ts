@@ -148,7 +148,6 @@ export function compileProject(files: File[], options?: { storage?: PreviewStora
     );
 
   // Plain CSS must stay a normal stylesheet: browsers ignore type="text/tailwindcss" when Tailwind isn't loaded.
-  const cssIsTailwind = Boolean(tailwindConfig) || /"tailwindcss"/.test(byPath.get("package.json") ?? "");
   const queue: string[] = tailwindConfig ? [entry, tailwindConfig] : [entry];
   while (queue.length) {
     const p = queue.pop();
@@ -158,6 +157,9 @@ export function compileProject(files: File[], options?: { storage?: PreviewStora
     const src = virtualModules[p] ?? (options?.ghdDemo && p === "src/integrations/supabase/client.ts" ? GHD_PREVIEW_CLIENT : byPath.get(p) ?? "");
     let out: string;
     if (p.endsWith(".css")) {
+      // A Tailwind dependency doesn't make every stylesheet Tailwind source.
+      // Keep ordinary CSS browser-readable even if the CDN engine cannot load.
+      const cssIsTailwind = /@(?:tailwind|theme|apply|utility|variant|custom-variant|config|plugin)\b|@import\s+["']tailwindcss(?:[\/"'])/.test(src);
       const css = src
         .replace(/@tailwind[^;]*;/g, "")
         .replace(/@import\s+["']tailwindcss[^;]*;/g, "")
