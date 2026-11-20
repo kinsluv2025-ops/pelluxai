@@ -62,6 +62,7 @@ import {
   getFreeFixStatus,
   getProject,
   listProjectVersions,
+  getLastBuildChanges,
   proposeProjectChanges,
   getBuildLiveText,
   restoreProjectVersion,
@@ -237,6 +238,12 @@ function ProjectWorkspace() {
   const [runtimeErrors, setRuntimeErrors] = useState<string[]>([]);
   const [consoleLines, setConsoleLines] = useState<ConsoleLine[]>([]);
   const [diffFiles, setDiffFiles] = useState<DiffFile[]>([]);
+  const lastChanges = useQuery({
+    queryKey: ["project-last-changes", id, versions.data?.[0]?.id ?? null],
+    queryFn: () => getLastBuildChanges({ data: { projectId: id } }),
+    enabled: !!versions.data,
+  });
+  const shownDiff: DiffFile[] = diffFiles.length ? diffFiles : (lastChanges.data?.files ?? []);
   const dirty = !!activePath && editorDraft.path === activePath && editorDraft.content !== editorDraft.baseline;
 
   useEffect(() => {
@@ -912,7 +919,7 @@ function ProjectWorkspace() {
                   previewRef.current?.contentWindow?.postMessage({ type: "pellux-console-run", code }, "*");
                 }}
               />
-              <BuildDiffPanel key={diffFiles.map((f) => f.path).join("|")} files={diffFiles} />
+              <BuildDiffPanel key={shownDiff.map((f) => f.path).join("|")} files={shownDiff} />
               <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-lg">
                 <div className="flex items-center gap-2 border-b border-border bg-muted/40 px-3 py-2">
                   <span className="flex gap-1"><span className="size-2.5 rounded-full bg-destructive/70" /><span className="size-2.5 rounded-full bg-primary/50" /><span className="size-2.5 rounded-full bg-muted-foreground/40" /></span>
