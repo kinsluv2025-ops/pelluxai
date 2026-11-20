@@ -71,7 +71,7 @@ import {
 import { ProjectHistoryDialog } from "@/components/project-history-dialog";
 import { BuildDetailsTimeline, type BuildRun, type BuildStep } from "@/components/build-details-timeline";
 import { PlanDetails } from "@/components/plan-details";
-import { askProjectQuestion, planProjectChanges, reviewBuildRequest } from "@/lib/project-build.functions";
+import { askProjectQuestion, planProjectChanges, reviewBuildRequest, suggestNextSteps } from "@/lib/project-build.functions";
 import { withAnswers, type BuildQuestion } from "@/lib/build-review";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
@@ -328,6 +328,13 @@ function ProjectWorkspace() {
   const [mode, setMode] = useState<"instant" | "chat" | "plan">("instant");
   const [chatLog, setChatLog] = useState<{ q: string; a: string }[]>([]);
   const attachRef = useRef<ChatAttachHandle>(null);
+  const DEFAULT_SUGGESTIONS = ["Improve the home page design", "Fix layout on phone screens", "Add a contact form", "Show full logo"];
+  const [suggestions, setSuggestions] = useState<string[]>(DEFAULT_SUGGESTIONS);
+  const refreshSuggestions = (request: string, reply: string) => {
+    void suggestNextSteps({ data: { projectId: id, request: request.slice(0, 4000), reply: reply.slice(0, 4000) } })
+      .then((r) => { if (r.suggestions.length) setSuggestions(r.suggestions); })
+      .catch(() => {});
+  };
   const ask = useMutation({
     mutationFn: (q: string) =>
       askProjectQuestion({ data: { projectId: id, question: q, tier, ...(attachRef.current?.images().length ? { images: attachRef.current.images() } : {}) } }),
@@ -338,6 +345,7 @@ function ProjectWorkspace() {
         return;
       }
       setChatLog((l) => [...l, { q, a: res.answer }]);
+      refreshSuggestions(q, res.answer);
       setInstruction("");
     },
     onError: (e) => toast.error(e instanceof Error ? e.message : "Could not answer."),
@@ -553,6 +561,7 @@ function ProjectWorkspace() {
         return;
       }
       const result = data as { summary: string; operations: Operation[] };
+      refreshSuggestions(instruction, result.summary);
       if (applied) {
         setLastBuild(result);
         setDiffFiles(
@@ -1023,7 +1032,7 @@ function ProjectWorkspace() {
             </div>
             {!propose.isPending && (
               <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none]" aria-label="Suggestions">
-                {["Make phone menu links easier to tap", "Show full logo", "Improve the home page design", "Fix layout on phone screens", "Add a contact form"].map((s) => (
+                {suggestions.map((s) => (
                   <button key={s} type="button" onClick={() => setInstruction(s)}
                     className="shrink-0 rounded-full border border-border bg-background px-3 py-1.5 text-xs transition-colors hover:border-primary/50">
                     {s}

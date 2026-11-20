@@ -271,3 +271,29 @@ export const reviewBuildRequest = createServerFn({ method: "POST" })
       return { clear: true, approach: "", questions: [] };
     }
   });
+
+/** Free follow-up ideas shown as tappable chips after each reply, based on what just happened. */
+export const suggestNextSteps = createServerFn({ method: "POST" })
+  .middleware([requireActiveUser])
+  .inputValidator((input: { projectId: string; request: string; reply: string }) =>
+    z.object({ projectId: z.string().uuid(), request: z.string().max(4_000), reply: z.string().max(4_000) }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { data: owner } = await context.supabase.from("projects").select("name").eq("id", data.projectId).maybeSingle();
+    if (!owner) return { suggestions: [] as string[] };
+    const { generateTextOnce } = await import("@/lib/ai/providers.server");
+    try {
+      const raw = await generateTextOnce(
+        [
+          { role: "system", content: 'Suggest 3-4 short next changes (max 6 words each) the owner of this web project would likely want next, based on the last request and reply. Reply with a JSON array of strings only.' },
+          { role: "user", content: `Project: ${owner.name}\nLast request: ${data.request}\nReply: ${data.reply}` },
+        ],
+        "google/gemini-3.8-flash",
+      );
+      const m = raw.match(/\[[\s\S]*\]/);
+      const arr = m ? (JSON.parse(m[0]) as unknown[]) : [];
+      return { suggestions: arr.filter((s): s is string => typeof s === "string" && s.trim().length > 1).map((s) => s.trim().slice(0, 60)).slice(0, 4) };
+    } catch {
+      return { suggestions: [] as string[] };
+    }
+  });
