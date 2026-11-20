@@ -238,12 +238,18 @@ function ProjectWorkspace() {
   const [runtimeErrors, setRuntimeErrors] = useState<string[]>([]);
   const [consoleLines, setConsoleLines] = useState<ConsoleLine[]>([]);
   const [diffFiles, setDiffFiles] = useState<DiffFile[]>([]);
+  const [diffVersionId, setDiffVersionId] = useState<string | null>(null);
+  const diffTarget = diffVersionId ?? versions.data?.[0]?.id ?? null;
   const lastChanges = useQuery({
-    queryKey: ["project-last-changes", id, versions.data?.[0]?.id ?? null],
-    queryFn: () => getLastBuildChanges({ data: { projectId: id } }),
+    queryKey: ["project-last-changes", id, diffTarget],
+    queryFn: () => getLastBuildChanges({ data: diffTarget ? { projectId: id, versionId: diffTarget } : { projectId: id } }),
     enabled: !!versions.data,
   });
-  const shownDiff: DiffFile[] = diffFiles.length ? diffFiles : (lastChanges.data?.files ?? []);
+  const shownDiff: DiffFile[] = diffFiles.length && !diffVersionId ? diffFiles : (lastChanges.data?.files ?? []);
+  const pastBuilds = (versions.data ?? []).map((v) => ({
+    id: v.id,
+    label: `v${v.version_number} · ${(v.description || "Build").slice(0, 40)} · ${new Date(v.created_at).toLocaleDateString(undefined, { month: "short", day: "numeric" })}`,
+  }));
   const dirty = !!activePath && editorDraft.path === activePath && editorDraft.content !== editorDraft.baseline;
 
   useEffect(() => {
@@ -919,7 +925,8 @@ function ProjectWorkspace() {
                   previewRef.current?.contentWindow?.postMessage({ type: "pellux-console-run", code }, "*");
                 }}
               />
-              <BuildDiffPanel key={shownDiff.map((f) => f.path).join("|")} files={shownDiff} />
+              <BuildDiffPanel files={shownDiff} builds={pastBuilds} selectedId={diffTarget} loading={lastChanges.isFetching && !(diffFiles.length && !diffVersionId)}
+                onSelect={(v) => { setDiffVersionId(v === versions.data?.[0]?.id ? null : v); setDiffFiles([]); }} />
               <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-lg">
                 <div className="flex items-center gap-2 border-b border-border bg-muted/40 px-3 py-2">
                   <span className="flex gap-1"><span className="size-2.5 rounded-full bg-destructive/70" /><span className="size-2.5 rounded-full bg-primary/50" /><span className="size-2.5 rounded-full bg-muted-foreground/40" /></span>

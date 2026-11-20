@@ -1530,19 +1530,26 @@ export const listProjectVersions = createServerFn({ method: "GET" })
 /** Changes between the two newest saved versions, so the changes box survives leaving the page (and covers background builds). */
 export const getLastBuildChanges = createServerFn({ method: "GET" })
   .middleware([requireActiveUser])
-  .inputValidator((input: { projectId: string }) => z.object({ projectId: z.string().uuid() }).parse(input))
+  .inputValidator((input: { projectId: string; versionId?: string }) => z.object({ projectId: z.string().uuid(), versionId: z.string().uuid().optional() }).parse(input))
   .handler(async ({ data, context }) => {
-    const { data: vs, error } = await context.supabase
+    let q = context.supabase
       .from("project_versions").select("id, version_number, description")
-      .eq("project_id", data.projectId).order("version_number", { ascending: false }).limit(2);
+      .eq("project_id", data.projectId);
+    if (data.versionId) {
+      const { data: pick, error: pe } = await context.supabase.from("project_versions").select("version_number").eq("project_id", data.projectId).eq("id", data.versionId).maybeSingle();
+      fail(pe);
+      if (!pick) return { versionId: null as string | null, description: "", files: [] as { path: string; before: string; after: string; type: string }[] };
+      q = q.lte("version_number", pick.version_number);
+    }
+    const { data: vs, error } = await q.order("version_number", { ascending: false }).limit(2);
     fail(error);
-    if (!vs || vs.length < 2) return { versionId: null as string | null, description: "", files: [] as { path: string; before: string; after: string; type: string }[] };
+    if (!vs || vs.length < 1) return { versionId: null as string | null, description: "", files: [] as { path: string; before: string; after: string; type: string }[] };
     const load = async (vid: string) => {
       const { data: rows, error: e } = await context.supabase.from("project_version_files").select("path, content").eq("version_id", vid);
       fail(e);
       return new Map((rows ?? []).map((r: { path: string; content: string }) => [r.path, r.content ?? ""]));
     };
-    const [after, before] = await Promise.all([load(vs[0]!.id), load(vs[1]!.id)]);
+    const [after, before] = await Promise.all([load(vs[0]!.id), vs[1] ? load(vs[1].id) : Promise.resolve(new Map<string, string>())]);
     const out: { path: string; before: string; after: string; type: string }[] = [];
     for (const path of new Set([...before.keys(), ...after.keys()])) {
       const b = before.get(path), a = after.get(path);
