@@ -1,6 +1,6 @@
 import { openSandboxedTab } from "@/lib/sandboxed-tab";
 import { useDraft } from "@/hooks/use-draft";
-import { Maximize2, Minimize2, Square, Palette } from "lucide-react";
+import { Maximize2, Minimize2, Square, Palette, MousePointerClick, X as XIcon } from "lucide-react";
 import { detectBuildProject } from "@/lib/project-build-detect";
 import { inlineLocalAssets } from "@/lib/inline-assets";
 import { compileProject } from "@/lib/browser-compiler";
@@ -126,7 +126,7 @@ export const Route = createFileRoute("/_authenticated/projects/$id")({
   component: ProjectWorkspace,
 });
 
-const ERROR_HOOK = `<script>(function(){function post(o){try{parent.postMessage(o,"*")}catch(e){}}function s(m){post({type:"pellux-preview-error",message:String(m)})}function fmt(a){return Array.prototype.map.call(a,function(x){if(typeof x==="string")return x;try{return JSON.stringify(x)}catch(e){return String(x)}}).join(" ")}["log","info","warn","error"].forEach(function(l){var o=console[l];console[l]=function(){post({type:"pellux-console",level:l,text:fmt(arguments).slice(0,2000)});return o.apply(console,arguments)}});window.addEventListener("message",function(e){if(e.source!==parent)return;var d=e.data;if(!d||d.type!=="pellux-console-run")return;try{var r=(0,eval)(d.code);if(r&&typeof r.then==="function"){r.then(function(v){post({type:"pellux-console",level:"info",text:"← "+fmt([v])})},function(err){post({type:"pellux-console",level:"error",text:String(err)})})}else post({type:"pellux-console",level:"info",text:"← "+fmt([r])})}catch(err){post({type:"pellux-console",level:"error",text:String(err)})}});window.addEventListener("error",function(e){s((e.message||"Error")+(e.lineno?" (line "+e.lineno+")":""));post({type:"pellux-console",level:"error",text:e.message||"Error"})});window.addEventListener("unhandledrejection",function(e){var r=e.reason;s("Unhandled promise: "+(r&&r.message?r.message:r))});})();</script>`;
+const ERROR_HOOK = `<script>(function(){function post(o){try{parent.postMessage(o,"*")}catch(e){}}function s(m){post({type:"pellux-preview-error",message:String(m)})}function fmt(a){return Array.prototype.map.call(a,function(x){if(typeof x==="string")return x;try{return JSON.stringify(x)}catch(e){return String(x)}}).join(" ")}["log","info","warn","error"].forEach(function(l){var o=console[l];console[l]=function(){post({type:"pellux-console",level:l,text:fmt(arguments).slice(0,2000)});return o.apply(console,arguments)}});window.addEventListener("message",function(e){if(e.source!==parent)return;var d=e.data;if(!d||d.type!=="pellux-console-run")return;try{var r=(0,eval)(d.code);if(r&&typeof r.then==="function"){r.then(function(v){post({type:"pellux-console",level:"info",text:"← "+fmt([v])})},function(err){post({type:"pellux-console",level:"error",text:String(err)})})}else post({type:"pellux-console",level:"info",text:"← "+fmt([r])})}catch(err){post({type:"pellux-console",level:"error",text:String(err)})}});window.addEventListener("error",function(e){s((e.message||"Error")+(e.lineno?" (line "+e.lineno+")":""));post({type:"pellux-console",level:"error",text:e.message||"Error"})});var insp=false,box=null;function hl(el){if(!box){box=document.createElement("div");box.style.cssText="position:fixed;pointer-events:none;z-index:2147483647;border:2px solid #3b82f6;background:rgba(59,130,246,.12);border-radius:4px;transition:all .05s"; (document.body||document.documentElement).appendChild(box)}var r=el.getBoundingClientRect();box.style.display="block";box.style.left=r.left+"px";box.style.top=r.top+"px";box.style.width=r.width+"px";box.style.height=r.height+"px"}function desc(el){var t=el.tagName.toLowerCase();var id=el.id?"#"+el.id:"";var c=(typeof el.className==="string"&&el.className.trim())?"."+el.className.trim().split(/\s+/).slice(0,3).join("."):"";var tx=(el.innerText||el.getAttribute("alt")||el.getAttribute("placeholder")||"").trim().replace(/\s+/g," ").slice(0,80);return{tag:t,selector:t+id+c,text:tx}}document.addEventListener("mouseover",function(e){if(insp&&e.target&&e.target.getBoundingClientRect)hl(e.target)},true);document.addEventListener("click",function(e){if(!insp)return;e.preventDefault();e.stopPropagation();post(Object.assign({type:"pellux-picked"},desc(e.target)))},true);window.addEventListener("message",function(e){if(e.source!==parent)return;var d=e.data;if(d&&d.type==="pellux-inspect"){insp=!!d.on;document.documentElement.style.cursor=insp?"crosshair":"";if(!insp&&box)box.style.display="none"}});window.addEventListener("unhandledrejection",function(e){var r=e.reason;s("Unhandled promise: "+(r&&r.message?r.message:r))});})();</script>`;
 
 function ErrorCard(props: {
   title: string;
@@ -215,6 +215,8 @@ function ProjectWorkspace() {
   const [proposal, setProposal] = useState<{ summary: string; operations: Operation[] } | null>(null);
   const [showPreview, setShowPreview] = useState(true);
   const [mobileTab, setMobileTab] = useState<"chat" | "canvas">("chat");
+  const [inspecting, setInspecting] = useState(false);
+  const [picked, setPicked] = useState<string | null>(null);
   const [chatFull, setChatFull] = useState(false);
   const [device, setDevice] = useState<(typeof DEVICES)[number]["id"] | "phone">("desktop");
   const [phoneId, setPhoneId] = useState<(typeof PHONES)[number]["id"]>("iphone-15");
@@ -262,6 +264,15 @@ function ProjectWorkspace() {
         setConsoleLines((prev) => [...prev, line].slice(-300));
         return;
       }
+      if (d?.type === "pellux-picked") {
+        const p = e.data as { tag?: string; selector?: string; text?: string };
+        const label = `${p.selector ?? p.tag ?? "element"}${p.text ? ` ("${p.text}")` : ""}`;
+        setPicked(label);
+        setInspecting(false);
+        setMobileTab("chat");
+        setTimeout(() => document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Change instruction"]')?.focus(), 50);
+        return;
+      }
       if (d?.type === "pellux-preview-error" && typeof d.message === "string") {
         const msg = d.message.slice(0, 500);
         setRuntimeErrors((prev) => (prev.includes(msg) ? prev : [...prev, msg].slice(-10)));
@@ -272,6 +283,12 @@ function ProjectWorkspace() {
   }, [id]);
 
   useEffect(() => { setRuntimeErrors([]); setConsoleLines([]); }, [reloadKey]);
+  useEffect(() => {
+    previewRef.current?.contentWindow?.postMessage({ type: "pellux-inspect", on: inspecting }, "*");
+  }, [inspecting, reloadKey]);
+  // Prefix the chosen element so every mode (Build, Chat, Plan) knows what to change.
+  const withPicked = (t: string) => (picked ? `Change only this element on the page: ${picked}.
+${t}` : t);
 
 
   const connectToBuild = (problem: string) => {
@@ -365,7 +382,7 @@ function ProjectWorkspace() {
   };
   const [questions, setQuestions] = useState<{ text: string; approach: string; items: BuildQuestion[]; picks: Record<number, string> } | null>(null);
   const review = useMutation({
-    mutationFn: (text: string) => reviewBuildRequest({ data: { projectId: id, instruction: text } }),
+    mutationFn: (text: string) => reviewBuildRequest({ data: { projectId: id, instruction: withPicked(text) } }),
     onSuccess: (res, text) => {
       const items = [...(res.clear ? [] : res.questions)];
       if (!items.length) { propose.mutate({ text, approach: res.approach }); return; }
@@ -391,7 +408,7 @@ function ProjectWorkspace() {
   const [lastBuild, setLastBuild] = useState<{ summary: string; operations: Operation[] } | null>(null);
 
   const draftPlan = useMutation({
-    mutationFn: (text?: string) => planProjectChanges({ data: { projectId: id, instruction: text ?? instruction, tier } }),
+    mutationFn: (text?: string) => planProjectChanges({ data: { projectId: id, instruction: withPicked(text ?? instruction), tier } }),
     onSuccess: (res) => {
       if (!res.ok) { toast.error(res.error); return; }
       setPlanOptions(res.options ?? []);
@@ -444,6 +461,7 @@ function ProjectWorkspace() {
       const freeFix = typeof override === "object" && override !== null && override.freeFix === true;
       const approach = typeof override === "object" && override !== null ? override.approach : undefined;
       let text = typeof override === "string" ? override : typeof override === "object" && override !== null ? override.text : instruction;
+      if (typeof override !== "string") { text = withPicked(text); setPicked(null); }
       // Pictures go straight to the builder with the text, like a chat message.
       const shots = pendingShots.current.length ? pendingShots.current : attachRef.current?.images() ?? [];
       pendingShots.current = [];
@@ -879,6 +897,9 @@ function ProjectWorkspace() {
                 >
                   {draftPlan.isPending ? <Loader2 className="size-4 animate-spin" /> : <Palette className="size-4" />}
                 </button>
+                <button aria-label="Select an element to edit" title="Click an element in the preview to edit it" className={cn("rounded-full p-1.5 hover:bg-accent hover:text-foreground", inspecting ? "bg-primary text-primary-foreground" : "text-muted-foreground")} onClick={() => { setShowPreview(true); setInspecting((v) => !v); }}>
+                  <MousePointerClick className="size-4" />
+                </button>
                 <button aria-label="Reload preview" title="Reload" className="rounded-full p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground" onClick={() => setReloadKey((k) => k + 1)}>
                   <RotateCw className="size-4" />
                 </button>
@@ -1040,13 +1061,21 @@ function ProjectWorkspace() {
                 ))}
               </div>
             )}
+            {picked && (
+              <div className="flex items-center gap-2 rounded-full border border-primary/40 bg-primary/10 px-3 py-1 text-xs">
+                <MousePointerClick className="size-3.5 shrink-0 text-primary" />
+                <span className="min-w-0 flex-1 truncate">Editing: {picked}</span>
+                <button type="button" aria-label="Clear selected element" onClick={() => setPicked(null)} className="rounded-full p-0.5 hover:bg-accent"><XIcon className="size-3" /></button>
+              </div>
+            )}
+            {inspecting && <p className="text-xs text-primary">Tap any part of the preview to select it…</p>}
             <Textarea
               rows={3}
               value={instruction}
               onChange={(e) => setInstruction(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && !e.shiftKey && instruction.trim() && (e.preventDefault(), true))
-                  mode === "chat" ? ask.mutate(instruction) : mode === "plan" && !plan ? draftPlan.mutate(undefined) : startBuild();
+                  mode === "chat" ? ask.mutate(withPicked(instruction)) : mode === "plan" && !plan ? draftPlan.mutate(undefined) : startBuild();
               }}
               placeholder="Add a dark mode toggle to the header"
               aria-label="Change instruction"
@@ -1054,7 +1083,7 @@ function ProjectWorkspace() {
             />
             <ChatAttachBar ref={attachRef} onTranscript={(t) => setInstruction((v) => (v ? v + " " : "") + t)} />
             {mode === "chat" ? (
-              <Button size="sm" className="w-full rounded-full" aria-label="Ask Pellux (free)" title="Ask Pellux (free)" onClick={() => ask.mutate(instruction)} disabled={ask.isPending || !instruction.trim()}>
+              <Button size="sm" className="w-full rounded-full" aria-label="Ask Pellux (free)" title="Ask Pellux (free)" onClick={() => ask.mutate(withPicked(instruction))} disabled={ask.isPending || !instruction.trim()}>
                 {ask.isPending ? <Loader2 className="size-4 animate-spin" /> : <Brain className="size-4" />}
                 Ask
               </Button>
