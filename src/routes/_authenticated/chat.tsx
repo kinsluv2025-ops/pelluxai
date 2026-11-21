@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import rehypeHighlight from "rehype-highlight";
-import { Brain, Copy, FileText, Paperclip, Plus, RefreshCw, Send, Square, Trash2, Pencil, X } from "lucide-react";
+import { Brain, Copy, Palette, BarChart3, Code2, Download, FileText, Paperclip, Plus, RefreshCw, Send, Square, Trash2, Pencil, X } from "lucide-react";
 import { VoiceInputButton } from "@/components/voice-input-button";
 import { toast } from "sonner";
 
@@ -133,12 +133,42 @@ async function toAttachment(file: File): Promise<ChatAttachment> {
   throw new Error(`${file.name} is not a supported attachment (images or text files only).`);
 }
 
+const CREATE_MODES = [
+  { id: "design", label: "Design", icon: Palette, hint: "Describe the design you want…", prompt: "Create a polished visual design. Reply with one complete self-contained HTML document (inline CSS, modern layout, good colors and typography) in a ```html code block, then a short explanation." },
+  { id: "pdf", label: "PDF document", icon: FileText, hint: "Describe the document (report, invoice, CV…)…", prompt: "Write a complete, professional, print-ready document with clear headings, sections and tables in markdown. No chit-chat; the reply itself is the document (it will be exported to PDF)." },
+  { id: "chart", label: "Chart", icon: BarChart3, hint: "Describe the data to chart…", prompt: "Present the data as a ```chart JSON block plus a markdown summary table." },
+  { id: "code", label: "Code", icon: Code2, hint: "Describe what to code…", prompt: "Write complete, working code with brief setup steps." },
+] as const;
+type CreateModeId = (typeof CREATE_MODES)[number]["id"];
+
+/** Opens the print dialog with just this reply so it can be saved as PDF. */
+function exportMessagePdf(id: string) {
+  const el = document.getElementById(`msg-body-${id}`);
+  const w = window.open("", "_blank");
+  if (!el || !w) { toast.error("Allow pop-ups to export the PDF."); return; }
+  w.document.write(`<!doctype html><html><head><title>Pellux AI document</title><style>body{font-family:Georgia,serif;max-width:760px;margin:40px auto;padding:0 24px;color:#111;line-height:1.6}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:6px 8px}pre{background:#f4f4f4;padding:12px;white-space:pre-wrap}button{display:none}</style></head><body>${el.innerHTML}</body></html>`);
+  w.document.close();
+  w.focus();
+  setTimeout(() => w.print(), 300);
+}
+
+/** Opens a ```html design block as a live page in a new tab. */
+function openDesign(content: string) {
+  const m = content.match(/```html\s*\n([\s\S]*?)```/);
+  if (!m) return false;
+  const url = URL.createObjectURL(new Blob([m[1]!], { type: "text/html" }));
+  window.open(url, "_blank");
+  return true;
+}
+
 function ChatPage() {
   const { c } = Route.useSearch();
   const navigate = Route.useNavigate();
   const queryClient = useQueryClient();
 
   const [model, setModel] = useState<string>(DEFAULT_TEXT_MODEL);
+  const [createMode, setCreateMode] = useState<CreateModeId | null>(null);
+  const activeMode = CREATE_MODES.find((m) => m.id === createMode);
   const [input, setInput] = useDraft(`chat:${c ?? "new"}`);
   const [streaming, setStreaming] = useState("");
   const [busy, setBusy] = useState(false);
@@ -264,8 +294,9 @@ function ChatPage() {
   }
 
   async function send(text: string) {
-    const content = text.trim();
-    if (!content || responding) return;
+    const typed = text.trim();
+    if (!typed || responding) return;
+    const content = activeMode ? `${typed}\n\n(${activeMode.label} mode: ${activeMode.prompt})` : typed;
 
     const controller = new AbortController();
     abortRef.current = controller;
@@ -447,9 +478,21 @@ function ChatPage() {
                     )}
                   </div>
                 </div>
-                <MessageBody content={message.content} />
-                <div className="mt-2 flex">
+                <div id={`msg-body-${message.id}`}><MessageBody content={message.content} /></div>
+                <div className="mt-2 flex flex-wrap items-center gap-2">
                   <CopyButton text={message.content} label="Copy message" />
+                  {message.role === "assistant" && (
+                    <>
+                      <Button type="button" size="sm" variant="ghost" onClick={() => exportMessagePdf(message.id)}>
+                        <Download className="size-3.5" /> Save as PDF
+                      </Button>
+                      {/```html/.test(message.content) && (
+                        <Button type="button" size="sm" variant="ghost" onClick={() => openDesign(message.content)}>
+                          <Palette className="size-3.5" /> Open design
+                        </Button>
+                      )}
+                    </>
+                  )}
                 </div>
                 {sentAttachments[message.id]?.length ? (
                   <div className="mt-3 border-t border-border/60 pt-3">
@@ -500,6 +543,22 @@ function ChatPage() {
                 onRemove={(i) => setAttachments((c) => c.filter((_, j) => j !== i))}
               />
             )}
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Create">
+              {CREATE_MODES.map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  aria-pressed={createMode === m.id}
+                  onClick={() => setCreateMode(createMode === m.id ? null : m.id)}
+                  className={cn(
+                    "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs transition-colors",
+                    createMode === m.id ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground hover:bg-accent",
+                  )}
+                >
+                  <m.icon className="size-3.5" /> {m.label}
+                </button>
+              ))}
+            </div>
             <div className="flex gap-2">
             <input
               ref={fileInputRef}
@@ -524,7 +583,7 @@ function ChatPage() {
             <Textarea
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Message Pellux AI…"
+              placeholder={activeMode?.hint ?? "Message Pellux AI…"}
               rows={2}
               aria-label="Message"
               onKeyDown={(e) => {
