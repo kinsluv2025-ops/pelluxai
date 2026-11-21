@@ -41,8 +41,8 @@ export const ChatAttachBar = forwardRef<ChatAttachHandle, { onTranscript: (text:
   const add = async (files: FileList | File[]) => {
     const all = Array.from(files);
     for (const f of all.filter((f) => !f.type.startsWith("image/"))) {
-      if (f.size > 200_000) { toast.error(`${f.name} is too large (max 200 KB).`); continue; }
-      const text = (await f.text()).slice(0, 20000);
+      if (f.size > 5_000_000) { toast.error(`${f.name} is too large (max 5 MB).`); continue; }
+      const text = (await f.text()).slice(0, 400_000);
       onTranscript(`\n\nAttached file ${f.name}:\n\`\`\`\n${text}\n\`\`\`\n`);
       toast.success(`Attached ${f.name}`);
     }
