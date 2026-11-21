@@ -135,9 +135,6 @@ export const ChatAttachBar = forwardRef<ChatAttachHandle, { onTranscript: (text:
             ))}
           </DropdownMenuContent>
         </DropdownMenu>
-        <button type="button" aria-label="Attach file" title="Attach file" onClick={() => fileRef.current?.click()} className="flex size-8 items-center justify-center rounded-full border border-border transition-colors hover:border-primary/50 hover:bg-accent">
-          <Paperclip className="size-4" />
-        </button>
         {listening && (
         <button
           type="button"
