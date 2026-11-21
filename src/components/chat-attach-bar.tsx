@@ -1,5 +1,5 @@
 import { forwardRef, useImperativeHandle, useRef, useState } from "react";
-import { ImagePlus, Mic, MicOff, Plus, X, type LucideIcon } from "lucide-react";
+import { Paperclip, Mic, MicOff, Plus, X, type LucideIcon } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -39,7 +39,14 @@ export const ChatAttachBar = forwardRef<ChatAttachHandle, { onTranscript: (text:
   useImperativeHandle(ref, () => ({ images: () => shots, clear: () => setShots([]) }), [shots]);
 
   const add = async (files: FileList | File[]) => {
-    const list = Array.from(files).filter((f) => f.type.startsWith("image/")).slice(0, MAX - shots.length);
+    const all = Array.from(files);
+    for (const f of all.filter((f) => !f.type.startsWith("image/"))) {
+      if (f.size > 200_000) { toast.error(`${f.name} is too large (max 200 KB).`); continue; }
+      const text = (await f.text()).slice(0, 20000);
+      onTranscript(`\n\nAttached file ${f.name}:\n\`\`\`\n${text}\n\`\`\`\n`);
+      toast.success(`Attached ${f.name}`);
+    }
+    const list = all.filter((f) => f.type.startsWith("image/")).slice(0, MAX - shots.length);
     if (!list.length) return;
     try {
       const urls = await Promise.all(list.map(toDataUrl));
@@ -101,7 +108,7 @@ export const ChatAttachBar = forwardRef<ChatAttachHandle, { onTranscript: (text:
         <input
           ref={fileRef}
           type="file"
-          accept="image/*"
+          accept="image/*,text/*,.md,.json,.csv,.ts,.tsx,.js,.jsx,.css,.html,.py,.sql,.yml,.yaml,.txt"
           multiple
           hidden
           onChange={(e) => {
@@ -116,8 +123,8 @@ export const ChatAttachBar = forwardRef<ChatAttachHandle, { onTranscript: (text:
             </button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" className="w-56">
-            <DropdownMenuItem disabled={shots.length >= MAX} onSelect={() => fileRef.current?.click()}>
-              <ImagePlus className="size-4" /> Upload picture
+            <DropdownMenuItem onSelect={() => fileRef.current?.click()}>
+              <Paperclip className="size-4" /> Attach file
             </DropdownMenuItem>
             <DropdownMenuItem onSelect={toggleMic}>
               {listening ? <MicOff className="size-4" /> : <Mic className="size-4" />} {listening ? "Stop listening" : "Voice typing"}
@@ -128,6 +135,9 @@ export const ChatAttachBar = forwardRef<ChatAttachHandle, { onTranscript: (text:
             ))}
           </DropdownMenuContent>
         </DropdownMenu>
+        <button type="button" aria-label="Attach file" title="Attach file" onClick={() => fileRef.current?.click()} className="flex size-8 items-center justify-center rounded-full border border-border transition-colors hover:border-primary/50 hover:bg-accent">
+          <Paperclip className="size-4" />
+        </button>
         {listening && (
         <button
           type="button"
