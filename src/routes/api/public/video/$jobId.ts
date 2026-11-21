@@ -1,12 +1,17 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 // Redirects to a fresh short-lived download link for a finished gateway video.
-// Job ids are long random tokens and only finished clips are served.
+// Requires a short-lived signature issued to the video's owner.
 export const Route = createFileRoute("/api/public/video/$jobId")({
   server: {
     handlers: {
-      GET: async ({ params }) => {
+      GET: async ({ params, request }) => {
         if (!/^video_[a-z0-9]{10,}$/i.test(params.jobId)) return new Response("Not found", { status: 404 });
+        // Only links signed for the owner when their gallery loaded are served.
+        const { verifyVideoSignature } = await import("@/lib/video-link.server");
+        const q = new URL(request.url).searchParams;
+        if (!(await verifyVideoSignature(params.jobId, q.get("exp"), q.get("sig"))))
+          return new Response("Not found", { status: 404 });
         const key = process.env["LOVABLE_API_KEY"];
         if (!key) return new Response("Video unavailable", { status: 503 });
         const res = await fetch(

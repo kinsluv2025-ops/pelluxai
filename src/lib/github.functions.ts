@@ -110,6 +110,10 @@ export const pushProjectToGithub = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data, context }) => {
+    // Only the project's owner may export its files.
+    const { data: project } = await context.supabase
+      .from("projects").select("id").eq("id", data.projectId).eq("user_id", context.userId).maybeSingle();
+    if (!project) throw new Error("Only the project owner can send it to GitHub.");
     const { data: files, error } = await context.supabase
       .from("project_files")
       .select("path, content")
@@ -147,6 +151,9 @@ export const pushProjectToGithub = createServerFn({ method: "POST" })
       await new Promise((r) => setTimeout(r, 1500));
     } else if (!repo.ok) {
       throw new Error(`Could not open the repository: ${repo.body?.message ?? repo.status}`);
+    } else if (repo.body?.owner?.login !== owner || repo.body?.permissions?.admin !== true) {
+      // The destination must be a repository the connected account itself owns.
+      throw new Error("You can only send projects to a repository you own on GitHub.");
     }
     const branch: string = repo.body.default_branch || "main";
 

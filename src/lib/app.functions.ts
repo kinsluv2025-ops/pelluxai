@@ -389,10 +389,11 @@ export const listGenerations = createServerFn({ method: "GET" })
     })) as unknown as Array<{ id: string; type: string; provider: string | null; model: string | null; prompt: string; status: string; output_url: string | null; metadata: Record<string, string | number | boolean | null> | null; created_at: string }>;
     // Keep the full saved image intact; deliver its bytes separately through an
     // owner-authenticated raw route, below the server-function output limit.
-    return (rows ?? []).map((row) => ({
+    const { signVideoUrl } = await import("@/lib/video-link.server");
+    return Promise.all((rows ?? []).map(async (row) => ({
       ...row,
-      output_url: generationOutputUrl(row.id, row.output_url),
-    }));
+      output_url: await signVideoUrl(generationOutputUrl(row.id, row.output_url)),
+    })));
   });
 
 export const deleteGeneration = createServerFn({ method: "POST" })
@@ -635,7 +636,8 @@ export const getVideoJobStatus = createServerFn({ method: "GET" })
       .from("generations")
       .update({ status: finalStatus, output_url: status.url ?? null, metadata: next as never })
       .eq("id", data.id);
-    return { ...row, status: finalStatus, output_url: status.url ?? null, metadata: next };
+    const { signVideoUrl } = await import("@/lib/video-link.server");
+    return { ...row, status: finalStatus, output_url: await signVideoUrl(status.url ?? null), metadata: next };
   });
 
 /** Manual "try again" from Video Studio — resets attempts and resubmits. */

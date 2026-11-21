@@ -49,8 +49,10 @@ export async function getObject(projectId: string, key: string): Promise<Respons
     return r.ok ? r : null;
   }
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data } = await supabaseAdmin.storage.from(FALLBACK_BUCKET).createSignedUrl(full, 3600);
-  return data?.signedUrl ? Response.redirect(data.signedUrl, 302) : null;
+  // Stream the bytes instead of handing out a reusable signed link, so access
+  // ends as soon as the caller's account or session is removed.
+  const { data } = await supabaseAdmin.storage.from(FALLBACK_BUCKET).download(full);
+  return data ? new Response(data, { headers: { "Content-Type": data.type || "application/octet-stream" } }) : null;
 }
 
 export async function deleteObject(projectId: string, key: string) {
