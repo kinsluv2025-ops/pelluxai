@@ -39,6 +39,8 @@ import { Route as ApiChatRouteImport } from './routes/api/chat'
 import { Route as ApiEditImageRouteImport } from './routes/api/edit-image'
 import { Route as ApiTranscribeRouteImport } from './routes/api/transcribe'
 import { Route as ApiVoiceRouteImport } from './routes/api/voice'
+import { Route as BuildIndexRouteImport } from './routes/build/index'
+import { Route as BuildIdRouteImport } from './routes/build/$id'
 import { Route as DocsIndexRouteImport } from './routes/docs.index'
 import { Route as DocsApiRouteImport } from './routes/docs.api'
 import { Route as PSlugRouteImport } from './routes/p.$slug'
@@ -220,6 +222,16 @@ const ApiTranscribeRoute = ApiTranscribeRouteImport.update({
 const ApiVoiceRoute = ApiVoiceRouteImport.update({
   id: '/api/voice',
   path: '/api/voice',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BuildIndexRoute = BuildIndexRouteImport.update({
+  id: '/build/',
+  path: '/build/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BuildIdRoute = BuildIdRouteImport.update({
+  id: '/build/$id',
+  path: '/build/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DocsIndexRoute = DocsIndexRouteImport.update({
@@ -426,9 +438,11 @@ export interface FileRoutesByFullPath {
   '/api/edit-image': typeof ApiEditImageRoute
   '/api/transcribe': typeof ApiTranscribeRoute
   '/api/voice': typeof ApiVoiceRoute
+  '/build/$id': typeof BuildIdRoute
   '/docs/api': typeof DocsApiRoute
   '/p/$slug': typeof PSlugRouteWithChildren
   '/project-auth/connect': typeof ProjectAuthConnectRoute
+  '/build/': typeof BuildIndexRoute
   '/docs/': typeof DocsIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/domains-admin/$projectId': typeof AuthenticatedDomainsAdminProjectIdRoute
@@ -489,9 +503,11 @@ export interface FileRoutesByTo {
   '/api/edit-image': typeof ApiEditImageRoute
   '/api/transcribe': typeof ApiTranscribeRoute
   '/api/voice': typeof ApiVoiceRoute
+  '/build/$id': typeof BuildIdRoute
   '/docs/api': typeof DocsApiRoute
   '/p/$slug': typeof PSlugRouteWithChildren
   '/project-auth/connect': typeof ProjectAuthConnectRoute
+  '/build': typeof BuildIndexRoute
   '/docs': typeof DocsIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/domains-admin/$projectId': typeof AuthenticatedDomainsAdminProjectIdRoute
@@ -554,9 +570,11 @@ export interface FileRoutesById {
   '/api/edit-image': typeof ApiEditImageRoute
   '/api/transcribe': typeof ApiTranscribeRoute
   '/api/voice': typeof ApiVoiceRoute
+  '/build/$id': typeof BuildIdRoute
   '/docs/api': typeof DocsApiRoute
   '/p/$slug': typeof PSlugRouteWithChildren
   '/project-auth/connect': typeof ProjectAuthConnectRoute
+  '/build/': typeof BuildIndexRoute
   '/docs/': typeof DocsIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/_authenticated/domains-admin/$projectId': typeof AuthenticatedDomainsAdminProjectIdRoute
@@ -619,9 +637,11 @@ export interface FileRouteTypes {
     | '/api/edit-image'
     | '/api/transcribe'
     | '/api/voice'
+    | '/build/$id'
     | '/docs/api'
     | '/p/$slug'
     | '/project-auth/connect'
+    | '/build/'
     | '/docs/'
     | '/.lovable/oauth/consent'
     | '/domains-admin/$projectId'
@@ -682,9 +702,11 @@ export interface FileRouteTypes {
     | '/api/edit-image'
     | '/api/transcribe'
     | '/api/voice'
+    | '/build/$id'
     | '/docs/api'
     | '/p/$slug'
     | '/project-auth/connect'
+    | '/build'
     | '/docs'
     | '/.lovable/oauth/consent'
     | '/domains-admin/$projectId'
@@ -746,9 +768,11 @@ export interface FileRouteTypes {
     | '/api/edit-image'
     | '/api/transcribe'
     | '/api/voice'
+    | '/build/$id'
     | '/docs/api'
     | '/p/$slug'
     | '/project-auth/connect'
+    | '/build/'
     | '/docs/'
     | '/.lovable/oauth/consent'
     | '/_authenticated/domains-admin/$projectId'
@@ -800,9 +824,11 @@ export interface RootRouteChildren {
   ApiEditImageRoute: typeof ApiEditImageRoute
   ApiTranscribeRoute: typeof ApiTranscribeRoute
   ApiVoiceRoute: typeof ApiVoiceRoute
+  BuildIdRoute: typeof BuildIdRoute
   DocsApiRoute: typeof DocsApiRoute
   PSlugRoute: typeof PSlugRouteWithChildren
   ProjectAuthConnectRoute: typeof ProjectAuthConnectRoute
+  BuildIndexRoute: typeof BuildIndexRoute
   DocsIndexRoute: typeof DocsIndexRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
   ApiPublicBotCronRoute: typeof ApiPublicBotCronRoute
@@ -1035,6 +1061,20 @@ declare module '@tanstack/react-router' {
       path: '/api/voice'
       fullPath: '/api/voice'
       preLoaderRoute: typeof ApiVoiceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/build/': {
+      id: '/build/'
+      path: '/build'
+      fullPath: '/build/'
+      preLoaderRoute: typeof BuildIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/build/$id': {
+      id: '/build/$id'
+      path: '/build/$id'
+      fullPath: '/build/$id'
+      preLoaderRoute: typeof BuildIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/docs/': {
@@ -1364,9 +1404,11 @@ const rootRouteChildren: RootRouteChildren = {
   ApiEditImageRoute: ApiEditImageRoute,
   ApiTranscribeRoute: ApiTranscribeRoute,
   ApiVoiceRoute: ApiVoiceRoute,
+  BuildIdRoute: BuildIdRoute,
   DocsApiRoute: DocsApiRoute,
   PSlugRoute: PSlugRouteWithChildren,
   ProjectAuthConnectRoute: ProjectAuthConnectRoute,
+  BuildIndexRoute: BuildIndexRoute,
   DocsIndexRoute: DocsIndexRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
   ApiPublicBotCronRoute: ApiPublicBotCronRoute,

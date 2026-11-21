@@ -146,7 +146,7 @@ function AiCodeAssistantPage() {
               </Button>
             )}
             <Button asChild variant="outline">
-              <Link to="/projects">Open in Projects</Link>
+              <Link to="/build">Open in Projects</Link>
             </Button>
           </div>
 

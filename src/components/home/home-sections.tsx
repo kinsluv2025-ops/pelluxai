@@ -13,7 +13,7 @@ const DEMO = {
   Chat: { icon: MessageSquare, to: "/chat", prompts: ["Draft a pitch for my startup", "Explain black holes simply", "Plan a 5-day trip to Lagos"] },
   Image: { icon: ImageIcon, to: "/images", prompts: ["Cyberpunk street at dusk, cinematic", "Minimal logo for a coffee brand", "Portrait in golden hour light"] },
   Video: { icon: PlaySquare, to: "/videos", prompts: ["Drone shot over Iceland waterfalls", "Astronaut walking on Mars", "Ocean waves in slow motion"] },
-  Code: { icon: Code2, to: "/projects", prompts: ["Build a crypto portfolio tracker", "Make a restaurant booking site", "Create a todo app with login"] },
+  Code: { icon: Code2, to: "/build", prompts: ["Build a crypto portfolio tracker", "Make a restaurant booking site", "Create a todo app with login"] },
 } as const;
 type Tab = keyof typeof DEMO;
 
@@ -95,7 +95,7 @@ export function FeatureBento() {
           <video src={showcaseVideo.url} poster={cliffCity} autoPlay muted loop playsInline preload="metadata" className="mb-3 h-32 w-full rounded-xl object-cover" />
           <div className="h-2 overflow-hidden rounded-full bg-secondary"><div className="h-full w-2/3 rounded-full bg-[image:var(--gradient-brand)]" /></div>
         </Bento>
-        <Bento className="md:col-span-2" icon={Code2} title="App Builder" body="Describe an app, watch it get built, then publish it on your own domain." to="/projects">
+        <Bento className="md:col-span-2" icon={Code2} title="App Builder" body="Describe an app, watch it get built, then publish it on your own domain." to="/build">
           <div className="rounded-xl border border-border bg-background/70 p-3 font-mono text-[11px] text-muted-foreground">
             <p><span className="text-brand-cyan">✓</span> Created pages</p><p><span className="text-brand-cyan">✓</span> Added sign-in</p><p><span className="text-brand-violet">●</span> Publishing…</p>
           </div>
