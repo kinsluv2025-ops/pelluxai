@@ -1,3 +1,4 @@
+import { playSound } from "@/lib/sound-effects";
 import { openSandboxedTab } from "@/lib/sandboxed-tab";
 import { useDraft } from "@/hooks/use-draft";
 import { Maximize2, Minimize2, Square, Palette, MousePointerClick, X as XIcon } from "lucide-react";
@@ -576,6 +577,7 @@ ${t}` : t);
       }
       if (!data.operations.length) {
         toast.info("No file changes were needed.");
+        playSound("success");
         return;
       }
       const result = data as { summary: string; operations: Operation[] };
@@ -592,6 +594,7 @@ ${t}` : t);
         setInstruction("");
         setRuntimeErrors([]);
         toast.success(`Built — ${result.operations.length} file(s) changed`);
+        playSound("success");
         await queryClient.invalidateQueries({ queryKey: ["project", id] });
         await queryClient.invalidateQueries({ queryKey: ["project-versions", id] });
         setReloadKey((k) => k + 1);

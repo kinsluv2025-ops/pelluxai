@@ -1,3 +1,4 @@
+import { playSound } from "@/lib/sound-effects";
 import { useEffect, useRef, useState } from "react";
 import { useDraft } from "@/hooks/use-draft";
 import { createFileRoute } from "@tanstack/react-router";
@@ -282,6 +283,7 @@ function ChatPage() {
       }
       const result = await readChatStream(res.body, (text) => { full = text; setStreaming(text); }, controller.signal);
       saved = result.saved;
+      if (full.trim()) playSound("success");
     } catch (error) {
       if (!controller.signal.aborted) toast.error(error instanceof Error ? error.message : "Something went wrong.");
     } finally {

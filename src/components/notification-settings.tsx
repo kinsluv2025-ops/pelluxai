@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
+import { getSoundPrefs, setSoundPrefs, playSound, SOUND_STYLES, type SoundPrefs } from "@/lib/sound-effects";
 
 const GROUPS = [
   {
@@ -46,6 +47,9 @@ export function NotificationSettings() {
   const [prefs, setPrefs] = useState<Prefs>(DEFAULTS);
   const [saving, setSaving] = useState(false);
   useEffect(() => { if (q.data) setPrefs(q.data); }, [q.data]);
+  const [sound, setSound] = useState<SoundPrefs | null>(null);
+  useEffect(() => { setSound(getSoundPrefs()); }, []);
+  const updateSound = (patch: Partial<SoundPrefs>) => setSound((s) => { const n = { ...(s ?? getSoundPrefs()), ...patch }; setSoundPrefs(n); return n; });
 
   async function save() {
     setSaving(true);
@@ -78,6 +82,32 @@ export function NotificationSettings() {
           ))}
         </div>
       ))}
+      {sound && (
+        <div className="space-y-2">
+          <p className="text-xs uppercase tracking-wide text-muted-foreground">Sounds</p>
+          <label className="flex items-center justify-between gap-3 rounded-md border border-border p-3">
+            <span>
+              <span className="block text-sm">Notification sounds</span>
+              <span className="block text-xs text-muted-foreground">Play a sound when builds finish and AI replies.</span>
+            </span>
+            <Switch checked={sound.enabled} onCheckedChange={(v) => updateSound({ enabled: v })} />
+          </label>
+          <div className="grid grid-cols-2 gap-2">
+            {SOUND_STYLES.map((st) => (
+              <Button key={st.id} type="button" variant={sound.style === st.id ? "default" : "outline"} size="sm"
+                onClick={() => { updateSound({ style: st.id }); playSound("success", { style: st.id, enabled: true }); }}>
+                ▶ {st.label}
+              </Button>
+            ))}
+          </div>
+          <label className="flex items-center gap-3 text-sm">
+            Volume
+            <input type="range" min={0.05} max={1} step={0.05} value={sound.volume} className="flex-1 accent-primary"
+              onChange={(e) => updateSound({ volume: Number(e.target.value) })}
+              onMouseUp={() => playSound("success", { enabled: true })} onTouchEnd={() => playSound("success", { enabled: true })} />
+          </label>
+        </div>
+      )}
       <Button onClick={save} disabled={saving}>Save notification settings</Button>
     </section>
   );
