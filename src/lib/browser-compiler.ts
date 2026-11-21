@@ -120,6 +120,7 @@ export function compileProject(files: File[], options?: { storage?: PreviewStora
   const imports: Record<string, string> = {};
   const missing: string[] = [];
   const visited = new Set<string>();
+  const graph: Record<string, string[]> = {};
 
   const rewrite = (code: string, from: string) =>
     code.replace(
@@ -143,6 +144,7 @@ export function compileProject(files: File[], options?: { storage?: PreviewStora
           return all;
         }
         queue.push(local as string);
+        (graph[from] ??= []).push(local as string);
         return `${head}${q}${PREFIX}${local}${q}`;
       },
     );
@@ -281,7 +283,8 @@ export function compileProject(files: File[], options?: { storage?: PreviewStora
   const setupTheme = tailwindConfig
     ? `const theme=await import(${JSON.stringify(PREFIX + tailwindConfig)});if(window.tailwind)window.tailwind.config=theme.default;`
     : "";
-  const boot = `<script type="module">(async function(){${setupTheme}await import(${JSON.stringify(PREFIX + entry)});})().catch(function(e){parent.postMessage({type:"pellux-preview-error",message:"Preview: "+(e&&e.message||e)},"*")});</script>`;
+  for (const v of visited) graph[v] ??= [];
+  const boot = `<script type="module">(async function(){${setupTheme}await import(${JSON.stringify(PREFIX + entry)});})().catch(async function(e){var m=(e&&e.message)||String(e);var g=${JSON.stringify(graph)};var P=${JSON.stringify(PREFIX)};var bad={};async function ok(f){if(f in bad)return !bad[f];try{await import(P+f);bad[f]=false}catch(x){bad[f]=true}return !bad[f]}var where="";try{for(var f in g){if(await ok(f))continue;var deps=g[f]||[],clean=true;for(var i=0;i<deps.length;i++){if(!(await ok(deps[i]))){clean=false;break}}if(clean){where=f;break}}}catch(_){}parent.postMessage({type:"pellux-preview-error",message:"Preview: "+m+(where?" (in "+where+")":"")},"*")});</script>`;
 
   let html = index.replace(/<script[^>]+src=["'][^"']+\.(?:tsx|ts|jsx)["'][^>]*>\s*<\/script>/gi, "");
   if (scriptSrc) {
