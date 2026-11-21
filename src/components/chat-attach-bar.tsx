@@ -1,8 +1,10 @@
 import { forwardRef, useImperativeHandle, useRef, useState } from "react";
-import { ImagePlus, Mic, MicOff, X } from "lucide-react";
+import { ImagePlus, Mic, MicOff, Plus, X, type LucideIcon } from "lucide-react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
+export type ChatPlusAction = { label: string; icon: LucideIcon; onSelect: () => void };
 export type ChatAttachHandle = { images: () => string[]; clear: () => void };
 
 const MAX = 4;
@@ -25,8 +27,8 @@ function toDataUrl(file: File): Promise<string> {
   });
 }
 
-export const ChatAttachBar = forwardRef<ChatAttachHandle, { onTranscript: (text: string) => void }>(function ChatAttachBar(
-  { onTranscript },
+export const ChatAttachBar = forwardRef<ChatAttachHandle, { onTranscript: (text: string) => void; actions?: ChatPlusAction[] }>(function ChatAttachBar(
+  { onTranscript, actions = [] },
   ref,
 ) {
   const [shots, setShots] = useState<string[]>([]);
@@ -107,14 +109,26 @@ export const ChatAttachBar = forwardRef<ChatAttachHandle, { onTranscript: (text:
             e.target.value = "";
           }}
         />
-        <button
-          type="button"
-          onClick={() => fileRef.current?.click()}
-          disabled={shots.length >= MAX}
-          className="flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-xs transition-colors hover:border-primary/50 disabled:opacity-50"
-        >
-          <ImagePlus className="size-3.5" /> Add picture
-        </button>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button type="button" aria-label="More options" title="Add" className="flex size-8 items-center justify-center rounded-full border border-border transition-colors hover:border-primary/50 hover:bg-accent">
+              <Plus className="size-4" />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="w-56">
+            <DropdownMenuItem disabled={shots.length >= MAX} onSelect={() => fileRef.current?.click()}>
+              <ImagePlus className="size-4" /> Upload picture
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={toggleMic}>
+              {listening ? <MicOff className="size-4" /> : <Mic className="size-4" />} {listening ? "Stop listening" : "Voice typing"}
+            </DropdownMenuItem>
+            {actions.length > 0 && <DropdownMenuSeparator />}
+            {actions.map((x) => (
+              <DropdownMenuItem key={x.label} onSelect={x.onSelect}><x.icon className="size-4" /> {x.label}</DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+        {listening && (
         <button
           type="button"
           onClick={toggleMic}
@@ -127,6 +141,7 @@ export const ChatAttachBar = forwardRef<ChatAttachHandle, { onTranscript: (text:
           {listening ? <MicOff className="size-3.5" /> : <Mic className="size-3.5" />}
           {listening ? "Stop listening" : "Speak"}
         </button>
+        )}
       </div>
     </div>
   );
