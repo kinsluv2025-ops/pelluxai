@@ -1529,39 +1529,13 @@ export const listProjectVersions = createServerFn({ method: "GET" })
     return rows ?? [];
   });
 
-/** Changes between the two newest saved versions, so the changes box survives leaving the page (and covers background builds). */
+/** Compare a build's before snapshot with the next snapshot, or current files for the latest build. */
 export const getLastBuildChanges = createServerFn({ method: "GET" })
   .middleware([requireActiveUser])
   .inputValidator((input: { projectId: string; versionId?: string }) => z.object({ projectId: z.string().uuid(), versionId: z.string().uuid().optional() }).parse(input))
   .handler(async ({ data, context }) => {
-    let q = context.supabase
-      .from("project_versions").select("id, version_number, description")
-      .eq("project_id", data.projectId);
-    if (data.versionId) {
-      const { data: pick, error: pe } = await context.supabase.from("project_versions").select("version_number").eq("project_id", data.projectId).eq("id", data.versionId).maybeSingle();
-      fail(pe);
-      if (!pick) return { versionId: null as string | null, description: "", files: [] as { path: string; before: string; after: string; type: string }[] };
-      q = q.lte("version_number", pick.version_number);
-    }
-    const { data: vs, error } = await q.order("version_number", { ascending: false }).limit(2);
-    fail(error);
-    if (!vs || vs.length < 1) return { versionId: null as string | null, description: "", files: [] as { path: string; before: string; after: string; type: string }[] };
-    const load = async (vid: string) => {
-      const { data: rows, error: e } = await context.supabase.from("project_version_files").select("path, content").eq("version_id", vid);
-      fail(e);
-      return new Map((rows ?? []).map((r: { path: string; content: string }) => [r.path, r.content ?? ""]));
-    };
-    const [after, before] = await Promise.all([load(vs[0]!.id), vs[1] ? load(vs[1].id) : Promise.resolve(new Map<string, string>())]);
-    const out: { path: string; before: string; after: string; type: string }[] = [];
-    for (const path of new Set([...before.keys(), ...after.keys()])) {
-      const b = before.get(path), a = after.get(path);
-      if (b === a) continue;
-      const type = b === undefined ? "CREATE_FILE" : a === undefined ? "DELETE_FILE" : "UPDATE_FILE";
-      const big = (b?.length ?? 0) + (a?.length ?? 0) > 200_000;
-      out.push({ path, before: big ? "" : b ?? "", after: big ? "(file too large to show)" : a ?? "", type });
-      if (out.length >= 40) break;
-    }
-    return { versionId: vs[0]!.id as string, description: vs[0]!.description ?? "", files: out };
+    const { loadBuildChanges } = await import("@/lib/build-changes.server");
+    return loadBuildChanges(context.supabase, data.projectId, data.versionId);
   });
 
 export const restoreProjectVersion = createServerFn({ method: "POST" })
