@@ -13,6 +13,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { EmptyState } from "@/components/app-shell";
+import { GenerationImage } from "@/components/generation-image";
+import { isPrivateGenerationMedia } from "@/lib/generation-media";
 import {
   createConversation,
   deleteConversation,
@@ -69,7 +71,12 @@ function MessageBody({ content: raw }: { content: string }) {
             key={index}
             remarkPlugins={[remarkGfm]}
             rehypePlugins={[rehypeHighlight]}
-            components={{ pre: ({ children }) => <CodeBlock>{children}</CodeBlock> }}
+            components={{
+              pre: ({ children }) => <CodeBlock>{children}</CodeBlock>,
+              img: ({ src, alt }) => typeof src === "string" && isPrivateGenerationMedia(src)
+                ? <span className="my-2 block max-w-md overflow-hidden rounded-xl border border-border bg-card pb-2"><GenerationImage url={src} alt={alt ?? "Design"} /></span>
+                : <img src={typeof src === "string" ? src : undefined} alt={alt ?? ""} className="my-2 max-w-md rounded-xl" />,
+            }}
           >
             {part}
           </Markdown>
