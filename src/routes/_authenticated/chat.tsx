@@ -18,6 +18,7 @@ import {
   deleteConversation,
   listConversations,
   listMessages,
+  generateImage,
   renameConversation,
   saveMessage,
   extractImageText,
@@ -134,7 +135,7 @@ async function toAttachment(file: File): Promise<ChatAttachment> {
 }
 
 const CREATE_MODES = [
-  { id: "design", label: "Design", icon: Palette, hint: "Describe the design you want…", prompt: "Create a polished visual design. Reply with one complete self-contained HTML document (inline CSS, modern layout, good colors and typography) in a ```html code block, then a short explanation." },
+  { id: "design", label: "Design", icon: Palette, hint: "Describe the design you want…", prompt: "A picture of this design is being generated and shown with your reply. Describe the design clearly: layout, rooms or sections, measurements, materials, colors and style. If it is a web/app UI, also include one complete self-contained HTML document in a ```html code block." },
   { id: "pdf", label: "PDF document", icon: FileText, hint: "Describe the document (report, invoice, CV…)…", prompt: "Write a complete, professional, print-ready document with clear headings, sections and tables in markdown. No chit-chat; the reply itself is the document (it will be exported to PDF)." },
   { id: "chart", label: "Chart", icon: BarChart3, hint: "Describe the data to chart…", prompt: "Present the data as a ```chart JSON block plus a markdown summary table." },
   { id: "code", label: "Code", icon: Code2, hint: "Describe what to code…", prompt: "Write complete, working code with brief setup steps." },
@@ -293,6 +294,26 @@ function ChatPage() {
     }
   }
 
+  /** Design mode: makes real pictures and posts them into the chat. */
+  async function makeDesignImages(conversationId: string, typed: string) {
+    try {
+      const res = await generateImage({
+        data: {
+          prompt: `Professional high-quality design visual: ${typed}. Show it clearly, realistic 3D render or clean layout drawing as fits the request.`,
+          count: 2,
+        },
+      });
+      const urls = res.map((i) => i.url).filter(Boolean);
+      if (!urls.length) return;
+      await saveMessage({
+        data: { conversationId, role: "assistant", content: `**Design pictures**\n\n${urls.map((u, i) => `![Design ${i + 1}](${u})`).join("\n\n")}` },
+      });
+      await queryClient.invalidateQueries({ queryKey: ["messages", conversationId] });
+    } catch (error) {
+      toast.error(error instanceof Error ? `Pictures could not be made: ${error.message}` : "Pictures could not be made.");
+    }
+  }
+
   async function send(text: string) {
     const typed = text.trim();
     if (!typed || responding) return;
@@ -325,7 +346,9 @@ function ChatPage() {
     }
     await queryClient.invalidateQueries({ queryKey: ["messages", conversationId] });
     controller.signal.throwIfAborted();
+    const designImages = createMode === "design" ? makeDesignImages(conversationId, typed) : null;
     await streamAnswer(conversationId, [...list, saved as UIMessage], files);
+    if (designImages) await designImages;
     } catch (error) {
       if (!controller.signal.aborted) toast.error(error instanceof Error ? error.message : "Could not send your message.");
     } finally {
