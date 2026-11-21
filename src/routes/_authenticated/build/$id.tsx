@@ -103,14 +103,14 @@ const MODES = [
   { id: "plan", label: "Plan", desc: "Detailed spec for complex builds" },
 ] as const;
 
-export const Route = createFileRoute("/_authenticated/projects/$id")({
+export const Route = createFileRoute("/_authenticated/build/$id")({
   beforeLoad: async ({ params }) => {
     const prefix = parseShortProjectId(params.id);
     if (!prefix || typeof window === "undefined") return;
     const { supabase } = await import("@/integrations/supabase/client");
     const [lo, hi] = shortProjectIdRange(prefix);
     const { data } = await supabase.from("projects").select("id").gte("id", lo).lte("id", hi).limit(1).maybeSingle();
-    if (data?.id) throw redirect({ to: "/projects/$id", params: { id: data.id }, replace: true });
+    if (data?.id) throw redirect({ to: "/build/$id", params: { id: data.id }, replace: true });
   },
   head: () => ({
     meta: [

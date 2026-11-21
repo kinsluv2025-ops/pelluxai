@@ -11,7 +11,7 @@ const FEATURES = [
   { icon: MessageSquare, title: "AI Chat", body: "Ask anything. Turn on Deep Thinking for harder questions.", to: "/chat" },
   { icon: ImageIcon, title: "Image Studio", body: "Create and edit pictures from a short description.", to: "/images" },
   { icon: PlaySquare, title: "Video Studio", body: "Turn your ideas into short videos.", to: "/videos" },
-  { icon: LayoutGrid, title: "Projects", body: "Build, preview and publish apps in one click.", to: "/projects" },
+  { icon: LayoutGrid, title: "Projects", body: "Build, preview and publish apps in one click.", to: "/build" },
 ] as const;
 
 /** First-login welcome: shows once per account on this device and sends the welcome email. */

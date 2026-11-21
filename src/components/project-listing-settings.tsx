@@ -22,7 +22,7 @@ function TransferProject({ projectId }: { projectId: string }) {
     mutationFn: () => transferProject({ data: { projectId, email } }),
     onSuccess: () => {
       toast.success(`Project transferred to ${email}`);
-      window.location.href = "/projects";
+      window.location.href = "/build";
     },
     onError: (e) => toast.error(e instanceof Error ? e.message : "Transfer failed."),
   });

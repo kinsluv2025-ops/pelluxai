@@ -7,7 +7,7 @@ function page(ok: boolean, message: string) {
     `<!DOCTYPE html><html><head><title>GitHub</title></head><body style="font-family:sans-serif;padding:24px">
 <p>${safe}</p><script>
 if (window.opener) { window.opener.postMessage(${payload.replace(/<\//g, "<\\/")}, window.location.origin); window.close(); }
-else { setTimeout(function(){ window.location.href = "/projects"; }, 1200); }
+else { setTimeout(function(){ window.location.href = "/build"; }, 1200); }
 </script></body></html>`,
     { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } },
   );

@@ -88,7 +88,7 @@ function HistoryPage() {
             .map((p) => (
               <Link
                 key={p.id}
-                to="/projects/$id"
+                to="/build/$id"
                 params={{ id: p.id }}
                 className="block rounded-xl border border-border bg-card p-4 text-sm hover:bg-accent"
               >

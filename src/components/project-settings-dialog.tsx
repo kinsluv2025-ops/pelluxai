@@ -233,7 +233,7 @@ export function ProjectSettingsDialog({
             <div className="mt-4 space-y-2 rounded-md border border-destructive/40 p-3">
               <p className="font-medium text-destructive">Delete project</p>
               <p className="text-xs text-muted-foreground">Permanently remove this project and everything in it.</p>
-              <DeleteProjectDialog projectId={projectId} projectName={projectName} onDeleted={() => { onOpenChange?.(false); void navigate({ to: "/projects" }); }} />
+              <DeleteProjectDialog projectId={projectId} projectName={projectName} onDeleted={() => { onOpenChange?.(false); void navigate({ to: "/build" }); }} />
             </div>
           </TabsContent>
 

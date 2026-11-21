@@ -46,7 +46,7 @@ function MarketplacePage() {
     <div className="min-h-screen bg-background text-foreground">
       <header className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4">
         <Link to="/"><BrandLogo /></Link>
-        <Button asChild size="sm"><Link to="/projects">Publish yours</Link></Button>
+        <Button asChild size="sm"><Link to="/build">Publish yours</Link></Button>
       </header>
       <main className="mx-auto max-w-6xl px-4 pb-16">
         <section className="py-8 text-center">

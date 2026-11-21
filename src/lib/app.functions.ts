@@ -1342,7 +1342,7 @@ export const proposeProjectChanges = createServerFn({ method: "POST" })
     if (data.autoApply && operations.length) {
       applied = true;
       void (await import("@/lib/notify.server")).notifyUser(context.userId, "build", "Build finished",
-        `${operations.length} file(s) updated in your project.`, `/projects/${data.projectId}`);
+        `${operations.length} file(s) updated in your project.`, `/build/${data.projectId}`);
     }
     return {
       applied,
@@ -1432,7 +1432,7 @@ async function saveOperations(context: { supabase: any; userId: string }, data: 
         "build",
         "Build finished",
         `${applied} file${applied === 1 ? "" : "s"} updated in ${proj?.name ?? "your project"}${skipped.length ? ` (${skipped.length} skipped)` : ""}.`,
-        `/projects/${data.projectId}`,
+        `/build/${data.projectId}`,
       );
     }
     return { ok: true, applied, skipped };

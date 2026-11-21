@@ -39,16 +39,16 @@ import { Route as ApiChatRouteImport } from './routes/api/chat'
 import { Route as ApiEditImageRouteImport } from './routes/api/edit-image'
 import { Route as ApiTranscribeRouteImport } from './routes/api/transcribe'
 import { Route as ApiVoiceRouteImport } from './routes/api/voice'
-import { Route as BuildIndexRouteImport } from './routes/build/index'
-import { Route as BuildIdRouteImport } from './routes/build/$id'
 import { Route as DocsIndexRouteImport } from './routes/docs.index'
 import { Route as DocsApiRouteImport } from './routes/docs.api'
 import { Route as PSlugRouteImport } from './routes/p.$slug'
 import { Route as ProjectAuthConnectRouteImport } from './routes/project-auth.connect'
+import { Route as ProjectsIndexRouteImport } from './routes/projects/index'
+import { Route as ProjectsIdRouteImport } from './routes/projects/$id'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
+import { Route as AuthenticatedBuildIndexRouteImport } from './routes/_authenticated/build/index'
+import { Route as AuthenticatedBuildIdRouteImport } from './routes/_authenticated/build/$id'
 import { Route as AuthenticatedDomainsAdminProjectIdRouteImport } from './routes/_authenticated/domains-admin.$projectId'
-import { Route as AuthenticatedProjectsIndexRouteImport } from './routes/_authenticated/projects/index'
-import { Route as AuthenticatedProjectsIdRouteImport } from './routes/_authenticated/projects/$id'
 import { Route as ApiPublicBotCronRouteImport } from './routes/api/public/bot-cron'
 import { Route as ApiPublicBotRunnerRouteImport } from './routes/api/public/bot-runner'
 import { Route as ApiPublicProjectAuthRouteImport } from './routes/api/public/project-auth'
@@ -224,16 +224,6 @@ const ApiVoiceRoute = ApiVoiceRouteImport.update({
   path: '/api/voice',
   getParentRoute: () => rootRouteImport,
 } as any)
-const BuildIndexRoute = BuildIndexRouteImport.update({
-  id: '/build/',
-  path: '/build/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const BuildIdRoute = BuildIdRouteImport.update({
-  id: '/build/$id',
-  path: '/build/$id',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const DocsIndexRoute = DocsIndexRouteImport.update({
   id: '/docs/',
   path: '/docs/',
@@ -254,10 +244,30 @@ const ProjectAuthConnectRoute = ProjectAuthConnectRouteImport.update({
   path: '/project-auth/connect',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ProjectsIndexRoute = ProjectsIndexRouteImport.update({
+  id: '/projects/',
+  path: '/projects/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProjectsIdRoute = ProjectsIdRouteImport.update({
+  id: '/projects/$id',
+  path: '/projects/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DotlovableOauthConsentRoute = DotlovableOauthConsentRouteImport.update({
   id: '/.lovable/oauth/consent',
   path: '/.lovable/oauth/consent',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedBuildIndexRoute = AuthenticatedBuildIndexRouteImport.update({
+  id: '/build/',
+  path: '/build/',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedBuildIdRoute = AuthenticatedBuildIdRouteImport.update({
+  id: '/build/$id',
+  path: '/build/$id',
+  getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedDomainsAdminProjectIdRoute =
   AuthenticatedDomainsAdminProjectIdRouteImport.update({
@@ -265,17 +275,6 @@ const AuthenticatedDomainsAdminProjectIdRoute =
     path: '/domains-admin/$projectId',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-const AuthenticatedProjectsIndexRoute =
-  AuthenticatedProjectsIndexRouteImport.update({
-    id: '/projects/',
-    path: '/projects/',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
-const AuthenticatedProjectsIdRoute = AuthenticatedProjectsIdRouteImport.update({
-  id: '/projects/$id',
-  path: '/projects/$id',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
 const ApiPublicBotCronRoute = ApiPublicBotCronRouteImport.update({
   id: '/api/public/bot-cron',
   path: '/api/public/bot-cron',
@@ -438,21 +437,21 @@ export interface FileRoutesByFullPath {
   '/api/edit-image': typeof ApiEditImageRoute
   '/api/transcribe': typeof ApiTranscribeRoute
   '/api/voice': typeof ApiVoiceRoute
-  '/build/$id': typeof BuildIdRoute
   '/docs/api': typeof DocsApiRoute
   '/p/$slug': typeof PSlugRouteWithChildren
   '/project-auth/connect': typeof ProjectAuthConnectRoute
-  '/build/': typeof BuildIndexRoute
+  '/projects/$id': typeof ProjectsIdRoute
   '/docs/': typeof DocsIndexRoute
+  '/projects/': typeof ProjectsIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
+  '/build/$id': typeof AuthenticatedBuildIdRoute
   '/domains-admin/$projectId': typeof AuthenticatedDomainsAdminProjectIdRoute
-  '/projects/$id': typeof AuthenticatedProjectsIdRoute
   '/api/public/bot-cron': typeof ApiPublicBotCronRoute
   '/api/public/bot-runner': typeof ApiPublicBotRunnerRoute
   '/api/public/project-auth': typeof ApiPublicProjectAuthRouteWithChildren
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
   '/p/$slug/manifest.webmanifest': typeof PSlugManifestDotwebmanifestRoute
-  '/projects/': typeof AuthenticatedProjectsIndexRoute
+  '/build/': typeof AuthenticatedBuildIndexRoute
   '/api/generations/$id/media': typeof ApiGenerationsIdMediaRoute
   '/api/public/domains/$projectId': typeof ApiPublicDomainsProjectIdRoute
   '/api/public/github/callback': typeof ApiPublicGithubCallbackRoute
@@ -503,21 +502,21 @@ export interface FileRoutesByTo {
   '/api/edit-image': typeof ApiEditImageRoute
   '/api/transcribe': typeof ApiTranscribeRoute
   '/api/voice': typeof ApiVoiceRoute
-  '/build/$id': typeof BuildIdRoute
   '/docs/api': typeof DocsApiRoute
   '/p/$slug': typeof PSlugRouteWithChildren
   '/project-auth/connect': typeof ProjectAuthConnectRoute
-  '/build': typeof BuildIndexRoute
+  '/projects/$id': typeof ProjectsIdRoute
   '/docs': typeof DocsIndexRoute
+  '/projects': typeof ProjectsIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
+  '/build/$id': typeof AuthenticatedBuildIdRoute
   '/domains-admin/$projectId': typeof AuthenticatedDomainsAdminProjectIdRoute
-  '/projects/$id': typeof AuthenticatedProjectsIdRoute
   '/api/public/bot-cron': typeof ApiPublicBotCronRoute
   '/api/public/bot-runner': typeof ApiPublicBotRunnerRoute
   '/api/public/project-auth': typeof ApiPublicProjectAuthRouteWithChildren
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
   '/p/$slug/manifest.webmanifest': typeof PSlugManifestDotwebmanifestRoute
-  '/projects': typeof AuthenticatedProjectsIndexRoute
+  '/build': typeof AuthenticatedBuildIndexRoute
   '/api/generations/$id/media': typeof ApiGenerationsIdMediaRoute
   '/api/public/domains/$projectId': typeof ApiPublicDomainsProjectIdRoute
   '/api/public/github/callback': typeof ApiPublicGithubCallbackRoute
@@ -570,21 +569,21 @@ export interface FileRoutesById {
   '/api/edit-image': typeof ApiEditImageRoute
   '/api/transcribe': typeof ApiTranscribeRoute
   '/api/voice': typeof ApiVoiceRoute
-  '/build/$id': typeof BuildIdRoute
   '/docs/api': typeof DocsApiRoute
   '/p/$slug': typeof PSlugRouteWithChildren
   '/project-auth/connect': typeof ProjectAuthConnectRoute
-  '/build/': typeof BuildIndexRoute
+  '/projects/$id': typeof ProjectsIdRoute
   '/docs/': typeof DocsIndexRoute
+  '/projects/': typeof ProjectsIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
+  '/_authenticated/build/$id': typeof AuthenticatedBuildIdRoute
   '/_authenticated/domains-admin/$projectId': typeof AuthenticatedDomainsAdminProjectIdRoute
-  '/_authenticated/projects/$id': typeof AuthenticatedProjectsIdRoute
   '/api/public/bot-cron': typeof ApiPublicBotCronRoute
   '/api/public/bot-runner': typeof ApiPublicBotRunnerRoute
   '/api/public/project-auth': typeof ApiPublicProjectAuthRouteWithChildren
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
   '/p/$slug/manifest.webmanifest': typeof PSlugManifestDotwebmanifestRoute
-  '/_authenticated/projects/': typeof AuthenticatedProjectsIndexRoute
+  '/_authenticated/build/': typeof AuthenticatedBuildIndexRoute
   '/api/generations/$id/media': typeof ApiGenerationsIdMediaRoute
   '/api/public/domains/$projectId': typeof ApiPublicDomainsProjectIdRoute
   '/api/public/github/callback': typeof ApiPublicGithubCallbackRoute
@@ -637,21 +636,21 @@ export interface FileRouteTypes {
     | '/api/edit-image'
     | '/api/transcribe'
     | '/api/voice'
-    | '/build/$id'
     | '/docs/api'
     | '/p/$slug'
     | '/project-auth/connect'
-    | '/build/'
-    | '/docs/'
-    | '/.lovable/oauth/consent'
-    | '/domains-admin/$projectId'
     | '/projects/$id'
+    | '/docs/'
+    | '/projects/'
+    | '/.lovable/oauth/consent'
+    | '/build/$id'
+    | '/domains-admin/$projectId'
     | '/api/public/bot-cron'
     | '/api/public/bot-runner'
     | '/api/public/project-auth'
     | '/api/public/stripe-webhook'
     | '/p/$slug/manifest.webmanifest'
-    | '/projects/'
+    | '/build/'
     | '/api/generations/$id/media'
     | '/api/public/domains/$projectId'
     | '/api/public/github/callback'
@@ -702,21 +701,21 @@ export interface FileRouteTypes {
     | '/api/edit-image'
     | '/api/transcribe'
     | '/api/voice'
-    | '/build/$id'
     | '/docs/api'
     | '/p/$slug'
     | '/project-auth/connect'
-    | '/build'
-    | '/docs'
-    | '/.lovable/oauth/consent'
-    | '/domains-admin/$projectId'
     | '/projects/$id'
+    | '/docs'
+    | '/projects'
+    | '/.lovable/oauth/consent'
+    | '/build/$id'
+    | '/domains-admin/$projectId'
     | '/api/public/bot-cron'
     | '/api/public/bot-runner'
     | '/api/public/project-auth'
     | '/api/public/stripe-webhook'
     | '/p/$slug/manifest.webmanifest'
-    | '/projects'
+    | '/build'
     | '/api/generations/$id/media'
     | '/api/public/domains/$projectId'
     | '/api/public/github/callback'
@@ -768,21 +767,21 @@ export interface FileRouteTypes {
     | '/api/edit-image'
     | '/api/transcribe'
     | '/api/voice'
-    | '/build/$id'
     | '/docs/api'
     | '/p/$slug'
     | '/project-auth/connect'
-    | '/build/'
+    | '/projects/$id'
     | '/docs/'
+    | '/projects/'
     | '/.lovable/oauth/consent'
+    | '/_authenticated/build/$id'
     | '/_authenticated/domains-admin/$projectId'
-    | '/_authenticated/projects/$id'
     | '/api/public/bot-cron'
     | '/api/public/bot-runner'
     | '/api/public/project-auth'
     | '/api/public/stripe-webhook'
     | '/p/$slug/manifest.webmanifest'
-    | '/_authenticated/projects/'
+    | '/_authenticated/build/'
     | '/api/generations/$id/media'
     | '/api/public/domains/$projectId'
     | '/api/public/github/callback'
@@ -824,12 +823,12 @@ export interface RootRouteChildren {
   ApiEditImageRoute: typeof ApiEditImageRoute
   ApiTranscribeRoute: typeof ApiTranscribeRoute
   ApiVoiceRoute: typeof ApiVoiceRoute
-  BuildIdRoute: typeof BuildIdRoute
   DocsApiRoute: typeof DocsApiRoute
   PSlugRoute: typeof PSlugRouteWithChildren
   ProjectAuthConnectRoute: typeof ProjectAuthConnectRoute
-  BuildIndexRoute: typeof BuildIndexRoute
+  ProjectsIdRoute: typeof ProjectsIdRoute
   DocsIndexRoute: typeof DocsIndexRoute
+  ProjectsIndexRoute: typeof ProjectsIndexRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
   ApiPublicBotCronRoute: typeof ApiPublicBotCronRoute
   ApiPublicBotRunnerRoute: typeof ApiPublicBotRunnerRoute
@@ -1063,20 +1062,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiVoiceRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/build/': {
-      id: '/build/'
-      path: '/build'
-      fullPath: '/build/'
-      preLoaderRoute: typeof BuildIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/build/$id': {
-      id: '/build/$id'
-      path: '/build/$id'
-      fullPath: '/build/$id'
-      preLoaderRoute: typeof BuildIdRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/docs/': {
       id: '/docs/'
       path: '/docs'
@@ -1105,6 +1090,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProjectAuthConnectRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/projects/': {
+      id: '/projects/'
+      path: '/projects'
+      fullPath: '/projects/'
+      preLoaderRoute: typeof ProjectsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/projects/$id': {
+      id: '/projects/$id'
+      path: '/projects/$id'
+      fullPath: '/projects/$id'
+      preLoaderRoute: typeof ProjectsIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/.lovable/oauth/consent': {
       id: '/.lovable/oauth/consent'
       path: '/.lovable/oauth/consent'
@@ -1112,25 +1111,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DotlovableOauthConsentRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated/build/': {
+      id: '/_authenticated/build/'
+      path: '/build'
+      fullPath: '/build/'
+      preLoaderRoute: typeof AuthenticatedBuildIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/build/$id': {
+      id: '/_authenticated/build/$id'
+      path: '/build/$id'
+      fullPath: '/build/$id'
+      preLoaderRoute: typeof AuthenticatedBuildIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/domains-admin/$projectId': {
       id: '/_authenticated/domains-admin/$projectId'
       path: '/domains-admin/$projectId'
       fullPath: '/domains-admin/$projectId'
       preLoaderRoute: typeof AuthenticatedDomainsAdminProjectIdRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/projects/': {
-      id: '/_authenticated/projects/'
-      path: '/projects'
-      fullPath: '/projects/'
-      preLoaderRoute: typeof AuthenticatedProjectsIndexRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/projects/$id': {
-      id: '/_authenticated/projects/$id'
-      path: '/projects/$id'
-      fullPath: '/projects/$id'
-      preLoaderRoute: typeof AuthenticatedProjectsIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/api/public/bot-cron': {
@@ -1316,9 +1315,9 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedUsageRoute: typeof AuthenticatedUsageRoute
   AuthenticatedVideosRoute: typeof AuthenticatedVideosRoute
   AuthenticatedVoiceRoute: typeof AuthenticatedVoiceRoute
+  AuthenticatedBuildIdRoute: typeof AuthenticatedBuildIdRoute
   AuthenticatedDomainsAdminProjectIdRoute: typeof AuthenticatedDomainsAdminProjectIdRoute
-  AuthenticatedProjectsIdRoute: typeof AuthenticatedProjectsIdRoute
-  AuthenticatedProjectsIndexRoute: typeof AuthenticatedProjectsIndexRoute
+  AuthenticatedBuildIndexRoute: typeof AuthenticatedBuildIndexRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
@@ -1333,10 +1332,10 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedUsageRoute: AuthenticatedUsageRoute,
   AuthenticatedVideosRoute: AuthenticatedVideosRoute,
   AuthenticatedVoiceRoute: AuthenticatedVoiceRoute,
+  AuthenticatedBuildIdRoute: AuthenticatedBuildIdRoute,
   AuthenticatedDomainsAdminProjectIdRoute:
     AuthenticatedDomainsAdminProjectIdRoute,
-  AuthenticatedProjectsIdRoute: AuthenticatedProjectsIdRoute,
-  AuthenticatedProjectsIndexRoute: AuthenticatedProjectsIndexRoute,
+  AuthenticatedBuildIndexRoute: AuthenticatedBuildIndexRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =
@@ -1404,12 +1403,12 @@ const rootRouteChildren: RootRouteChildren = {
   ApiEditImageRoute: ApiEditImageRoute,
   ApiTranscribeRoute: ApiTranscribeRoute,
   ApiVoiceRoute: ApiVoiceRoute,
-  BuildIdRoute: BuildIdRoute,
   DocsApiRoute: DocsApiRoute,
   PSlugRoute: PSlugRouteWithChildren,
   ProjectAuthConnectRoute: ProjectAuthConnectRoute,
-  BuildIndexRoute: BuildIndexRoute,
+  ProjectsIdRoute: ProjectsIdRoute,
   DocsIndexRoute: DocsIndexRoute,
+  ProjectsIndexRoute: ProjectsIndexRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
   ApiPublicBotCronRoute: ApiPublicBotCronRoute,
   ApiPublicBotRunnerRoute: ApiPublicBotRunnerRoute,

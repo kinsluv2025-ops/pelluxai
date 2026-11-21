@@ -32,7 +32,7 @@ const NAV = [
   { to: "/videos", label: "Video & Audio", icon: Clapperboard },
   { to: "/code", label: "Code", icon: Code2 },
   { to: "/run", label: "Run", icon: Play },
-  { to: "/projects", label: "Projects", icon: FolderKanban },
+  { to: "/build", label: "Projects", icon: FolderKanban },
   { to: "/marketplace", label: "Marketplace", icon: Store },
   { to: "/usage", label: "AI usage", icon: Gauge },
   { to: "/developer", label: "Developer API key", icon: KeyRound },
@@ -44,7 +44,7 @@ const BOTTOM_NAV = [
   { to: "/chat", label: "Chat", icon: MessageSquare },
   { to: "/images", label: "Image", icon: ImageIcon },
   { to: "/run", label: "Run", icon: Play },
-  { to: "/projects", label: "Projects", icon: FolderKanban },
+  { to: "/build", label: "Projects", icon: FolderKanban },
 ] as const;
 
 export function ClickLogo({ className }: { className?: string }) {
@@ -184,13 +184,13 @@ export function AppShell({
           <div className="ml-auto flex items-center gap-1"><NotificationsBell /><CreditBadge /></div>
         </header>
 
-        <main className={cn("min-w-0 flex-1 md:pb-0", /^\/projects\/./.test(pathname) ? "pb-0" : "pb-20")}>{children}</main>
+        <main className={cn("min-w-0 flex-1 md:pb-0", /^\/build\/./.test(pathname) ? "pb-0" : "pb-20")}>{children}</main>
 
         {/* Mobile bottom bar — Admin panel always within thumb reach */}
         <nav
           className={cn(
             "fixed inset-x-0 bottom-0 z-20 flex items-stretch border-t border-border bg-card/95 backdrop-blur md:hidden",
-            (open || /^\/projects\/./.test(pathname)) && "hidden",
+            (open || /^\/build\/./.test(pathname)) && "hidden",
           )}
         >
           {BOTTOM_NAV.map((item) => (

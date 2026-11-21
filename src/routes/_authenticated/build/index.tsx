@@ -33,7 +33,7 @@ import { DeleteProjectDialog } from "@/components/delete-project-dialog";
 import { createProject, generateProject, listProjects } from "@/lib/app.functions";
 import { importGithubRepo, importProjectFiles } from "@/lib/project-import.functions";
 
-export const Route = createFileRoute("/_authenticated/projects/")({
+export const Route = createFileRoute("/_authenticated/build/")({
   head: () => ({
     meta: [
       { title: "Projects — Pellux AI" },
@@ -82,7 +82,7 @@ function ProjectsPage() {
   const projects = useQuery({ queryKey: ["projects"], queryFn: () => listProjects() });
   const open = async (id: string) => {
     await queryClient.invalidateQueries({ queryKey: ["projects"] });
-    void navigate({ to: "/projects/$id", params: { id } });
+    void navigate({ to: "/build/$id", params: { id } });
   };
   const onErr = (e: unknown) => toast.error(e instanceof Error ? e.message : "Something went wrong.");
 
@@ -346,7 +346,7 @@ function ProjectsPage() {
             <AuthConnectorCard />
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               {[
-                { icon: Github, title: "GitHub", text: "Push any project to a GitHub repository from its page.", to: "/projects" as const, cta: "Open a project" },
+                { icon: Github, title: "GitHub", text: "Push any project to a GitHub repository from its page.", to: "/build" as const, cta: "Open a project" },
                 { icon: KeyRound, title: "Developer API", text: "One key for chat, images and live calls.", to: "/developer" as const, cta: "Manage keys" },
                 { icon: Video, title: "Live voice & video", text: "Real-time calls for your apps.", to: "/developer" as const, cta: "Set up" },
                 { icon: Bot, title: "MCP for AI agents", text: "Connect Claude, Cursor and others at pelluxai.com/mcp.", to: "/docs/api" as const, cta: "View guide" },
@@ -401,7 +401,7 @@ function ProjectsPage() {
               <div className="flex flex-1 flex-col p-4">
               <ProjectIcon name={project.name} iconUrl={project.icon_url} className="-mt-10 mb-3 ring-4 ring-card" />
               <Link
-                to="/projects/$id"
+                to="/build/$id"
                 params={{ id: project.id }}
                 className="truncate font-medium hover:underline"
               >
@@ -415,7 +415,7 @@ function ProjectsPage() {
                 <div className="flex gap-1">
                   <ProjectBannerDialog project={project} />
                   <Button asChild size="sm" variant="secondary">
-                    <Link to="/projects/$id" params={{ id: project.id }}>Open</Link>
+                    <Link to="/build/$id" params={{ id: project.id }}>Open</Link>
                   </Button>
                   <DeleteProjectDialog
                     projectId={project.id}

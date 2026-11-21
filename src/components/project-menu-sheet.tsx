@@ -144,7 +144,7 @@ export function ProjectMenuSheet({
     const cls = "flex w-full items-center gap-4 rounded-lg px-3 py-3 text-left text-base hover:bg-accent";
     if (i.id === "connectors")
       return (
-        <Link key={i.id} to="/projects" className={cls} onClick={() => setOpen(false)}>
+        <Link key={i.id} to="/build" className={cls} onClick={() => setOpen(false)}>
           <Icon className="size-5" />{i.label}
         </Link>
       );
