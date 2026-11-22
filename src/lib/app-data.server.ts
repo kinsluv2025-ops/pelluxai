@@ -123,6 +123,24 @@ function cleanValues(v: Record<string, any>): Record<string, any> | null {
   return out;
 }
 
+// Who-made-this fields always belong to the signed-in account, and privilege/status fields are admin-only,
+// so app users can't impersonate others or grant themselves rights through free-form row data.
+const IDENTITY_FIELDS = new Set(["user_id", "owner", "owner_id", "author_id", "account_id", "created_by", "creator_id", "sender_id"]);
+const PRIVILEGED_FIELDS = new Set([
+  "role", "roles", "is_admin", "admin", "is_verified", "verified", "is_moderator", "balance", "credits",
+  "wallet_balance", "permissions", "status_admin", "is_banned", "banned",
+]);
+export function restrictValues(v: Record<string, any>, a: Actor, isInsert: boolean): Record<string, any> {
+  if (a.isAdmin) return v;
+  const out: Record<string, any> = {};
+  for (const [k, val] of Object.entries(v)) {
+    if (PRIVILEGED_FIELDS.has(k) || IDENTITY_FIELDS.has(k)) continue;
+    out[k] = val;
+  }
+  if (isInsert) for (const k of Object.keys(v)) if (IDENTITY_FIELDS.has(k)) out[k] = a.accountId;
+  return out;
+}
+
 const view = (r: Stored): Record<string, any> => ({ ...r.data, id: r.data["id"] ?? r.id });
 
 export async function runAppQuery(db: any, projectId: string, a: Actor, q: AppQuery) {
@@ -155,7 +173,7 @@ export async function runAppQuery(db: any, projectId: string, a: Actor, q: AppQu
       const existing = q.op === "upsert" && keys.every((k) => v[k] != null) ? rows.find((r) => keys.every((k) => String(view(r)[k]) === String(v[k]))) : undefined;
       if (existing) {
         if (!canWrite(table, existing, a)) return { error: "forbidden", status: 403 };
-        const data = { ...existing.data, ...v, id: existing.data["id"] ?? v["id"], updated_at: now };
+        const data = { ...existing.data, ...restrictValues(v, a, false), id: existing.data["id"] ?? v["id"], updated_at: now };
         const { error: e } = await db.from("project_app_rows").update({ data, updated_at: now }).eq("id", existing.id);
         if (e) return { error: "internal_error", status: 500 };
         result.push(view({ ...existing, data }));
@@ -163,7 +181,7 @@ export async function runAppQuery(db: any, projectId: string, a: Actor, q: AppQu
       }
       const id = typeof v["id"] === "string" && v["id"] ? v["id"] : crypto.randomUUID();
       if (rows.some((r) => String(view(r)["id"]) === id)) return { error: "duplicate key", status: 409 };
-      const data = { created_at: now, updated_at: now, ...v, id };
+      const data = { created_at: now, updated_at: now, ...restrictValues(v, a, true), id };
       const { error: e } = await db.from("project_app_rows").insert({ project_id: projectId, tbl: table, owner: a.accountId, data });
       if (e) return { error: "internal_error", status: 500 };
       result.push(data);
@@ -180,7 +198,7 @@ export async function runAppQuery(db: any, projectId: string, a: Actor, q: AppQu
     }
     return { data: targets.map(view) };
   }
-  const patch = { ...((list[0] ?? {}) as Record<string, any>) };
+  const patch = restrictValues({ ...((list[0] ?? {}) as Record<string, any>) }, a, false);
   delete patch["id"];
   const result: any[] = [];
   for (const r of targets) {

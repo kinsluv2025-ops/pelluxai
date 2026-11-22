@@ -67,7 +67,14 @@ export const importGithubRepo = createServerFn({ method: "POST" })
       .replace(/\.git$/, "")
       .match(/^(?:https?:\/\/)?(?:www\.)?(?:github\.com\/)?([\w.-]+)\/([\w.-]+)(?:\/tree\/([\w./-]+))?\/?$/i);
     if (!m) throw new Error("Paste a GitHub link like https://github.com/owner/repo");
-    const [, owner, repo, branch] = m;
+    const [, owner, repo, branch] = m as unknown as [string, string, string, string | undefined];
+    // Only plain owner/repo names and safe branch names; never path tricks that reach other GitHub API endpoints.
+    if (!/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/.test(owner) || !/^[A-Za-z0-9._-]{1,100}$/.test(repo) || repo === "." || repo === "..") {
+      throw new Error("Paste a GitHub link like https://github.com/owner/repo");
+    }
+    if (branch && (branch.length > 200 || branch.split("/").some((seg) => !seg || seg === "." || seg === ".."))) {
+      throw new Error("That branch name isn't valid.");
+    }
     const { storedGithubToken } = await import("@/lib/github.server");
     const token = await storedGithubToken(context.userId);
     const headers: Record<string, string> = {
@@ -90,6 +97,8 @@ export const importGithubRepo = createServerFn({ method: "POST" })
       throw new Error("GitHub turned down your saved connection. Open any project, tap GitHub, disconnect and connect again, then retry.");
     }
     if (!res.ok) throw new Error(`GitHub could not send that repository (code ${res.status}).`);
+    const declared = Number(res.headers.get("content-length") || 0);
+    if (declared > 50_000_000) throw new Error("This repository is too large to import (over 50 MB).");
     const buf = await res.arrayBuffer();
     if (buf.byteLength > 50_000_000) throw new Error("This repository is too large to import (over 50 MB).");
     const JSZip = (await import("jszip")).default;
