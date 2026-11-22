@@ -7,3 +7,4 @@
 - App scheduled jobs (`app_cron_jobs`) run from the shared per-minute bot-cron call and are claimed by moving `next_run_at` first, so overlapping cron calls can't run a job twice.
 - Custom AI platforms: provider_credentials kind `custom:<slug>`, base_url `<endpoint>#model=<id>`, tried last in build failover.
 - Builds save streamed AI text to project_build_runs.live_text (~1s throttle); the chat polls it, so progress survives leaving the page.
+- New projects generate as Vite+React+TS+Tailwind with src/lib/supabase.ts (localStorage fallback), since preview and publish compile React.
