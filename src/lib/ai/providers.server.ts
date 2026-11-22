@@ -62,6 +62,8 @@ export type CredentialKind =
   | "storage_bucket"
   | "storage_access_key"
   | "storage_secret_key"
+  | "cloud_mgmt_token"
+  | "cloud_org_slug"
   | "elevenlabs"
   | "daytona"
   | "fly_token"
@@ -667,6 +669,8 @@ const EXTRA_KINDS = {
   storage_bucket: { provider: "s3-storage", envVar: "STORAGE_BUCKET" },
   storage_access_key: { provider: "s3-storage", envVar: "STORAGE_ACCESS_KEY_ID" },
   storage_secret_key: { provider: "s3-storage", envVar: "STORAGE_SECRET_ACCESS_KEY" },
+  cloud_mgmt_token: { provider: "supabase", envVar: "PELLUX_CLOUD_MGMT_TOKEN" },
+  cloud_org_slug: { provider: "supabase", envVar: "PELLUX_CLOUD_ORG_SLUG" },
 } as const;
 
 export type StoredCredentialKind = "text" | "image" | "video" | keyof typeof EXTRA_KINDS;
@@ -710,6 +714,8 @@ export async function providerStatusDetailed() {
     "storage_bucket",
     "storage_access_key",
     "storage_secret_key",
+    "cloud_mgmt_token",
+    "cloud_org_slug",
   ] as const;
   const stored = await Promise.all(kinds.map((k) => storedCredential(k as CredentialKind)));
   return kinds.map((kind, i) => {

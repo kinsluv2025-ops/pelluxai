@@ -1058,6 +1058,8 @@ const KEY_LABELS: Record<string, { title: string; hint: string; withBase?: boole
   lovable: { title: "Lovable AI Gateway key", hint: "Platform AI gateway key." },
   resend: { title: "Resend API key", hint: "Sends emails (starts with re_)." },
   elevenlabs: { title: "ElevenLabs API key", hint: "Voice and text-to-speech." },
+  cloud_mgmt_token: { title: "Supabase management token", hint: "sbp_… token. Lets owners click Enable backend to create a Supabase project for their app." },
+  cloud_org_slug: { title: "Supabase organization slug", hint: "Organization the app backends are created in." },
   storage_endpoint: {
     title: "File storage endpoint",
     hint: "S3-compatible address, e.g. https://<account>.r2.cloudflarestorage.com or https://s3.amazonaws.com.",
@@ -1088,6 +1090,8 @@ const KEY_ORDER = [
   "lovable",
   "resend",
   "elevenlabs",
+  "cloud_mgmt_token",
+  "cloud_org_slug",
 ] as const;
 
 /** Write-only key management: values are stored server-side and never read back. */

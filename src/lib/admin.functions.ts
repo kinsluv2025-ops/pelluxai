@@ -448,6 +448,8 @@ export const adminSetProviderKey = createServerFn({ method: "POST" })
           "storage_bucket",
           "storage_access_key",
           "storage_secret_key",
+          "cloud_mgmt_token",
+          "cloud_org_slug",
         ]),
         apiKey: z.string().min(8).max(400).optional(),
         baseUrl: z.string().url().max(300).optional().or(z.literal("")),

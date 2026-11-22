@@ -14,10 +14,17 @@ async function ownerAdmin(context: any, projectId: string) {
   return { db: supabaseAdmin as any, project: data as { id: string; name: string } };
 }
 
-function mgmt() {
-  const token = process.env["PELLUX_CLOUD_MGMT_TOKEN"];
-  const org = process.env["PELLUX_CLOUD_ORG_SLUG"];
-  if (!token || !org) throw new Error("Backend setup is not configured yet. Ask the Pellux admin to add the management keys.");
+/** Admin-saved keys first, then server environment. */
+async function mgmtKeys() {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data } = await (supabaseAdmin as any).from("provider_credentials").select("kind, api_key").in("kind", ["cloud_mgmt_token", "cloud_org_slug"]);
+  const m = Object.fromEntries((data ?? []).map((r: any) => [r.kind, r.api_key]));
+  return { token: (m["cloud_mgmt_token"] as string) || process.env["PELLUX_CLOUD_MGMT_TOKEN"], org: (m["cloud_org_slug"] as string) || process.env["PELLUX_CLOUD_ORG_SLUG"] };
+}
+
+async function mgmt() {
+  const { token, org } = await mgmtKeys();
+  if (!token || !org) throw new Error("Backend setup is not configured yet. Add the Supabase keys in Admin → API keys.");
   return { token, org };
 }
 
@@ -52,11 +59,12 @@ export const getCloudBackend = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { db } = await ownerAdmin(context, data.projectId);
     const s = await readSecrets(db, data.projectId);
-    const configured = Boolean(process.env["PELLUX_CLOUD_MGMT_TOKEN"] && process.env["PELLUX_CLOUD_ORG_SLUG"]);
+    const mk = await mgmtKeys();
+    const configured = Boolean(mk.token && mk.org);
     if (!s.ref) return { status: "none" as const, configured };
     if (s.url && s.key) return { status: "ready" as const, configured, url: s.url };
     // Still starting: check health, then fetch keys and wire the app.
-    const { token } = mgmt();
+    const { token } = await mgmt();
     const h = await fetch(`${API}/projects/${s.ref}`, { headers: { Authorization: `Bearer ${token}` } });
     const info = h.ok ? await h.json() : null;
     if (info?.status !== "ACTIVE_HEALTHY") return { status: "starting" as const, configured };
@@ -88,7 +96,7 @@ export const provisionCloudBackend = createServerFn({ method: "POST" })
     const { db, project } = await ownerAdmin(context, data.projectId);
     const existing = await readSecrets(db, data.projectId);
     if (existing.ref) return { ok: true, already: true };
-    const { token, org } = mgmt();
+    const { token, org } = await mgmt();
     const res = await fetch(`${API}/projects`, {
       method: "POST",
       headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },

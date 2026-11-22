@@ -85,3 +85,5 @@
 - [ ] Smart suggestions that change after each build
 - [ ] Tap an element in the preview to edit it
 - [ ] Preview error banner with "Fix with AI"
+- [x] On-demand Cloud backend (Enable backend button per project)
+- [x] Supabase management keys in Admin → API keys
