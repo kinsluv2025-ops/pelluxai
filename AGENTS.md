@@ -52,3 +52,4 @@
 
 - Builder text tries own OpenAI/Gemini/Grok keys before gateway (not when Claude chosen) to avoid gateway stalls.
 
+- New projects are generated as Vite + React + TypeScript + Tailwind with src/lib/supabase.ts (localStorage fallback when unconfigured), because the in-browser compiler and publisher both handle React source.

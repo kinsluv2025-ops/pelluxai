@@ -17,7 +17,7 @@ export const NEW_PROJECT_BLOCK_FORMAT = `Reply in this exact plain-text format (
 Short App Title
 === DESCRIPTION ===
 One sentence describing the app.
-=== FILE: CREATE index.html ===
+=== FILE: CREATE src/App.tsx ===
 ...the COMPLETE file content, written exactly as it should be saved...
 === END FILE ===
 Repeat a FILE block for every file. Never use "..." placeholders and never truncate a file.`;
