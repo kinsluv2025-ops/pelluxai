@@ -8,3 +8,4 @@
 - Custom AI platforms: provider_credentials kind `custom:<slug>`, base_url `<endpoint>#model=<id>`, tried last in build failover.
 - Builds save streamed AI text to project_build_runs.live_text (~1s throttle); the chat polls it, so progress survives leaving the page.
 - New projects generate as Vite+React+TS+Tailwind with src/lib/supabase.ts (localStorage fallback), since preview and publish compile React.
+- Generated apps get a real Cloud backend only on demand (owner clicks Enable) via the Management API; ref/url/key live in project_secrets and the client file is rewritten when healthy, so idle projects cost nothing.
