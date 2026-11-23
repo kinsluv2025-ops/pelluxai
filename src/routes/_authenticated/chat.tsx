@@ -6,7 +6,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import rehypeHighlight from "rehype-highlight";
-import { Brain, Copy, Palette, BarChart3, Code2, Download, FileText, Paperclip, Plus, RefreshCw, Square, Trash2, Pencil, X, Volume2, ArrowUp, Menu } from "lucide-react";
+import { Brain, Copy, Palette, Download, FileText, Paperclip, Plus, RefreshCw, Square, Trash2, Pencil, X, Volume2, ArrowUp, Menu } from "lucide-react";
 import { BrandLogo } from "@/components/brand-logo";
 import { VoiceInputButton } from "@/components/voice-input-button";
 import { toast } from "sonner";
@@ -21,7 +21,6 @@ import {
   deleteConversation,
   listConversations,
   listMessages,
-  generateImage,
   renameConversation,
   saveMessage,
   extractImageText,
@@ -142,14 +141,6 @@ async function toAttachment(file: File): Promise<ChatAttachment> {
   throw new Error(`${file.name} is not a supported attachment (images or text files only).`);
 }
 
-const CREATE_MODES = [
-  { id: "design", label: "Design", icon: Palette, hint: "Describe the design you want…", prompt: "A picture of this design is being generated and shown with your reply. Describe the design clearly: layout, rooms or sections, measurements, materials, colors and style. If it is a web/app UI, also include one complete self-contained HTML document in a ```html code block." },
-  { id: "pdf", label: "PDF document", icon: FileText, hint: "Describe the document (report, invoice, CV…)…", prompt: "Write a complete, professional, print-ready document with clear headings, sections and tables in markdown. No chit-chat; the reply itself is the document (it will be exported to PDF)." },
-  { id: "chart", label: "Chart", icon: BarChart3, hint: "Describe the data to chart…", prompt: "Present the data as a ```chart JSON block plus a markdown summary table." },
-  { id: "code", label: "Code", icon: Code2, hint: "Describe what to code…", prompt: "Write complete, working code with brief setup steps." },
-] as const;
-type CreateModeId = (typeof CREATE_MODES)[number]["id"];
-
 /** Opens the print dialog with just this reply so it can be saved as PDF. */
 function exportMessagePdf(id: string) {
   const el = document.getElementById(`msg-body-${id}`);
@@ -199,8 +190,6 @@ function ChatPage() {
   const [historyOpen, setHistoryOpen] = useState(false);
   const composerRef = useRef<HTMLTextAreaElement>(null);
   const [model, setModel] = useState<string>(DEFAULT_TEXT_MODEL);
-  const [createMode, setCreateMode] = useState<CreateModeId | null>(null);
-  const activeMode = CREATE_MODES.find((m) => m.id === createMode);
   const [input, setInput] = useDraft(`chat:${c ?? "new"}`);
   const [streaming, setStreaming] = useState("");
   const [busy, setBusy] = useState(false);
@@ -336,30 +325,10 @@ function ChatPage() {
     }
   }
 
-  /** Design mode: makes real pictures and posts them into the chat. */
-  async function makeDesignImages(conversationId: string, typed: string) {
-    try {
-      const res = await generateImage({
-        data: {
-          prompt: `Professional high-quality design visual: ${typed}. Show it clearly, realistic 3D render or clean layout drawing as fits the request.`,
-          count: 2,
-        },
-      });
-      const urls = res.map((i) => i.url).filter(Boolean);
-      if (!urls.length) return;
-      await saveMessage({
-        data: { conversationId, role: "assistant", content: `**Design pictures**\n\n${urls.map((u, i) => `![Design ${i + 1}](${u})`).join("\n\n")}` },
-      });
-      await queryClient.invalidateQueries({ queryKey: ["messages", conversationId] });
-    } catch (error) {
-      toast.error(error instanceof Error ? `Pictures could not be made: ${error.message}` : "Pictures could not be made.");
-    }
-  }
-
   async function send(text: string) {
     const typed = text.trim();
     if (!typed || responding) return;
-    const content = activeMode ? `${typed}\n\n(${activeMode.label} mode: ${activeMode.prompt})` : typed;
+    const content = typed;
 
     const controller = new AbortController();
     abortRef.current = controller;
@@ -388,9 +357,7 @@ function ChatPage() {
     }
     await queryClient.invalidateQueries({ queryKey: ["messages", conversationId] });
     controller.signal.throwIfAborted();
-    const designImages = createMode === "design" ? makeDesignImages(conversationId, typed) : null;
     await streamAnswer(conversationId, [...list, saved as UIMessage], files);
-    if (designImages) await designImages;
     } catch (error) {
       if (!controller.signal.aborted) toast.error(error instanceof Error ? error.message : "Could not send your message.");
     } finally {
@@ -520,14 +487,6 @@ function ChatPage() {
               <BrandLogo compact className="mb-4 justify-center" imageClassName="size-12" />
               <h2 className="mb-2 text-xl font-medium">How can I help you today?</h2>
               <p className="text-sm text-muted-foreground">Ask anything. Upload files, use voice, or create designs, PDFs, charts and code.</p>
-              <div className="mx-auto mt-8 grid max-w-lg grid-cols-2 gap-2">
-                {CREATE_MODES.map((m) => (
-                  <Button variant="outline" key={m.id} type="button" onClick={() => setCreateMode(m.id)}
-                    className="justify-start gap-2 rounded-lg p-3 text-left text-sm">
-                    <m.icon className="size-4 text-muted-foreground" /> {m.label}
-                  </Button>
-                ))}
-              </div>
             </div>
           )}
 
@@ -619,22 +578,6 @@ function ChatPage() {
                 onRemove={(i) => setAttachments((c) => c.filter((_, j) => j !== i))}
               />
             )}
-            <div className="flex flex-wrap gap-2" role="group" aria-label="Create">
-              {CREATE_MODES.map((m) => (
-                <Button variant="outline" size="sm"
-                  key={m.id}
-                  type="button"
-                  aria-pressed={createMode === m.id}
-                  onClick={() => setCreateMode(createMode === m.id ? null : m.id)}
-                  className={cn(
-                    "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs transition-colors",
-                    createMode === m.id ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground hover:bg-accent",
-                  )}
-                >
-                  <m.icon className="size-3.5" /> {m.label}
-                </Button>
-              ))}
-            </div>
             <div className="flex items-end gap-1 rounded-2xl border border-border bg-muted p-2 focus-within:border-ring">
             <input
               ref={fileInputRef}
@@ -661,7 +604,7 @@ function ChatPage() {
               ref={composerRef}
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder={activeMode?.hint ?? "Message Pellux…"}
+              placeholder="Message Pellux…"
               rows={1}
               className="max-h-40 min-h-10 flex-1 resize-none border-0 bg-transparent shadow-none focus-visible:ring-0"
               aria-label="Message"
