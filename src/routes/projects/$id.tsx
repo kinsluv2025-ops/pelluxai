@@ -1,4 +1,0 @@
-import { createFileRoute, redirect } from "@tanstack/react-router";
-export const Route = createFileRoute("/projects/$id")({
-  beforeLoad: ({ params }) => { throw redirect({ to: "/build/$id", params: { id: params.id }, statusCode: 301 }); },
-});

@@ -20,7 +20,6 @@ import { Route as PelluxAuthDotjsRouteImport } from './routes/pellux-auth[.]js'
 import { Route as PlaygroundRouteImport } from './routes/playground'
 import { Route as PricingRouteImport } from './routes/pricing'
 import { Route as PrivacyRouteImport } from './routes/privacy'
-import { Route as ProjectRouteImport } from './routes/project'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as Char91DotwellKnownChar93OauthProtectedResourceRouteImport } from './routes/[.well-known]/oauth-protected-resource'
@@ -43,14 +42,11 @@ import { Route as DocsIndexRouteImport } from './routes/docs.index'
 import { Route as DocsApiRouteImport } from './routes/docs.api'
 import { Route as PSlugRouteImport } from './routes/p.$slug'
 import { Route as ProjectAuthConnectRouteImport } from './routes/project-auth.connect'
-import { Route as ProjectsIndexRouteImport } from './routes/projects/index'
-import { Route as ProjectsIdRouteImport } from './routes/projects/$id'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
 import { Route as AuthenticatedBuildIndexRouteImport } from './routes/_authenticated/build/index'
 import { Route as AuthenticatedBuildIdRouteImport } from './routes/_authenticated/build/$id'
 import { Route as AuthenticatedDomainsAdminProjectIdRouteImport } from './routes/_authenticated/domains-admin.$projectId'
 import { Route as ApiPublicBotCronRouteImport } from './routes/api/public/bot-cron'
-import { Route as ApiPublicBotRunnerRouteImport } from './routes/api/public/bot-runner'
 import { Route as ApiPublicProjectAuthRouteImport } from './routes/api/public/project-auth'
 import { Route as ApiPublicStripeWebhookRouteImport } from './routes/api/public/stripe-webhook'
 import { Route as PSlugManifestDotwebmanifestRouteImport } from './routes/p.$slug.manifest[.]webmanifest'
@@ -126,11 +122,6 @@ const PricingRoute = PricingRouteImport.update({
 const PrivacyRoute = PrivacyRouteImport.update({
   id: '/privacy',
   path: '/privacy',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ProjectRoute = ProjectRouteImport.update({
-  id: '/project',
-  path: '/project',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
@@ -244,16 +235,6 @@ const ProjectAuthConnectRoute = ProjectAuthConnectRouteImport.update({
   path: '/project-auth/connect',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ProjectsIndexRoute = ProjectsIndexRouteImport.update({
-  id: '/projects/',
-  path: '/projects/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ProjectsIdRoute = ProjectsIdRouteImport.update({
-  id: '/projects/$id',
-  path: '/projects/$id',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const DotlovableOauthConsentRoute = DotlovableOauthConsentRouteImport.update({
   id: '/.lovable/oauth/consent',
   path: '/.lovable/oauth/consent',
@@ -278,11 +259,6 @@ const AuthenticatedDomainsAdminProjectIdRoute =
 const ApiPublicBotCronRoute = ApiPublicBotCronRouteImport.update({
   id: '/api/public/bot-cron',
   path: '/api/public/bot-cron',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiPublicBotRunnerRoute = ApiPublicBotRunnerRouteImport.update({
-  id: '/api/public/bot-runner',
-  path: '/api/public/bot-runner',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPublicProjectAuthRoute = ApiPublicProjectAuthRouteImport.update({
@@ -418,7 +394,6 @@ export interface FileRoutesByFullPath {
   '/playground': typeof PlaygroundRoute
   '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
-  '/project': typeof ProjectRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
@@ -440,14 +415,11 @@ export interface FileRoutesByFullPath {
   '/docs/api': typeof DocsApiRoute
   '/p/$slug': typeof PSlugRouteWithChildren
   '/project-auth/connect': typeof ProjectAuthConnectRoute
-  '/projects/$id': typeof ProjectsIdRoute
   '/docs/': typeof DocsIndexRoute
-  '/projects/': typeof ProjectsIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/build/$id': typeof AuthenticatedBuildIdRoute
   '/domains-admin/$projectId': typeof AuthenticatedDomainsAdminProjectIdRoute
   '/api/public/bot-cron': typeof ApiPublicBotCronRoute
-  '/api/public/bot-runner': typeof ApiPublicBotRunnerRoute
   '/api/public/project-auth': typeof ApiPublicProjectAuthRouteWithChildren
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
   '/p/$slug/manifest.webmanifest': typeof PSlugManifestDotwebmanifestRoute
@@ -483,7 +455,6 @@ export interface FileRoutesByTo {
   '/playground': typeof PlaygroundRoute
   '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
-  '/project': typeof ProjectRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
@@ -505,14 +476,11 @@ export interface FileRoutesByTo {
   '/docs/api': typeof DocsApiRoute
   '/p/$slug': typeof PSlugRouteWithChildren
   '/project-auth/connect': typeof ProjectAuthConnectRoute
-  '/projects/$id': typeof ProjectsIdRoute
   '/docs': typeof DocsIndexRoute
-  '/projects': typeof ProjectsIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/build/$id': typeof AuthenticatedBuildIdRoute
   '/domains-admin/$projectId': typeof AuthenticatedDomainsAdminProjectIdRoute
   '/api/public/bot-cron': typeof ApiPublicBotCronRoute
-  '/api/public/bot-runner': typeof ApiPublicBotRunnerRoute
   '/api/public/project-auth': typeof ApiPublicProjectAuthRouteWithChildren
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
   '/p/$slug/manifest.webmanifest': typeof PSlugManifestDotwebmanifestRoute
@@ -550,7 +518,6 @@ export interface FileRoutesById {
   '/playground': typeof PlaygroundRoute
   '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
-  '/project': typeof ProjectRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
@@ -572,14 +539,11 @@ export interface FileRoutesById {
   '/docs/api': typeof DocsApiRoute
   '/p/$slug': typeof PSlugRouteWithChildren
   '/project-auth/connect': typeof ProjectAuthConnectRoute
-  '/projects/$id': typeof ProjectsIdRoute
   '/docs/': typeof DocsIndexRoute
-  '/projects/': typeof ProjectsIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/_authenticated/build/$id': typeof AuthenticatedBuildIdRoute
   '/_authenticated/domains-admin/$projectId': typeof AuthenticatedDomainsAdminProjectIdRoute
   '/api/public/bot-cron': typeof ApiPublicBotCronRoute
-  '/api/public/bot-runner': typeof ApiPublicBotRunnerRoute
   '/api/public/project-auth': typeof ApiPublicProjectAuthRouteWithChildren
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
   '/p/$slug/manifest.webmanifest': typeof PSlugManifestDotwebmanifestRoute
@@ -617,7 +581,6 @@ export interface FileRouteTypes {
     | '/playground'
     | '/pricing'
     | '/privacy'
-    | '/project'
     | '/sitemap.xml'
     | '/terms'
     | '/.well-known/oauth-protected-resource'
@@ -639,14 +602,11 @@ export interface FileRouteTypes {
     | '/docs/api'
     | '/p/$slug'
     | '/project-auth/connect'
-    | '/projects/$id'
     | '/docs/'
-    | '/projects/'
     | '/.lovable/oauth/consent'
     | '/build/$id'
     | '/domains-admin/$projectId'
     | '/api/public/bot-cron'
-    | '/api/public/bot-runner'
     | '/api/public/project-auth'
     | '/api/public/stripe-webhook'
     | '/p/$slug/manifest.webmanifest'
@@ -682,7 +642,6 @@ export interface FileRouteTypes {
     | '/playground'
     | '/pricing'
     | '/privacy'
-    | '/project'
     | '/sitemap.xml'
     | '/terms'
     | '/.well-known/oauth-protected-resource'
@@ -704,14 +663,11 @@ export interface FileRouteTypes {
     | '/docs/api'
     | '/p/$slug'
     | '/project-auth/connect'
-    | '/projects/$id'
     | '/docs'
-    | '/projects'
     | '/.lovable/oauth/consent'
     | '/build/$id'
     | '/domains-admin/$projectId'
     | '/api/public/bot-cron'
-    | '/api/public/bot-runner'
     | '/api/public/project-auth'
     | '/api/public/stripe-webhook'
     | '/p/$slug/manifest.webmanifest'
@@ -748,7 +704,6 @@ export interface FileRouteTypes {
     | '/playground'
     | '/pricing'
     | '/privacy'
-    | '/project'
     | '/sitemap.xml'
     | '/terms'
     | '/.well-known/oauth-protected-resource'
@@ -770,14 +725,11 @@ export interface FileRouteTypes {
     | '/docs/api'
     | '/p/$slug'
     | '/project-auth/connect'
-    | '/projects/$id'
     | '/docs/'
-    | '/projects/'
     | '/.lovable/oauth/consent'
     | '/_authenticated/build/$id'
     | '/_authenticated/domains-admin/$projectId'
     | '/api/public/bot-cron'
-    | '/api/public/bot-runner'
     | '/api/public/project-auth'
     | '/api/public/stripe-webhook'
     | '/p/$slug/manifest.webmanifest'
@@ -815,7 +767,6 @@ export interface RootRouteChildren {
   PlaygroundRoute: typeof PlaygroundRoute
   PricingRoute: typeof PricingRoute
   PrivacyRoute: typeof PrivacyRoute
-  ProjectRoute: typeof ProjectRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   TermsRoute: typeof TermsRoute
   Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
@@ -826,12 +777,9 @@ export interface RootRouteChildren {
   DocsApiRoute: typeof DocsApiRoute
   PSlugRoute: typeof PSlugRouteWithChildren
   ProjectAuthConnectRoute: typeof ProjectAuthConnectRoute
-  ProjectsIdRoute: typeof ProjectsIdRoute
   DocsIndexRoute: typeof DocsIndexRoute
-  ProjectsIndexRoute: typeof ProjectsIndexRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
   ApiPublicBotCronRoute: typeof ApiPublicBotCronRoute
-  ApiPublicBotRunnerRoute: typeof ApiPublicBotRunnerRoute
   ApiPublicProjectAuthRoute: typeof ApiPublicProjectAuthRouteWithChildren
   ApiPublicStripeWebhookRoute: typeof ApiPublicStripeWebhookRoute
   ApiGenerationsIdMediaRoute: typeof ApiGenerationsIdMediaRoute
@@ -927,13 +875,6 @@ declare module '@tanstack/react-router' {
       path: '/privacy'
       fullPath: '/privacy'
       preLoaderRoute: typeof PrivacyRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/project': {
-      id: '/project'
-      path: '/project'
-      fullPath: '/project'
-      preLoaderRoute: typeof ProjectRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/sitemap.xml': {
@@ -1090,20 +1031,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProjectAuthConnectRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/projects/': {
-      id: '/projects/'
-      path: '/projects'
-      fullPath: '/projects/'
-      preLoaderRoute: typeof ProjectsIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/projects/$id': {
-      id: '/projects/$id'
-      path: '/projects/$id'
-      fullPath: '/projects/$id'
-      preLoaderRoute: typeof ProjectsIdRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/.lovable/oauth/consent': {
       id: '/.lovable/oauth/consent'
       path: '/.lovable/oauth/consent'
@@ -1137,13 +1064,6 @@ declare module '@tanstack/react-router' {
       path: '/api/public/bot-cron'
       fullPath: '/api/public/bot-cron'
       preLoaderRoute: typeof ApiPublicBotCronRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/bot-runner': {
-      id: '/api/public/bot-runner'
-      path: '/api/public/bot-runner'
-      fullPath: '/api/public/bot-runner'
-      preLoaderRoute: typeof ApiPublicBotRunnerRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/project-auth': {
@@ -1394,7 +1314,6 @@ const rootRouteChildren: RootRouteChildren = {
   PlaygroundRoute: PlaygroundRoute,
   PricingRoute: PricingRoute,
   PrivacyRoute: PrivacyRoute,
-  ProjectRoute: ProjectRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   TermsRoute: TermsRoute,
   Char91DotwellKnownChar93OauthProtectedResourceRoute:
@@ -1406,12 +1325,9 @@ const rootRouteChildren: RootRouteChildren = {
   DocsApiRoute: DocsApiRoute,
   PSlugRoute: PSlugRouteWithChildren,
   ProjectAuthConnectRoute: ProjectAuthConnectRoute,
-  ProjectsIdRoute: ProjectsIdRoute,
   DocsIndexRoute: DocsIndexRoute,
-  ProjectsIndexRoute: ProjectsIndexRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
   ApiPublicBotCronRoute: ApiPublicBotCronRoute,
-  ApiPublicBotRunnerRoute: ApiPublicBotRunnerRoute,
   ApiPublicProjectAuthRoute: ApiPublicProjectAuthRouteWithChildren,
   ApiPublicStripeWebhookRoute: ApiPublicStripeWebhookRoute,
   ApiGenerationsIdMediaRoute: ApiGenerationsIdMediaRoute,

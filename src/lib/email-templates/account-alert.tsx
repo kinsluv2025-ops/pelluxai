@@ -24,7 +24,7 @@ export const template = {
   component: AccountAlert,
   subject: (d: Record<string, any>) => String(d['title'] || 'Update from Pellux AI'),
   displayName: 'Account alert',
-  previewData: { title: 'Project published', body: 'Luxmail is live.', url: 'https://pelluxai.com/projects' },
+  previewData: { title: 'Project published', body: 'Luxmail is live.', url: 'https://pelluxai.com/build' },
 } satisfies TemplateEntry
 
 const main = { backgroundColor: '#ffffff', fontFamily: 'Arial, sans-serif' }
