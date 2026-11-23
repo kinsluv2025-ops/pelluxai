@@ -158,3 +158,23 @@
   background-clip: text;
   color: transparent;
 }
+
+/* Neutral chat surfaces are scoped; studio and workspace themes stay unchanged. */
+.pellux-chat {
+  --background: oklch(0.168 0 0);
+  --foreground: oklch(0.94 0 0);
+  --card: oklch(0.205 0 0);
+  --popover: oklch(0.205 0 0);
+  --muted: oklch(0.285 0 0);
+  --muted-foreground: oklch(0.72 0 0);
+  --border: oklch(0.3 0 0);
+  --input: oklch(0.34 0 0);
+  --accent: oklch(0.3 0 0);
+  --accent-foreground: oklch(0.94 0 0);
+  --primary: oklch(0.97 0 0);
+  --primary-foreground: oklch(0.168 0 0);
+  --ring: oklch(0.6 0 0);
+}
+.pellux-chat .prose { overflow-wrap: anywhere; }
+.pellux-chat .prose pre { overflow-wrap: normal; }
+.pellux-chat .prose img { max-width: 100%; }

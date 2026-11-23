@@ -1,0 +1,2 @@
+- Chat-specific neutral surface tokens are scoped to `.pellux-chat`, so uploaded chat styling cannot alter other workspace pages.
+- Scroll incoming chat text only inside the message pane, so the workspace header and composer remain in place.

@@ -6,7 +6,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import rehypeHighlight from "rehype-highlight";
-import { Brain, Copy, Palette, BarChart3, Code2, Download, FileText, Paperclip, Plus, RefreshCw, Square, Trash2, Pencil, X, Volume2, ArrowUp } from "lucide-react";
+import { Brain, Copy, Palette, BarChart3, Code2, Download, FileText, Paperclip, Plus, RefreshCw, Square, Trash2, Pencil, X, Volume2, ArrowUp, Menu } from "lucide-react";
+import { BrandLogo } from "@/components/brand-logo";
 import { VoiceInputButton } from "@/components/voice-input-button";
 import { toast } from "sonner";
 
@@ -42,7 +43,7 @@ const DEEP_MODEL = "google/gemini-3.1-pro-preview";
 function splitThinking(content: string): { thinking: string | null; answer: string; open: boolean } {
   const m = content.match(/^\s*<think>([\s\S]*?)(<\/think>|$)/);
   if (!m) return { thinking: null, answer: content, open: false };
-  return { thinking: m[1]!.trim(), answer: content.slice(m[0].length), open: !m[2] };
+  return { thinking: (m[1] ?? "").trim(), answer: content.slice(m[0].length), open: !m[2] };
 }
 
 /** Renders assistant markdown, turning ```chart blocks into interactive charts. */
@@ -166,11 +167,22 @@ function openDesign(content: string) {
   if (!m) return false;
   // Run AI-written HTML only inside a sandboxed frame with an opaque origin,
   // so its scripts can never reach Pellux sessions or storage.
-  const esc = m[1]!.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
+  const esc = (m[1] ?? "").replace(/&/g, "&amp;").replace(/"/g, "&quot;");
   const shell = `<!doctype html><meta charset="utf-8"><title>Design preview</title><style>html,body{margin:0;height:100%}iframe{border:0;width:100%;height:100%}</style><iframe sandbox="allow-scripts" referrerpolicy="no-referrer" srcdoc="${esc}"></iframe>`;
   const url = URL.createObjectURL(new Blob([shell], { type: "text/html" }));
   window.open(url, "_blank", "noopener");
   return true;
+}
+
+function downloadReply(text: string) {
+  const url = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "pellux-chat.txt";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30_000);
 }
 
 function speak(text: string) {
@@ -184,6 +196,8 @@ function ChatPage() {
   const navigate = Route.useNavigate();
   const queryClient = useQueryClient();
 
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const composerRef = useRef<HTMLTextAreaElement>(null);
   const [model, setModel] = useState<string>(DEFAULT_TEXT_MODEL);
   const [createMode, setCreateMode] = useState<CreateModeId | null>(null);
   const activeMode = CREATE_MODES.find((m) => m.id === createMode);
@@ -199,7 +213,7 @@ function ChatPage() {
   const [sentAttachments, setSentAttachments] = useState<Record<string, ChatAttachment[]>>({});
   const abortRef = useRef<AbortController | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const bottomRef = useRef<HTMLDivElement>(null);
+  const messagesRef = useRef<HTMLDivElement>(null);
 
   const conversations = useQuery({ queryKey: ["conversations"], queryFn: () => listConversations() });
   const messages = useQuery({
@@ -211,8 +225,18 @@ function ChatPage() {
   const list = (messages.data ?? []) as UIMessage[];
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+    const el = messagesRef.current;
+    el?.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
   }, [list.length, streaming, responding]);
+
+  useEffect(() => {
+    const el = composerRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
+  }, [input]);
+
+  useEffect(() => setHistoryOpen(false), [c]);
 
   const removeConversation = useMutation({
     mutationFn: (id: string) => deleteConversation({ data: { id } }),
@@ -400,13 +424,17 @@ function ChatPage() {
   }
 
   return (
-    <div className="flex h-[calc(100vh-3.25rem-4rem)] md:h-screen">
-      <div className="hidden w-64 shrink-0 flex-col border-r border-border bg-muted/30 lg:flex">
+    <div className="pellux-chat relative flex h-[calc(100dvh-3.25rem-4rem)] min-h-0 overflow-hidden bg-background text-foreground md:h-dvh">
+      {historyOpen && <Button variant="ghost" className="absolute inset-0 z-20 h-full w-full rounded-none bg-background/80 lg:hidden" aria-label="Dismiss chat history" onClick={() => setHistoryOpen(false)} /> }
+      <aside aria-label="Chat history" className={cn("absolute inset-y-0 left-0 z-30 w-64 shrink-0 flex-col border-r border-border bg-card lg:static lg:flex", historyOpen ? "flex" : "hidden")}>
         <div className="p-3">
-          <Button variant="outline" className="w-full justify-start gap-2 rounded-lg" onClick={() => navigate({ search: { c: undefined } })}>
+          <div className="flex items-center gap-1">
+          <Button variant="outline" className="min-w-0 flex-1 justify-start gap-2 rounded-lg" onClick={() => { setHistoryOpen(false); setAttachments([]); void navigate({ search: { c: undefined } }); }}>
             <Plus className="size-4" /> New chat
           </Button>
-          <p className="mt-4 px-2 text-xs uppercase tracking-wider text-muted-foreground">Chats</p>
+          <Button variant="ghost" size="icon" className="shrink-0 lg:hidden" aria-label="Close chat history" onClick={() => setHistoryOpen(false)}><X className="size-4" /></Button>
+          </div>
+          <p className="mt-4 px-2 text-xs uppercase text-muted-foreground">Saved chats</p>
         </div>
         <div className="flex-1 space-y-1 overflow-y-auto px-2 pb-4">
           {(conversations.data ?? []).map((conversation) => (
@@ -417,15 +445,15 @@ function ChatPage() {
                 conversation.id === c && "bg-accent",
               )}
             >
-              <button
-                className="min-w-0 flex-1 truncate text-left"
+              <Button variant="ghost"
+                className="min-w-0 flex-1 justify-start truncate px-0 text-left"
                 onClick={() => navigate({ search: { c: conversation.id } })}
               >
-                {conversation.title}
-              </button>
-              <button
+                <span className="truncate">{conversation.title}</span>
+              </Button>
+              <Button variant="ghost" size="icon"
                 aria-label="Rename conversation"
-                className="opacity-0 group-hover:opacity-100"
+                className="size-7 shrink-0 opacity-100 lg:opacity-0 lg:group-hover:opacity-100 focus-visible:opacity-100"
                 onClick={async () => {
                   const title = window.prompt("Rename conversation", conversation.title);
                   if (!title) return;
@@ -434,25 +462,33 @@ function ChatPage() {
                 }}
               >
                 <Pencil className="size-3.5 text-muted-foreground" />
-              </button>
-              <button
+              </Button>
+              <Button variant="ghost" size="icon"
                 aria-label="Delete conversation"
-                className="opacity-0 group-hover:opacity-100"
+                className="size-7 shrink-0 opacity-100 lg:opacity-0 lg:group-hover:opacity-100 focus-visible:opacity-100"
                 onClick={() => removeConversation.mutate(conversation.id)}
               >
                 <Trash2 className="size-3.5 text-muted-foreground" />
-              </button>
+              </Button>
             </div>
           ))}
           {conversations.data?.length === 0 && (
             <p className="px-2 py-4 text-xs text-muted-foreground">No conversations yet.</p>
           )}
         </div>
-      </div>
+        <div className="flex items-center gap-2 border-t border-border p-4 text-sm text-muted-foreground"><BrandLogo compact /> Your saved conversations</div>
+      </aside>
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
-          <div className="flex items-center gap-2">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <header className="grid h-14 shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-b border-border px-4">
+          <div className="flex min-w-0 items-center gap-2">
+            <Button variant="ghost" size="icon" className="size-8 shrink-0 lg:hidden" aria-label="Open chat history" aria-expanded={historyOpen} onClick={() => setHistoryOpen(true)}><Menu className="size-4" /></Button>
+            <h1 className="truncate text-base font-medium">Pellux Chat</h1>
+          </div>
+          <span className="text-xs text-muted-foreground">Private chat</span>
+        </header>
+        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border px-4 py-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
           <Button
             type="button"
             size="sm"
@@ -464,7 +500,7 @@ function ChatPage() {
           </Button>
           <select
             aria-label="Model"
-            className="rounded-md border border-input bg-background px-2 py-1.5 text-sm"
+            className="min-w-0 max-w-44 rounded-md border border-input bg-background px-2 py-1.5 text-xs"
             value={model}
             onChange={(e) => setModel(e.target.value)}
           >
@@ -475,31 +511,21 @@ function ChatPage() {
             ))}
           </select>
           </div>
-          <div className="flex gap-2">
-            {responding ? (
-              <Button size="sm" variant="outline" onClick={() => abortRef.current?.abort()}>
-                <Square className="size-4" /> Stop
-              </Button>
-            ) : (
-              <Button size="sm" variant="outline" onClick={regenerate} disabled={!c || !list.length}>
-                <RefreshCw className="size-4" /> Regenerate
-              </Button>
-            )}
-          </div>
+
         </div>
 
-        <div className="flex-1 space-y-4 overflow-y-auto px-4 py-6">
+        <div ref={messagesRef} className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-6">
           {!c && !list.length && !responding && (
-            <div className="mx-auto max-w-2xl py-16 text-center">
-              <div className="mx-auto mb-4 flex size-12 items-center justify-center rounded-full bg-primary text-xl font-semibold text-primary-foreground">P</div>
-              <h2 className="mb-2 text-2xl font-semibold">How can I help you today?</h2>
+            <div className="mx-auto max-w-2xl py-12 text-center sm:py-20">
+              <BrandLogo compact className="mb-4 justify-center" imageClassName="size-12" />
+              <h2 className="mb-2 text-xl font-medium">How can I help you today?</h2>
               <p className="text-sm text-muted-foreground">Ask anything. Upload files, use voice, or create designs, PDFs, charts and code.</p>
               <div className="mx-auto mt-8 grid max-w-lg grid-cols-2 gap-2">
                 {CREATE_MODES.map((m) => (
-                  <button key={m.id} type="button" onClick={() => setCreateMode(m.id)}
-                    className="flex items-center gap-2 rounded-xl border border-border p-3 text-left text-sm hover:bg-accent">
+                  <Button variant="outline" key={m.id} type="button" onClick={() => setCreateMode(m.id)}
+                    className="justify-start gap-2 rounded-lg p-3 text-left text-sm">
                     <m.icon className="size-4 text-muted-foreground" /> {m.label}
-                  </button>
+                  </Button>
                 ))}
               </div>
             </div>
@@ -529,9 +555,11 @@ function ChatPage() {
                   <CopyButton text={message.content} label="Copy message" />
                   {message.role === "assistant" && (
                     <>
-                      <Button type="button" size="sm" variant="ghost" aria-label="Read aloud" onClick={() => speak(message.content)}>
+                      <Button type="button" size="sm" variant="ghost" aria-label="Read aloud" title="Read aloud" onClick={() => speak(message.content)}>
                         <Volume2 className="size-3.5" />
                       </Button>
+                      <Button type="button" size="icon" variant="ghost" aria-label="Download reply" title="Download reply" onClick={() => downloadReply(message.content)}><Download className="size-3.5" /></Button>
+                      {message.id === [...list].reverse().find(m => m.role === "assistant")?.id && <Button type="button" size="icon" variant="ghost" aria-label="Regenerate reply" title="Regenerate reply" disabled={responding} onClick={() => void regenerate()}><RefreshCw className="size-3.5" /></Button>}
                       <Button type="button" size="sm" variant="ghost" onClick={() => exportMessagePdf(message.id)}>
                         <Download className="size-3.5" /> Save as PDF
                       </Button>
@@ -573,12 +601,11 @@ function ChatPage() {
                 <MessageBody content={streaming} />
               </article>
             )}
-            <div ref={bottomRef} />
           </div>
         </div>
 
         <form
-          className="p-4"
+          className="shrink-0 border-t border-border p-3 sm:p-4"
           onSubmit={(e) => {
             e.preventDefault();
             void send(input);
@@ -594,7 +621,7 @@ function ChatPage() {
             )}
             <div className="flex flex-wrap gap-2" role="group" aria-label="Create">
               {CREATE_MODES.map((m) => (
-                <button
+                <Button variant="outline" size="sm"
                   key={m.id}
                   type="button"
                   aria-pressed={createMode === m.id}
@@ -605,10 +632,10 @@ function ChatPage() {
                   )}
                 >
                   <m.icon className="size-3.5" /> {m.label}
-                </button>
+                </Button>
               ))}
             </div>
-            <div className="flex items-end gap-1 rounded-3xl border border-border bg-muted/50 p-2 focus-within:border-ring">
+            <div className="flex items-end gap-1 rounded-2xl border border-border bg-muted p-2 focus-within:border-ring">
             <input
               ref={fileInputRef}
               type="file"
@@ -630,11 +657,11 @@ function ChatPage() {
             >
               <Paperclip className="size-4" />
             </Button>
-            <VoiceInputButton onText={(t) => setInput((c) => (c.trim() ? `${c.trimEnd()} ${t}` : t))} />
             <Textarea
+              ref={composerRef}
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder={activeMode?.hint ?? "Message Pellux AI…"}
+              placeholder={activeMode?.hint ?? "Message Pellux…"}
               rows={1}
               className="max-h-40 min-h-10 flex-1 resize-none border-0 bg-transparent shadow-none focus-visible:ring-0"
               aria-label="Message"
@@ -645,17 +672,18 @@ function ChatPage() {
                 }
               }}
             />
+            <VoiceInputButton onText={(t) => setInput((c) => (c.trim() ? `${c.trimEnd()} ${t}` : t))} />
             {responding ? (
-              <Button type="button" size="icon" className="rounded-full" aria-label="Stop reply" onClick={() => abortRef.current?.abort()}>
+              <Button type="button" size="icon" className="shrink-0 rounded-lg" aria-label="Stop reply" onClick={() => abortRef.current?.abort()}>
                 <Square className="size-4" />
               </Button>
             ) : (
-              <Button type="submit" size="icon" className="rounded-full" disabled={!input.trim()} aria-label="Send message">
+              <Button type="submit" size="icon" className="shrink-0 rounded-lg" disabled={!input.trim()} aria-label="Send message">
                 <ArrowUp className="size-4" />
               </Button>
             )}
             </div>
-            <p className="text-center text-xs text-muted-foreground">Pellux AI can make mistakes. Check important info.</p>
+            <p className="text-center text-xs text-muted-foreground">Pellux can make mistakes. Verify important information.</p>
           </div>
         </form>
       </div>

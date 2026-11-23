@@ -92,3 +92,7 @@
 - [ ] Preview error banner with "Fix with AI"
 - [x] On-demand Cloud backend (Enable backend button per project)
 - [x] Supabase management keys in Admin → API keys
+
+## Uploaded chat design
+- [x] Match the neutral dark chat layout, mobile history, composer and reply actions without changing account access.
+- [x] Verified a real signed-in reply, saved history, close button and nonempty text download; phone/desktop have no horizontal overflow or browser errors.
