@@ -165,8 +165,12 @@ function exportMessagePdf(id: string) {
 function openDesign(content: string) {
   const m = content.match(/```html\s*\n([\s\S]*?)```/);
   if (!m) return false;
-  const url = URL.createObjectURL(new Blob([m[1]!], { type: "text/html" }));
-  window.open(url, "_blank");
+  // Run AI-written HTML only inside a sandboxed frame with an opaque origin,
+  // so its scripts can never reach Pellux sessions or storage.
+  const esc = m[1]!.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
+  const shell = `<!doctype html><meta charset="utf-8"><title>Design preview</title><style>html,body{margin:0;height:100%}iframe{border:0;width:100%;height:100%}</style><iframe sandbox="allow-scripts" referrerpolicy="no-referrer" srcdoc="${esc}"></iframe>`;
+  const url = URL.createObjectURL(new Blob([shell], { type: "text/html" }));
+  window.open(url, "_blank", "noopener");
   return true;
 }
 
