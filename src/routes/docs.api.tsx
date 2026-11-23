@@ -27,15 +27,15 @@ export const Route = createFileRoute("/docs/api")({
 const ENDPOINTS = [
   {
     method: "POST",
-    path: "/chat",
+    path: "/chat/completions",
     summary: "Send a conversation and get Pellux AI's reply.",
     body: `{
   "messages": [
     { "role": "user", "content": "Hello" }
   ]
 }`,
-    rules: "1–60 messages. role is user or assistant. content 1–16,000 characters.",
-    response: `{ "reply": "Hi! How can I help?", "model": "pellux-chat-fast" }`,
+    rules: "1–100 messages. role is system, developer, user or assistant. Include at least one user message. Optional model and stream fields support OpenAI-compatible clients.",
+    response: `{ "id": "chatcmpl-…", "object": "chat.completion", "model": "pellux-1", "choices": [{ "index": 0, "message": { "role": "assistant", "content": "Hi! How can I help?" }, "finish_reason": "stop" }] }`,
   },
   {
     method: "POST",
@@ -138,7 +138,7 @@ function ApiDocs() {
 
       <section className="space-y-3">
         <h2 className="text-lg font-medium">JavaScript</h2>
-        <Code>{`const res = await fetch("${BASE}/chat", {
+        <Code>{`const res = await fetch("${BASE}/chat/completions", {
   method: "POST",
   headers: {
     Authorization: "Bearer " + process.env.CLICK_AI_KEY,
@@ -146,7 +146,8 @@ function ApiDocs() {
   },
   body: JSON.stringify({ messages: [{ role: "user", content: "Hello" }] }),
 });
-const { reply, error } = await res.json();`}</Code>
+const result = await res.json();
+const reply = result.choices?.[0]?.message?.content;`}</Code>
       </section>
 
       <section className="rounded-xl border border-border bg-card p-4 text-sm">

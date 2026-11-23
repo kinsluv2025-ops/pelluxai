@@ -53,7 +53,6 @@ import { Route as PSlugManifestDotwebmanifestRouteImport } from './routes/p.$slu
 import { Route as ApiGenerationsIdMediaRouteImport } from './routes/api/generations/$id/media'
 import { Route as ApiPublicDomainsProjectIdRouteImport } from './routes/api/public/domains.$projectId'
 import { Route as ApiPublicGithubCallbackRouteImport } from './routes/api/public/github/callback'
-import { Route as ApiPublicV1ChatRouteImport } from './routes/api/public/v1/chat'
 import { Route as ApiPublicV1ImagesRouteImport } from './routes/api/public/v1/images'
 import { Route as ApiPublicV1ModelsRouteImport } from './routes/api/public/v1/models'
 import { Route as ApiPublicVideoJobIdRouteImport } from './routes/api/public/video/$jobId'
@@ -67,7 +66,7 @@ import { Route as ApiPublicProjectAuthGoogleCallbackRouteImport } from './routes
 import { Route as ApiPublicProjectAuthGoogleStartRouteImport } from './routes/api/public/project-auth.google.start'
 import { Route as ApiPublicProjectFnProjectIdNameRouteImport } from './routes/api/public/project-fn.$projectId.$name'
 import { Route as ApiPublicProjectStorageProjectIdSplatRouteImport } from './routes/api/public/project-storage.$projectId.$'
-import { Route as ApiPublicV1ChatCompletionsRouteImport } from './routes/api/public/v1/chat.completions'
+import { Route as ApiPublicV1ChatCompletionsRouteImport } from './routes/api/public/v1/chat/completions'
 import { Route as ApiPublicV1LivekitTokenRouteImport } from './routes/api/public/v1/livekit/token'
 
 const IndexRoute = IndexRouteImport.update({
@@ -293,11 +292,6 @@ const ApiPublicGithubCallbackRoute = ApiPublicGithubCallbackRouteImport.update({
   path: '/api/public/github/callback',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiPublicV1ChatRoute = ApiPublicV1ChatRouteImport.update({
-  id: '/api/public/v1/chat',
-  path: '/api/public/v1/chat',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ApiPublicV1ImagesRoute = ApiPublicV1ImagesRouteImport.update({
   id: '/api/public/v1/images',
   path: '/api/public/v1/images',
@@ -373,9 +367,9 @@ const ApiPublicProjectStorageProjectIdSplatRoute =
   } as any)
 const ApiPublicV1ChatCompletionsRoute =
   ApiPublicV1ChatCompletionsRouteImport.update({
-    id: '/completions',
-    path: '/completions',
-    getParentRoute: () => ApiPublicV1ChatRoute,
+    id: '/api/public/v1/chat/completions',
+    path: '/api/public/v1/chat/completions',
+    getParentRoute: () => rootRouteImport,
   } as any)
 const ApiPublicV1LivekitTokenRoute = ApiPublicV1LivekitTokenRouteImport.update({
   id: '/api/public/v1/livekit/token',
@@ -427,7 +421,6 @@ export interface FileRoutesByFullPath {
   '/api/generations/$id/media': typeof ApiGenerationsIdMediaRoute
   '/api/public/domains/$projectId': typeof ApiPublicDomainsProjectIdRoute
   '/api/public/github/callback': typeof ApiPublicGithubCallbackRoute
-  '/api/public/v1/chat': typeof ApiPublicV1ChatRouteWithChildren
   '/api/public/v1/images': typeof ApiPublicV1ImagesRoute
   '/api/public/v1/models': typeof ApiPublicV1ModelsRoute
   '/api/public/video/$jobId': typeof ApiPublicVideoJobIdRoute
@@ -488,7 +481,6 @@ export interface FileRoutesByTo {
   '/api/generations/$id/media': typeof ApiGenerationsIdMediaRoute
   '/api/public/domains/$projectId': typeof ApiPublicDomainsProjectIdRoute
   '/api/public/github/callback': typeof ApiPublicGithubCallbackRoute
-  '/api/public/v1/chat': typeof ApiPublicV1ChatRouteWithChildren
   '/api/public/v1/images': typeof ApiPublicV1ImagesRoute
   '/api/public/v1/models': typeof ApiPublicV1ModelsRoute
   '/api/public/video/$jobId': typeof ApiPublicVideoJobIdRoute
@@ -551,7 +543,6 @@ export interface FileRoutesById {
   '/api/generations/$id/media': typeof ApiGenerationsIdMediaRoute
   '/api/public/domains/$projectId': typeof ApiPublicDomainsProjectIdRoute
   '/api/public/github/callback': typeof ApiPublicGithubCallbackRoute
-  '/api/public/v1/chat': typeof ApiPublicV1ChatRouteWithChildren
   '/api/public/v1/images': typeof ApiPublicV1ImagesRoute
   '/api/public/v1/models': typeof ApiPublicV1ModelsRoute
   '/api/public/video/$jobId': typeof ApiPublicVideoJobIdRoute
@@ -614,7 +605,6 @@ export interface FileRouteTypes {
     | '/api/generations/$id/media'
     | '/api/public/domains/$projectId'
     | '/api/public/github/callback'
-    | '/api/public/v1/chat'
     | '/api/public/v1/images'
     | '/api/public/v1/models'
     | '/api/public/video/$jobId'
@@ -675,7 +665,6 @@ export interface FileRouteTypes {
     | '/api/generations/$id/media'
     | '/api/public/domains/$projectId'
     | '/api/public/github/callback'
-    | '/api/public/v1/chat'
     | '/api/public/v1/images'
     | '/api/public/v1/models'
     | '/api/public/video/$jobId'
@@ -737,7 +726,6 @@ export interface FileRouteTypes {
     | '/api/generations/$id/media'
     | '/api/public/domains/$projectId'
     | '/api/public/github/callback'
-    | '/api/public/v1/chat'
     | '/api/public/v1/images'
     | '/api/public/v1/models'
     | '/api/public/video/$jobId'
@@ -785,7 +773,6 @@ export interface RootRouteChildren {
   ApiGenerationsIdMediaRoute: typeof ApiGenerationsIdMediaRoute
   ApiPublicDomainsProjectIdRoute: typeof ApiPublicDomainsProjectIdRoute
   ApiPublicGithubCallbackRoute: typeof ApiPublicGithubCallbackRoute
-  ApiPublicV1ChatRoute: typeof ApiPublicV1ChatRouteWithChildren
   ApiPublicV1ImagesRoute: typeof ApiPublicV1ImagesRoute
   ApiPublicV1ModelsRoute: typeof ApiPublicV1ModelsRoute
   ApiPublicVideoJobIdRoute: typeof ApiPublicVideoJobIdRoute
@@ -795,6 +782,7 @@ export interface RootRouteChildren {
   ApiPublicProjectAiProjectIdChatRoute: typeof ApiPublicProjectAiProjectIdChatRoute
   ApiPublicProjectFnProjectIdNameRoute: typeof ApiPublicProjectFnProjectIdNameRoute
   ApiPublicProjectStorageProjectIdSplatRoute: typeof ApiPublicProjectStorageProjectIdSplatRoute
+  ApiPublicV1ChatCompletionsRoute: typeof ApiPublicV1ChatCompletionsRoute
   ApiPublicV1LivekitTokenRoute: typeof ApiPublicV1LivekitTokenRoute
 }
 
@@ -1108,13 +1096,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicGithubCallbackRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/public/v1/chat': {
-      id: '/api/public/v1/chat'
-      path: '/api/public/v1/chat'
-      fullPath: '/api/public/v1/chat'
-      preLoaderRoute: typeof ApiPublicV1ChatRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/api/public/v1/images': {
       id: '/api/public/v1/images'
       path: '/api/public/v1/images'
@@ -1208,10 +1189,10 @@ declare module '@tanstack/react-router' {
     }
     '/api/public/v1/chat/completions': {
       id: '/api/public/v1/chat/completions'
-      path: '/completions'
+      path: '/api/public/v1/chat/completions'
       fullPath: '/api/public/v1/chat/completions'
       preLoaderRoute: typeof ApiPublicV1ChatCompletionsRouteImport
-      parentRoute: typeof ApiPublicV1ChatRoute
+      parentRoute: typeof rootRouteImport
     }
     '/api/public/v1/livekit/token': {
       id: '/api/public/v1/livekit/token'
@@ -1290,18 +1271,6 @@ const ApiPublicProjectAuthRouteChildren: ApiPublicProjectAuthRouteChildren = {
 const ApiPublicProjectAuthRouteWithChildren =
   ApiPublicProjectAuthRoute._addFileChildren(ApiPublicProjectAuthRouteChildren)
 
-interface ApiPublicV1ChatRouteChildren {
-  ApiPublicV1ChatCompletionsRoute: typeof ApiPublicV1ChatCompletionsRoute
-}
-
-const ApiPublicV1ChatRouteChildren: ApiPublicV1ChatRouteChildren = {
-  ApiPublicV1ChatCompletionsRoute: ApiPublicV1ChatCompletionsRoute,
-}
-
-const ApiPublicV1ChatRouteWithChildren = ApiPublicV1ChatRoute._addFileChildren(
-  ApiPublicV1ChatRouteChildren,
-)
-
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
@@ -1333,7 +1302,6 @@ const rootRouteChildren: RootRouteChildren = {
   ApiGenerationsIdMediaRoute: ApiGenerationsIdMediaRoute,
   ApiPublicDomainsProjectIdRoute: ApiPublicDomainsProjectIdRoute,
   ApiPublicGithubCallbackRoute: ApiPublicGithubCallbackRoute,
-  ApiPublicV1ChatRoute: ApiPublicV1ChatRouteWithChildren,
   ApiPublicV1ImagesRoute: ApiPublicV1ImagesRoute,
   ApiPublicV1ModelsRoute: ApiPublicV1ModelsRoute,
   ApiPublicVideoJobIdRoute: ApiPublicVideoJobIdRoute,
@@ -1344,6 +1312,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicProjectFnProjectIdNameRoute: ApiPublicProjectFnProjectIdNameRoute,
   ApiPublicProjectStorageProjectIdSplatRoute:
     ApiPublicProjectStorageProjectIdSplatRoute,
+  ApiPublicV1ChatCompletionsRoute: ApiPublicV1ChatCompletionsRoute,
   ApiPublicV1LivekitTokenRoute: ApiPublicV1LivekitTokenRoute,
 }
 export const routeTree = rootRouteImport

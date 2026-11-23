@@ -39,7 +39,7 @@ export function DeveloperKeysPanel() {
   });
 
   const base = API_BASE;
-  const endpoint = `${base}/chat`;
+  const endpoint = `${base}/chat/completions`;
 
   const active = (keys.data ?? []).filter((k) => !k.revoked_at);
 
@@ -55,7 +55,7 @@ export function DeveloperKeysPanel() {
       <div className="rounded-lg border border-border bg-background p-3 text-xs">
         <p className="mb-1 font-medium">What every key unlocks</p>
         <ul className="space-y-0.5 text-muted-foreground">
-          <li>💬 AI Chat &amp; Code — <code>/v1/chat</code></li>
+          <li>💬 AI Chat &amp; Code — <code>/v1/chat/completions</code></li>
           <li>🖼️ AI Images — <code>/v1/images</code></li>
           <li>📹 Live voice &amp; video streaming — <code>/v1/livekit/token</code></li>
         </ul>

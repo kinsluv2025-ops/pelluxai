@@ -1,5 +1,10 @@
 # Pellux AI roadmap
 
+## Editor and chat API cleanup
+- [x] Keep Project settings only in the bottom dock and Select element only in the preview toolbar.
+- [x] Remove legacy chat handler and dotted handler filename; retain the standard chat/completions API and update examples.
+- [x] Verify signed-in editor controls and chat API addresses: Settings opens, inspector activates, menu duplicates absent, legacy URLs 404, standard API requires a key (401).
+
 ## Luxmail code email delivery
 - [x] Confirm configured sender, reject blocked code sends, retain cleanup, and browser-check phone sign-up acknowledgement and sign-in sending-error display; eight regression tests pass.
 - [ ] Confirm delivery to a real inbox after publishing; preview acknowledgement and delivery logs do not establish inbox receipt.

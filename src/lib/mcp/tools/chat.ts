@@ -1,7 +1,7 @@
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 
-/** Same backend as POST /api/public/v1/chat, authorized by the connector sign-in. */
+/** Connector-authorized assistant tool; independent of the public chat completions API. */
 export default defineTool({
   name: "chat",
   title: "Ask Pellux AI",

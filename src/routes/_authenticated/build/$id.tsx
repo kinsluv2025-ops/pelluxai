@@ -1075,10 +1075,8 @@ ${t}` : t);
               className="min-h-28 resize-none rounded-2xl border-primary/30 bg-background text-sm shadow-inner focus-visible:ring-primary"
             />
             <ChatAttachBar ref={attachRef} onTranscript={(t) => setInstruction((v) => (v ? v + " " : "") + t)} actions={[
-              { label: "Select element", icon: MousePointerClick, onSelect: () => { setShowPreview(true); setInspecting(true); } },
               { label: "Reference a file", icon: FilePlus, onSelect: () => { const f = window.prompt("File to mention", activePath ?? "src/"); if (f) setInstruction((v) => (v ? v + " " : "") + "@" + f.trim() + " "); } },
               { label: "Add database & backend", icon: Database, onSelect: () => setInstruction((v) => (v ? v + "\n" : "") + "Add a database to save this app's data, with sign-in so each user sees their own records.") },
-              { label: "Project settings", icon: Settings2, onSelect: () => setSettingsOpen(true) },
             ]} />
             {mode === "chat" ? (
               <Button size="sm" className="w-full rounded-full" aria-label="Ask Pellux (free)" title="Ask Pellux (free)" onClick={() => ask.mutate(withPicked(instruction))} disabled={ask.isPending || !instruction.trim()}>
