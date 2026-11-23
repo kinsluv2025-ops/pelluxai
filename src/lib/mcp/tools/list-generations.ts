@@ -20,11 +20,14 @@ export default defineTool({
     if (type) q = q.eq("type", type);
     const { data, error } = await q;
     if (error) return { content: [{ type: "text", text: error.message }], isError: true };
-    const generations = (data ?? []).map((g) => ({
+    const { signVideoUrl } = await import("@/lib/video-link.server");
+    const generations = await Promise.all((data ?? []).map(async (g) => ({
       id: g.id, type: g.type, prompt: g.prompt, status: g.status,
-      output_url: g.output_url && !g.output_url.startsWith("data:") ? g.output_url : null,
+      output_url: g.type === "video"
+        ? await signVideoUrl(g.output_url, g.id)
+        : g.output_url && !g.output_url.startsWith("data:") ? g.output_url : null,
       created_at: g.created_at,
-    }));
+    })));
     return {
       content: [{ type: "text", text: JSON.stringify(generations) }],
       structuredContent: { generations },

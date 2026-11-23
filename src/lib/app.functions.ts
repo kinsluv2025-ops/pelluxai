@@ -392,7 +392,9 @@ export const listGenerations = createServerFn({ method: "GET" })
     const { signVideoUrl } = await import("@/lib/video-link.server");
     return Promise.all((rows ?? []).map(async (row) => ({
       ...row,
-      output_url: await signVideoUrl(generationOutputUrl(row.id, row.output_url)),
+      output_url: row.type === "video"
+        ? await signVideoUrl(row.output_url, row.id)
+        : generationOutputUrl(row.id, row.output_url),
     })));
   });
 
@@ -580,6 +582,8 @@ export const getVideoJobStatus = createServerFn({ method: "GET" })
       metadata: VideoMeta | null;
       created_at: string;
     };
+    const { signVideoUrl } = await import("@/lib/video-link.server");
+    if (row) row.output_url = await signVideoUrl(row.output_url, row.id);
     if (!row?.job_id || !videoProvider.isConfigured()) return row;
 
     const meta: VideoMeta = { ...(row.metadata ?? {}) };
@@ -636,8 +640,7 @@ export const getVideoJobStatus = createServerFn({ method: "GET" })
       .from("generations")
       .update({ status: finalStatus, output_url: status.url ?? null, metadata: next as never })
       .eq("id", data.id);
-    const { signVideoUrl } = await import("@/lib/video-link.server");
-    return { ...row, status: finalStatus, output_url: await signVideoUrl(status.url ?? null), metadata: next };
+    return { ...row, status: finalStatus, output_url: await signVideoUrl(status.url ?? null, row.id), metadata: next };
   });
 
 /** Manual "try again" from Video Studio — resets attempts and resubmits. */

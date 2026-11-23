@@ -1,0 +1,1 @@
+ALTER TABLE public.private_video_sources ALTER CONSTRAINT private_video_sources_generation_id_fkey DEFERRABLE INITIALLY DEFERRED;

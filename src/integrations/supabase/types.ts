@@ -797,6 +797,29 @@ export type Database = {
         }
         Relationships: []
       }
+      private_video_sources: {
+        Row: {
+          generation_id: string
+          source_url: string
+        }
+        Insert: {
+          generation_id: string
+          source_url: string
+        }
+        Update: {
+          generation_id?: string
+          source_url?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "private_video_sources_generation_id_fkey"
+            columns: ["generation_id"]
+            isOneToOne: true
+            referencedRelation: "generations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           avatar_url: string | null

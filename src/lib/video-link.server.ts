@@ -1,4 +1,4 @@
-// Signed, expiring links for gateway videos so only the owner who listed them can play them.
+// Signed, expiring links issued only after an owner-scoped generation read.
 const TTL_SECONDS = 6 * 60 * 60;
 
 async function hmac(text: string): Promise<string> {
@@ -9,12 +9,15 @@ async function hmac(text: string): Promise<string> {
   return Array.from(new Uint8Array(sig), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-/** Adds a short-lived signature to /api/public/video/<job> links; other URLs pass through. */
-export async function signVideoUrl(url: string | null): Promise<string | null> {
+/** Hide provider URLs behind a saved-generation link; legacy gateway links remain valid. */
+export async function signVideoUrl(url: string | null, generationId?: string): Promise<string | null> {
   const m = url?.match(/^\/api\/public\/video\/(video_[a-z0-9]+)(?:\?.*)?$/i);
-  if (!m) return url;
+  const id = generationId ?? m?.[1];
+  if (!url) return null;
+  if (!id) return null;
+  if (!/^(?:video_[a-z0-9]+|[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/i.test(id)) return null;
   const exp = Math.floor(Date.now() / 1000) + TTL_SECONDS;
-  return `/api/public/video/${m[1]}?exp=${exp}&sig=${await hmac(`${m[1]}.${exp}`)}`;
+  return `/api/public/video/${id}?exp=${exp}&sig=${await hmac(`${id}.${exp}`)}`;
 }
 
 export async function verifyVideoSignature(jobId: string, exp: string | null, sig: string | null): Promise<boolean> {

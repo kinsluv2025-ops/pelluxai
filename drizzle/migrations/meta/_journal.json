@@ -316,6 +316,20 @@
       "when": 1795197862942,
       "tag": "0044_domain_order_transfer_details",
       "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1795456869878,
+      "tag": "0045_private_video_sources",
+      "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1795456936688,
+      "tag": "0046_defer_video_source_parent_check",
+      "breakpoints": true
     }
   ]
 }
