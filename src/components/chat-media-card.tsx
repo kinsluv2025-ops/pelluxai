@@ -1,0 +1,53 @@
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { Download, Film, Loader2, Maximize2, X } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { GenerationImage } from '@/components/generation-image';
+import { Tool, ToolContent, ToolHeader } from '@/components/ai-elements/tool';
+import { getVideoJobStatus } from '@/lib/app.functions';
+import type { ChatMedia } from '@/lib/chat-media';
+import { toast } from 'sonner';
+
+export function ChatMediaCard({ media, onAnimate }: { media: ChatMedia; onAnimate: (media: ChatMedia) => void }) {
+  const [zoom, setZoom] = useState(false);
+  const video = useQuery({ queryKey: ['chat-video', media.id], queryFn: () => getVideoJobStatus({ data: { id: media.id } }),
+    enabled: media.kind === 'video', retry: false,
+    refetchInterval: (query) => ['completed', 'failed'].includes(query.state.data?.status ?? '') || query.state.error ? false : 8000,
+    refetchOnWindowFocus: true,
+  });
+  const failed = Boolean(video.error) || video.data?.status === 'failed';
+  const ready = media.kind === 'image' || video.data?.status === 'completed';
+  const url = video.data?.output_url;
+  async function downloadVideo() {
+    if (!url) return;
+    try {
+      const response = await fetch(url);
+      if (!response.ok) throw new Error('This video is no longer available.');
+      const objectUrl = URL.createObjectURL(await response.blob());
+      const a = document.createElement('a'); a.href = objectUrl; a.download = 'pellux-video.mp4'; a.click();
+      setTimeout(() => URL.revokeObjectURL(objectUrl), 30_000);
+    } catch (error) { toast.error(error instanceof Error ? error.message : 'Download failed.'); }
+  }
+  return <div className="max-w-lg space-y-2">
+    <Tool defaultOpen={false}>
+      <ToolHeader type="tool-media" title={media.kind === 'image' ? 'Create image' : 'Create video'} state={failed ? 'output-error' : ready ? 'output-available' : 'input-available'} />
+      <ToolContent><p className="whitespace-pre-wrap text-sm">{media.prompt}</p></ToolContent>
+    </Tool>
+    {media.kind === 'image' && media.url ? <>
+      <GenerationImage url={media.url} alt={media.prompt} />
+      <div className="flex gap-2">
+        <Button variant="ghost" size="icon" aria-label="Expand image" title="Expand image" onClick={() => setZoom(true)}><Maximize2 className="size-4" /></Button>
+        <Button variant="outline" size="sm" onClick={() => onAnimate(media)}><Film className="size-4" /> Animate to video</Button>
+      </div>
+      {zoom && <div role="dialog" aria-modal="true" aria-label="Expanded image" className="fixed inset-0 z-50 overflow-y-auto bg-background p-6">
+        <Button variant="ghost" size="icon" className="fixed right-4 top-4" aria-label="Close expanded image" onClick={() => setZoom(false)}><X className="size-5" /></Button>
+        <div className="mx-auto max-w-3xl"><GenerationImage url={media.url} alt={media.prompt} /></div>
+      </div>}
+    </> : media.kind === 'video' && ready && url ? <>
+      <video src={url} controls playsInline loop preload="metadata" className="aspect-video w-full rounded-lg bg-muted" />
+      <Button variant="outline" size="sm" onClick={() => void downloadVideo()}><Download className="size-4" /> Download video</Button>
+    </> : media.kind === 'video' ? <div role="status" className="flex aspect-video items-center justify-center gap-2 rounded-lg bg-muted text-sm text-muted-foreground">
+      {failed ? <span>{video.error instanceof Error ? video.error.message : 'Video creation failed.'}</span> : <><Loader2 className="size-5 animate-spin" /> Creating video…</>}
+    </div> : null}
+  </div>;
+}

@@ -103,3 +103,8 @@
 ## All-provider video privacy
 - [x] Replace provider links in studio, status replies and connected-tool listings with revocable saved-video links; keep upstream addresses service-only, including live updates.
 - [x] Twelve media tests pass; signed-in disposable video played at 854×480, seeking returned 206, the same link returned 404 after deletion, and the video disappeared after reload. Republish needed; previously exposed provider links and downloaded copies cannot be revoked.
+
+## Combined chat media
+- [ ] Add Chat/Image/Video composer choices and + menu.
+- [ ] Save inline media references and restore video progress on reopen.
+- [ ] Verify signed-in chat and media creation; report provider blockers.
