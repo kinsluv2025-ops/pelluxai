@@ -1184,7 +1184,7 @@ ${t}` : t);
               />
             )}
             <BuildDetailsTimeline runs={runs} onPreview={() => { setShowPreview(true); setMobileTab("canvas"); }} />
-            {plan && planOptions.length > 1 && (
+            {plan && !propose.isPending && planOptions.length > 1 && (
               <div className="space-y-2 text-xs">
                 <p className="font-medium">Choose how to build ({planOptions.length} options)</p>
                 {planOptions.map((o, i) => (
@@ -1223,7 +1223,7 @@ ${t}` : t);
                 </Button>
               </div>
             )}
-            {plan && planOptions.length <= 1 && (
+            {plan && !propose.isPending && planOptions.length <= 1 && (
               <div className="space-y-2 rounded-lg border border-border p-3 text-xs">
                 <p className="font-medium">Plan</p>
                 <PlanDetails plan={plan} defaultOpen />
