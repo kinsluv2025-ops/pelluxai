@@ -1,1 +1,2 @@
 - Domain registrar keys are saved via owner-only domain API actions into service-role-only `project_secrets` (masked previews only), so keys never reach buyers.
+- Signed video delivery checks a completed saved generation on every request and streams uncached bytes without exposing provider links, so deletion revokes future playback.

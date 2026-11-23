@@ -96,3 +96,6 @@
 ## Uploaded chat design
 - [x] Match the neutral dark chat layout, mobile history, composer and reply actions without changing account access.
 - [x] Verified a real signed-in reply, saved history, close button and nonempty text download; phone/desktop have no horizontal overflow or browser errors.
+
+## Selected video privacy finding
+- [x] Require a completed saved generation after signature verification; stream without cached redirects or reusable provider links. Four security regression tests pass and unsigned HTTP requests return 404.
