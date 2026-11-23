@@ -34,14 +34,14 @@ export function ChatMediaCard({ media, onAnimate }: { media: ChatMedia; onAnimat
       <ToolContent><p className="whitespace-pre-wrap text-sm">{media.prompt}</p></ToolContent>
     </Tool>
     {media.kind === 'image' && media.url ? <>
-      <GenerationImage url={media.url} alt={media.prompt} />
+      <GenerationImage url={media.url} alt={media.prompt} preserveAspect />
       <div className="flex gap-2">
         <Button variant="ghost" size="icon" aria-label="Expand image" title="Expand image" onClick={() => setZoom(true)}><Maximize2 className="size-4" /></Button>
         <Button variant="outline" size="sm" onClick={() => onAnimate(media)}><Film className="size-4" /> Animate to video</Button>
       </div>
       {zoom && <div role="dialog" aria-modal="true" aria-label="Expanded image" className="fixed inset-0 z-50 overflow-y-auto bg-background p-6">
         <Button variant="ghost" size="icon" className="fixed right-4 top-4" aria-label="Close expanded image" onClick={() => setZoom(false)}><X className="size-5" /></Button>
-        <div className="mx-auto max-w-3xl"><GenerationImage url={media.url} alt={media.prompt} /></div>
+        <div className="mx-auto max-w-3xl"><GenerationImage url={media.url} alt={media.prompt} preserveAspect /></div>
       </div>}
     </> : media.kind === 'video' && ready && url ? <>
       <video src={url} controls playsInline loop preload="metadata" className="aspect-video w-full rounded-lg bg-muted" />

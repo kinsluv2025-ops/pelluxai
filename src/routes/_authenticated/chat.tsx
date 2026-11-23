@@ -6,7 +6,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import rehypeHighlight from "rehype-highlight";
-import { Brain, Copy, Palette, Download, FileText, Paperclip, Plus, RefreshCw, Square, Trash2, Pencil, X, Volume2, ArrowUp, Menu } from "lucide-react";
+import { Brain, Copy, Palette, Download, FileText, Paperclip, Plus, RefreshCw, Square, Trash2, Pencil, X, Volume2, ArrowUp, Menu, Image, Film, MessageCircle } from "lucide-react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { ChatMediaCard } from '@/components/chat-media-card';
+import { createChatMedia } from '@/lib/chat-media.functions';
+import { detectMediaIntent, parseChatMedia, type ChatMedia } from '@/lib/chat-media';
 import { BrandLogo } from "@/components/brand-logo";
 import { VoiceInputButton } from "@/components/voice-input-button";
 import { toast } from "sonner";
@@ -194,7 +198,11 @@ function ChatPage() {
   const [streaming, setStreaming] = useState("");
   const [busy, setBusy] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const responding = busy || submitting;
+  const [creationMode, setCreationMode] = useState<'chat' | 'image' | 'video'>('chat');
+  const [aspectRatio, setAspectRatio] = useState<'1:1' | '16:9' | '9:16'>('1:1');
+  const [mediaBusy, setMediaBusy] = useState(false);
+  const [mediaStatus, setMediaStatus] = useState('');
+  const responding = busy || submitting || mediaBusy;
   const [attachments, setAttachments] = useState<ChatAttachment[]>([]);
   // Keyed by image data URL while OCR extraction is in flight.
   const [ocrPending, setOcrPending] = useState<Record<string, boolean>>({});
@@ -296,7 +304,10 @@ function ChatPage() {
         method: "POST",
         headers: { "content-type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
         signal: controller.signal,
-        body: JSON.stringify({ conversationId, model, messages: history.map((m) => ({ role: m.role, content: m.content })), ...(files.length ? { attachments: files } : {}) }),
+        body: JSON.stringify({ conversationId, model, messages: history.map((m) => {
+          const media = parseChatMedia(m.content);
+          return { role: m.role, content: media ? `Created ${media.kind}: ${media.prompt}` : m.content };
+        }), ...(files.length ? { attachments: files } : {}) }),
       });
       if (res.status === 499 || controller.signal.aborted) return;
       if (!res.ok || !res.body) {
@@ -329,6 +340,15 @@ function ChatPage() {
     const typed = text.trim();
     if (!typed || responding) return;
     const content = typed;
+    const intent = creationMode === 'chat' ? detectMediaIntent(typed) : creationMode;
+    if (intent === 'image' && attachments.length) {
+      toast.error('Image creation uses your description. Remove attachments first, or use Video to animate a picture.');
+      return;
+    }
+    if (intent === 'video' && attachments.some(file => file.kind !== 'image')) {
+      toast.error('Video creation accepts a starting picture, not text files.');
+      return;
+    }
 
     const controller = new AbortController();
     abortRef.current = controller;
@@ -357,7 +377,28 @@ function ChatPage() {
     }
     await queryClient.invalidateQueries({ queryKey: ["messages", conversationId] });
     controller.signal.throwIfAborted();
-    await streamAnswer(conversationId, [...list, saved as UIMessage], files);
+    if (intent !== 'chat') {
+      setMediaBusy(true);
+      setMediaStatus(intent === 'image' ? 'Creating image…' : 'Starting video…');
+      try {
+        const source = files.find(file => file.kind === 'image');
+        const reply = await createChatMedia({ data: { conversationId, prompt: content, kind: intent, aspectRatio,
+          ...(intent === 'video' && source?.kind === 'image' ? { sourceUrl: source.dataUrl } : {}) } });
+        queryClient.setQueryData<UIMessage[]>(['messages', conversationId], current => [...(current ?? []), reply as UIMessage]);
+        await queryClient.invalidateQueries({ queryKey: ['messages', conversationId] });
+        await queryClient.invalidateQueries({ queryKey: ['profile'] });
+        playSound('success');
+      } catch (error) {
+        setInput(content);
+        setAttachments(files);
+        const reason = error instanceof Error ? error.message : 'Media creation could not start.';
+        await saveMessage({ data: { conversationId, role: 'assistant', content: `${intent === 'video' ? 'Video' : 'Image'} creation could not finish: ${reason}` } });
+        await queryClient.invalidateQueries({ queryKey: ['messages', conversationId] });
+        throw error;
+      } finally { setMediaBusy(false); setMediaStatus(''); }
+    } else {
+      await streamAnswer(conversationId, [...list, saved as UIMessage], files);
+    }
     } catch (error) {
       if (!controller.signal.aborted) toast.error(error instanceof Error ? error.message : "Could not send your message.");
     } finally {
@@ -369,6 +410,8 @@ function ChatPage() {
   async function regenerate() {
     if (!c || responding) return;
     const lastAssistant = [...list].reverse().find((m) => m.role === "assistant");
+    const media = lastAssistant && parseChatMedia(lastAssistant.content);
+    if (media) { setCreationMode(media.kind); setInput(media.prompt); return; }
     if (lastAssistant?.created_at) {
       const { deleteMessagesFrom } = await import("@/lib/app.functions");
       await deleteMessagesFrom({
@@ -388,6 +431,24 @@ function ChatPage() {
     await deleteMessagesFrom({ data: { conversationId: c, createdAt: message.created_at } });
     await queryClient.invalidateQueries({ queryKey: ["messages", c] });
     await send(next);
+  }
+
+  async function prepareAnimation(media: ChatMedia) {
+    if (responding || !media.url) return;
+    try {
+      const { data } = await supabase.auth.getSession();
+      const response = await fetch(media.url, { headers: isPrivateGenerationMedia(media.url) && data.session
+        ? { Authorization: `Bearer ${data.session.access_token}` } : {} });
+      if (!response.ok) throw new Error('Could not load the starting picture.');
+      const blob = await response.blob();
+      const file = new File([blob], 'starting-image.png', { type: blob.type || 'image/png' });
+      const dataUrl = await readAsDataUrl(file);
+      if (dataUrl.length > 8_000_000) throw new Error('This starting picture is too large for video creation.');
+      setAttachments([{ kind: 'image', name: file.name, mimeType: file.type, dataUrl }]);
+      setCreationMode('video');
+      setInput(`Animate this picture: ${media.prompt}`);
+      composerRef.current?.focus();
+    } catch (error) { toast.error(error instanceof Error ? error.message : 'Could not prepare this picture.'); }
   }
 
   return (
@@ -486,12 +547,13 @@ function ChatPage() {
             <div className="mx-auto max-w-2xl py-12 text-center sm:py-20">
               <BrandLogo compact className="mb-4 justify-center" imageClassName="size-12" />
               <h2 className="mb-2 text-xl font-medium">How can I help you today?</h2>
-              <p className="text-sm text-muted-foreground">Ask anything. Upload files, use voice, or create designs, PDFs, charts and code.</p>
             </div>
           )}
 
           <div className="mx-auto max-w-3xl space-y-4">
-            {list.map((message) => (
+            {list.map((message) => {
+              const media = message.role === 'assistant' ? parseChatMedia(message.content) : null;
+              return (
               <article
                 key={message.id}
                 className={cn(
@@ -509,10 +571,12 @@ function ChatPage() {
                     )}
                   </div>
                 </div>
-                <div id={`msg-body-${message.id}`}><MessageBody content={message.content} /></div>
+                <div id={`msg-body-${message.id}`}>{media
+                  ? <ChatMediaCard media={media} onAnimate={(media) => void prepareAnimation(media)} />
+                  : <MessageBody content={message.content} />}</div>
                 <div className="mt-2 flex flex-wrap items-center gap-2">
-                  <CopyButton text={message.content} label="Copy message" />
-                  {message.role === "assistant" && (
+                  <CopyButton text={media?.prompt ?? message.content} label="Copy message" />
+                  {message.role === "assistant" && !media && (
                     <>
                       <Button type="button" size="sm" variant="ghost" aria-label="Read aloud" title="Read aloud" onClick={() => speak(message.content)}>
                         <Volume2 className="size-3.5" />
@@ -539,7 +603,7 @@ function ChatPage() {
                   </div>
                 ) : null}
               </article>
-            ))}
+            ); })}
 
             {responding && !streaming && (
               <div role="status" aria-label="Pellux AI is preparing a reply" className="px-4 py-3">
@@ -550,7 +614,7 @@ function ChatPage() {
                     <span className="size-2 rounded-full bg-foreground motion-safe:animate-pulse [animation-delay:150ms]" />
                     <span className="size-2 rounded-full bg-foreground motion-safe:animate-pulse [animation-delay:300ms]" />
                   </span>
-                  <span>Preparing a reply…</span>
+                  <span>{mediaStatus || 'Preparing a reply…'}</span>
                 </div>
               </div>
             )}
@@ -571,6 +635,21 @@ function ChatPage() {
           }}
         >
           <div className="mx-auto max-w-3xl space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <div role="group" aria-label="Creation mode" className="flex items-center gap-1">
+                {([{ id: 'chat', label: 'Chat', Icon: MessageCircle }, { id: 'image', label: 'Image', Icon: Image }, { id: 'video', label: 'Video', Icon: Film }] as const).map(({ id, label, Icon }) =>
+                  <Button key={id} type="button" size="sm" variant={creationMode === id ? 'secondary' : 'ghost'} disabled={responding} aria-pressed={creationMode === id} onClick={() => setCreationMode(id)}><Icon className="size-4" />{label}</Button>)}
+              </div>
+              {creationMode !== 'chat' && <>
+                <select aria-label="Aspect ratio" value={aspectRatio} disabled={responding} onChange={e => {
+                  const value = e.target.value;
+                  if (value === '1:1' || value === '16:9' || value === '9:16') setAspectRatio(value);
+                }} className="rounded-md border border-input bg-background px-2 py-1 text-xs">
+                  <option value="1:1">Square</option><option value="16:9">Landscape</option><option value="9:16">Portrait</option>
+                </select>
+                <span className="text-xs text-muted-foreground">{creationMode === 'video' ? '5 seconds · Uses video credits' : 'Uses image credits'}</span>
+              </>}
+            </div>
             {attachments.length > 0 && (
               <AttachmentGrid
                 files={attachments}
@@ -590,21 +669,18 @@ function ChatPage() {
                 e.target.value = "";
               }}
             />
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="rounded-full"
-              aria-label="Attach files"
-              onClick={() => fileInputRef.current?.click()}
-            >
-              <Paperclip className="size-4" />
-            </Button>
+            <DropdownMenu><DropdownMenuTrigger asChild>
+              <Button type="button" variant="ghost" size="icon" className="shrink-0 rounded-full" disabled={responding} aria-label="Chat options"><Plus className="size-4" /></Button>
+            </DropdownMenuTrigger><DropdownMenuContent align="start">
+              <DropdownMenuItem onSelect={() => fileInputRef.current?.click()}><Paperclip className="size-4" />Attach files</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setCreationMode('image')}><Image className="size-4" />Create image</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setCreationMode('video')}><Film className="size-4" />Create video</DropdownMenuItem>
+            </DropdownMenuContent></DropdownMenu>
             <Textarea
               ref={composerRef}
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Message Pellux…"
+              placeholder={creationMode === 'image' ? 'Describe your image…' : creationMode === 'video' ? 'Describe your video…' : 'Message Pellux…'}
               rows={1}
               className="max-h-40 min-h-10 flex-1 resize-none border-0 bg-transparent shadow-none focus-visible:ring-0"
               aria-label="Message"
@@ -616,12 +692,12 @@ function ChatPage() {
               }}
             />
             <VoiceInputButton onText={(t) => setInput((c) => (c.trim() ? `${c.trimEnd()} ${t}` : t))} />
-            {responding ? (
+            {responding && !mediaBusy ? (
               <Button type="button" size="icon" className="shrink-0 rounded-lg" aria-label="Stop reply" onClick={() => abortRef.current?.abort()}>
                 <Square className="size-4" />
               </Button>
             ) : (
-              <Button type="submit" size="icon" className="shrink-0 rounded-lg" disabled={!input.trim()} aria-label="Send message">
+              <Button type="submit" size="icon" className="shrink-0 rounded-lg" disabled={!input.trim() || responding} aria-label="Send message">
                 <ArrowUp className="size-4" />
               </Button>
             )}

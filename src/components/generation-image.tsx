@@ -15,7 +15,7 @@ async function withSlot<T>(fn: () => Promise<T>): Promise<T> {
 }
 
 /** Fetch each private image separately with the same account's bearer token. */
-export function GenerationImage({ url, alt }: { url: string; alt: string }) {
+export function GenerationImage({ url, alt, preserveAspect = false }: { url: string; alt: string; preserveAspect?: boolean }) {
   const privateMedia = isPrivateGenerationMedia(url);
   const [source, setSource] = useState<string | null>(null);
   const [error, setError] = useState(false);
@@ -54,7 +54,7 @@ export function GenerationImage({ url, alt }: { url: string; alt: string }) {
   }, [url]);
   const visibleUrl = privateMedia ? source : url;
   return <>
-    {visibleUrl ? <img src={visibleUrl} alt={alt} loading="lazy" className="aspect-square w-full object-cover" /> :
+    {visibleUrl ? <img src={visibleUrl} alt={alt} loading="lazy" className={preserveAspect ? 'h-auto w-full object-contain' : 'aspect-square w-full object-cover'} /> :
       <div className="grid aspect-square place-items-center bg-muted text-sm text-muted-foreground">
         {error ? "Could not load this image." : <Loader2 aria-label="Loading image" className="size-5 animate-spin" />}
       </div>}
