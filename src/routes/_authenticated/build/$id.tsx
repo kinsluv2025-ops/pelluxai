@@ -42,10 +42,7 @@ import { MessageSquare, SlidersHorizontal } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
 import { ErrorState } from "@/components/app-shell";
 import { ProjectSettingsDialog } from "@/components/project-settings-dialog";
-import { ProjectSecretsButton } from "@/components/project-secrets-button";
-import { AppDataExplorerButton } from "@/components/app-data-explorer-button";
-import { AppDatabaseButton } from "@/components/app-database-button";
-import { CloudBackendButton } from "@/components/cloud-backend-button";
+import { BackendHub } from "@/components/backend-hub";
 import { ProjectUsersButton } from "@/components/project-users-button";
 import { ProjectSecurityButton } from "@/components/project-security-button";
 import { PreviewErrorsPanel } from "@/components/preview-errors-panel";
@@ -797,10 +794,7 @@ ${t}` : t);
             <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto sm:justify-end [&::-webkit-scrollbar]:hidden">
               <ProjectZipButton name={project.data?.project.name ?? "project"} files={files} />
               <ProjectHistoryDialog versions={versions.data ?? []} restoring={restore.isPending} onRestore={(v) => restore.mutate(v)} open={historyOpen} onOpenChange={setHistoryOpen} />
-              <ProjectSecretsButton projectId={id} />
-              <AppDataExplorerButton projectId={id} />
-              <AppDatabaseButton projectId={id} />
-              <CloudBackendButton projectId={id} />
+              <BackendHub projectId={id} />
               <ProjectSettingsDialog
                 projectId={id}
                 projectName={project.data?.project.name ?? "project"}

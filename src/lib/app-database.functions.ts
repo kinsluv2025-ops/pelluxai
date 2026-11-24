@@ -125,3 +125,16 @@ export const updateAppJob = createServerFn({ method: "POST" })
     else await scoped(q.update({ active: data.action === "resume" }));
     return { ok: true };
   });
+
+/** Gives every project its own database automatically; safe to call repeatedly. */
+export const ensureAppDatabase = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: { projectId: string }) => idInput.parse(i))
+  .handler(async ({ data, context }) => {
+    const db = await ownerDb(context, data.projectId);
+    const { data: row } = await db.from("app_databases").select("schema_name").eq("project_id", data.projectId).maybeSingle();
+    if (row) return { ok: true, created: false };
+    const { error } = await db.rpc("appdb_provision", { _project_id: data.projectId, _user: context.userId });
+    if (error) throw new Error("Could not create the database.");
+    return { ok: true, created: true };
+  });
