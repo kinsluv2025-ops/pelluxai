@@ -3,8 +3,7 @@ import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   MessageSquare,
-  ImageIcon,
-  Clapperboard,
+  Mic,
   Code2,
   FolderKanban,
   History,
@@ -28,8 +27,7 @@ import { cn } from "@/lib/utils";
 
 const NAV = [
   { to: "/chat", label: "Chat", icon: MessageSquare },
-  { to: "/images", label: "Image Studio", icon: ImageIcon },
-  { to: "/videos", label: "Video & Audio", icon: Clapperboard },
+  { to: "/voice", label: "Audio", icon: Mic },
   { to: "/code", label: "Code", icon: Code2 },
   { to: "/run", label: "Run", icon: Play },
   { to: "/build", label: "Projects", icon: FolderKanban },
@@ -42,7 +40,6 @@ const NAV = [
 
 const BOTTOM_NAV = [
   { to: "/chat", label: "Chat", icon: MessageSquare },
-  { to: "/images", label: "Image", icon: ImageIcon },
   { to: "/run", label: "Run", icon: Play },
   { to: "/build", label: "Projects", icon: FolderKanban },
 ] as const;
@@ -124,7 +121,7 @@ export function AppShell({
               to={item.to}
               className={cn(
                 "flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-                (pathname.startsWith(item.to) || (item.to === "/videos" && pathname.startsWith("/voice"))) && "bg-accent text-foreground",
+                pathname.startsWith(item.to) && "bg-accent text-foreground",
               )}
             >
               <item.icon className="size-4" aria-hidden />

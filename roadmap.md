@@ -105,6 +105,7 @@
 - [x] Twelve media tests pass; signed-in disposable video played at 854×480, seeking returned 206, the same link returned 404 after deletion, and the video disappeared after reload. Republish needed; previously exposed provider links and downloaded copies cannot be revoked.
 
 ## Combined chat media
+- [x] Remove standalone Image and Video workspace navigation buttons; keep Audio accessible and preserve saved media and studio pages.
 - [x] Add Chat/Image/Video composer choices and + menu.
 - [x] Save media references, resolve video progress on reopen, and preserve visible creation failures in saved messages.
 - [x] Verify real chat reply, image creation/reopen/download/expand, animation setup, phone/desktop layout, and video credit rejection; 14 tests pass and build is clean.
