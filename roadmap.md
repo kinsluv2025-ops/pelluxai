@@ -6,7 +6,9 @@
 - [x] Use the approved saved Grok service for chat videos, including natural-language requests; signed-in phone check confirms the selected service and retained prompt/error after reload, with no page errors.
 - [ ] Verify a paid chat video starts and plays inline; blocked by insufficient account credits.
 - [x] Inspect Studio, Run, History, connected tools, retries, scheduler, credit and private-playback source; make Chat honor safe pre-charge deferrals.
-- [ ] Repair Studio/Run/History/connected-tool starts and completion tracking, without automatic paid resubmission; approved by user.
+- [x] Repair Studio/Run/History/connected-tool starts and completion tracking: shared paid starts, no automatic resubmission, bounded existing-cron polling and private video archival.
+- [x] Verify phone/desktop controls, History players, Run/Studio credit rejection and expired-file notices; 38 regression tests pass.
+- [ ] Verify newly charged video completion, archival and playback end-to-end; blocked by fewer than 60 purchased credits. Republish is required for connected tools and scheduled completion.
 
 ## Editor and chat API cleanup
 - [x] Keep Project settings only in the bottom dock and Select element only in the preview toolbar.

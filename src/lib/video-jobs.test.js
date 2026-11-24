@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { transform } from 'sucrase';
 
-function setup({ status = 'processing', poll = { status: 'completed', url: 'https://media.example/video.mp4' }, insufficient = false, count = 1 } = {}) {
+function setup({ status = 'processing', poll = { status: 'completed', url: 'https://media.example/video.mp4' }, insufficient = false, count = 1, archiveError = null } = {}) {
   const rows = Array.from({ length: count }, (_, i) => ({ id: `video-${i}`, type: 'video', status, job_id: `xai:job-${i}`, output_url: status === 'completed' ? '/protected' : null, metadata: {}, model: 'xai/grok-imagine-video-1.5', prompt: 'test', created_at: '2020-01-01T00:00:00Z', user_id: 'owner' }));
   const calls = { starts: 0, polls: 0, spends: 0, refunds: 0 };
   const db = { from(table) {
@@ -28,6 +28,7 @@ function setup({ status = 'processing', poll = { status: 'completed', url: 'http
   class InsufficientCreditsError extends Error {}
   class RateLimitError extends Error {}
   const modules = {
+    '@/lib/video-archive.server': { archiveVideo: async (_, id) => { if (archiveError) throw archiveError; return `/api/public/video/${id}`; } },
     '@/lib/validation': { videoRequestSchema: { parse: x => x } },
     '@/lib/video-errors': { categorizeVideoError: () => 'provider_failure' },
     '@/lib/video-progress': { isVideoSettled: s => s === 'completed' || s === 'failed' },
@@ -81,4 +82,24 @@ test('provider denial stops subsequent automated polls without another generatio
 test('background work is bounded and caller scoped', async () => {
   const x = setup({ count: 6 }); assert.equal(await x.refreshPendingVideos(x.db, 'owner', 2), 2);
   assert.equal(x.calls.polls, 2); assert.equal(await x.refreshPendingVideos(x.db, 'other', 2), 0);
+});
+test('completion saves the private archive marker and a protected link', async () => {
+  const x = setup(); const r = await x.refreshVideoJob(x.db, 'video-0');
+  assert.equal(r.status, 'completed'); assert.equal(r.metadata.storedVideo, true);
+  assert.equal(x.rows[0].output_url, '/api/public/video/video-0');
+});
+test('temporary archival failure retains the original job for safe read recovery', async () => {
+  const x = setup({ archiveError: new Error('storage interrupted') });
+  const r = await x.refreshVideoJob(x.db, 'video-0');
+  assert.equal(r.status, 'processing'); assert.equal(x.calls.starts, 0);
+});
+test('terminal archival denial stops background retries without another paid job', async () => {
+  const x = setup({ archiveError: Object.assign(new Error('denied'), { httpStatus: 403 }) });
+  assert.equal((await x.refreshVideoJob(x.db, 'video-0')).status, 'failed');
+  await x.refreshVideoJob(x.db, 'video-0'); assert.equal(x.calls.polls, 1); assert.equal(x.calls.starts, 0);
+});
+test('each fresh user request spends credits, including an explicit retry', async () => {
+  const x = setup();
+  for (let i = 0; i < 2; i++) await x.startVideoJob({ prompt: 'test' }, { supabase: x.db, userId: 'owner' });
+  assert.equal(x.calls.spends, 2); assert.equal(x.calls.starts, 2);
 });

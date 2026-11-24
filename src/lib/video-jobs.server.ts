@@ -82,7 +82,8 @@ export async function startVideoJob(input: unknown, context: VideoContext) {
         provider: videoProvider.id,
         model: resolvedVideo.model ?? null,
         prompt: data.prompt,
-        status: job.status,
+        // Even an immediately finished render must pass through archival.
+        status: job.status === 'completed' ? 'processing' : job.status,
         job_id: job.id,
         metadata: {
           durationSeconds: data.durationSeconds,
@@ -139,9 +140,12 @@ export async function refreshVideoJob(db: SupabaseClient<Database>, id: string) 
       outputUrl = await archiveVideo(row.user_id, row.id, row.job_id, status.url);
       storedVideo = true;
     } catch (error) {
-      const next = { ...meta, lastPollError: friendly(error, 'Saving the finished video; checking again shortly.') };
-      await db.from('generations').update({ metadata: next }).eq('id', id).eq('status', row.status).eq('job_id', row.job_id);
-      return respond({ ...row, metadata: next });
+      const message = friendly(error, 'Saving the finished video; checking again shortly.');
+      const httpStatus = error && typeof error === 'object' && 'httpStatus' in error ? Number(error.httpStatus) : 0;
+      const terminal = [400, 401, 402, 403, 404].includes(httpStatus);
+      const next = { ...meta, lastPollError: message, ...(terminal ? { lastError: message, errorCategory: 'provider_failure' } : {}) };
+      await db.from('generations').update({ metadata: next, ...(terminal ? { status: 'failed' } : {}) }).eq('id', id).eq('status', row.status).eq('job_id', row.job_id);
+      return respond({ ...row, metadata: next, ...(terminal ? { status: 'failed' } : {}) });
     }
   }
   const next = { ...meta, lastPollError: null, ...(storedVideo ? { storedVideo: true } : {}),
