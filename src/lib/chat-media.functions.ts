@@ -4,6 +4,7 @@ import { requireActiveUser } from '@/lib/active-user.server';
 import { generateImage, createVideoJob } from '@/lib/app.functions';
 import { encodeChatMedia } from '@/lib/chat-media';
 import { CHAT_VIDEO_MODEL } from '@/lib/video-progress';
+import { submitVideoPart } from '@/lib/video-submission';
 
 export const createChatMedia = createServerFn({ method: 'POST' })
   .middleware([requireActiveUser])
@@ -25,9 +26,9 @@ export const createChatMedia = createServerFn({ method: 'POST' })
       if (!image?.url) throw new Error('No image was returned.');
       content = encodeChatMedia({ kind: 'image', id: image.id, url: image.url, prompt: data.prompt });
     } else {
-      const result = await createVideoJob({ data: { prompt: data.prompt, aspectRatio: data.aspectRatio, durationSeconds: 5,
+      const result = await submitVideoPart(() => createVideoJob({ data: { prompt: data.prompt, aspectRatio: data.aspectRatio, durationSeconds: 5,
         model: data.model ?? CHAT_VIDEO_MODEL,
-        ...(data.sourceUrl ? { sourceUrl: data.sourceUrl, sourceKind: 'image' as const } : {}) } });
+        ...(data.sourceUrl ? { sourceUrl: data.sourceUrl, sourceKind: 'image' as const } : {}) } }));
       if (!result.ok) throw new Error(result.error);
       if (!result.job) throw new Error('The video could not be saved.');
       content = encodeChatMedia({ kind: 'video', id: result.job.id, prompt: data.prompt });
