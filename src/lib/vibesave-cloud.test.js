@@ -10,7 +10,7 @@ function client(windowOptions = {}, configStatuses = [], origin = "http://localh
   const requests = [];
   const saved = [];
   const user = { id: "cloud-account", email: "cloud@example.test", displayName: "Cloud User" };
-  const context = { Response, JSON, Error, URL, setTimeout: (f) => setTimeout(f, 0), localStorage: {
+  const context = { Response, JSON, Error, URL, navigator: windowOptions.navigator ?? { onLine: true }, setTimeout: (f) => setTimeout(f, 0), localStorage: {
     getItem: (k) => values.get(k) ?? null,
     setItem: (k,v) => values.set(k,v), removeItem: (k) => values.delete(k),
   }, window: { prompt: () => null, ...windowOptions }, fetch: async (url, options) => {
@@ -44,11 +44,24 @@ describe("VibeSave real Cloud", () => {
     expect((await c.cloudFetch("/api/health")).status).toBe(200);
     expect(c.requests.length).toBe(2);
   });
-  it("shows a clear message when no Cloud address can be reached", async () => {
-    const c = client({}, [], "https://pelluxai.com", ["https://pelluxai.com"]);
+  it("keeps retrying both Cloud addresses, then names the blocker and the fix", async () => {
+    const c = client({}, [], "https://pelluxai.com", ["https://pelluxai.com", "https://pelluxai.lovable.app"]);
     const r = await c.cloudFetch("/api/health");
     expect(r.status).toBe(400);
-    expect((await r.json()).error).toMatch(/Cannot reach Pellux Cloud/);
+    expect(c.requests).toHaveLength(6);
+    expect((await r.json()).error).toMatch(/blocking pelluxai\.com.*ad blocker/);
+  });
+  it("uses the backup Cloud address with the session kept out of headers", async () => {
+    const c = client({}, [], "https://pelluxai.com", ["https://pelluxai.com"]);
+    await c.cloudFetch("/api/auth/login", { body: JSON.stringify({ email: "cloud@example.test", password: "secret123" }) });
+    const fn = c.requests.find((r) => r.url.startsWith("https://pelluxai.lovable.app/api/public/project-fn"));
+    expect(fn.body.sessionToken).toBe("real-session");
+    expect(fn.headers.Authorization).toBeUndefined();
+  });
+  it("tells an offline visitor to turn on Wi-Fi or mobile data", async () => {
+    const c = client({ navigator: { onLine: false } }, [], "https://pelluxai.com", ["https://pelluxai.com", "https://pelluxai.lovable.app"]);
+    const r = await c.cloudFetch("/api/health");
+    expect((await r.json()).error).toMatch(/offline.*Wi-Fi or mobile data/);
   });
   it("routes protected preview-host requests to reachable public Cloud without changing local development", async () => {
     const preview = client({}, [], "https://id-preview--ab70373c-a874-4b08-b453-633e9087857c.lovable.app");

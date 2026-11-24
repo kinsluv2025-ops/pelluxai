@@ -25,14 +25,33 @@ function storeToken(value: string|null){
 function token(){return localStorage.getItem(KEY)||(window.origin==="null"?tabState()[KEY]:null);}
 // Published opaque pages have no persistent browser storage; retain only this project's session in its own tab.
 const restored=token();if(restored)localStorage.setItem(KEY,restored);
-// Mobile networks drop single requests; retry a failed connection once before telling the visitor.
+// Mobile networks and browser shields drop or block single requests; retry across both Cloud addresses, then explain the exact fix.
+const HOSTS=[BASE,...["https://pelluxai.com","https://pelluxai.lovable.app"].filter((h)=>h!==BASE)];
+let reachable=BASE;
+export const CLOUD_ERRORS={
+ offline:"Your device is offline. Turn on Wi-Fi or mobile data - VibeSave reconnects by itself as soon as you are back online.",
+ timeout:"Pellux Cloud is taking too long to answer on this network. Move to a stronger signal or switch between Wi-Fi and mobile data - VibeSave keeps retrying.",
+ blocked:"Something on this device is blocking pelluxai.com. Turn off your ad blocker, Brave Shields, VPN or Private DNS for this page (or allow pelluxai.com), then tap Retry now.",
+};
 async function send(path: string, baseHeaders: Record<string,string>, body: any, authenticated: boolean){
- const headers={...baseHeaders};let payload=body;
- if(authenticated){const t=token();if(!t)throw new Error("Sign in first.");if(BASE==="https://pelluxai.com")headers["Authorization"]="Bearer "+t;else payload={...body,sessionToken:t};}
- for(let attempt=0;attempt<2;attempt++){
-  try{return await fetch(BASE+path,{method:"POST",headers,body:JSON.stringify(payload)});}catch{if(attempt===0)await new Promise((r)=>setTimeout(r,1200));}
+ let timedOut=false;
+ for(let round=0;round<3;round++){
+  if(round)await new Promise((r)=>setTimeout(r,round*1500));
+  if(typeof navigator!=="undefined"&&navigator.onLine===false)break;
+  for(const host of [reachable,...HOSTS.filter((h)=>h!==reachable)]){
+   const headers={...baseHeaders};let payload=body;
+   if(authenticated){const t=token();if(!t)throw new Error("Sign in first.");if(host==="https://pelluxai.com")headers["Authorization"]="Bearer "+t;else payload={...body,sessionToken:t};}
+   const ctrl=typeof AbortController!=="undefined"?new AbortController():null;
+   const timer=ctrl?setTimeout(()=>ctrl.abort(),12000):null;
+   try{const response=await fetch(host+path,{method:"POST",headers,body:JSON.stringify(payload),...(ctrl?{signal:ctrl.signal}:{})});reachable=host;return response;}
+   catch(error){if((error as any)?.name==="AbortError")timedOut=true;}
+   finally{if(timer)clearTimeout(timer);}
+  }
  }
- throw new Error("Cannot reach Pellux Cloud from this network. Check your internet connection, turn off content blockers for this page, then tap Retry Connection.");
+ const offline=typeof navigator!=="undefined"&&navigator.onLine===false;
+ const error=new Error(offline?CLOUD_ERRORS.offline:timedOut?CLOUD_ERRORS.timeout:CLOUD_ERRORS.blocked);
+ Object.assign(error,{code:offline?"offline":timedOut?"timeout":"blocked"});
+ throw error;
 }
 async function request(path: string, body: any, authenticated = false){
  const headers: Record<string,string> = {"Content-Type":"text/plain;charset=UTF-8"};
@@ -63,7 +82,7 @@ export async function cloudFetch(input: string, options: RequestInit={}){
  const body=typeof options.body==="string"?JSON.parse(options.body):{};
  try{
   if(path==="/api/health"){
-   try{await auth({action:"config"});}catch(error){const status=(error as any)?.status;if(status && status!==429 && status<500)throw error;await auth({action:"config"});}
+   try{await auth({action:"config"});}catch(error){const status=(error as any)?.status;if((error as any)?.code||(status && status!==429 && status<500))throw error;await auth({action:"config"});}
    return reply({status:"ok",cloud:true});
   }
   if(path==="/api/auth/login"||path==="/api/auth/register"){
