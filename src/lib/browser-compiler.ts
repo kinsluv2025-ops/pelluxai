@@ -159,10 +159,11 @@ export function compileProject(files: File[], options?: { storage?: PreviewStora
     visited.add(p);
     let src = virtualModules[p] ?? (options?.ghdDemo && p === "src/integrations/supabase/client.ts" ? GHD_PREVIEW_CLIENT : byPath.get(p) ?? "");
     if (options?.vibesaveDemo && p === "src/components/SignupPage.tsx") {
-      src = src.replace("Sign in to access your downloads", "Preview only — temporary accounts; no real downloads")
+      src = src
+        .replace(/\{\/\* Header \*\/\}[\s\S]*?(?=<div className="bg-zinc-900)/, "")
+        .replace(/\{\/\* Backend status banner \*\/\}[\s\S]*?(?=<form\s)/, "")
+        .replace("Sign in to access your downloads", "Preview only — temporary accounts; no real downloads")
         .replace("Join to download unlimited videos", "Preview only — no real account will be created")
-        .replace("Backend: {isBackendReady", "Preview: {isBackendReady")
-        .replace("Connected (SQLite + JWT ready)", "Temporary local data ready")
         .replace("Secure authentication with JWT + SQLite", "Demo only — no credentials are sent or saved");
     }
     if (options?.vibesaveDemo && p === "src/App.tsx") {

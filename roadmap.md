@@ -1,6 +1,7 @@
 # Pellux AI roadmap
 
 ## VibeSave connection error
+- [x] Remove the sign-up preview status banner and VibeSave header; phone create-account page verified, four preview tests pass, published source unchanged.
 - [x] Add project-scoped, editor-only temporary account and sample responses without changing imported source or publishing.
 - [x] Verify phone sign-in, sample request, temporary Admin statistics and reload persistence; 19 preview tests pass with no page errors. Real accounts and downloads still require VibeSave's server.
 
