@@ -38,10 +38,9 @@ import { toast } from "sonner";
 import { ChatAttachBar, type ChatAttachHandle } from "@/components/chat-attach-bar";
 
 import { Button } from "@/components/ui/button";
-import { Settings2, MessageSquare, SlidersHorizontal } from "lucide-react";
+import { MessageSquare, SlidersHorizontal } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
 import { ErrorState } from "@/components/app-shell";
-import { GithubExportDialog } from "@/components/github-export-dialog";
 import { ProjectSettingsDialog } from "@/components/project-settings-dialog";
 import { ProjectSecretsButton } from "@/components/project-secrets-button";
 import { AppDataExplorerButton } from "@/components/app-data-explorer-button";
@@ -54,7 +53,6 @@ import { PreviewConsole, type ConsoleLine } from "@/components/preview-console";
 import { BuildDiffPanel, type DiffFile } from "@/components/build-diff-panel";
 import { fixHints } from "@/lib/error-hints";
 import { escalatedFixPrompt, freeFixPrompt } from "@/lib/free-fix";
-import { ImportGuideDialog } from "@/components/import-guide-dialog";
 import { ProjectZipButton } from "@/components/project-zip-button";
 import { ProjectMenuSheet } from "@/components/project-menu-sheet";
 import {
@@ -207,7 +205,6 @@ function ProjectWorkspace() {
   const [activePath, setActivePath] = useState<string | null>(null);
   const [filesExpanded, setFilesExpanded] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
-  const [toolsOpen, setToolsOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState("general");
   const [editorDraft, setEditorDraft] = useState<EditorDraft>({ path: null, content: "", baseline: "" });
@@ -795,12 +792,6 @@ ${t}` : t);
         </aside>
 
         <section className="min-w-0 space-y-3">
-          {toolsOpen && (
-            <div className="flex items-center gap-1.5 overflow-x-auto rounded-2xl border border-border bg-card p-1.5 shadow-sm">
-              <GithubExportDialog projectId={id} projectName={project.data?.project.name ?? "project"} />
-              <ImportGuideDialog iconOnly />
-            </div>
-          )}
           <div className="flex items-center gap-2 rounded-2xl border border-border bg-card p-1.5 shadow-sm">
             <p className="hidden max-w-40 truncate px-2 font-mono text-xs text-muted-foreground sm:block">{activePath ?? "No file selected"}</p>
             <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto sm:justify-end [&::-webkit-scrollbar]:hidden">
@@ -810,9 +801,6 @@ ${t}` : t);
               <AppDataExplorerButton projectId={id} />
               <AppDatabaseButton projectId={id} />
               <CloudBackendButton projectId={id} />
-              <Button variant="outline" size="icon" aria-label="Settings" title="Settings" aria-expanded={toolsOpen} onClick={() => setToolsOpen((v) => !v)}>
-                <Settings2 className="size-4" />
-              </Button>
               <ProjectSettingsDialog
                 projectId={id}
                 projectName={project.data?.project.name ?? "project"}
