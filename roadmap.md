@@ -1,5 +1,11 @@
 # Pellux AI roadmap
 
+## VibeSave Cloud connection and downloads
+- [x] Replace generic startup failures with actionable Cloud errors, safe health retries and serialized polling; fix opaque preview session-request preflights without changing authentication checks.
+- [x] Connect real public X video lookup through authenticated project functions; signed-in phone preview successfully retrieved a public SpaceX video. Unsupported/private links remain explicit.
+- [x] Verify Cloud sign-in and video lookup; 24 tests pass, including failed-download history and duplicate-download guards. Previous source versions preserved; existing records unchanged.
+- [ ] Verify actual file download and subsequent history reload: browser download event did not occur for the external video file. Republish Pellux AI to activate the new video function; production sign-in retains its existing header transport meanwhile.
+
 ## VibeSave cloud activation
 - [x] Replace local-server accounts and saved history with project-scoped Pellux Cloud accounts and private rows; preserve original and connected source versions.
 - [x] Disable the temporary preview override when connected; 22 tests pass. Real signup, signin, reload and fresh-browser history restoration verified; regular accounts have no Admin access. Verification history/profile rows removed.

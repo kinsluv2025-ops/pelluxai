@@ -12,3 +12,5 @@
 - Video pages/tools share video-jobs.server.ts for charging and owner-scoped reads; the existing authenticated cron polls only, never resubmits failed or slow jobs, preventing duplicate billing.
 - Completed videos are archived under owner-scoped private storage keys before completion is saved; signed playback rechecks the generation and streams stored bytes so provider expiry cannot break new results.
 - Media starts use synchronous event guards; video status reads have a shared cooldown and long-video playback requires consecutive completed parts, preventing duplicate requests, realtime feedback loops and skipped clips.
+- VibeSave resolves public X video posts through a project-session-authenticated function and a fixed provider endpoint; only HTTPS video.twimg.com MP4 outputs are accepted, preventing arbitrary server fetches and fake sample downloads.
+- VibeSave opaque previews send project session tokens in bounded request bodies to avoid dev preflight interception; published apps retain bearer headers for compatibility, and both paths verify the same project session.

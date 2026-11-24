@@ -5,7 +5,7 @@ import { buildVibeSaveCloudClient, hasVibeSaveCloud, VIBESAVE_CLOUD_PATH } from 
 import { compileProject } from "./browser-compiler";
 import { canRead, canWrite } from "./app-data.server";
 
-function client(windowOptions = {}) {
+function client(windowOptions = {}, configStatuses = []) {
   const values = new Map();
   const requests = [];
   const saved = [];
@@ -17,8 +17,13 @@ function client(windowOptions = {}) {
     const body = JSON.parse(options.body); requests.push({ url, body, headers: options.headers });
     let data;
     if (url.endsWith("project-auth")) {
+      if(body.action === "config" && configStatuses.length) {
+        const status = configStatuses.shift();
+        return Response.json({error:"Cloud unavailable"},{status});
+      }
       data = body.action === "signup" || body.action === "signin" ? { user, token: "real-session" } : { user };
     } else if (url.endsWith("app-admin")) data = { isAdmin: false };
+    else if (url.endsWith("vibesave-video")) data = {id:"123",media:["https://video.twimg.com/clip.mp4"]};
     else {
       const q=body.query;
       if(q.op==="insert") { saved.push({ ...q.values, id: "saved-row", created_at: "2026-11-24" }); data={data:[saved.at(-1)]}; }
@@ -26,12 +31,29 @@ function client(windowOptions = {}) {
     }
     return new Response(JSON.stringify(data));
   } };
-  const source = transform(buildVibeSaveCloudClient(), { transforms: ["typescript"] }).code.replace('import.meta.env.VITE_PELLUX_CLOUD_ORIGIN', 'undefined').replaceAll("export ", "");
+  const source = transform(buildVibeSaveCloudClient(), { transforms: ["typescript"] }).code.replace('import.meta.env.VITE_PELLUX_CLOUD_ORIGIN', '"http://localhost:8080"').replaceAll("export ", "");
   vm.runInNewContext(source+"\nthis.cloudFetch=cloudFetch",context);
   return { ...context, values, saved, requests };
 }
 
 describe("VibeSave real Cloud", () => {
+  it("retries a temporary health failure but never masks an unknown project", async () => {
+    const temporary=client({},[503]);
+    expect((await temporary.cloudFetch("/api/health")).status).toBe(200);
+    expect(temporary.requests).toHaveLength(2);
+    const invalid=client({},[404]);
+    expect((await invalid.cloudFetch("/api/health")).status).toBe(400);
+    expect(invalid.requests).toHaveLength(1);
+  });
+  it("looks up videos only with the current Cloud account and never saves a download merely for lookup", async () => {
+    const c=client();
+    expect((await c.cloudFetch("/api/tweets",{body:JSON.stringify({url:"https://x.com/example/status/123"})})).status).toBe(401);
+    await c.cloudFetch("/api/auth/login",{body:JSON.stringify({email:"cloud@example.test",password:"password"})});
+    const result=await c.cloudFetch("/api/tweets",{body:JSON.stringify({url:"https://x.com/example/status/123"})});
+    expect((await result.json()).media).toEqual(["https://video.twimg.com/clip.mp4"]);
+    expect(c.requests.find(r=>r.url.endsWith("vibesave-video")).body.sessionToken).toBe("real-session");
+    expect(c.saved.filter(r=>r.videoId)).toHaveLength(0);
+  });
   it("restores only its own session on opaque-page reload and clears it on sign-out", async () => {
     const first = client({origin:"null",name:""});
     await first.cloudFetch("/api/auth/login",{body:JSON.stringify({email:"cloud@example.test",password:"not-stored"})});
@@ -63,7 +85,7 @@ describe("VibeSave real Cloud", () => {
     expect(history[0].userId).toBe("cloud-account");
     expect(history[0].videoId).toBe("video-123");
     expect((await (await c.cloudFetch("/api/auth/profile")).json()).downloads).toBe(1);
-    expect(c.requests.filter(r=>r.url.endsWith("app-data")).every(r=>r.headers.Authorization==="Bearer real-session")).toBe(true);
+    expect(c.requests.filter(r=>r.url.endsWith("app-data")).every(r=>r.body.sessionToken==="real-session")).toBe(true);
   });
   it("rejects signed-out history and regular-user admin access", async () => {
     const c=client();

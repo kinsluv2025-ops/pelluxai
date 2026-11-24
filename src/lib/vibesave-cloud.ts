@@ -25,10 +25,10 @@ function token(){return localStorage.getItem(KEY)||(window.origin==="null"?tabSt
 const restored=token();if(restored)localStorage.setItem(KEY,restored);
 async function request(path: string, body: any, authenticated = false){
  const headers: Record<string,string> = {"Content-Type":"text/plain;charset=UTF-8"};
- if(authenticated){const t=token();if(!t)throw new Error("Sign in first.");headers["Authorization"]="Bearer "+t;}
+ if(authenticated){const t=token();if(!t)throw new Error("Sign in first.");if(BASE==="https://pelluxai.com")headers["Authorization"]="Bearer "+t;else body={...body,sessionToken:t};}
  const response=await fetch(BASE+path,{method:"POST",headers,body:JSON.stringify(body)});
- const data=await response.json();
- if(!response.ok)throw new Error(data.error||"Pellux Cloud is unavailable. Please try again.");
+ const data=await response.json().catch(()=>({}));
+ if(!response.ok){const error=new Error(response.status===401?"Your session has expired. Sign in again.":data.error||"Pellux Cloud is temporarily unavailable. Please try again.");Object.assign(error,{status:response.status});throw error;}
  return data;
 }
 const auth=(body: any)=>request("/api/public/project-auth",{...body,projectId:PROJECT});
@@ -51,7 +51,10 @@ export async function cloudFetch(input: string, options: RequestInit={}){
  const path=String(input).replace(/^https?:\\/\\/[^/]+/,"");
  const body=typeof options.body==="string"?JSON.parse(options.body):{};
  try{
-  if(path==="/api/health"){await auth({action:"config"});return reply({status:"ok",cloud:true});}
+  if(path==="/api/health"){
+   try{await auth({action:"config"});}catch(error){const status=(error as any)?.status;if(status && status!==429 && status<500)throw error;await auth({action:"config"});}
+   return reply({status:"ok",cloud:true});
+  }
   if(path==="/api/auth/login"||path==="/api/auth/register"){
    let result=await auth({action:path.endsWith("register")?"signup":"signin",email:body.email,password:body.password,...(body.name?{displayName:body.name}:{})});
    if(result.verificationRequired){const code=window.prompt("Enter the verification code sent to "+result.email);if(!code)return reply({error:"Email verification is required. Sign in again to request a code."},400);result=await auth({action:"verify",email:result.email,code:code.trim()});}
@@ -79,7 +82,7 @@ export async function cloudFetch(input: string, options: RequestInit={}){
    const users=(list.users||[]).map((u: any)=>{const p=profiles.find(p=>p.email===u.email);return {id:p?.user_id||u.email,name:u.display_name||u.email,email:u.email,joinDate:u.created_at,downloads:downloads.filter(d=>d.user_id===p?.user_id).length};});
    return reply(path==="/api/users"?users:{totalUsers:users.length,totalDownloads:downloads.length,users,downloadHistory:downloads.map(r=>({...r,userId:r.user_id,downloadedAt:r.created_at,userName:users.find((u: any)=>u.id===r.user_id)?.name}))});
   }
-  if(path==="/api/tweets")return reply({error:"Your cloud account is connected. Video extraction still needs a video service."},503);
+  if(path==="/api/tweets")return reply(await invoke("vibesave-video",{url:body.url}));
   return reply({error:"This action is not available."},404);
  }catch(error){return reply({error:error instanceof Error?error.message:"Pellux Cloud is unavailable. Please try again."},/Sign in|expired/.test(error instanceof Error?error.message:"")?401:400);}
 }
@@ -116,4 +119,79 @@ export function connectVibeSaveFiles(files: File[]) {
     { path: app.path, content: connectedApp },
     { path: signup.path, content: connectedSignup },
   ];
+}
+
+/** Upgrade connected source without replacing the app's layout or its existing data. */
+export function upgradeVibeSaveCloudFiles(files: File[]) {
+  const app = files.find((file) => file.path === "src/App.tsx");
+  if (!app || !hasVibeSaveCloud(files)) throw new Error("Connect VibeSave to Pellux Cloud first.");
+  let content = app.content;
+  if (!content.includes("const downloadActive = useRef(false);")) content = content
+    .replace("useState, useEffect", "useState, useEffect, useRef")
+    .replace("const [isProcessing, setIsProcessing] = useState(false);", "const [isProcessing, setIsProcessing] = useState(false);\n  const downloadActive = useRef(false);");
+  content = content
+    .replace("setConnectionError('Backend responded with error');", "const failure = await res.json().catch(() => ({}));\n        setConnectionError(failure.error || 'Pellux Cloud is temporarily unavailable. Tap Retry Connection.');")
+    .replace("if (!isBackendReady && connectionError) {", "if (!user && !isBackendReady && connectionError) {")
+    .replace(/Run <span[^>]*>npm run dev<\/span> in your terminal/, "Your account and saved data remain in Pellux Cloud.");
+  const start = content.indexOf("  const downloadVideo = async () => {");
+  const end = content.indexOf("  const copyLink = async () => {", start);
+  if (start < 0 || end < start) throw new Error("VibeSave's download handler could not be located.");
+  content = content.slice(0, start) + `  const downloadVideo = async () => {
+    const mediaUrl = tweet?.media[0];
+    if (!tweet || !mediaUrl || downloadActive.current) return;
+    downloadActive.current = true;
+    setIsProcessing(true);
+    setError('');
+    setSuccessMessage('');
+    try {
+      const response = await fetch(mediaUrl);
+      if (!response.ok) throw new Error('The video file is unavailable. Look up the post again.');
+      const blob = await response.blob();
+      if (!blob.size) throw new Error('The video file is empty. Look up the post again.');
+      const objectUrl = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = objectUrl;
+      link.download = 'vibesave-' + tweet.id + '.mp4';
+      document.body.appendChild(link);
+      link.click();
+      setTimeout(() => { link.remove(); window.URL.revokeObjectURL(objectUrl); }, 1000);
+      const saved = await cloudFetch('/api/downloads/increment', {
+        method: 'POST', body: JSON.stringify({ videoId: tweet.id, title: tweet.title || tweet.text.slice(0, 50), url: mediaUrl })
+      });
+      if (!saved.ok) {
+        const failure = await saved.json().catch(() => ({}));
+        setError('Download started, but history was not saved. ' + (failure.error || 'Try again later.'));
+      } else {
+        const currentToken = token || localStorage.getItem("vibesave_cloud_session_4cbbd551-5c10-459f-816c-90bfaa1ef40a");
+        if (backendUser?.id && currentToken) await fetchBackendUser(backendUser.id, currentToken);
+        if (currentToken) await fetchDownloadHistory(currentToken);
+        setSuccessMessage('Download started and saved to your history.');
+      }
+    } catch (err: any) {
+      setError(err.message || 'The video could not be downloaded. Please try again.');
+    } finally {
+      downloadActive.current = false;
+      setIsProcessing(false);
+    }
+  };
+
+` + content.slice(end);
+  const pollStart = content.indexOf("  // Poll health every 8s with exponential backoff on failure");
+  const pollEnd = content.indexOf("  // Refresh admin data", pollStart);
+  if (pollStart >= 0 && pollEnd > pollStart) content = content.slice(0, pollStart) + `  // Serial health checks: transient Cloud failures must not interrupt an open account.
+  useEffect(() => {
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout>;
+    let delay = 8000;
+    const poll = async () => {
+      const healthy = await checkBackendHealth();
+      delay = healthy ? 8000 : Math.min(30000, delay * 1.5);
+      if (!cancelled) timer = setTimeout(poll, delay);
+    };
+    timer = setTimeout(poll, delay);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, []);
+
+` + content.slice(pollEnd);
+  return [{ path: VIBESAVE_CLOUD_PATH, content: buildVibeSaveCloudClient() }, { path: app.path, content }];
 }

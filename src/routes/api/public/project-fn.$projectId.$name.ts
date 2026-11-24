@@ -10,7 +10,7 @@ const CORS = {
 };
 const json = (b: unknown, status = 200) => Response.json(b, { status, headers: CORS });
 
-const NAMES = ["bot-control", "bot-tick", "lbank-balance", "mail-store", "app-admin", "app-data", "send-email", "app-db"] as const;
+const NAMES = ["bot-control", "bot-tick", "lbank-balance", "mail-store", "app-admin", "app-data", "send-email", "app-db", "vibesave-video"] as const;
 const SECRET_KEYS = new Set(["lbank_api_key", "lbank_secret_key", "api_key", "secret_key", "supabase_key", "vps_api_key"]);
 const body = z
   .object({
@@ -20,6 +20,7 @@ const body = z
     filled: z.boolean().optional(),
     config: z.record(z.string().regex(/^[a-z0-9_]{1,40}$/), z.string().max(500)).optional(),
     health: z.boolean().optional(),
+    sessionToken: z.string().min(10).max(200).optional(),
   })
   .passthrough();
 
@@ -46,7 +47,8 @@ export const Route = createFileRoute("/api/public/project-fn/$projectId/$name")(
         const input = parsed.data;
         if (input.health) return json({ status: "ok", function: name, host: "pellux" });
 
-        const token = (request.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
+        const bodySession = projectId === "4cbbd551-5c10-459f-816c-90bfaa1ef40a" && ["app-data", "app-admin", "vibesave-video"].includes(name) ? input.sessionToken ?? "" : "";
+        const token = (request.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "") || bodySession;
         if (name === "app-data") {
           // Generic app rows: anonymous callers may only read public tables; access rules live in app-data.server.
           const { supabaseAdmin: adb } = await import("@/integrations/supabase/client.server");
@@ -138,6 +140,17 @@ export const Route = createFileRoute("/api/public/project-fn/$projectId/$name")(
         const user = await getSessionUser(projectId, token).catch(() => null);
         if (!user?.id) return json({ error: "unauthorized" }, 401);
         if (limited(`${projectId}:${user.id}`)) return json({ error: "rate_limited" }, 429);
+
+        if (name === "vibesave-video") {
+          if (projectId !== "4cbbd551-5c10-459f-816c-90bfaa1ef40a") return json({ error: "not_found" }, 404);
+          const { resolveXVideo, xVideoId } = await import("@/lib/vibesave-video.server");
+          try { xVideoId(input["url"]); } catch (error) {
+            return json({ error: error instanceof Error ? error.message : "Enter a public X video link." }, 400);
+          }
+          try { return json(await resolveXVideo(input["url"])); } catch (error) {
+            return json({ error: error instanceof Error ? error.message : "Video lookup is unavailable." }, 503);
+          }
+        }
 
         const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
         const lb = await import("@/lib/lbank.server");
