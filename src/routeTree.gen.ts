@@ -42,6 +42,8 @@ import { Route as DocsIndexRouteImport } from './routes/docs.index'
 import { Route as DocsApiRouteImport } from './routes/docs.api'
 import { Route as PSlugRouteImport } from './routes/p.$slug'
 import { Route as ProjectAuthConnectRouteImport } from './routes/project-auth.connect'
+import { Route as ProjectsIndexRouteImport } from './routes/projects/index'
+import { Route as ProjectsIdRouteImport } from './routes/projects/$id'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
 import { Route as AuthenticatedBuildIndexRouteImport } from './routes/_authenticated/build/index'
 import { Route as AuthenticatedBuildIdRouteImport } from './routes/_authenticated/build/$id'
@@ -234,6 +236,16 @@ const ProjectAuthConnectRoute = ProjectAuthConnectRouteImport.update({
   path: '/project-auth/connect',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ProjectsIndexRoute = ProjectsIndexRouteImport.update({
+  id: '/projects/',
+  path: '/projects/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProjectsIdRoute = ProjectsIdRouteImport.update({
+  id: '/projects/$id',
+  path: '/projects/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DotlovableOauthConsentRoute = DotlovableOauthConsentRouteImport.update({
   id: '/.lovable/oauth/consent',
   path: '/.lovable/oauth/consent',
@@ -409,7 +421,9 @@ export interface FileRoutesByFullPath {
   '/docs/api': typeof DocsApiRoute
   '/p/$slug': typeof PSlugRouteWithChildren
   '/project-auth/connect': typeof ProjectAuthConnectRoute
+  '/projects/$id': typeof ProjectsIdRoute
   '/docs/': typeof DocsIndexRoute
+  '/projects/': typeof ProjectsIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/build/$id': typeof AuthenticatedBuildIdRoute
   '/domains-admin/$projectId': typeof AuthenticatedDomainsAdminProjectIdRoute
@@ -469,7 +483,9 @@ export interface FileRoutesByTo {
   '/docs/api': typeof DocsApiRoute
   '/p/$slug': typeof PSlugRouteWithChildren
   '/project-auth/connect': typeof ProjectAuthConnectRoute
+  '/projects/$id': typeof ProjectsIdRoute
   '/docs': typeof DocsIndexRoute
+  '/projects': typeof ProjectsIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/build/$id': typeof AuthenticatedBuildIdRoute
   '/domains-admin/$projectId': typeof AuthenticatedDomainsAdminProjectIdRoute
@@ -531,7 +547,9 @@ export interface FileRoutesById {
   '/docs/api': typeof DocsApiRoute
   '/p/$slug': typeof PSlugRouteWithChildren
   '/project-auth/connect': typeof ProjectAuthConnectRoute
+  '/projects/$id': typeof ProjectsIdRoute
   '/docs/': typeof DocsIndexRoute
+  '/projects/': typeof ProjectsIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/_authenticated/build/$id': typeof AuthenticatedBuildIdRoute
   '/_authenticated/domains-admin/$projectId': typeof AuthenticatedDomainsAdminProjectIdRoute
@@ -593,7 +611,9 @@ export interface FileRouteTypes {
     | '/docs/api'
     | '/p/$slug'
     | '/project-auth/connect'
+    | '/projects/$id'
     | '/docs/'
+    | '/projects/'
     | '/.lovable/oauth/consent'
     | '/build/$id'
     | '/domains-admin/$projectId'
@@ -653,7 +673,9 @@ export interface FileRouteTypes {
     | '/docs/api'
     | '/p/$slug'
     | '/project-auth/connect'
+    | '/projects/$id'
     | '/docs'
+    | '/projects'
     | '/.lovable/oauth/consent'
     | '/build/$id'
     | '/domains-admin/$projectId'
@@ -714,7 +736,9 @@ export interface FileRouteTypes {
     | '/docs/api'
     | '/p/$slug'
     | '/project-auth/connect'
+    | '/projects/$id'
     | '/docs/'
+    | '/projects/'
     | '/.lovable/oauth/consent'
     | '/_authenticated/build/$id'
     | '/_authenticated/domains-admin/$projectId'
@@ -765,7 +789,9 @@ export interface RootRouteChildren {
   DocsApiRoute: typeof DocsApiRoute
   PSlugRoute: typeof PSlugRouteWithChildren
   ProjectAuthConnectRoute: typeof ProjectAuthConnectRoute
+  ProjectsIdRoute: typeof ProjectsIdRoute
   DocsIndexRoute: typeof DocsIndexRoute
+  ProjectsIndexRoute: typeof ProjectsIndexRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
   ApiPublicBotCronRoute: typeof ApiPublicBotCronRoute
   ApiPublicProjectAuthRoute: typeof ApiPublicProjectAuthRouteWithChildren
@@ -1017,6 +1043,20 @@ declare module '@tanstack/react-router' {
       path: '/project-auth/connect'
       fullPath: '/project-auth/connect'
       preLoaderRoute: typeof ProjectAuthConnectRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/projects/': {
+      id: '/projects/'
+      path: '/projects'
+      fullPath: '/projects/'
+      preLoaderRoute: typeof ProjectsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/projects/$id': {
+      id: '/projects/$id'
+      path: '/projects/$id'
+      fullPath: '/projects/$id'
+      preLoaderRoute: typeof ProjectsIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/.lovable/oauth/consent': {
@@ -1294,7 +1334,9 @@ const rootRouteChildren: RootRouteChildren = {
   DocsApiRoute: DocsApiRoute,
   PSlugRoute: PSlugRouteWithChildren,
   ProjectAuthConnectRoute: ProjectAuthConnectRoute,
+  ProjectsIdRoute: ProjectsIdRoute,
   DocsIndexRoute: DocsIndexRoute,
+  ProjectsIndexRoute: ProjectsIndexRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
   ApiPublicBotCronRoute: ApiPublicBotCronRoute,
   ApiPublicProjectAuthRoute: ApiPublicProjectAuthRouteWithChildren,
