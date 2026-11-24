@@ -660,7 +660,7 @@ ${t}` : t);
   const indexHtml = files.find((f) => f.path === "index.html");
   const needsBuild = detectBuildProject(files);
   const compiled = useMemo(
-    () => (needsBuild === "React" ? compileProject(files, { storage: readPreviewStorage(id), ghdDemo: DEMO_PREVIEW_PROJECT_IDS.has(id), myndelyDemo: id === MYNDELY_PREVIEW_PROJECT_ID, vibesaveDemo: id === VIBESAVE_PREVIEW_PROJECT_ID }) : null),
+    () => (needsBuild === "React" ? compileProject(files, { storage: readPreviewStorage(id), ghdDemo: DEMO_PREVIEW_PROJECT_IDS.has(id), myndelyDemo: id === MYNDELY_PREVIEW_PROJECT_ID, vibesaveDemo: id === VIBESAVE_PREVIEW_PROJECT_ID, ...(typeof window !== "undefined" ? { cloudOrigin: window.location.origin } : {}) }) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [id, needsBuild, files, reloadKey],
   );

@@ -79,8 +79,8 @@ export function CloudBackendButton({ projectId }: { projectId: string }) {
           </Tabs>
         )}
         {s === "starting" && <p className="flex items-center gap-2 text-sm"><Loader2 className="h-4 w-4 animate-spin" /> Starting your backend… this takes 1–2 minutes.</p>}
-        {s === "ready" && <p className="text-sm">Cloud account connected.</p>}
-        {!info.isLoading && !info.isError && <p className="text-sm text-muted-foreground">Connecting cloud does not move existing accounts or replace a local server. Imported apps such as VibeSave need their sign-in and saved data connected separately.</p>}
+        {s === "ready" && <p className="text-sm">{"shared" in (info.data ?? {}) ? "Pellux Cloud is active for sign-up, sign-in and saved download history." : "Cloud account connected."}</p>}
+        {!info.isLoading && !info.isError && !("shared" in (info.data ?? {})) && <p className="text-sm text-muted-foreground">Connecting cloud does not move existing accounts or replace a local server. Imported apps need their sign-in and saved data connected separately.</p>}
       </DialogContent>
     </Dialog>
   );

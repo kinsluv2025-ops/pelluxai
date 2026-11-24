@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { cloudConnectionSchema } from "./cloud-connection";
+import { hasVibeSaveCloud, VIBESAVE_CLOUD_PATH } from "./vibesave-cloud";
 
 const idInput = z.object({ projectId: z.string().uuid() });
 const API = "https://api.supabase.com/v1";
@@ -61,6 +62,8 @@ export const getCloudBackend = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { db } = await ownerAdmin(context, data.projectId);
     const s = await readSecrets(db, data.projectId);
+    const { data: cloudFiles } = await db.from("project_files").select("path, content").eq("project_id", data.projectId).eq("path", VIBESAVE_CLOUD_PATH);
+    if (hasVibeSaveCloud(cloudFiles ?? [])) return { status: "ready" as const, configured: true, shared: true };
     const mk = await mgmtKeys();
     const configured = Boolean(mk.token && mk.org);
     if (!s.ref) return { status: "none" as const, configured };

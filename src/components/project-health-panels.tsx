@@ -104,7 +104,7 @@ export function DatabasePanel({ projectId }: { projectId: string }) {
   const d = databaseInfo(q.data?.files ?? []);
   return (
     <div className="space-y-3 pt-3 text-xs">
-      <p className="text-muted-foreground">What cloud services and data this project uses. Connect your own backend in the Supabase tab.</p>
+      <p className="text-muted-foreground">This project's cloud services and saved data.</p>
       <ul className="divide-y divide-border">
         <Row ok={d.usesSupabase} label="Database client" detail={d.usesSupabase ? "Found" : "Not used"} />
         <Row ok={d.usesPelluxAuth} label="Pellux Cloud sign-in" detail={d.usesPelluxAuth ? "Connected" : "Not used"} />
@@ -183,7 +183,7 @@ export function DatabaseStatus({ projectId }: { projectId: string }) {
       </div>
       <ul className="divide-y divide-border">
         <Row ok={d.usesPelluxAuth} label="Accounts & sign-in" detail={d.usesPelluxAuth ? "Linked" : "Not linked"} />
-        <Row ok={d.usesSupabase} label="Own Supabase client" detail={d.usesSupabase ? "Found" : "Not used"} />
+        <Row ok={d.usesSupabase} label="Own cloud client" detail={d.usesSupabase ? "Found" : "Not used"} />
         <Row ok={d.tables.length > 0} label="Tables used" detail={String(d.tables.length)} />
       </ul>
       <p className="text-muted-foreground">Project ID: <span className="font-mono">{`PLX-PROJECT-${projectId.slice(0, 8).toUpperCase()}`}</span></p>

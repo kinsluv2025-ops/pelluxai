@@ -1,4 +1,5 @@
 // Client-safe checks that inspect a project's files for SEO, storage and security health.
+import { hasVibeSaveCloud } from "./vibesave-cloud";
 export type HealthFile = { path: string; content: string };
 export type Check = { id: string; label: string; ok: boolean; detail?: string };
 
@@ -91,12 +92,13 @@ export function storageStats(files: HealthFile[]) {
 
 export function databaseInfo(files: HealthFile[]) {
   const all = files.map((f) => f.content).join("\n");
+  const sharedCloud = hasVibeSaveCloud(files);
   return {
     usesSupabase: /@supabase\/supabase-js|createClient\(/.test(all),
-    usesPelluxAuth: /PelluxAuth|pellux-auth\.js/.test(all),
+    usesPelluxAuth: sharedCloud || /PelluxAuth|pellux-auth\.js/.test(all),
     migrations: files.filter((f) => /\.sql$/i.test(f.path) && !f.path.includes("node_modules/")).length,
     functions: new Set(files.filter((f) => f.path.startsWith("supabase/functions/")).map((f) => f.path.split("/")[2])).size,
-    tables: [...new Set([...all.matchAll(/\.from\(["']([a-z_][a-z0-9_]*)["']\)/gi)].map((m) => m[1]!))].slice(0, 30),
+    tables: [...new Set([...all.matchAll(/\.from\(["']([a-z_][a-z0-9_]*)["']\)/gi)].flatMap((m) => m[1] ? [m[1]] : []).concat(sharedCloud ? ["vibesave_profiles", "vibesave_downloads"] : []))].slice(0, 30),
   };
 }
 

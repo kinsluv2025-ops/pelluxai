@@ -1,9 +1,14 @@
 # Pellux AI roadmap
 
+## VibeSave cloud activation
+- [x] Replace local-server accounts and saved history with project-scoped Pellux Cloud accounts and private rows; preserve original and connected source versions.
+- [x] Disable the temporary preview override when connected; 22 tests pass. Real signup, signin, reload and fresh-browser history restoration verified; regular accounts have no Admin access. Verification history/profile rows removed.
+- Existing temporary accounts are not migrated. Video extraction still requires a video service; no sample result is presented as a real download.
+
 ## Cloud connection options
 - [x] Add enable-cloud region options and connect-existing public connection form; preserve imported app screens.
 - [x] Verify three validation tests and signed-in phone controls: both tabs visible, local addresses rejected, no page errors or overflow; build OK.
-- [ ] Verify a real cloud connection — awaits the owner's cloud account details or Pellux management setup. Connection alone does not migrate VibeSave's local API.
+- [x] VibeSave uses existing project-scoped Pellux Cloud accounts and private saved-data services without external management keys; independent cloud-account provisioning remains dependent on owner configuration.
 
 ## VibeSave connection error
 - [x] Remove the sign-up preview status banner and VibeSave header; phone create-account page verified, four preview tests pass, published source unchanged.

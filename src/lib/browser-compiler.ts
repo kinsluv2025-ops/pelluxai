@@ -4,6 +4,7 @@ import type { PreviewStorageSnapshot } from "./preview-storage";
 import { GHD_PREVIEW_CLIENT } from "./ghd-preview-demo";
 import { myndelyPreviewModules } from "./myndely-preview";
 import { createVibeSavePreview } from "./vibesave-preview";
+import { hasVibeSaveCloud } from "./vibesave-cloud";
 
 type File = { path: string; content: string };
 export type CompileResult = { html: string } | { error: string };
@@ -77,7 +78,9 @@ export default {};
 const toDataUrl = (code: string) => "data:text/javascript;charset=utf-8," + encodeURIComponent(code);
 
 /** Compile a React/TS source project fully in the browser into a single runnable HTML page. */
-export function compileProject(files: File[], options?: { storage?: PreviewStorageSnapshot; ghdDemo?: boolean; myndelyDemo?: boolean; vibesaveDemo?: boolean }): CompileResult {
+export function compileProject(files: File[], options?: { storage?: PreviewStorageSnapshot; ghdDemo?: boolean; myndelyDemo?: boolean; vibesaveDemo?: boolean; cloudOrigin?: string }): CompileResult {
+  const cloudConnected = hasVibeSaveCloud(files);
+  const vibesaveDemo = options?.vibesaveDemo && !cloudConnected;
   const virtualModules = options?.myndelyDemo ? myndelyPreviewModules() : {};
   const paths = new Set(files.map((f) => f.path));
   const byPath = new Map(files.map((f) => [f.path, f.content]));
@@ -114,6 +117,7 @@ export function compileProject(files: File[], options?: { storage?: PreviewStora
     const m = line.match(/^\s*(VITE_\w+)\s*=\s*"?([^"\r\n]*)"?\s*$/);
     if (m?.[1]) viteEnv[m[1]] = m[2] ?? "";
   }
+  if (cloudConnected && options?.cloudOrigin) viteEnv["VITE_PELLUX_CLOUD_ORIGIN"] = options.cloudOrigin;
   const tailwindMajor = Number((deps["tailwindcss"] ?? "").match(/\d+/)?.[0] ?? 0);
   const reactVer = pkgVersion(deps, "react") || "@18";
   const tailwindConfig = ["tailwind.config.ts", "tailwind.config.js"].find((p) => paths.has(p));
@@ -158,7 +162,7 @@ export function compileProject(files: File[], options?: { storage?: PreviewStora
     if (visited.has(p)) continue;
     visited.add(p);
     let src = virtualModules[p] ?? (options?.ghdDemo && p === "src/integrations/supabase/client.ts" ? GHD_PREVIEW_CLIENT : byPath.get(p) ?? "");
-    if (options?.vibesaveDemo && p === "src/components/SignupPage.tsx") {
+    if (vibesaveDemo && p === "src/components/SignupPage.tsx") {
       src = src
         .replace(/\{\/\* Header \*\/\}[\s\S]*?(?=<div className="bg-zinc-900)/, "")
         .replace(/\{\/\* Backend status banner \*\/\}[\s\S]*?(?=<form\s)/, "")
@@ -166,7 +170,7 @@ export function compileProject(files: File[], options?: { storage?: PreviewStora
         .replace("Join to download unlimited videos", "Preview only — no real account will be created")
         .replace("Secure authentication with JWT + SQLite", "Demo only — no credentials are sent or saved");
     }
-    if (options?.vibesaveDemo && p === "src/App.tsx") {
+    if (vibesaveDemo && p === "src/App.tsx") {
       src = src.replace("Video ready to download!", "Sample preview ready — real downloads need the VibeSave server")
         .replace(">ONLINE<", ">DEMO ONLY<")
         .replace("Real backend data via SQLite + JWT auth", "Temporary preview activity only")
@@ -290,7 +294,7 @@ export function compileProject(files: File[], options?: { storage?: PreviewStora
   const useTailwind = paths.has("tailwind.config.ts") || paths.has("tailwind.config.js") || /"tailwindcss"/.test(byPath.get("package.json") ?? "");
   const head =
     createPreviewBrowserCompat(options?.storage) +
-    (options?.vibesaveDemo ? createVibeSavePreview() : "") +
+    (vibesaveDemo ? createVibeSavePreview() : "") +
     `<script>window.process=window.process||{env:{NODE_ENV:"production"}};</script>` +
     `<script type="importmap">${JSON.stringify({ imports }).replace(/</g, "\\u003c")}</script>` +
     (useTailwind
