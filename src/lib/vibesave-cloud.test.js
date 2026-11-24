@@ -5,12 +5,12 @@ import { buildVibeSaveCloudClient, hasVibeSaveCloud, VIBESAVE_CLOUD_PATH } from 
 import { compileProject } from "./browser-compiler";
 import { canRead, canWrite } from "./app-data.server";
 
-function client(windowOptions = {}, configStatuses = []) {
+function client(windowOptions = {}, configStatuses = [], origin = "http://localhost:8080") {
   const values = new Map();
   const requests = [];
   const saved = [];
   const user = { id: "cloud-account", email: "cloud@example.test", displayName: "Cloud User" };
-  const context = { Response, JSON, Error, localStorage: {
+  const context = { Response, JSON, Error, URL, localStorage: {
     getItem: (k) => values.get(k) ?? null,
     setItem: (k,v) => values.set(k,v), removeItem: (k) => values.delete(k),
   }, window: { prompt: () => null, ...windowOptions }, fetch: async (url, options) => {
@@ -31,12 +31,20 @@ function client(windowOptions = {}, configStatuses = []) {
     }
     return new Response(JSON.stringify(data));
   } };
-  const source = transform(buildVibeSaveCloudClient(), { transforms: ["typescript"] }).code.replace('import.meta.env.VITE_PELLUX_CLOUD_ORIGIN', '"http://localhost:8080"').replaceAll("export ", "");
+  const source = transform(buildVibeSaveCloudClient(), { transforms: ["typescript"] }).code.replace('import.meta.env.VITE_PELLUX_CLOUD_ORIGIN', JSON.stringify(origin)).replaceAll("export ", "");
   vm.runInNewContext(source+"\nthis.cloudFetch=cloudFetch",context);
   return { ...context, values, saved, requests };
 }
 
 describe("VibeSave real Cloud", () => {
+  it("routes protected preview-host requests to reachable public Cloud without changing local development", async () => {
+    const preview = client({}, [], "https://id-preview--ab70373c-a874-4b08-b453-633e9087857c.lovable.app");
+    expect((await preview.cloudFetch("/api/health")).status).toBe(200);
+    expect(preview.requests[0].url).toBe("https://pelluxai.com/api/public/project-auth");
+    const local = client();
+    await local.cloudFetch("/api/health");
+    expect(local.requests[0].url).toBe("http://localhost:8080/api/public/project-auth");
+  });
   it("retries a temporary health failure but never masks an unknown project", async () => {
     const temporary=client({},[503]);
     expect((await temporary.cloudFetch("/api/health")).status).toBe(200);
@@ -109,5 +117,13 @@ describe("VibeSave real Cloud", () => {
     if("error" in result)throw new Error(result.error);
     expect(result.html).not.toContain("vibesave-preview-only");
     expect(result.html).toContain(encodeURIComponent("http://localhost:8080"));
+  });
+  it("keeps restored older adapters off protected preview hosts", () => {
+    const host="https://id-preview--ab70373c-a874-4b08-b453-633e9087857c.lovable.app";
+    const files=[{path:"src/main.tsx",content:'import "./lib/pellux-cloud";'},{path:VIBESAVE_CLOUD_PATH,content:'export const PELLUX_CLOUD_CONNECTED = true; export const base = import.meta.env.VITE_PELLUX_CLOUD_ORIGIN;'}];
+    const result=compileProject(files,{cloudOrigin:host});
+    if("error" in result)throw new Error(result.error);
+    expect(result.html).toContain(encodeURIComponent("https://pelluxai.com"));
+    expect(result.html).not.toContain(encodeURIComponent(host));
   });
 });

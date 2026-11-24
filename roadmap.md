@@ -1,5 +1,10 @@
 # Pellux AI roadmap
 
+## Recurring VibeSave Failed to fetch
+- [x] Rule: Cloud accounts and saved data must remain reachable inside the project preview, without borrowing workspace credentials.
+- [x] Read startup/retry polling, signup/signin/session/signout, profiles/history/download writes, admin/video calls in the shared adapter; all use the same corrected host. Read editor compiler, version-restored adapter path, published renderer, Cloud connection status/setup, auth and project-function handlers. No background job or database function chooses this browser host; account data, permissions and settings unchanged.
+- [x] Preserve saved-source version; fix generated/saved adapters and compiler protection for restored older adapters. Isolated phone preview reproduced failure on preview host, then returned healthy Cloud 200; invalid session still returns 401. Signed-in account/data actions covered by regression tests, not reverified with a real project-account session this turn.
+
 ## VibeSave Cloud connection and downloads
 - [x] Replace generic startup failures with actionable Cloud errors, safe health retries and serialized polling; fix opaque preview session-request preflights without changing authentication checks.
 - [x] Connect real public X video lookup through authenticated project functions; signed-in phone preview successfully retrieved a public SpaceX video. Unsupported/private links remain explicit.

@@ -13,7 +13,9 @@ export function hasVibeSaveCloud(files: File[]) {
 export function buildVibeSaveCloudClient(projectId = VIBESAVE_PREVIEW_PROJECT_ID) {
   return `${marker}
 const PROJECT = ${JSON.stringify(projectId)};
-const BASE = import.meta.env.VITE_PELLUX_CLOUD_ORIGIN || "https://pelluxai.com";
+const configuredOrigin = import.meta.env.VITE_PELLUX_CLOUD_ORIGIN || "https://pelluxai.com";
+// Protected workspace preview hosts cannot receive anonymous project-account requests.
+const BASE = new URL(configuredOrigin).hostname.endsWith(".lovable.app") ? "https://pelluxai.com" : configuredOrigin;
 const KEY = "vibesave_cloud_session_" + PROJECT;
 function tabState(): Record<string,string>{try{const v=JSON.parse(window.name||"{}");return v&&typeof v==="object"&&!Array.isArray(v)?v:{};}catch{return {};}}
 function storeToken(value: string|null){

@@ -117,7 +117,10 @@ export function compileProject(files: File[], options?: { storage?: PreviewStora
     const m = line.match(/^\s*(VITE_\w+)\s*=\s*"?([^"\r\n]*)"?\s*$/);
     if (m?.[1]) viteEnv[m[1]] = m[2] ?? "";
   }
-  if (cloudConnected && options?.cloudOrigin) viteEnv["VITE_PELLUX_CLOUD_ORIGIN"] = options.cloudOrigin;
+  if (cloudConnected && options?.cloudOrigin) {
+    // Older saved adapters also need a public host: preview gateways reject project-account requests.
+    viteEnv["VITE_PELLUX_CLOUD_ORIGIN"] = new URL(options.cloudOrigin).hostname.endsWith(".lovable.app") ? "https://pelluxai.com" : options.cloudOrigin;
+  }
   const tailwindMajor = Number((deps["tailwindcss"] ?? "").match(/\d+/)?.[0] ?? 0);
   const reactVer = pkgVersion(deps, "react") || "@18";
   const tailwindConfig = ["tailwind.config.ts", "tailwind.config.js"].find((p) => paths.has(p));
