@@ -1244,6 +1244,9 @@ export const saveProjectFile = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data, context }) => {
+    const { data: owned } = await context.supabase.from("projects").select("id")
+      .eq("id", data.projectId).eq("user_id", context.userId).maybeSingle();
+    if (!owned) throw new Error("Project not found.");
     const { error } = await context.supabase.from("project_files").upsert(
       {
         project_id: data.projectId,
@@ -1264,6 +1267,9 @@ export const deleteProjectFile = createServerFn({ method: "POST" })
     z.object({ projectId: z.string().uuid(), path: safePathSchema }).parse(input),
   )
   .handler(async ({ data, context }) => {
+    const { data: owned } = await context.supabase.from("projects").select("id")
+      .eq("id", data.projectId).eq("user_id", context.userId).maybeSingle();
+    if (!owned) throw new Error("Project not found.");
     const { error } = await context.supabase
       .from("project_files")
       .delete()
@@ -1281,6 +1287,9 @@ export const renameProjectFile = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data, context }) => {
+    const { data: owned } = await context.supabase.from("projects").select("id")
+      .eq("id", data.projectId).eq("user_id", context.userId).maybeSingle();
+    if (!owned) throw new Error("Project not found.");
     const { error } = await context.supabase
       .from("project_files")
       .update({ path: data.newPath, updated_at: new Date().toISOString() })

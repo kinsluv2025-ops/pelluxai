@@ -81,10 +81,15 @@ export async function signUp(
   projectId: string,
   input: { email?: string | undefined; phone?: string | undefined; password: string; displayName?: string | undefined },
 ) {
-  if (await findAccount(projectId, input)) throw new Error("An account with these details already exists. Sign in instead.");
   const db = await admin();
   const mustVerify = Boolean(input.email) && (await requiresEmailVerification(projectId));
   const mustVerifyPhone = Boolean(input.phone) && !input.email;
+  if (await findAccount(projectId, input)) {
+    // Answer exactly like a new sign-up when a code is required, so nobody can probe which addresses are registered.
+    if (mustVerify) return { verificationRequired: true as const, email: input.email as string };
+    if (mustVerifyPhone) return { verificationRequired: true as const, phone: input.phone as string };
+    throw new Error("Could not create the account. If you already have one, sign in instead.");
+  }
   const { data, error } = await db
     .from("project_accounts")
     .insert({

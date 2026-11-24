@@ -42,6 +42,7 @@ export async function signLiveKitToken(opts: {
   room: string;
   ttlSeconds?: number | undefined;
   canPublish?: boolean;
+  admin?: boolean;
 }) {
   const now = Math.floor(Date.now() / 1000);
   const payload = {
@@ -50,7 +51,7 @@ export async function signLiveKitToken(opts: {
     name: opts.name ?? opts.identity,
     nbf: now,
     exp: now + (opts.ttlSeconds ?? 3600),
-    video: {
+    video: opts.admin ? { roomList: true, roomAdmin: true, room: opts.room } : {
       room: opts.room,
       roomJoin: true,
       canPublish: opts.canPublish ?? true,
@@ -102,8 +103,32 @@ export async function issueRoomToken(userId: string, room: string, name?: string
     identity: name ? `${name}-${userId.slice(0, 8)}` : userId,
     name,
     room: `u${userId.slice(0, 8)}-${room}`,
-    ttlSeconds: Math.min(ttlSeconds ?? 3600, 3600),
+    // Short passes limit how long a cancelled plan can keep joining.
+    ttlSeconds: Math.min(ttlSeconds ?? MAX_ROOM_TTL, MAX_ROOM_TTL),
     canPublish,
   });
   return { token, url: cfg.url, room: `u${userId.slice(0, 8)}-${room}` };
+}
+
+const MAX_ROOM_TTL = 600;
+
+/** Closes every live room of a user (called when their plan is cancelled), disconnecting everyone in them. */
+export async function closeUserLiveKitRooms(userId: string) {
+  const cfg = await liveKitConfig();
+  const base = cfg.url.replace(/^ws(s?):\/\//, "http$1://").replace(/\/+$/, "");
+  const prefix = `u${userId.slice(0, 8)}-`;
+  const call = async (method: string, body: unknown, room = "") => {
+    const token = await signLiveKitToken({ apiKey: cfg.key, apiSecret: cfg.secret, identity: "pellux-server", room, ttlSeconds: 60, admin: true });
+    const res = await fetch(`${base}/twirp/livekit.RoomService/${method}`, {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) throw new Error(`LiveKit ${method} failed (${res.status})`);
+    return res.json() as Promise<{ rooms?: Array<{ name?: string }> }>;
+  };
+  const { rooms } = await call("ListRooms", {});
+  for (const r of rooms ?? []) {
+    if (r.name?.startsWith(prefix)) await call("DeleteRoom", { room: r.name }, r.name);
+  }
 }

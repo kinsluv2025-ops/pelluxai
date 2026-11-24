@@ -91,6 +91,14 @@ export const Route = createFileRoute("/api/public/stripe-webhook")({
             current_period_end: end ? new Date(end * 1000).toISOString() : null,
             updated_at: new Date().toISOString(),
           });
+          if (status !== "active") {
+            try {
+              const { closeUserLiveKitRooms } = await import("@/lib/livekit.server");
+              await closeUserLiveKitRooms(subUserId);
+            } catch {
+              console.error("[stripe] could not close live rooms after cancellation");
+            }
+          }
           return new Response("ok", { status: 200 });
         }
 
