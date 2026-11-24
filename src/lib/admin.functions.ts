@@ -1192,3 +1192,37 @@ export const adminLiveKey = createServerFn({ method: "POST" })
     const { liveTestOwnKey } = await import("@/lib/ai/providers.server");
     return liveTestOwnKey(data.kind);
   });
+
+/** Checks the saved Stripe secret key against Stripe and reports the account mode. */
+export const adminTestPayments = createServerFn({ method: "POST" })
+  .middleware([requireActiveUser])
+  .handler(async ({ context }) => {
+    await requireAdmin(context as never, ["SUPER_ADMIN"]);
+    const { stripeSecretKey, stripeWebhookSecret } = await import("@/lib/stripe.server");
+    const key = await stripeSecretKey();
+    const webhook = Boolean(await stripeWebhookSecret());
+    if (!key) return { ok: false as const, webhook, error: "No Stripe secret key saved." };
+    try {
+      const res = await fetch("https://api.stripe.com/v1/balance", { headers: { Authorization: `Bearer ${key}` } });
+      if (!res.ok) return { ok: false as const, webhook, error: res.status === 401 ? "Stripe rejected the secret key." : `Stripe answered ${res.status}.` };
+      const body = (await res.json()) as { livemode?: boolean };
+      return { ok: true as const, webhook, live: Boolean(body.livemode) };
+    } catch {
+      return { ok: false as const, webhook, error: "Could not reach Stripe." };
+    }
+  });
+
+/** Latest credit purchases across all accounts, for the Payments tab. */
+export const adminRecentPayments = createServerFn({ method: "GET" })
+  .middleware([requireActiveUser])
+  .handler(async ({ context }) => {
+    await requireAdmin(context as never);
+    const db = await admin();
+    const { data, error } = await db
+      .from("credit_purchases")
+      .select("id, user_id, pack_id, credits, amount_cents, status, created_at")
+      .order("created_at", { ascending: false })
+      .limit(50);
+    if (error) throw new Error(error.message);
+    return data ?? [];
+  });

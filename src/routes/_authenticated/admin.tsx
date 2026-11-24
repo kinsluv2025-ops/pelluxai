@@ -22,6 +22,8 @@ import {
   adminSetUserRole,
   adminUpdateProvider,
   adminUsageDashboard,
+  adminTestPayments,
+  adminRecentPayments,
   type AdminRole,
 } from "@/lib/admin.functions";
 import { IMAGE_MODELS, TEXT_MODELS, VIDEO_MODELS } from "@/lib/ai/types";
@@ -88,7 +90,7 @@ function AdminPage() {
   // A shared audit-log link opens straight on the audit tab.
   const urlTab = Route.useSearch().tab;
   const [tab, setTab] = useState<
-    "dashboard" | "users" | "plans" | "providers" | "project-keys" | "connectors" | "usage" | (typeof TABLES)[number]["id"]
+    "dashboard" | "users" | "plans" | "payments" | "providers" | "project-keys" | "connectors" | "usage" | (typeof TABLES)[number]["id"]
   >(
     (urlTab as "dashboard") ?? "dashboard",
   );
@@ -205,6 +207,7 @@ function AdminPage() {
             { id: "dashboard", label: "Dashboard" },
             { id: "users", label: "Users" },
             { id: "plans", label: "Plans & Pricing" },
+            { id: "payments", label: "Payments" },
             { id: "usage", label: "Usage" },
             ...TABLES,
             { id: "providers", label: "Providers & Connectors" },
@@ -394,6 +397,7 @@ function AdminPage() {
       )}
 
       {tab === "plans" && <AdminPricingPanel />}
+      {tab === "payments" && <PaymentsPanel />}
       {tab === "project-keys" && <AdminProjectKeysPanel />}
       {tab === "admin_audit_logs" && <AuditLogPanel />}
 
@@ -1294,6 +1298,91 @@ function AiDashboardPanel() {
           </ul>
         )}
       </div>
+    </div>
+  );
+}
+
+const PAYMENT_KEYS = ["stripe", "stripe_publishable", "stripe_webhook", "payment_button_id"] as const;
+
+/** Stripe setup in one place: keys, a live connection test, webhook address and recent payments. */
+function PaymentsPanel() {
+  const queryClient = useQueryClient();
+  const keys = useQuery({ queryKey: ["admin", "provider-keys"], queryFn: () => adminProviderKeys() });
+  const payments = useQuery({ queryKey: ["admin", "payments"], queryFn: () => adminRecentPayments() });
+  const test = useMutation({ mutationFn: () => adminTestPayments() });
+  const save = useMutation({
+    mutationFn: (input: { kind: string; apiKey?: string; baseUrl?: string; clear?: boolean }) =>
+      adminSetProviderKey({ data: input }),
+    onSuccess: async () => {
+      toast.success("Payment key saved");
+      test.reset();
+      await queryClient.invalidateQueries({ queryKey: ["admin", "provider-keys"] });
+    },
+    onError: (error) => toast.error(error instanceof Error ? error.message : "Not permitted."),
+  });
+  const statusOf = (kind: string) => (keys.data ?? []).find((k) => k.kind === kind);
+  const r = test.data;
+
+  return (
+    <div className="space-y-6">
+      <section className="space-y-3 rounded-xl border border-border bg-card p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-semibold">Stripe connection</h2>
+            <p className="text-xs text-muted-foreground">Checks the saved secret key with Stripe.</p>
+          </div>
+          <Button size="sm" disabled={test.isPending} onClick={() => test.mutate()}>
+            {test.isPending ? "Testing…" : "Test connection"}
+          </Button>
+        </div>
+        {r && (
+          <p className={`text-sm ${r.ok ? "text-primary" : "text-destructive"}`}>
+            {r.ok ? `Connected (${r.live ? "live mode" : "test mode"}).` : r.error}{" "}
+            {r.webhook ? "Webhook signing secret saved." : "Webhook signing secret missing — payments won't add credits."}
+          </p>
+        )}
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="text-sm font-semibold">Stripe keys</h2>
+        {PAYMENT_KEYS.map((kind) => (
+          <KeyForm key={kind} kind={kind} status={statusOf(kind)} saving={save.isPending} onSave={(p) => save.mutate(p)} />
+        ))}
+        <div className="rounded-xl border border-border bg-card p-4 text-xs text-muted-foreground">
+          <p className="mb-1 font-medium text-foreground">Stripe webhook endpoint</p>
+          <p>
+            Add a webhook in Stripe for <code className="text-foreground">checkout.session.completed</code> and{" "}
+            <code className="text-foreground">customer.subscription.created/updated/deleted</code> pointing at:
+          </p>
+          <code className="mt-1 block break-all text-foreground">{`${SITE_URL}/api/public/stripe-webhook`}</code>
+          <p className="mt-2">Pack prices and buy button IDs are set in the Plans &amp; Pricing tab.</p>
+        </div>
+      </section>
+
+      <section className="space-y-2">
+        <h2 className="text-sm font-semibold">Recent payments</h2>
+        {payments.isError && <ErrorState message="Could not load payments." />}
+        <div className="overflow-x-auto rounded-xl border border-border bg-card">
+          <table className="w-full text-left text-xs">
+            <thead className="border-b border-border text-muted-foreground">
+              <tr>{["Date", "User", "Pack", "Credits", "Amount", "Status"].map((h) => <th key={h} className="px-3 py-2 font-medium">{h}</th>)}</tr>
+            </thead>
+            <tbody>
+              {(payments.data ?? []).map((p) => (
+                <tr key={p.id} className="border-b border-border/50">
+                  <td className="px-3 py-2">{new Date(p.created_at).toLocaleString()}</td>
+                  <td className="max-w-[140px] truncate px-3 py-2">{p.user_id}</td>
+                  <td className="px-3 py-2">{p.pack_id}</td>
+                  <td className="px-3 py-2">{p.credits}</td>
+                  <td className="px-3 py-2">${(p.amount_cents / 100).toFixed(2)}</td>
+                  <td className="px-3 py-2">{p.status}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {payments.data?.length === 0 && <p className="p-4 text-sm text-muted-foreground">No payments yet.</p>}
+        </div>
+      </section>
     </div>
   );
 }
