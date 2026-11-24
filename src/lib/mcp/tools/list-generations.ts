@@ -12,7 +12,14 @@ export default defineTool({
   },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ type, limit }, ctx) => {
-    let q = supabaseForUser(ctx)
+    const db = supabaseForUser(ctx);
+    const userId = ctx.getUserId();
+    if (!userId) return { content: [{ type: 'text', text: 'Sign-in required.' }], isError: true };
+    if (!type || type === 'video') {
+      const { refreshPendingVideos } = await import('@/lib/video-jobs.server');
+      await refreshPendingVideos(db, userId, 5);
+    }
+    let q = db
       .from("generations")
       .select("id, type, prompt, status, output_url, created_at")
       .order("created_at", { ascending: false })

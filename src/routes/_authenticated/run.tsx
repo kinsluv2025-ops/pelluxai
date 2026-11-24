@@ -24,6 +24,8 @@ import {
   stopProjectSandbox,
 } from "@/lib/sandbox.functions";
 import { normalizeProjectPath } from "@/lib/validation";
+import { ChatMediaCard } from '@/components/chat-media-card';
+import { submitVideoPart } from '@/lib/video-submission';
 
 export const Route = createFileRoute("/_authenticated/run")({
   head: () => ({
@@ -34,6 +36,10 @@ export const Route = createFileRoute("/_authenticated/run")({
         content: "Write code, save it and run it live with output and an isolated sandbox.",
       },
       { name: "robots", content: "noindex" },
+      { property: 'og:title', content: 'Run — Pellux AI' },
+      { property: 'og:description', content: 'Run your code and follow generated videos in Pellux AI.' },
+      { property: 'og:type', content: 'website' },
+      { name: 'twitter:card', content: 'summary' },
     ],
   }),
   component: RunPage,
@@ -239,6 +245,7 @@ function RunPage() {
   });
 
   const [videoPrompt, setVideoPrompt] = useState("");
+  const [videoId, setVideoId] = useState<string | null>(null);
   const previewFrame = useRef<HTMLIFrameElement>(null);
   const makeVideo = useMutation({
     mutationFn: async (input: {
@@ -250,14 +257,14 @@ function RunPage() {
       const prompt = (input.prompt ?? "").trim();
       if (!prompt) throw new Error("Describe the video you want first.");
       const frame = input.frame && /^data:image\//.test(input.frame) && input.frame.length < 6_000_000 ? input.frame : undefined;
-      return createVideoJob({
+      return submitVideoPart(() => createVideoJob({
         data: {
           prompt: prompt.slice(0, 2000),
           durationSeconds: input.durationSeconds ? Math.min(10, Math.max(1, Math.round(input.durationSeconds))) : undefined,
           aspectRatio: input.aspectRatio,
           ...(frame ? { sourceUrl: frame, sourceKind: "image" as const } : {}),
         },
-      });
+      }));
     },
     onSuccess: (result) => {
       if ("ok" in result && result.ok === false) {
@@ -265,7 +272,8 @@ function RunPage() {
         setLogs((prev) => [...prev, { level: "error", text: `Video: ${result.error}`, at: new Date().toLocaleTimeString() }]);
         return;
       }
-      toast.success("Video started — open Video Studio to watch it render.");
+      if (result.ok) setVideoId(result.job.id);
+      toast.success('Video started');
       setLogs((prev) => [...prev, { level: "info", text: "Video job started in Video Studio.", at: new Date().toLocaleTimeString() }]);
       void queryClient.invalidateQueries({ queryKey: ["generations"] });
     },
@@ -496,6 +504,7 @@ function RunPage() {
               </Button>
             </div>
             <Link to="/videos" className="text-xs text-primary underline">Open Video Studio</Link>
+            {videoId && <ChatMediaCard media={{ kind: 'video', id: videoId, prompt: videoPrompt }} onAnimate={() => {}} />}
           </div>
           <div className="rounded-xl border border-border bg-card p-3">
             <p className="mb-2 text-xs font-medium uppercase text-muted-foreground">Output</p>

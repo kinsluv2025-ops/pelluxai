@@ -9,3 +9,5 @@
 - Builds save streamed AI text to project_build_runs.live_text (~1s throttle); the chat polls it, so progress survives leaving the page.
 - New projects generate as Vite+React+TS+Tailwind with src/lib/supabase.ts (localStorage fallback), since preview and publish compile React.
 - Generated apps get a real Cloud backend only on demand (owner clicks Enable) via the Management API; ref/url/key live in project_secrets and the client file is rewritten when healthy, so idle projects cost nothing.
+- Video pages/tools share video-jobs.server.ts for charging and owner-scoped reads; the existing authenticated cron polls only, never resubmits failed or slow jobs, preventing duplicate billing.
+- Completed videos are archived under owner-scoped private storage keys before completion is saved; signed playback rechecks the generation and streams stored bytes so provider expiry cannot break new results.

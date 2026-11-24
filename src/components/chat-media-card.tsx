@@ -11,6 +11,7 @@ import { videoPollInterval } from '@/lib/video-progress';
 
 export function ChatMediaCard({ media, onAnimate }: { media: ChatMedia; onAnimate: (media: ChatMedia) => void }) {
   const [zoom, setZoom] = useState(false);
+  const [playbackError, setPlaybackError] = useState<string | null>(null);
   const video = useQuery({ queryKey: ['chat-video', media.id], queryFn: () => getVideoJobStatus({ data: { id: media.id } }),
     enabled: media.kind === 'video', retry: false,
     refetchInterval: (query) => videoPollInterval(query.state.data?.status),
@@ -19,6 +20,9 @@ export function ChatMediaCard({ media, onAnimate }: { media: ChatMedia; onAnimat
   const failed = video.data?.status === 'failed';
   const ready = media.kind === 'image' || video.data?.status === 'completed';
   const url = video.data?.output_url;
+  const metadata = video.data?.metadata;
+  const failureMessage = metadata && typeof metadata === 'object' && !Array.isArray(metadata) && typeof metadata['lastError'] === 'string'
+    ? metadata['lastError'] : 'Video creation failed.';
   async function downloadVideo() {
     if (!url) return;
     try {
@@ -45,10 +49,11 @@ export function ChatMediaCard({ media, onAnimate }: { media: ChatMedia; onAnimat
         <div className="mx-auto max-w-3xl"><GenerationImage url={media.url} alt={media.prompt} preserveAspect /></div>
       </div>}
     </> : media.kind === 'video' && ready && url ? <>
-      <video src={url} controls playsInline loop preload="metadata" className="aspect-video w-full rounded-lg bg-muted" />
+      <video src={url} controls playsInline loop preload="metadata" onLoadedData={() => setPlaybackError(null)} onError={() => setPlaybackError('This saved video file is unavailable. Older provider files may have expired.')} className="aspect-video w-full rounded-lg bg-muted" />
+      {playbackError && <p role="alert" className="text-sm text-destructive">{playbackError}</p>}
       <Button variant="outline" size="sm" onClick={() => void downloadVideo()}><Download className="size-4" /> Download video</Button>
     </> : media.kind === 'video' ? <div role="status" className="flex aspect-video items-center justify-center gap-2 rounded-lg bg-muted text-sm text-muted-foreground">
-      {failed ? <span>{video.data?.metadata?.['lastError'] ?? 'Video creation failed.'}</span> : <><Loader2 className="size-5 animate-spin" /> {video.error ? 'Connection interrupted; checking again…' : 'Creating video…'}</>}
+      {failed ? <span>{failureMessage}</span> : <><Loader2 className="size-5 animate-spin" /> {video.error ? 'Connection interrupted; checking again…' : 'Creating video…'}</>}
     </div> : null}
   </div>;
 }

@@ -6,6 +6,8 @@ import { EmptyState, PageHeader } from "@/components/app-shell";
 import { Input } from "@/components/ui/input";
 import { listConversations, listGenerations, listProjects } from "@/lib/app.functions";
 import { Button } from "@/components/ui/button";
+import { ChatMediaCard } from '@/components/chat-media-card';
+import { isVideoSettled } from '@/lib/video-progress';
 
 export const Route = createFileRoute("/_authenticated/history")({
   head: () => ({
@@ -13,6 +15,10 @@ export const Route = createFileRoute("/_authenticated/history")({
       { title: "History — Pellux AI" },
       { name: "description", content: "Browse your Pellux AI conversations, generations and projects." },
       { name: "robots", content: "noindex" },
+      { property: 'og:title', content: 'History — Pellux AI' },
+      { property: 'og:description', content: 'Revisit your Pellux AI chats, images, videos and projects.' },
+      { property: 'og:type', content: 'website' },
+      { name: 'twitter:card', content: 'summary' },
     ],
   }),
   component: HistoryPage,
@@ -32,6 +38,7 @@ function HistoryPage() {
   const videos = useQuery({
     queryKey: ["generations", "video"],
     queryFn: () => listGenerations({ data: { type: "video" } }),
+    refetchInterval: (query) => query.state.data?.some((g) => !isVideoSettled(g.status)) ? 8000 : false,
   });
   const projects = useQuery({ queryKey: ["projects"], queryFn: () => listProjects() });
 
@@ -79,6 +86,7 @@ function HistoryPage() {
               <div key={g.id} className="rounded-xl border border-border bg-card p-4 text-sm">
                 <p className="line-clamp-2">{g.prompt}</p>
                 <p className="mt-1 text-xs capitalize text-muted-foreground">{g.status}</p>
+                {tab === 'videos' && <div className="mt-3"><ChatMediaCard media={{ kind: 'video', id: g.id, prompt: g.prompt }} onAnimate={() => {}} /></div>}
               </div>
             ))}
 

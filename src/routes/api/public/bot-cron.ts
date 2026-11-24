@@ -38,7 +38,9 @@ export const Route = createFileRoute("/api/public/bot-cron")({
         try { jobs = await (await import("@/lib/app-cron.server")).runDueAppJobs(db); } catch { console.error("[app-cron] failed"); }
         let alertEmails = 0;
         try { alertEmails = await (await import("@/lib/notify.server")).sendPendingNotificationEmails(); } catch { console.error("[notify-cron] failed"); }
-        return Response.json({ ran: summary.length, summary, jobs, alertEmails });
+        let videos = 0;
+        try { videos = await (await import('@/lib/video-jobs.server')).refreshPendingVideos(db); } catch { console.error('[video-cron] failed'); }
+        return Response.json({ ran: summary.length, summary, jobs, alertEmails, videos });
       },
     },
   },

@@ -1,5 +1,6 @@
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
+import { supabaseForUser } from '../supabase';
 
 /**
  * Starts a video render on the Pellux AI backend and returns the job id.
@@ -15,6 +16,7 @@ export default defineTool({
     prompt: z.string().trim().min(1).max(4000).describe("What the video should show."),
     durationSeconds: z.number().int().min(1).max(30).optional().describe("Clip length (default 5)."),
     aspectRatio: z.enum(["16:9", "9:16", "1:1"]).optional().describe("Default 16:9."),
+    model: z.string().max(80).optional().describe('Optional video model; otherwise uses the configured default.'),
     sourceUrl: z
       .string()
       .url()
@@ -23,80 +25,29 @@ export default defineTool({
       .describe("Optional https image to animate from."),
   },
   annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
-  handler: async ({ prompt, durationSeconds, aspectRatio, sourceUrl }, ctx) => {
+  handler: async ({ prompt, durationSeconds, aspectRatio, sourceUrl, model }, ctx) => {
     const userId = ctx.getUserId();
     if (!userId) return { content: [{ type: "text", text: "Sign-in required." }], isError: true };
 
-    const { enforceRateLimit } = await import("@/lib/api-guard.server");
     try {
-      enforceRateLimit("video", userId);
-    } catch (e) {
-      return { content: [{ type: "text", text: (e as Error).message }], isError: true };
-    }
-
-    try {
-      const { videoProvider, resolveProvider } = await import("@/lib/ai/providers.server");
-      if (!videoProvider.isConfigured()) {
-        return {
-          content: [
-            {
-              type: "text",
-              text: "Video generation is not set up yet. Add a video provider key in Admin → Providers.",
-            },
-          ],
-          isError: true,
-        };
-      }
-      const resolved = await resolveProvider("video");
-      const duration = durationSeconds ?? 5;
-      const ratio = aspectRatio ?? "16:9";
-      const job = await videoProvider.createVideo({
-        prompt,
-        model: resolved.model,
-        durationSeconds: duration,
-        aspectRatio: ratio,
-        ...(sourceUrl ? { sourceUrl, sourceKind: "image" as const } : {}),
-      });
-
-      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      const { data: row } = await supabaseAdmin
-        .from("generations")
-        .insert({
-          user_id: userId,
-          type: "video",
-          provider: videoProvider.id,
-          model: resolved.model ?? null,
-          prompt,
-          status: job.status,
-          job_id: job.id,
-          metadata: {
-            durationSeconds: duration,
-            aspectRatio: ratio,
-            attempts: 1,
-            sourceKind: sourceUrl ? "image" : null,
-            sourceUrl: sourceUrl ?? null,
-            source: "mcp",
-          },
-        })
-        .select("id")
-        .single();
-
-      void supabaseAdmin.from("api_usage").insert({
-        user_id: userId,
-        provider: videoProvider.id,
-        model: resolved.model ?? null,
-        operation: "mcp-video",
-      });
-
-      const result = { id: row?.id ?? null, jobId: job.id, status: job.status };
+      const supabase = supabaseForUser(ctx);
+      const { isSuspended, SUSPENDED_MESSAGE } = await import('@/lib/active-user.server');
+      if (await isSuspended(supabase, userId)) throw new Error(SUSPENDED_MESSAGE);
+      const { startVideoJob } = await import('@/lib/video-jobs.server');
+      const result = await startVideoJob({ prompt, durationSeconds: durationSeconds ?? 5,
+        aspectRatio: aspectRatio ?? '16:9', ...(model ? { model } : {}),
+        ...(sourceUrl ? { sourceUrl, sourceKind: 'image' } : {}),
+      }, { supabase, userId });
+      if (!result.ok) return { content: [{ type: 'text', text: result.error }], isError: true,
+        structuredContent: { retryAfterMs: 'retryAfterMs' in result ? result.retryAfterMs : null } };
       return {
         content: [
           {
             type: "text",
-            text: `Video queued (status ${job.status}). Check list_generations for the finished clip.`,
+            text: `Video queued (status ${result.job.status}). Check list_generations for the finished clip.`,
           },
         ],
-        structuredContent: result,
+        structuredContent: { id: result.job.id, jobId: result.job.job_id, status: result.job.status },
       };
     } catch (e) {
       return {

@@ -13,7 +13,6 @@ import { Textarea } from "@/components/ui/textarea";
 import { EmptyState, PageHeader } from "@/components/app-shell";
 import {
   createVideoJob,
-  getProviderStatus,
   getVideoJobStatus,
   listGenerations,
   retryVideoJob,
@@ -24,7 +23,6 @@ import { getPublicPricing } from "@/lib/public-pricing.functions";
 import { DURATION_CHOICES, durationLabel, planClips } from "@/lib/video-length";
 import { submitVideoPart } from "@/lib/video-submission";
 
-const MAX_AUTO_ATTEMPTS = 3;
 const MAX_UPLOAD_BYTES = 4 * 1024 * 1024;
 const ACCEPTED_MEDIA = ".mp4,.webm,.jpg,.jpeg,.png,.webp,video/mp4,video/webm,image/*";
 
@@ -69,7 +67,6 @@ function VideoStudio() {
     reader.readAsDataURL(file);
   };
 
-  const status = useQuery({ queryKey: ["providers"], queryFn: () => getProviderStatus() });
   const jobs = useQuery({
     queryKey: ["generations", "video"],
     queryFn: () => listGenerations({ data: { type: "video" } }),
@@ -120,7 +117,6 @@ function VideoStudio() {
     };
   }, [pending.map((j) => j.id).join(","), queryClient, live]);
 
-  const configured = status.data?.video.configured ?? false;
   const pricing = useQuery({ queryKey: ["public-pricing"], queryFn: () => getPublicPricing() });
   const perClip = pricing.data?.creditCosts.video ?? null;
   const clips = planClips(duration, model);
@@ -128,8 +124,9 @@ function VideoStudio() {
 
   const retry = useMutation({
     mutationFn: (id: string) => retryVideoJob({ data: { id } }),
-    onSuccess: async () => {
-      toast.success("Retrying video job");
+    onSuccess: async (result) => {
+      if (!result.ok) toast.error(result.error);
+      else toast.success('Started a new video');
       await queryClient.invalidateQueries({ queryKey: ["generations", "video"] });
     },
     onError: (error) => toast.error(error instanceof Error ? error.message : "Retry failed."),
@@ -196,16 +193,6 @@ function VideoStudio() {
         <Radio className={"size-3.5 " + (live ? "text-emerald-500" : "text-muted-foreground")} />
         {live ? "Live updates on — previews appear the moment a job finishes." : "Reconnecting to live updates…"}
       </p>
-
-      {!configured && (
-        <div className="mb-6 rounded-xl border border-border bg-card p-4 text-sm">
-          <strong className="font-medium">Video generation is not configured yet.</strong>
-          <p className="mt-1 text-muted-foreground">
-            Add a video provider key on the server to enable this studio. Pellux AI will never
-            fabricate a generated video.
-          </p>
-        </div>
-      )}
 
       <form
         className="grid gap-4 rounded-xl border border-border bg-card p-4 md:grid-cols-[1fr_180px_180px]"
@@ -276,7 +263,7 @@ function VideoStudio() {
               {totalCost === null ? "…" : `${totalCost} credits`}
             </span>
           </p>
-          <Button type="submit" className="w-full" disabled={create.isPending || !configured}>
+          <Button type="submit" className="w-full" disabled={create.isPending || !prompt.trim()}>
             {create.isPending ? <Loader2 className="size-4 animate-spin" /> : null}
             {totalCost === null ? "Generate video" : `Generate · ${totalCost} credits`}
           </Button>
@@ -408,7 +395,7 @@ function VideoStudio() {
 
                 {attempts > 1 && (
                   <p className="mt-2 text-xs text-muted-foreground">
-                    Attempt {attempts} of {MAX_AUTO_ATTEMPTS}
+                    Attempt {attempts}
                     {meta["lastRetryAutomatic"] === true ? " (recovered automatically)" : ""}
                   </p>
                 )}
@@ -482,10 +469,10 @@ function VideoStudio() {
                       <Button
                         size="sm"
                         variant="outline"
-                        disabled={retry.isPending || !configured || !failure.retryable}
+                        disabled={retry.isPending || !failure.retryable}
                         onClick={() => retry.mutate(job.id)}
                       >
-                        <RotateCcw className="size-3.5" /> Try again
+                        <RotateCcw className="size-3.5" /> {perClip === null ? 'Try again' : `Try again · ${perClip} credits`}
                       </Button>
                       <Button size="sm" variant="ghost" onClick={() => setPrompt(job.prompt)}>
                         Edit prompt

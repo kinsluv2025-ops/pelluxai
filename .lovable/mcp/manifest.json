@@ -112,6 +112,11 @@
                 "1:1"
               ]
             },
+            "model": {
+              "description": "Optional video model; otherwise uses the configured default.",
+              "type": "string",
+              "maxLength": 80
+            },
             "sourceUrl": {
               "description": "Optional https image to animate from.",
               "type": "string",

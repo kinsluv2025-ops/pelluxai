@@ -576,7 +576,7 @@ export const videoProvider: VideoProvider = {
           ...(sourceUrl && sourceKind !== "video" ? { image: { url: sourceUrl } } : {}),
         }),
       });
-      if (!res.ok) throw mapUpstreamError(res.status, "xAI could not start this video.");
+      if (!res.ok) throw new ProviderError('xAI could not start this video.', res.status);
       const json = (await res.json()) as Record<string, unknown>;
       const rid = String(json["request_id"] ?? json["id"] ?? "");
       if (!rid) throw new ProviderError("xAI returned no job id.", 502);
@@ -605,7 +605,7 @@ export const videoProvider: VideoProvider = {
     });
 
     if (!res.ok)
-      throw mapUpstreamError(res.status, "The video provider could not start this job.");
+      throw new ProviderError('The video provider could not start this job.', res.status);
 
     const job = readJob((await res.json()) as Record<string, unknown>);
     if (!job.id) throw new ProviderError("The video provider returned no job id.", 502);
@@ -618,7 +618,7 @@ export const videoProvider: VideoProvider = {
       const res = await fetch(`${XAI_VIDEO_URL}/${encodeURIComponent(id.slice(4))}`, {
         headers: { Authorization: `Bearer ${xkey}` },
       });
-      if (!res.ok) throw mapUpstreamError(res.status, "Could not read the xAI video status.");
+      if (!res.ok) throw new ProviderError('Could not read the xAI video status.', res.status);
       const json = (await res.json()) as Record<string, unknown>;
       const video = json["video"] as Record<string, unknown> | undefined;
       const job = readJob({ ...json, ...(video?.["url"] ? { url: video["url"] } : {}) });
@@ -632,7 +632,7 @@ export const videoProvider: VideoProvider = {
     const res = await fetch(`${base}/${encodeURIComponent(id)}`, {
       headers: { Authorization: `Bearer ${key}` },
     });
-    if (!res.ok) throw mapUpstreamError(res.status, "Could not read the video job status.");
+    if (!res.ok) throw new ProviderError('Could not read the video job status.', res.status);
     const job = readJob((await res.json()) as Record<string, unknown>);
     const jobId = job.id || id;
     // The gateway serves the finished MP4 from /content; point at our proxy so the link never expires early.

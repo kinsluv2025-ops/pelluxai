@@ -17,7 +17,6 @@ import {
   MAX_ATTACHMENT_DATA_URL_CHARS,
   MAX_ATTACHMENT_TEXT_CHARS,
 } from "@/lib/validation";
-import { categorizeVideoError } from "@/lib/video-errors";
 import { generationOutputUrl } from "@/lib/generation-media";
 import {
   FILE_BLOCK_FORMAT,
@@ -365,6 +364,10 @@ export const listGenerations = createServerFn({ method: "GET" })
     z.object({ type: z.enum(["image", "video"]).optional() }).parse(input ?? {}),
   )
   .handler(async ({ data, context }) => {
+    if (data.type === 'video') {
+      const { refreshPendingVideos } = await import('@/lib/video-jobs.server');
+      await refreshPendingVideos(context.supabase, context.userId, 5);
+    }
     let query = context.supabase
       .from("generations")
       // Image rows hold megabytes of inline data; never pull it in a list (it times out).
@@ -411,264 +414,36 @@ export const createVideoJob = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
   .inputValidator((input: unknown) => videoRequestSchema.parse(input))
   .handler(async ({ data, context }) => {
-    const { videoProvider, resolveProvider } = await import("@/lib/ai/providers.server");
-    const { enforceRateLimit } = await import("@/lib/api-guard.server");
-    const { spendCredits, refundCredits, InsufficientCreditsError } = await import(
-      "@/lib/credits.server"
-    );
-    const { RateLimitError } = await import("@/lib/rate-limit.server");
-    // A deferred clip has not spent credits or reached the provider. The studio
-    // can safely wait and submit this same part without replaying earlier parts.
-    try {
-      enforceRateLimit("video", context.userId);
-    } catch (error) {
-      if (error instanceof RateLimitError) {
-        return { ok: false as const, error: error.message, retryAfterMs: error.retryAfterMs };
-      }
-      throw error;
-    }
-    // Resolve the selected service before charging. Each adapter checks its own
-    // saved credentials; gateway-only readiness cannot gate saved-key services.
-    const resolvedVideo = await resolveProvider("video", data.model);
-    try {
-      await spendCredits(context.userId, "video");
-    } catch (error) {
-      if (error instanceof InsufficientCreditsError) {
-        const { getCreditRules } = await import('@/lib/credits.server');
-        const rules = await getCreditRules();
-        return { ok: false as const, error: `A video needs ${rules.costs.video} purchased credits. Top up your credits to create it; daily free credits cannot be used for videos.` };
-      }
-      throw error;
-    }
-    let job: { id: string; status: string };
-    try {
-      const { seriesId: _s, part, parts, ...request } = data;
-      const providerPrompt =
-        parts && parts > 1
-          ? `${data.prompt}\n\n(This is part ${part} of ${parts} of one continuous video. Keep the same subjects, style and setting, and continue smoothly from the previous part.)`
-          : data.prompt;
-      job = await videoProvider.createVideo({
-        ...request,
-        prompt: providerPrompt,
-        // Only the first part starts from the uploaded photo or clip.
-        ...(part && part > 1 ? { sourceUrl: undefined, sourceKind: undefined } : {}),
-        model: resolvedVideo.model,
-      });
-    } catch (error) {
-      await refundCredits(context.userId, "video");
-      const message = friendly(error, "Video job could not be created.");
-      await context.supabase.from("error_logs").insert({
-        user_id: context.userId,
-        service: "video",
-        severity: "error",
-        message,
-      });
-      return { ok: false as const, error: message };
-    }
-    void context.supabase.from("api_usage").insert({
-      user_id: context.userId,
-      provider: videoProvider.id,
-      model: resolvedVideo.model ?? null,
-      operation: "video",
-    });
-    const { data: row, error } = await context.supabase
-      .from("generations")
-      .insert({
-        user_id: context.userId,
-        type: "video",
-        provider: videoProvider.id,
-        model: resolvedVideo.model ?? null,
-        prompt: data.prompt,
-        status: job.status,
-        job_id: job.id,
-        metadata: {
-          durationSeconds: data.durationSeconds,
-          aspectRatio: data.aspectRatio,
-          attempts: 1,
-          // Only remember links; uploaded files are too large to store here.
-          sourceKind: data.sourceUrl ? (data.sourceKind ?? "image") : null,
-          sourceUrl: data.sourceUrl?.startsWith("https://") ? data.sourceUrl : null,
-          seriesId: data.seriesId ?? null,
-          part: data.part ?? null,
-          parts: data.parts ?? null,
-        },
-      })
-      .select("id, status, job_id")
-      .single();
-    fail(error);
-    if (!row) throw new Error("The video could not be saved.");
-    return { ok: true as const, job: row };
+    const { startVideoJob } = await import('@/lib/video-jobs.server');
+    return startVideoJob(data, context);
   });
-
-/** A job is considered stuck (and retried) if it never settles in this window. */
-const VIDEO_JOB_TIMEOUT_MS = 10 * 60_000;
-/** Automatic retries performed by the system before the job is marked failed. */
-const VIDEO_MAX_AUTO_RETRIES = 2;
-
-type VideoMeta = Record<string, string | number | boolean | null>;
-
-/** Re-submits the same prompt to the provider and points the row at the new job. */
-async function restartVideoJob(
-  supabase: any,
-  row: {
-    id: string;
-    prompt: string | null;
-    model: string | null;
-    metadata: VideoMeta | null;
-  },
-  reason: string,
-  automatic: boolean,
-) {
-  const { videoProvider } = await import("@/lib/ai/providers.server");
-  const meta: VideoMeta = { ...(row.metadata ?? {}) };
-  const attempts = Number(meta["attempts"] ?? 1);
-  try {
-    const job = await videoProvider.createVideo({
-      prompt: row.prompt ?? "",
-      model: row.model ?? undefined,
-      durationSeconds: Number(meta["durationSeconds"] ?? 5),
-      aspectRatio: String(meta["aspectRatio"] ?? "16:9"),
-    } as never);
-    const next: VideoMeta = {
-      ...meta,
-      attempts: attempts + 1,
-      lastError: reason,
-      errorCategory: categorizeVideoError(reason),
-      lastRetryAt: new Date().toISOString(),
-      lastRetryAutomatic: automatic,
-    };
-    await supabase
-      .from("generations")
-      .update({ job_id: job.id, status: job.status || "pending", output_url: null, metadata: next as never })
-      .eq("id", row.id);
-    return { id: row.id, status: job.status || "pending", output_url: null, metadata: next };
-  } catch (error) {
-    const next: VideoMeta = {
-      ...meta,
-      lastError: friendly(error, reason),
-      errorCategory: categorizeVideoError(friendly(error, reason)),
-      failedAt: new Date().toISOString(),
-    };
-    await supabase
-      .from("generations")
-      .update({ status: "failed", metadata: next as never })
-      .eq("id", row.id);
-    return { id: row.id, status: "failed", output_url: null, metadata: next };
-  }
-}
 
 export const getVideoJobStatus = createServerFn({ method: "GET" })
   .middleware([requireActiveUser])
   .inputValidator((input: { id: string }) => z.object({ id: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
-    const { videoProvider } = await import("@/lib/ai/providers.server");
-    const { enforceRateLimit } = await import("@/lib/api-guard.server");
-    enforceRateLimit("videoStatus", context.userId);
-    const { data: rawRow, error } = await context.supabase
-      .from("generations")
-      .select("id, job_id, status, output_url, prompt, model, metadata, created_at")
-      .eq("id", data.id)
-      .single();
-    fail(error);
-    const row = rawRow as unknown as {
-      id: string;
-      job_id: string | null;
-      status: string;
-      output_url: string | null;
-      prompt: string | null;
-      model: string | null;
-      metadata: VideoMeta | null;
-      created_at: string;
-    };
-    const { signVideoUrl } = await import("@/lib/video-link.server");
-    if (row) row.output_url = await signVideoUrl(row.output_url, row.id);
-    const { isVideoSettled } = await import('@/lib/video-progress');
-    if (!row?.job_id || isVideoSettled(row.status)) return row;
-
-    const meta: VideoMeta = { ...(row.metadata ?? {}) };
-    const attempts = Number(meta["attempts"] ?? 1);
-
-    let status: { id: string; status: string; url?: string | undefined };
-    try {
-      status = await videoProvider.getVideoStatus(row.job_id);
-    } catch (pollError) {
-      // Transient provider/network problem — surface it without losing the job.
-      const pollMessage = friendly(pollError, "Provider unreachable.");
-      const next: VideoMeta = {
-        ...meta,
-        lastPollError: pollMessage,
-        pollErrorCategory: categorizeVideoError(pollMessage),
-      };
-      await context.supabase.from("generations").update({ metadata: next as never }).eq("id", row.id);
-      return { ...row, metadata: next };
-    }
-
-    const failed = status.status === "failed";
-    const settled = failed || status.status === "completed";
-    const stale =
-      !settled && Date.now() - new Date(row.created_at).getTime() > VIDEO_JOB_TIMEOUT_MS;
-
-    if ((failed || stale) && attempts <= VIDEO_MAX_AUTO_RETRIES) {
-      // Automatic recovery: resubmit the same prompt to the provider.
-      return {
-        ...row,
-        ...(await restartVideoJob(
-          context.supabase,
-          row,
-          failed ? "Provider reported a failed job." : "Job timed out before the provider finished.",
-          true,
-        )),
-      };
-    }
-
-    const next: VideoMeta = {
-      ...meta,
-      lastPollError: null,
-      ...(failed || stale
-        ? {
-            lastError: failed
-              ? "Provider reported a failed job."
-              : "Job timed out before the provider finished.",
-            errorCategory: failed ? "provider_failure" : "timeout",
-            failedAt: new Date().toISOString(),
-          }
-        : {}),
-    };
-    const finalStatus = stale ? "failed" : status.status;
-    await context.supabase
-      .from("generations")
-      .update({ status: finalStatus, output_url: status.url ?? null, metadata: next as never })
-      .eq("id", data.id);
-    return { ...row, status: finalStatus, output_url: await signVideoUrl(status.url ?? null, row.id), metadata: next };
+    const { enforceRateLimit } = await import('@/lib/api-guard.server');
+    enforceRateLimit('videoStatus', context.userId);
+    const { refreshVideoJob } = await import('@/lib/video-jobs.server');
+    return refreshVideoJob(context.supabase, data.id);
   });
 
-/** Manual "try again" from Video Studio — resets attempts and resubmits. */
+/** A fresh user-authorized, charged job; never overwrite a completed video. */
 export const retryVideoJob = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
   .inputValidator((input: { id: string }) => z.object({ id: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
-    const { videoProvider } = await import("@/lib/ai/providers.server");
-    const { enforceRateLimit } = await import("@/lib/api-guard.server");
-    enforceRateLimit("video", context.userId);
-    if (!videoProvider.isConfigured()) throw new Error("Video generation is not configured yet.");
-    const { data: rawRow, error } = await context.supabase
-      .from("generations")
-      .select("id, prompt, model, metadata")
-      .eq("id", data.id)
-      .single();
+    const { data: row, error } = await context.supabase.from('generations')
+      .select('id, type, status, prompt, model, metadata').eq('id', data.id).single();
     fail(error);
-    const row = rawRow as unknown as {
-      id: string;
-      prompt: string | null;
-      model: string | null;
-      metadata: VideoMeta | null;
-    };
-    return restartVideoJob(
-      context.supabase,
-      { ...row, metadata: { ...(row.metadata ?? {}), attempts: 1 } },
-      "Manual retry requested.",
-      false,
-    );
+    if (!row || row.type !== 'video' || row.status !== 'failed') throw new Error('Only a failed video can be retried.');
+    const meta = (row.metadata ?? {}) as Record<string, unknown>;
+    const { startVideoJob } = await import('@/lib/video-jobs.server');
+    return startVideoJob({ prompt: row.prompt, ...(row.model ? { model: row.model } : {}),
+      ...(typeof meta['durationSeconds'] === 'number' ? { durationSeconds: meta['durationSeconds'] } : {}),
+      ...(typeof meta['aspectRatio'] === 'string' ? { aspectRatio: meta['aspectRatio'] } : {}),
+      ...(typeof meta['sourceUrl'] === 'string' ? { sourceUrl: meta['sourceUrl'], sourceKind: meta['sourceKind'] === 'video' ? 'video' : 'image' } : {}),
+    }, context);
   });
 
 /* ------------------------------------------------------------------- code */
