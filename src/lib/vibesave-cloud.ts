@@ -25,10 +25,19 @@ function storeToken(value: string|null){
 function token(){return localStorage.getItem(KEY)||(window.origin==="null"?tabState()[KEY]:null);}
 // Published opaque pages have no persistent browser storage; retain only this project's session in its own tab.
 const restored=token();if(restored)localStorage.setItem(KEY,restored);
+// Mobile networks drop single requests; retry a failed connection once before telling the visitor.
+async function send(path: string, baseHeaders: Record<string,string>, body: any, authenticated: boolean){
+ const headers={...baseHeaders};let payload=body;
+ if(authenticated){const t=token();if(!t)throw new Error("Sign in first.");if(BASE==="https://pelluxai.com")headers["Authorization"]="Bearer "+t;else payload={...body,sessionToken:t};}
+ for(let attempt=0;attempt<2;attempt++){
+  try{return await fetch(BASE+path,{method:"POST",headers,body:JSON.stringify(payload)});}catch{if(attempt===0)await new Promise((r)=>setTimeout(r,1200));}
+ }
+ throw new Error("Cannot reach Pellux Cloud from this network. Check your internet connection, turn off content blockers for this page, then tap Retry Connection.");
+}
 async function request(path: string, body: any, authenticated = false){
  const headers: Record<string,string> = {"Content-Type":"text/plain;charset=UTF-8"};
- if(authenticated){const t=token();if(!t)throw new Error("Sign in first.");if(BASE==="https://pelluxai.com")headers["Authorization"]="Bearer "+t;else body={...body,sessionToken:t};}
- const response=await fetch(BASE+path,{method:"POST",headers,body:JSON.stringify(body)});
+ if(authenticated&&!token())throw new Error("Sign in first.");
+ const response=await send(path,headers,body,authenticated);
  const data=await response.json().catch(()=>({}));
  if(!response.ok){const error=new Error(response.status===401?"Your session has expired. Sign in again.":data.error||"Pellux Cloud is temporarily unavailable. Please try again.");Object.assign(error,{status:response.status});throw error;}
  return data;

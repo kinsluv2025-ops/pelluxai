@@ -5,16 +5,17 @@ import { buildVibeSaveCloudClient, hasVibeSaveCloud, VIBESAVE_CLOUD_PATH } from 
 import { compileProject } from "./browser-compiler";
 import { canRead, canWrite } from "./app-data.server";
 
-function client(windowOptions = {}, configStatuses = [], origin = "http://localhost:8080") {
+function client(windowOptions = {}, configStatuses = [], origin = "http://localhost:8080", blocked = [], drop = () => false) {
   const values = new Map();
   const requests = [];
   const saved = [];
   const user = { id: "cloud-account", email: "cloud@example.test", displayName: "Cloud User" };
-  const context = { Response, JSON, Error, URL, localStorage: {
+  const context = { Response, JSON, Error, URL, setTimeout: (f) => setTimeout(f, 0), localStorage: {
     getItem: (k) => values.get(k) ?? null,
     setItem: (k,v) => values.set(k,v), removeItem: (k) => values.delete(k),
   }, window: { prompt: () => null, ...windowOptions }, fetch: async (url, options) => {
     const body = JSON.parse(options.body); requests.push({ url, body, headers: options.headers });
+    if (blocked.some((h) => url.startsWith(h)) || drop()) throw new TypeError("Failed to fetch");
     let data;
     if (url.endsWith("project-auth")) {
       if(body.action === "config" && configStatuses.length) {
@@ -37,6 +38,18 @@ function client(windowOptions = {}, configStatuses = [], origin = "http://localh
 }
 
 describe("VibeSave real Cloud", () => {
+  it("retries a dropped connection once, then succeeds", async () => {
+    let drops = 1;
+    const c = client({}, [], "https://pelluxai.com", [], () => drops-- > 0);
+    expect((await c.cloudFetch("/api/health")).status).toBe(200);
+    expect(c.requests.length).toBe(2);
+  });
+  it("shows a clear message when no Cloud address can be reached", async () => {
+    const c = client({}, [], "https://pelluxai.com", ["https://pelluxai.com"]);
+    const r = await c.cloudFetch("/api/health");
+    expect(r.status).toBe(400);
+    expect((await r.json()).error).toMatch(/Cannot reach Pellux Cloud/);
+  });
   it("routes protected preview-host requests to reachable public Cloud without changing local development", async () => {
     const preview = client({}, [], "https://id-preview--ab70373c-a874-4b08-b453-633e9087857c.lovable.app");
     expect((await preview.cloudFetch("/api/health")).status).toBe(200);
