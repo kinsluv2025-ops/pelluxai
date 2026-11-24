@@ -1149,6 +1149,8 @@ export const adminAdjustCredits = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     await requireAdmin(context as never, ["SUPER_ADMIN", "ADMIN"]);
+    // Admins may never change their own balance; another admin has to do it, and it is audited.
+    if (data.userId === context.userId) throw new Error("You can't change your own credits. Ask another admin.");
     const db = await admin();
     const { data: row, error } = await db
       .from("profiles")

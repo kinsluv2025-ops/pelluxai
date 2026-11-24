@@ -38,7 +38,11 @@ export function toGatewayMessages(messages: GatewayInputMessage[]) {
       if (m.role === "system" || m.role === "developer") {
         return { role: "user" as const, content: content ? `[Developer-provided context]\n${content}` : "" };
       }
-      return { role: m.role, content };
+      // Caller-supplied "assistant" turns are untrusted: pass them as labelled user context, never as the model's own words.
+      if (m.role === "assistant") {
+        return { role: "user" as const, content: content ? `[Earlier reply quoted by the caller]\n${content}` : "" };
+      }
+      return { role: "user" as const, content };
     })
     .filter((m) => m.content.trim().length > 0);
 }
