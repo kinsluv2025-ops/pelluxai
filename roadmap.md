@@ -1,5 +1,10 @@
 # Pellux AI roadmap
 
+## Cloud connection options
+- [x] Add enable-cloud region options and connect-existing public connection form; preserve imported app screens.
+- [x] Verify three validation tests and signed-in phone controls: both tabs visible, local addresses rejected, no page errors or overflow; build OK.
+- [ ] Verify a real cloud connection — awaits the owner's cloud account details or Pellux management setup. Connection alone does not migrate VibeSave's local API.
+
 ## VibeSave connection error
 - [x] Remove the sign-up preview status banner and VibeSave header; phone create-account page verified, four preview tests pass, published source unchanged.
 - [x] Add project-scoped, editor-only temporary account and sample responses without changing imported source or publishing.

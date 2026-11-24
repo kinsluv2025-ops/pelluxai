@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { cloudConnectionSchema } from "./cloud-connection";
 
 const idInput = z.object({ projectId: z.string().uuid() });
 const API = "https://api.supabase.com/v1";
@@ -24,7 +25,7 @@ async function mgmtKeys() {
 
 async function mgmt() {
   const { token, org } = await mgmtKeys();
-  if (!token || !org) throw new Error("Backend setup is not configured yet. Add the Supabase keys in Admin → API keys.");
+  if (!token || !org) throw new Error("Cloud setup is not configured yet. Add the management credentials in Admin → API keys.");
   return { token, org };
 }
 
@@ -35,7 +36,8 @@ async function readSecrets(db: any, projectId: string) {
 }
 
 async function saveSecret(db: any, projectId: string, name: string, value: string) {
-  await db.from("project_secrets").upsert({ project_id: projectId, name, value, updated_at: new Date().toISOString() }, { onConflict: "project_id,name" });
+  const { error } = await db.from("project_secrets").upsert({ project_id: projectId, name, value, updated_at: new Date().toISOString() }, { onConflict: "project_id,name" });
+  if (error) throw new Error("Could not save cloud connection.");
 }
 
 function password() {
@@ -62,7 +64,7 @@ export const getCloudBackend = createServerFn({ method: "POST" })
     const mk = await mgmtKeys();
     const configured = Boolean(mk.token && mk.org);
     if (!s.ref) return { status: "none" as const, configured };
-    if (s.url && s.key) return { status: "ready" as const, configured, url: s.url };
+    if (s.url && s.key) return { status: "ready" as const, configured };
     // Still starting: check health, then fetch keys and wire the app.
     const { token } = await mgmt();
     const h = await fetch(`${API}/projects/${s.ref}`, { headers: { Authorization: `Bearer ${token}` } });
@@ -84,7 +86,32 @@ export const getCloudBackend = createServerFn({ method: "POST" })
       files.map((f) => ({ project_id: data.projectId, user_id: context.userId, path: f.path, content: f.content, updated_at: new Date().toISOString() })),
       { onConflict: "project_id,path" },
     );
-    return { status: "ready" as const, configured, url };
+    return { status: "ready" as const, configured };
+  });
+
+export const connectCloudBackend = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { projectId: string; url: string; key: string }) => cloudConnectionSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    const { db } = await ownerAdmin(context, data.projectId);
+    const existing = await readSecrets(db, data.projectId);
+    if (existing.ref) throw new Error("This project already has a cloud connection.");
+    let response: Response;
+    try {
+      response = await fetch(`${data.url}/auth/v1/settings`, {
+        headers: { apikey: data.key }, redirect: "error", signal: AbortSignal.timeout(10000),
+      });
+    } catch { throw new Error("Could not reach this cloud account. Check its address and try again."); }
+    if (!response.ok) throw new Error("Cloud connection was rejected. Check the address and public key.");
+    const { error } = await db.from("project_files").upsert({
+      project_id: data.projectId, user_id: context.userId, path: "src/lib/supabase.ts",
+      content: clientFile(data.url, data.key), updated_at: new Date().toISOString(),
+    }, { onConflict: "project_id,path" });
+    if (error) throw new Error("Could not save the app's cloud client.");
+    await saveSecret(db, data.projectId, N.url, data.url);
+    await saveSecret(db, data.projectId, N.key, data.key);
+    await saveSecret(db, data.projectId, N.ref, new URL(data.url).hostname.split(".")[0] ?? "");
+    return { ok: true };
   });
 
 export const provisionCloudBackend = createServerFn({ method: "POST" })
