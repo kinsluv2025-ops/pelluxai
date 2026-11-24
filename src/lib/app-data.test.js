@@ -41,3 +41,11 @@ describe("app data access", () => {
     expect(parseOr("id.in.(1,2)")[0]).toEqual({ col: "id", op: "in", val: ["1", "2"] });
   });
 });
+
+import { allowOnly, fieldsFromSource } from "./app-data.server";
+describe("app record fields", () => {
+  it("drops fields the app's own code never names", () => {
+    const fields = fieldsFromSource(["insert({ title, body: text })"]);
+    expect(allowOnly({ id: "1", title: "t", body: "b", tier: "vip" }, fields)).toEqual({ id: "1", title: "t", body: "b" });
+  });
+});

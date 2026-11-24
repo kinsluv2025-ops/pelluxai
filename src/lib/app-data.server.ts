@@ -141,6 +141,29 @@ export function restrictValues(v: Record<string, any>, a: Actor, isInsert: boole
   return out;
 }
 
+// Non-admin writes keep only fields named somewhere in the project's own saved source code: the owner's
+// code is the approved field list, so visitors can't attach extra fields the app never defined.
+const FIELD_CACHE = new Map<string, { at: number; fields: Set<string> }>();
+export function fieldsFromSource(contents: string[]): Set<string> {
+  const out = new Set<string>();
+  for (const c of contents) for (const m of String(c ?? "").matchAll(/[A-Za-z][A-Za-z0-9_]{0,62}/g)) out.add(m[0]);
+  return out;
+}
+async function approvedFields(db: any, projectId: string): Promise<Set<string> | null> {
+  const hit = FIELD_CACHE.get(projectId);
+  if (hit && Date.now() - hit.at < 60_000) return hit.fields;
+  const { data, error } = await db.from("project_files").select("content").eq("project_id", projectId).limit(2000);
+  if (error) return null;
+  const fields = fieldsFromSource((data ?? []).map((f: any) => f.content));
+  FIELD_CACHE.set(projectId, { at: Date.now(), fields });
+  return fields;
+}
+export function allowOnly(v: Record<string, any>, fields: Set<string>): Record<string, any> {
+  const out: Record<string, any> = {};
+  for (const [k, val] of Object.entries(v)) if (k === "id" || fields.has(k)) out[k] = val;
+  return out;
+}
+
 const view = (r: Stored): Record<string, any> => ({ ...r.data, id: r.data["id"] ?? r.id });
 
 export async function runAppQuery(db: any, projectId: string, a: Actor, q: AppQuery) {
@@ -164,6 +187,11 @@ export async function runAppQuery(db: any, projectId: string, a: Actor, q: AppQu
   if (!a.accountId) return { error: "Sign in first.", status: 401 };
   const list = (Array.isArray(q.values) ? q.values : [q.values]).filter((v) => v && typeof v === "object" && !Array.isArray(v)).map((v) => cleanValues(v as Record<string, any>));
   if (list.some((v) => v === null)) return { error: "Too many or too large fields.", status: 400 };
+  if (!a.isAdmin && q.op !== "delete") {
+    const fields = await approvedFields(db, projectId);
+    if (!fields) return { error: "internal_error", status: 500 };
+    for (let i = 0; i < list.length; i++) list[i] = allowOnly(list[i] as Record<string, any>, fields);
+  }
 
   if (q.op === "insert" || q.op === "upsert") {
     if (!canWrite(table, null, a)) return { error: "forbidden", status: 403 };
