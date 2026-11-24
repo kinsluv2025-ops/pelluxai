@@ -111,10 +111,23 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   errorComponent: ErrorComponent,
 });
 
+// Runs before any app module, so a failed entry/chunk download (common right after an
+// update) reloads once instead of leaving a blank page, then offers a visible Reload.
+const EARLY_MODULE_RECOVERY = `(function(){var K="pellux-chunk-reload",U="_pellux_reload",C=60000;
+function bad(m){return /Importing a module script failed|Failed to fetch dynamically imported module|error loading dynamically imported module|Unable to preload CSS|Loading (?:chunk|CSS chunk) .+ failed/i.test(String(m||""))}
+function banner(){if(document.getElementById("pellux-reload-banner")||!document.body)return;var d=document.createElement("div");d.id="pellux-reload-banner";d.setAttribute("role","alert");d.style.cssText="position:fixed;inset:auto 16px 16px 16px;z-index:2147483647;padding:14px 16px;border-radius:12px;background:#111;color:#fff;font:14px system-ui;display:flex;gap:12px;align-items:center;justify-content:space-between";d.innerHTML="<span>Pellux AI was just updated. Reload to continue.</span>";var b=document.createElement("button");b.textContent="Reload";b.style.cssText="background:#fff;color:#111;border:0;border-radius:8px;padding:8px 14px;font-weight:600";b.onclick=function(){var u=new URL(location.href);u.searchParams.delete(U);location.replace(u.href)};d.appendChild(b);document.body.appendChild(d)}
+function recover(){var u=new URL(location.href),last=Number(u.searchParams.get(U)||0),now=Date.now(),ok=true;try{var s=sessionStorage.getItem(K);if(s!=="1")last=Math.max(last,Number(s)||0);if(!(last&&now-last<C))sessionStorage.setItem(K,String(now))}catch(e){ok=false}
+if(last&&now-last<C){if(document.body)banner();else addEventListener("DOMContentLoaded",banner);return}
+if(ok)location.reload();else{u.searchParams.set(U,String(now));location.replace(u.href)}}
+addEventListener("error",function(e){var t=e.target;if((t&&t.tagName==="SCRIPT"&&t.type==="module")||bad(e.error&&e.error.message||e.message))recover()},true);
+addEventListener("unhandledrejection",function(e){if(bad(e.reason&&e.reason.message||e.reason))recover()});
+addEventListener("vite:preloadError",function(e){e.preventDefault();recover()});})();`;
+
 function RootShell({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
       <head>
+        <script dangerouslySetInnerHTML={{ __html: EARLY_MODULE_RECOVERY }} />
         <HeadContent />
       </head>
       <body>
