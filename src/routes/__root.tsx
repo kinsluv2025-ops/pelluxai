@@ -121,7 +121,8 @@ if(last&&now-last<C){if(document.body)banner();else addEventListener("DOMContent
 banner();setTimeout(function(){if(ok)location.reload();else{u.searchParams.set(U,String(now));location.replace(u.href)}},1500)}
 addEventListener("error",function(e){var t=e.target;if((t&&t.tagName==="SCRIPT"&&t.type==="module")||bad(e.error&&e.error.message||e.message))recover()},true);
 addEventListener("unhandledrejection",function(e){if(bad(e.reason&&e.reason.message||e.reason))recover()});
-addEventListener("vite:preloadError",function(e){e.preventDefault();recover()});})();`;
+addEventListener("vite:preloadError",function(e){e.preventDefault();recover()});
+addEventListener("load",function(){setTimeout(function(){if(!window.__pelluxReady)banner()},12000)});})();`;
 
 function RootShell({ children }: { children: ReactNode }) {
   return (
@@ -140,6 +141,11 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  useEffect(() => {
+    // Tells the early recovery script the app started, so its fallback banner never shows.
+    (window as Window & { __pelluxReady?: boolean }).__pelluxReady = true;
+    document.getElementById("pellux-reload-banner")?.remove();
+  }, []);
 
   return (
     <QueryClientProvider client={queryClient}>

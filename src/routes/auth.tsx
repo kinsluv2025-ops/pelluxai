@@ -8,7 +8,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { BrandLogo } from "@/components/brand-logo";
 
-type AuthSearch = { mode: "signin" | "signup"; next?: string | undefined };
+// mode stays optional so a bare /auth renders directly instead of redirecting first.
+type AuthSearch = { mode?: "signin" | "signup" | undefined; next?: string | undefined };
 
 function safeNext(v: unknown): string | undefined {
   return typeof v === "string" && /^\/(?![\/\\])/.test(v) && !/[\\\s]/.test(v) ? v : undefined;
@@ -16,7 +17,7 @@ function safeNext(v: unknown): string | undefined {
 
 export const Route = createFileRoute("/auth")({
   validateSearch: (search: Record<string, unknown>): AuthSearch => ({
-    mode: search["mode"] === "signup" ? "signup" : "signin",
+    mode: search["mode"] === "signup" ? "signup" : search["mode"] === "signin" ? "signin" : undefined,
     next: safeNext(search["next"]),
   }),
   head: () => ({
