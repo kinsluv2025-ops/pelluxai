@@ -115,6 +115,10 @@ export const Route = createFileRoute("/api/public/project-fn/$projectId/$name")(
           const rules = await import("@/lib/project-email");
           if (limited(`${projectId}:${acct.id}:mail`, rules.EMAIL_PER_MINUTE)) return json({ error: "rate_limited" }, 429);
           const { supabaseAdmin: mdb } = await import("@/integrations/supabase/client.server");
+          // Only a proven mailbox counts: a code-confirmed address or one vouched for by Google/Apple sign-in.
+          const { data: own } = await (mdb as any).from("project_accounts").select("email_verified, provider").eq("id", acct.id).eq("project_id", projectId).maybeSingle();
+          const ownVerified = own?.email_verified === true || own?.provider === "google" || own?.provider === "apple";
+          if (!ownVerified) return json({ error: "email_not_verified" }, 403);
           const allowed = rules.emailAllowed(mail.data.to, acct.email, false);
           if (!allowed.ok) return json({ error: allowed.error }, 403);
           const since = new Date(Date.now() - 86_400_000).toISOString();
