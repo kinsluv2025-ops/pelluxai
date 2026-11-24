@@ -42,8 +42,6 @@ import { Settings2, MessageSquare, SlidersHorizontal } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
 import { ErrorState } from "@/components/app-shell";
 import { GithubExportDialog } from "@/components/github-export-dialog";
-import { PublishProjectDialog } from "@/components/publish-project-dialog";
-import { RepublishButton } from "@/components/republish-button";
 import { ProjectSettingsDialog } from "@/components/project-settings-dialog";
 import { ProjectSecretsButton } from "@/components/project-secrets-button";
 import { AppDataExplorerButton } from "@/components/app-data-explorer-button";
@@ -800,14 +798,12 @@ ${t}` : t);
           {toolsOpen && (
             <div className="flex items-center gap-1.5 overflow-x-auto rounded-2xl border border-border bg-card p-1.5 shadow-sm">
               <GithubExportDialog projectId={id} projectName={project.data?.project.name ?? "project"} />
-              <PublishProjectDialog projectId={id} projectName={project.data?.project.name ?? "project"} />
               <ImportGuideDialog iconOnly />
             </div>
           )}
           <div className="flex items-center gap-2 rounded-2xl border border-border bg-card p-1.5 shadow-sm">
             <p className="hidden max-w-40 truncate px-2 font-mono text-xs text-muted-foreground sm:block">{activePath ?? "No file selected"}</p>
             <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto sm:justify-end [&::-webkit-scrollbar]:hidden">
-              <RepublishButton projectId={id} />
               <ProjectZipButton name={project.data?.project.name ?? "project"} files={files} />
               <ProjectHistoryDialog versions={versions.data ?? []} restoring={restore.isPending} onRestore={(v) => restore.mutate(v)} open={historyOpen} onOpenChange={setHistoryOpen} />
               <ProjectSecretsButton projectId={id} />
