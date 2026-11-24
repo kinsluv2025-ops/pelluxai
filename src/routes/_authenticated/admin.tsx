@@ -88,7 +88,7 @@ function AdminPage() {
   // A shared audit-log link opens straight on the audit tab.
   const urlTab = Route.useSearch().tab;
   const [tab, setTab] = useState<
-    "dashboard" | "users" | "providers" | "project-keys" | "connectors" | "usage" | (typeof TABLES)[number]["id"]
+    "dashboard" | "users" | "plans" | "providers" | "project-keys" | "connectors" | "usage" | (typeof TABLES)[number]["id"]
   >(
     (urlTab as "dashboard") ?? "dashboard",
   );
@@ -204,6 +204,7 @@ function AdminPage() {
           [
             { id: "dashboard", label: "Dashboard" },
             { id: "users", label: "Users" },
+            { id: "plans", label: "Plans & Pricing" },
             { id: "usage", label: "Usage" },
             ...TABLES,
             { id: "providers", label: "Providers & Connectors" },
@@ -387,12 +388,12 @@ function AdminPage() {
               />
             ))}
           </section>
-          <AdminPricingPanel />
           <ApiKeysPanel />
           <AdminConnectorsPanel />
         </div>
       )}
 
+      {tab === "plans" && <AdminPricingPanel />}
       {tab === "project-keys" && <AdminProjectKeysPanel />}
       {tab === "admin_audit_logs" && <AuditLogPanel />}
 
