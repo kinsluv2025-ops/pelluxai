@@ -1,5 +1,9 @@
 # Pellux AI roadmap
 
+## VibeSave connection error
+- [x] Add project-scoped, editor-only temporary account and sample responses without changing imported source or publishing.
+- [x] Verify phone sign-in, sample request, temporary Admin statistics and reload persistence; 19 preview tests pass with no page errors. Real accounts and downloads still require VibeSave's server.
+
 ## Chat video repair
 - [x] Remove gateway-only startup/poll gates, preserve completed results, and keep polling after temporary status errors.
 - [x] Let chat pass an explicitly selected video model while retaining the paid-only credit policy.

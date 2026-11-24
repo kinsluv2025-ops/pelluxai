@@ -9,6 +9,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { readPreviewStorage, updatePreviewStorage } from "@/lib/preview-storage";
 import { DEMO_PREVIEW_PROJECT_IDS } from "@/lib/ghd-preview-demo";
 import { MYNDELY_PREVIEW_PROJECT_ID } from "@/lib/myndely-preview";
+import { VIBESAVE_PREVIEW_PROJECT_ID } from "@/lib/vibesave-preview";
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { parseShortProjectId, shortProjectIdRange } from "@/lib/short-project-id";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -659,7 +660,7 @@ ${t}` : t);
   const indexHtml = files.find((f) => f.path === "index.html");
   const needsBuild = detectBuildProject(files);
   const compiled = useMemo(
-    () => (needsBuild === "React" ? compileProject(files, { storage: readPreviewStorage(id), ghdDemo: DEMO_PREVIEW_PROJECT_IDS.has(id), myndelyDemo: id === MYNDELY_PREVIEW_PROJECT_ID }) : null),
+    () => (needsBuild === "React" ? compileProject(files, { storage: readPreviewStorage(id), ghdDemo: DEMO_PREVIEW_PROJECT_IDS.has(id), myndelyDemo: id === MYNDELY_PREVIEW_PROJECT_ID, vibesaveDemo: id === VIBESAVE_PREVIEW_PROJECT_ID }) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [id, needsBuild, files, reloadKey],
   );
