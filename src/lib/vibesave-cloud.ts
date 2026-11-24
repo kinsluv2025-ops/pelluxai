@@ -179,7 +179,7 @@ export function upgradeVibeSaveCloudFiles(files: File[]) {
         setSuccessMessage('Download started and saved to your history.');
       }
     } catch (err: any) {
-      setError(err.message || 'The video could not be downloaded. Please try again.');
+      setError(err instanceof TypeError ? 'The video file could not be reached. Look up the post again, then retry the download.' : err.message || 'The video could not be downloaded. Please try again.');
     } finally {
       downloadActive.current = false;
       setIsProcessing(false);
