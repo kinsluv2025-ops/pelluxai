@@ -3,12 +3,14 @@ import { z } from 'zod';
 import { requireActiveUser } from '@/lib/active-user.server';
 import { generateImage, createVideoJob } from '@/lib/app.functions';
 import { encodeChatMedia } from '@/lib/chat-media';
+import { CHAT_VIDEO_MODEL } from '@/lib/video-progress';
 
 export const createChatMedia = createServerFn({ method: 'POST' })
   .middleware([requireActiveUser])
   .inputValidator((input: unknown) => z.object({
     conversationId: z.string().uuid(), prompt: z.string().min(1).max(4000),
     kind: z.enum(['image', 'video']), aspectRatio: z.enum(['1:1', '16:9', '9:16']),
+    model: z.string().min(1).max(150).optional(),
     sourceUrl: z.string().max(8_000_000).regex(/^data:image\//).optional(),
   }).parse(input))
   .handler(async ({ data, context }) => {
@@ -24,6 +26,7 @@ export const createChatMedia = createServerFn({ method: 'POST' })
       content = encodeChatMedia({ kind: 'image', id: image.id, url: image.url, prompt: data.prompt });
     } else {
       const result = await createVideoJob({ data: { prompt: data.prompt, aspectRatio: data.aspectRatio, durationSeconds: 5,
+        model: data.model ?? CHAT_VIDEO_MODEL,
         ...(data.sourceUrl ? { sourceUrl: data.sourceUrl, sourceKind: 'image' as const } : {}) } });
       if (!result.ok) throw new Error(result.error);
       if (!result.job) throw new Error('The video could not be saved.');

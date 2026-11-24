@@ -1,5 +1,11 @@
 # Pellux AI roadmap
 
+## Chat video repair
+- [x] Remove gateway-only startup/poll gates, preserve completed results, and keep polling after temporary status errors.
+- [x] Let chat pass an explicitly selected video model while retaining the paid-only credit policy.
+- [ ] Use the approved saved Grok service for chat videos, including natural-language requests.
+- [ ] Verify a paid chat video starts and plays inline; blocked by insufficient account credits.
+
 ## Editor and chat API cleanup
 - [x] Keep Project settings only in the bottom dock and Select element only in the preview toolbar.
 - [x] Remove legacy chat handler and dotted handler filename; retain the standard chat/completions API and update examples.

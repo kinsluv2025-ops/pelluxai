@@ -7,15 +7,16 @@ import { Tool, ToolContent, ToolHeader } from '@/components/ai-elements/tool';
 import { getVideoJobStatus } from '@/lib/app.functions';
 import type { ChatMedia } from '@/lib/chat-media';
 import { toast } from 'sonner';
+import { videoPollInterval } from '@/lib/video-progress';
 
 export function ChatMediaCard({ media, onAnimate }: { media: ChatMedia; onAnimate: (media: ChatMedia) => void }) {
   const [zoom, setZoom] = useState(false);
   const video = useQuery({ queryKey: ['chat-video', media.id], queryFn: () => getVideoJobStatus({ data: { id: media.id } }),
     enabled: media.kind === 'video', retry: false,
-    refetchInterval: (query) => ['completed', 'failed'].includes(query.state.data?.status ?? '') || query.state.error ? false : 8000,
+    refetchInterval: (query) => videoPollInterval(query.state.data?.status),
     refetchOnWindowFocus: true,
   });
-  const failed = Boolean(video.error) || video.data?.status === 'failed';
+  const failed = video.data?.status === 'failed';
   const ready = media.kind === 'image' || video.data?.status === 'completed';
   const url = video.data?.output_url;
   async function downloadVideo() {
@@ -47,7 +48,7 @@ export function ChatMediaCard({ media, onAnimate }: { media: ChatMedia; onAnimat
       <video src={url} controls playsInline loop preload="metadata" className="aspect-video w-full rounded-lg bg-muted" />
       <Button variant="outline" size="sm" onClick={() => void downloadVideo()}><Download className="size-4" /> Download video</Button>
     </> : media.kind === 'video' ? <div role="status" className="flex aspect-video items-center justify-center gap-2 rounded-lg bg-muted text-sm text-muted-foreground">
-      {failed ? <span>{video.error instanceof Error ? video.error.message : 'Video creation failed.'}</span> : <><Loader2 className="size-5 animate-spin" /> Creating video…</>}
+      {failed ? <span>{video.data?.metadata?.['lastError'] ?? 'Video creation failed.'}</span> : <><Loader2 className="size-5 animate-spin" /> {video.error ? 'Connection interrupted; checking again…' : 'Creating video…'}</>}
     </div> : null}
   </div>;
 }

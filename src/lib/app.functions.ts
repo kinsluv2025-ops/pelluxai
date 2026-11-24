@@ -427,22 +427,19 @@ export const createVideoJob = createServerFn({ method: "POST" })
       }
       throw error;
     }
-    if (!videoProvider.isConfigured()) {
-      // Honest configuration state — reported, never thrown, so the page stays up.
-      return {
-        ok: false as const,
-        error: "Video generation is not set up yet. Add a video provider key in Admin → Providers.",
-      };
-    }
+    // Resolve the selected service before charging. Each adapter checks its own
+    // saved credentials; gateway-only readiness cannot gate saved-key services.
+    const resolvedVideo = await resolveProvider("video", data.model);
     try {
       await spendCredits(context.userId, "video");
     } catch (error) {
       if (error instanceof InsufficientCreditsError) {
-        return { ok: false as const, error: error.message };
+        const { getCreditRules } = await import('@/lib/credits.server');
+        const rules = await getCreditRules();
+        return { ok: false as const, error: `A video needs ${rules.costs.video} purchased credits. Top up your credits to create it; daily free credits cannot be used for videos.` };
       }
       throw error;
     }
-    const resolvedVideo = await resolveProvider("video", data.model);
     let job: { id: string; status: string };
     try {
       const { seriesId: _s, part, parts, ...request } = data;
@@ -499,7 +496,8 @@ export const createVideoJob = createServerFn({ method: "POST" })
       .select("id, status, job_id")
       .single();
     fail(error);
-    return { ok: true as const, job: row! };
+    if (!row) throw new Error("The video could not be saved.");
+    return { ok: true as const, job: row };
   });
 
 /** A job is considered stuck (and retried) if it never settles in this window. */
@@ -584,7 +582,8 @@ export const getVideoJobStatus = createServerFn({ method: "GET" })
     };
     const { signVideoUrl } = await import("@/lib/video-link.server");
     if (row) row.output_url = await signVideoUrl(row.output_url, row.id);
-    if (!row?.job_id || !videoProvider.isConfigured()) return row;
+    const { isVideoSettled } = await import('@/lib/video-progress');
+    if (!row?.job_id || isVideoSettled(row.status)) return row;
 
     const meta: VideoMeta = { ...(row.metadata ?? {}) };
     const attempts = Number(meta["attempts"] ?? 1);

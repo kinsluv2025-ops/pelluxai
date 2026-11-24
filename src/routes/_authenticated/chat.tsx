@@ -29,7 +29,7 @@ import {
   saveMessage,
   extractImageText,
 } from "@/lib/app.functions";
-import { TEXT_MODELS, DEFAULT_TEXT_MODEL } from "@/lib/ai/types";
+import { TEXT_MODELS, DEFAULT_TEXT_MODEL, VIDEO_MODELS } from "@/lib/ai/types";
 import {
   MAX_ATTACHMENTS,
   MAX_ATTACHMENT_TEXT_CHARS,
@@ -39,6 +39,7 @@ import { ChatChart, parseChartSpec } from "@/components/chat-chart";
 import { cn } from "@/lib/utils";
 import { CodeBlock, CopyButton } from "@/components/code-block";
 import { readChatStream } from "@/lib/chat-stream";
+import { CHAT_VIDEO_MODEL } from '@/lib/video-progress';
 
 const DEEP_MODEL = "google/gemini-3.1-pro-preview";
 
@@ -202,6 +203,7 @@ function ChatPage() {
   const [aspectRatio, setAspectRatio] = useState<'1:1' | '16:9' | '9:16'>('1:1');
   const [mediaBusy, setMediaBusy] = useState(false);
   const [mediaStatus, setMediaStatus] = useState('');
+  const [videoModel, setVideoModel] = useState<string>(CHAT_VIDEO_MODEL);
   const responding = busy || submitting || mediaBusy;
   const [attachments, setAttachments] = useState<ChatAttachment[]>([]);
   // Keyed by image data URL while OCR extraction is in flight.
@@ -383,6 +385,7 @@ function ChatPage() {
       try {
         const source = files.find(file => file.kind === 'image');
         const reply = await createChatMedia({ data: { conversationId, prompt: content, kind: intent, aspectRatio,
+          ...(intent === 'video' && videoModel ? { model: videoModel } : {}),
           ...(intent === 'video' && source?.kind === 'image' ? { sourceUrl: source.dataUrl } : {}) } });
         queryClient.setQueryData<UIMessage[]>(['messages', conversationId], current => [...(current ?? []), reply as UIMessage]);
         await queryClient.invalidateQueries({ queryKey: ['messages', conversationId] });
@@ -649,6 +652,10 @@ function ChatPage() {
                 </select>
                 <span className="text-xs text-muted-foreground">{creationMode === 'video' ? '5 seconds · Uses video credits' : 'Uses image credits'}</span>
               </>}
+              {creationMode === 'video' && <select aria-label="Video model" value={videoModel} disabled={responding}
+                onChange={e => setVideoModel(e.target.value)} className="max-w-full rounded-md border border-input bg-background px-2 py-1 text-xs">
+                {VIDEO_MODELS.map((item, index) => <option key={item.id} value={item.id}>{index < 4 ? item.label : `Pellux Video Alternate ${index - 3}`}</option>)}
+              </select>}
             </div>
             {attachments.length > 0 && (
               <AttachmentGrid
