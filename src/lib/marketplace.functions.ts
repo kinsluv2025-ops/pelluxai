@@ -125,11 +125,22 @@ export const transferProject = createServerFn({ method: "POST" })
     for (let page = 1; page <= 20 && !target; page++) {
       const { data: list } = await supabaseAdmin.auth.admin.listUsers({ page, perPage: 1000 });
       const users = list?.users ?? [];
+      // Auto-confirmed sign-ups carry email_confirmed_at without mailbox proof, so require
+      // an email-link confirmation/invite or a provider-verified identity for this address.
       target =
-        users.find((u) => u.email?.toLowerCase() === data.email && !!u.email_confirmed_at)?.id ?? null;
+        users.find((u) => {
+          if (u.email?.toLowerCase() !== data.email) return false;
+          const byEmail = Boolean(u.email_confirmed_at && (u.confirmation_sent_at || u.invited_at));
+          const byProvider = (u.identities ?? []).some((i) => {
+            const d = (i.identity_data ?? {}) as Record<string, unknown>;
+            return i.provider !== "email" && d["email_verified"] === true &&
+              String(d["email"] ?? "").toLowerCase() === data.email;
+          });
+          return byEmail || byProvider;
+        })?.id ?? null;
       if (users.length < 1000) break;
     }
-    if (!target) throw new Error("No verified Pellux account uses that email. Ask them to sign up and confirm their email first.");
+    if (!target) throw new Error("No Pellux account with a proven email uses that address. Ask them to sign in once with Google using that email, then try again.");
     if (target === context.userId) throw new Error("You already own this project.");
     const id = data.projectId;
     const { error } = await supabaseAdmin
