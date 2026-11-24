@@ -1,0 +1,1 @@
+- Each project's own database is created automatically on editor open; Data/Database/Secrets/Cloud sit under one Backend hub.

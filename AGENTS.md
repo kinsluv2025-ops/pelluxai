@@ -52,4 +52,3 @@
 
 - Builder text tries own OpenAI/Gemini/Grok keys before gateway (not when Claude chosen) to avoid gateway stalls.
 
-- Every project's isolated app database is provisioned automatically (idempotent ensureAppDatabase on editor open); Data/Database/Secrets/Cloud live under one Backend hub so setup needs no clicks.
