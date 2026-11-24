@@ -16,6 +16,9 @@ export type BuildRun = {
   summary?: string;
   /** What the AI has written so far, while it is still building. */
   live?: string;
+  /** Pictures attached to this request (kept only for this visit, to stay under storage limits). */
+  images?: string[];
+  pictureCount?: number;
 };
 
 /** Turn the raw streamed build reply into readable progress: summary text plus files being written. */
@@ -87,6 +90,17 @@ function RunCard({ r, onPreview, latest }: { r: BuildRun; onPreview?: (() => voi
   const totalMs = running ? now - r.startedAt : r.steps.reduce((n, s) => n + (s.ms ?? 0), 0);
   return (
     <div className="space-y-2">
+      {r.images?.length ? (
+        <div className="ml-8 flex flex-wrap justify-end gap-1.5">
+          {r.images.map((src, i) => (
+            <a key={i} href={src} target="_blank" rel="noreferrer" className="block size-16 overflow-hidden rounded-lg border border-border">
+              <img src={src} alt={`Attached picture ${i + 1}`} className="size-full object-cover" />
+            </a>
+          ))}
+        </div>
+      ) : r.pictureCount ? (
+        <p className="ml-8 text-right text-[11px] text-muted-foreground">{r.pictureCount} picture(s) attached</p>
+      ) : null}
       <p className="ml-8 rounded-2xl rounded-br-sm bg-primary/15 px-3 py-2 text-xs font-medium">{r.prompt}</p>
       {r.notes?.map((n, i) => (
         <p key={i} className="mr-6 whitespace-pre-wrap px-1 text-xs leading-relaxed text-foreground/90">{n}</p>

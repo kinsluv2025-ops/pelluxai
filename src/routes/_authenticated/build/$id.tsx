@@ -338,7 +338,8 @@ ${t}` : t);
   });
 
   const [mode, setMode] = useState<"instant" | "chat" | "plan">("instant");
-  const [chatLog, setChatLog] = useState<{ q: string; a: string }[]>([]);
+  const [chatLog, setChatLog] = useState<{ q: string; a: string; images?: string[] }[]>([]);
+  const askShots = useRef<string[]>([]);
   const attachRef = useRef<ChatAttachHandle>(null);
   const DEFAULT_SUGGESTIONS = ["Improve the home page design", "Fix layout on phone screens", "Add a contact form", "Show full logo"];
   const [suggestions, setSuggestions] = useState<string[]>(DEFAULT_SUGGESTIONS);
@@ -348,15 +349,18 @@ ${t}` : t);
       .catch(() => {});
   };
   const ask = useMutation({
-    mutationFn: (q: string) =>
-      askProjectQuestion({ data: { projectId: id, question: q, tier, ...(attachRef.current?.images().length ? { images: attachRef.current.images() } : {}) } }),
+    mutationFn: (q: string) => {
+      askShots.current = attachRef.current?.images() ?? [];
+      return askProjectQuestion({ data: { projectId: id, question: q, tier, ...(attachRef.current?.images().length ? { images: attachRef.current.images() } : {}) } });
+    },
     onSuccess: (res, q) => {
       attachRef.current?.clear();
       if (!res.ok) {
         toast.error(res.error ?? "Could not answer.");
         return;
       }
-      setChatLog((l) => [...l, { q, a: res.answer }]);
+      const imgs = askShots.current; askShots.current = [];
+      setChatLog((l) => [...l, { q, a: res.answer, ...(imgs.length ? { images: imgs } : {}) }]);
       refreshSuggestions(q, res.answer);
       setInstruction("");
     },
@@ -430,7 +434,7 @@ ${t}` : t);
     } catch { /* storage blocked */ }
   }, [id]);
   useEffect(() => {
-    try { localStorage.setItem(`pellux:runs:${id}`, JSON.stringify(runs.slice(0, 20))); } catch { /* storage blocked */ }
+    try { localStorage.setItem(`pellux:runs:${id}`, JSON.stringify(runs.slice(0, 20).map(({ images, ...r }) => (images?.length ? { ...r, pictureCount: images.length } : r)))); } catch { /* storage blocked */ }
   }, [id, runs]);
   const patchRun = (runId: string, fn: (r: BuildRun) => BuildRun) =>
     setRuns((all) => all.map((r) => (r.id === runId ? fn(r) : r)));
@@ -469,7 +473,8 @@ ${t}` : t);
       setRuns((all): BuildRun[] => [
         {
           id: runId,
-          prompt: (shots.length ? `🖼 ${shots.length} picture(s) · ` : "") + text.slice(0, 120),
+          prompt: text.slice(0, 120),
+          ...(shots.length ? { images: shots } : {}),
           tier,
           startedAt: Date.now(),
           notes: [...(approach ? [approach] : []), `I'll look through your project files first so I understand how it's built, then make the changes.`],
@@ -1126,6 +1131,15 @@ ${t}` : t);
               <div className="max-h-[28rem] space-y-3 overflow-y-auto text-xs">
                 {chatLog.map((c, i) => (
                   <div key={i} className="space-y-1">
+                    {c.images?.length ? (
+                      <div className="ml-6 flex flex-wrap justify-end gap-1.5">
+                        {c.images.map((src, j) => (
+                          <a key={j} href={src} target="_blank" rel="noreferrer" className="block size-16 overflow-hidden rounded-lg border border-border">
+                            <img src={src} alt={`Attached picture ${j + 1}`} className="size-full object-cover" />
+                          </a>
+                        ))}
+                      </div>
+                    ) : null}
                     <p className="ml-6 rounded-2xl rounded-br-sm bg-primary/15 px-3 py-2 font-medium">{c.q}</p>
                     <div className="mr-6 space-y-2 rounded-2xl rounded-bl-sm border border-border bg-background px-3 py-2">
                       <p className="whitespace-pre-wrap text-foreground/90">{c.a}</p>
