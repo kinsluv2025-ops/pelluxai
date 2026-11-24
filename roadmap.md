@@ -3,7 +3,7 @@
 ## Chat video repair
 - [x] Remove gateway-only startup/poll gates, preserve completed results, and keep polling after temporary status errors.
 - [x] Let chat pass an explicitly selected video model while retaining the paid-only credit policy.
-- [ ] Use the approved saved Grok service for chat videos, including natural-language requests.
+- [x] Use the approved saved Grok service for chat videos, including natural-language requests; signed-in phone check confirms the selected service and retained prompt/error after reload, with no page errors.
 - [ ] Verify a paid chat video starts and plays inline; blocked by insufficient account credits.
 
 ## Editor and chat API cleanup
