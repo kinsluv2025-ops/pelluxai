@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { transform } from 'sucrase';
 
-function setup({ status = 'processing', poll = { status: 'completed', url: 'https://media.example/video.mp4' }, insufficient = false, count = 1, archiveError = null } = {}) {
+function setup({ status = 'processing', poll = { status: 'completed', url: 'https://media.example/video.mp4' }, insufficient = false, count = 1, archiveError = null, createError = null } = {}) {
   const rows = Array.from({ length: count }, (_, i) => ({ id: `video-${i}`, type: 'video', status, job_id: `xai:job-${i}`, output_url: status === 'completed' ? '/protected' : null, metadata: {}, model: 'xai/grok-imagine-video-1.5', prompt: 'test', created_at: '2020-01-01T00:00:00Z', user_id: 'owner' }));
-  const calls = { starts: 0, polls: 0, spends: 0, refunds: 0 };
+  const calls = { starts: 0, polls: 0, spends: 0, refunds: 0, chargedAmount: null, refundedAmount: null };
+  let cost = 60;
   const db = { from(table) {
     let update, inserting, max = Infinity; const filters = [];
     const q = {
@@ -31,14 +32,15 @@ function setup({ status = 'processing', poll = { status: 'completed', url: 'http
     '@/lib/video-archive.server': { archiveVideo: async (_, id) => { if (archiveError) throw archiveError; return `/api/public/video/${id}`; } },
     '@/lib/validation': { videoRequestSchema: { parse: x => x } },
     '@/lib/video-errors': { categorizeVideoError: () => 'provider_failure' },
-    '@/lib/video-progress': { isVideoSettled: s => s === 'completed' || s === 'failed' },
+    '@/lib/video-progress': { isVideoSettled: s => s === 'completed' || s === 'failed', shouldPollVideo: () => true },
     '@/lib/video-link.server': { signVideoUrl: async (url, id) => url ? `/protected/${id}` : null },
     '@/lib/api-guard.server': { enforceRateLimit() {} },
     '@/lib/rate-limit.server': { RateLimitError },
-    '@/lib/credits.server': { InsufficientCreditsError, getCreditRules: async () => ({ costs: { video: 60 } }),
-      spendCredits: async () => { calls.spends++; if (insufficient) throw new InsufficientCreditsError(); }, refundCredits: async () => { calls.refunds++; } },
+    '@/lib/credits.server': { InsufficientCreditsError, getCreditRules: async () => ({ costs: { video: cost } }),
+      spendCredits: async (_, __, amount) => { calls.spends++; calls.chargedAmount = amount; if (insufficient) throw new InsufficientCreditsError(); },
+      refundCredits: async (_, __, amount) => { calls.refunds++; calls.refundedAmount = amount; } },
     '@/lib/ai/providers.server': { resolveProvider: async (_, model) => ({ model }), videoProvider: {
-      id: 'adapter', createVideo: async () => { calls.starts++; return { id: 'xai:new', status: 'processing' }; },
+      id: 'adapter', createVideo: async () => { calls.starts++; if (createError) { cost = 120; throw createError; } return { id: 'xai:new', status: 'processing' }; },
       getVideoStatus: async () => { calls.polls++; if (poll instanceof Error) throw poll; return poll; },
     } },
   };
@@ -102,4 +104,10 @@ test('each fresh user request spends credits, including an explicit retry', asyn
   const x = setup();
   for (let i = 0; i < 2; i++) await x.startVideoJob({ prompt: 'test' }, { supabase: x.db, userId: 'owner' });
   assert.equal(x.calls.spends, 2); assert.equal(x.calls.starts, 2);
+});
+test('a failed start refunds exactly the charged amount even if pricing changes in flight', async () => {
+  const x = setup({ createError: new Error('provider rejected start') });
+  const r = await x.startVideoJob({ prompt: 'test' }, { supabase: x.db, userId: 'owner' });
+  assert.equal(r.ok, false); assert.equal(x.calls.chargedAmount, 60); assert.equal(x.calls.refundedAmount, 60);
+  assert.equal(x.calls.starts, 1); assert.equal(x.calls.refunds, 1);
 });

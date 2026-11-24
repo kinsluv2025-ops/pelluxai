@@ -11,3 +11,4 @@
 - Generated apps get a real Cloud backend only on demand (owner clicks Enable) via the Management API; ref/url/key live in project_secrets and the client file is rewritten when healthy, so idle projects cost nothing.
 - Video pages/tools share video-jobs.server.ts for charging and owner-scoped reads; the existing authenticated cron polls only, never resubmits failed or slow jobs, preventing duplicate billing.
 - Completed videos are archived under owner-scoped private storage keys before completion is saved; signed playback rechecks the generation and streams stored bytes so provider expiry cannot break new results.
+- Media starts use synchronous event guards; video status reads have a shared cooldown and long-video playback requires consecutive completed parts, preventing duplicate requests, realtime feedback loops and skipped clips.

@@ -364,7 +364,7 @@ export const listGenerations = createServerFn({ method: "GET" })
     z.object({ type: z.enum(["image", "video"]).optional() }).parse(input ?? {}),
   )
   .handler(async ({ data, context }) => {
-    if (data.type === 'video') {
+    if (!data.type || data.type === 'video') {
       const { refreshPendingVideos } = await import('@/lib/video-jobs.server');
       await refreshPendingVideos(context.supabase, context.userId, 5);
     }
@@ -372,7 +372,7 @@ export const listGenerations = createServerFn({ method: "GET" })
       .from("generations")
       // Image rows hold megabytes of inline data; never pull it in a list (it times out).
       .select(
-        data.type === "video"
+        data.type !== "image"
           ? "id, type, provider, model, prompt, status, output_url, metadata, created_at"
           : "id, type, provider, model, prompt, status, metadata, created_at",
       )

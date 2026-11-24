@@ -53,7 +53,7 @@ export function ChatMediaCard({ media, onAnimate }: { media: ChatMedia; onAnimat
       {playbackError && <p role="alert" className="text-sm text-destructive">{playbackError}</p>}
       <Button variant="outline" size="sm" onClick={() => void downloadVideo()}><Download className="size-4" /> Download video</Button>
     </> : media.kind === 'video' ? <div role="status" className="flex aspect-video items-center justify-center gap-2 rounded-lg bg-muted text-sm text-muted-foreground">
-      {failed ? <span>{failureMessage}</span> : <><Loader2 className="size-5 animate-spin" /> {video.error ? 'Connection interrupted; checking again…' : 'Creating video…'}</>}
+      {failed ? <span>{failureMessage}</span> : ready ? <span>This saved video file is unavailable.</span> : <><Loader2 className="size-5 animate-spin" /> {video.error ? 'Connection interrupted; checking again…' : 'Creating video…'}</>}
     </div> : null}
   </div>;
 }

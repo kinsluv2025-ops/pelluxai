@@ -26,6 +26,7 @@ import {
 import { normalizeProjectPath } from "@/lib/validation";
 import { ChatMediaCard } from '@/components/chat-media-card';
 import { submitVideoPart } from '@/lib/video-submission';
+import { createVideoStartGuard } from '@/lib/video-progress';
 
 export const Route = createFileRoute("/_authenticated/run")({
   head: () => ({
@@ -246,6 +247,8 @@ function RunPage() {
 
   const [videoPrompt, setVideoPrompt] = useState("");
   const [videoId, setVideoId] = useState<string | null>(null);
+  const videoStartGuard = useRef(createVideoStartGuard());
+  const requestedVideoCapture = useRef(false);
   const previewFrame = useRef<HTMLIFrameElement>(null);
   const makeVideo = useMutation({
     mutationFn: async (input: {
@@ -278,9 +281,19 @@ function RunPage() {
       void queryClient.invalidateQueries({ queryKey: ["generations"] });
     },
     onError: (error) => toast.error(error instanceof Error ? error.message : "Could not start the video."),
+    onSettled: () => videoStartGuard.current.finish(),
   });
   const videoRef = useRef<(d: { prompt?: string; frame?: string | null; durationSeconds?: number; aspectRatio?: string }) => void>(undefined);
-  videoRef.current = (d) => makeVideo.mutate(d);
+  videoRef.current = (d) => {
+    if (!videoStartGuard.current.begin()) return;
+    const requested = requestedVideoCapture.current;
+    requestedVideoCapture.current = false;
+    if (!requested && !window.confirm('Create a video from this preview? This uses purchased credits.')) {
+      videoStartGuard.current.finish();
+      return;
+    }
+    makeVideo.mutate(d);
+  };
 
   const save = useMutation({
     mutationFn: async () => {
@@ -492,12 +505,13 @@ function RunPage() {
               <Button
                 size="sm"
                 disabled={makeVideo.isPending || !videoPrompt.trim()}
-                onClick={() =>
+                onClick={() => {
+                  requestedVideoCapture.current = true;
                   previewFrame.current?.contentWindow?.postMessage(
                     { __clickAiCapture: true, prompt: videoPrompt },
                     "*",
-                  )
-                }
+                  );
+                }}
               >
                 {makeVideo.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Clapperboard className="size-3.5" />}
                 Generate video

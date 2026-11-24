@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/integrations/supabase/types';
 import { videoRequestSchema } from '@/lib/validation';
 import { categorizeVideoError } from '@/lib/video-errors';
-import { isVideoSettled } from '@/lib/video-progress';
+import { isVideoSettled, shouldPollVideo } from '@/lib/video-progress';
 
 type VideoContext = { supabase: SupabaseClient<Database>; userId: string };
 function fail(error: { message: string } | null) { if (error) throw new Error(error.message); }
@@ -19,6 +19,7 @@ export async function startVideoJob(input: unknown, context: VideoContext) {
     const { spendCredits, refundCredits, InsufficientCreditsError } = await import(
       "@/lib/credits.server"
     );
+    const { getCreditRules } = await import('@/lib/credits.server');
     const { RateLimitError } = await import("@/lib/rate-limit.server");
     // A deferred clip has not spent credits or reached the provider. The studio
     // can safely wait and submit this same part without replaying earlier parts.
@@ -33,13 +34,12 @@ export async function startVideoJob(input: unknown, context: VideoContext) {
     // Resolve the selected service before charging. Each adapter checks its own
     // saved credentials; gateway-only readiness cannot gate saved-key services.
     const resolvedVideo = await resolveProvider("video", data.model);
+    const chargeAmount = (await getCreditRules()).costs.video;
     try {
-      await spendCredits(context.userId, "video");
+      await spendCredits(context.userId, "video", chargeAmount);
     } catch (error) {
       if (error instanceof InsufficientCreditsError) {
-        const { getCreditRules } = await import('@/lib/credits.server');
-        const rules = await getCreditRules();
-        return { ok: false as const, error: `A video needs ${rules.costs.video} purchased credits. Top up your credits to create it; daily free credits cannot be used for videos.` };
+        return { ok: false as const, error: `A video needs ${chargeAmount} purchased credits. Top up your credits to create it; daily free credits cannot be used for videos.` };
       }
       throw error;
     }
@@ -58,7 +58,7 @@ export async function startVideoJob(input: unknown, context: VideoContext) {
         model: resolvedVideo.model,
       });
     } catch (error) {
-      await refundCredits(context.userId, "video");
+      await refundCredits(context.userId, "video", chargeAmount);
       const message = friendly(error, "Video job could not be created.");
       await context.supabase.from("error_logs").insert({
         user_id: context.userId,
@@ -113,7 +113,7 @@ export async function refreshVideoJob(db: SupabaseClient<Database>, id: string) 
   if (!row) throw new Error('Video not found.');
   const { signVideoUrl } = await import('@/lib/video-link.server');
   const respond = async (saved: typeof row) => ({ ...saved, output_url: await signVideoUrl(saved.output_url, saved.id) });
-  if (!row.job_id || isVideoSettled(row.status)) return respond(row);
+  if (!row.job_id || isVideoSettled(row.status) || !shouldPollVideo(row.metadata)) return respond(row);
   const meta = { ...((row.metadata ?? {}) as Record<string, string | number | boolean | null>), lastCheckedAt: new Date().toISOString() };
   let status: { status: string; url?: string | undefined };
   try {

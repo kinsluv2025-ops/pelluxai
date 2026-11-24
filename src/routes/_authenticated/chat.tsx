@@ -39,7 +39,7 @@ import { ChatChart, parseChartSpec } from "@/components/chat-chart";
 import { cn } from "@/lib/utils";
 import { CodeBlock, CopyButton } from "@/components/code-block";
 import { readChatStream } from "@/lib/chat-stream";
-import { CHAT_VIDEO_MODEL } from '@/lib/video-progress';
+import { CHAT_VIDEO_MODEL, createVideoStartGuard } from '@/lib/video-progress';
 
 const DEEP_MODEL = "google/gemini-3.1-pro-preview";
 
@@ -204,6 +204,7 @@ function ChatPage() {
   const [mediaBusy, setMediaBusy] = useState(false);
   const [mediaStatus, setMediaStatus] = useState('');
   const [videoModel, setVideoModel] = useState<string>(CHAT_VIDEO_MODEL);
+  const mediaStartGuard = useRef(createVideoStartGuard());
   const responding = busy || submitting || mediaBusy;
   const [attachments, setAttachments] = useState<ChatAttachment[]>([]);
   // Keyed by image data URL while OCR extraction is in flight.
@@ -351,6 +352,7 @@ function ChatPage() {
       toast.error('Video creation accepts a starting picture, not text files.');
       return;
     }
+    if (intent !== 'chat' && !mediaStartGuard.current.begin()) return;
 
     const controller = new AbortController();
     abortRef.current = controller;
@@ -406,6 +408,7 @@ function ChatPage() {
       if (!controller.signal.aborted) toast.error(error instanceof Error ? error.message : "Could not send your message.");
     } finally {
       setSubmitting(false);
+      if (intent !== 'chat') mediaStartGuard.current.finish();
       if (abortRef.current === controller) abortRef.current = null;
     }
   }

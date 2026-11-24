@@ -7,7 +7,8 @@
 - [ ] Verify a paid chat video starts and plays inline; blocked by insufficient account credits.
 - [x] Inspect Studio, Run, History, connected tools, retries, scheduler, credit and private-playback source; make Chat honor safe pre-charge deferrals.
 - [x] Repair Studio/Run/History/connected-tool starts and completion tracking: shared paid starts, no automatic resubmission, bounded existing-cron polling and private video archival.
-- [x] Verify phone/desktop controls, History players, Run/Studio credit rejection and expired-file notices; 38 regression tests pass.
+- [x] Verify phone/desktop controls, History players, Run/Studio credit rejection and expired-file notices; 42 regression tests pass.
+- [x] Recheck every video path and credit function; prevent duplicate media starts/realtime poll loops, require confirmation for scripted Run requests, preserve charged refund amounts and consecutive clip playback. Signed-in decline/duplicate checks made zero/one start calls.
 - [ ] Verify newly charged video completion, archival and playback end-to-end; blocked by fewer than 60 purchased credits. Republish is required for connected tools and scheduled completion.
 
 ## Editor and chat API cleanup

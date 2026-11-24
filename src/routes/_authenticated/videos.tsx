@@ -22,6 +22,7 @@ import { describeVideoFailure } from "@/lib/video-errors";
 import { getPublicPricing } from "@/lib/public-pricing.functions";
 import { DURATION_CHOICES, durationLabel, planClips } from "@/lib/video-length";
 import { submitVideoPart } from "@/lib/video-submission";
+import { playableVideoParts } from '@/lib/video-progress';
 
 const MAX_UPLOAD_BYTES = 4 * 1024 * 1024;
 const ACCEPTED_MEDIA = ".mp4,.webm,.jpg,.jpeg,.png,.webp,video/mp4,video/webm,image/*";
@@ -47,6 +48,7 @@ function VideoStudio() {
   const [duration, setDuration] = useState(5);
   const [aspectRatio, setAspectRatio] = useState("16:9");
   const [model, setModel] = useState<string>(DEFAULT_VIDEO_MODEL);
+  const [unavailableVideos, setUnavailableVideos] = useState<Set<string>>(new Set());
 
   const [live, setLive] = useState(false);
   // Starting image or clip for image-to-video / video-to-video.
@@ -101,13 +103,17 @@ function VideoStudio() {
   useEffect(() => {
     if (!pending.length) return;
     let cancelled = false;
+    let checking = false;
     const tick = async () => {
-      await Promise.all(
+      if (checking || cancelled) return;
+      checking = true;
+      try { await Promise.all(
         pending.map((job) => getVideoJobStatus({ data: { id: job.id } }).catch(() => null)),
       );
       if (!cancelled && !live) {
         await queryClient.invalidateQueries({ queryKey: ["generations", "video"] });
       }
+      } finally { checking = false; }
     };
     void tick();
     const timer = setInterval(() => void tick(), 5_000);
@@ -407,8 +413,11 @@ function VideoStudio() {
                       playsInline
                       preload="metadata"
                       src={job.output_url}
+                      onError={() => setUnavailableVideos(current => new Set(current).add(job.id))}
+                      onLoadedData={() => setUnavailableVideos(current => { const next = new Set(current); next.delete(job.id); return next; })}
                       className="w-full rounded-lg border border-border bg-black"
                     />
+                    {unavailableVideos.has(job.id) && <p role="alert" className="text-sm text-destructive">This saved video file is unavailable. Older provider files may have expired.</p>}
                     <div className="flex flex-wrap gap-2">
                       <Button size="sm" variant="outline" asChild>
                         <a href={job.output_url} download target="_blank" rel="noreferrer">
@@ -589,23 +598,25 @@ function groupSeries<T extends VideoRow>(rows: T[]) {
     }
     list.push(job);
   }
-  for (const list of seen.values()) list.sort((a, b) => seriesOf(a)!.part - seriesOf(b)!.part);
+  for (const list of seen.values()) list.sort((a, b) => (seriesOf(a)?.part ?? 0) - (seriesOf(b)?.part ?? 0));
   return out;
 }
 
 /** Plays every finished part back to back, so the clips watch as one video. */
 function SeriesCard({ parts }: { parts: VideoRow[] }) {
-  const total = seriesOf(parts[0]!)?.parts ?? parts.length;
-  const ready = parts.filter((p) => p.output_url);
+  const first = parts[0];
+  const total = first ? seriesOf(first)?.parts ?? parts.length : parts.length;
+  const ready = playableVideoParts(parts);
   const failedCount = parts.filter((p) => p.status === "failed").length;
   const [index, setIndex] = useState(0);
+  const [unavailable, setUnavailable] = useState(false);
   const current = ready[Math.min(index, ready.length - 1)];
   const allReady = ready.length === total;
 
   return (
     <div className="rounded-xl border border-border bg-card p-4">
       <div className="flex items-center justify-between gap-3">
-        <p className="line-clamp-1 text-sm">{parts[0]!.prompt}</p>
+        <p className="line-clamp-1 text-sm">{first?.prompt}</p>
         <span className="rounded-full border border-border px-2 py-0.5 text-xs">
           {allReady
             ? `Completed · ${total} parts`
@@ -622,12 +633,15 @@ function SeriesCard({ parts }: { parts: VideoRow[] }) {
             playsInline
             autoPlay={index > 0}
             preload="auto"
-            src={current.output_url!}
+            src={current.output_url}
+            onError={() => setUnavailable(true)}
+            onLoadedData={() => setUnavailable(false)}
             onEnded={() => {
               if (index + 1 < ready.length) setIndex(index + 1);
             }}
             className="w-full rounded-lg border border-border bg-black"
           />
+          {unavailable && <p role="alert" className="text-sm text-destructive">This video part is unavailable.</p>}
           <p className="text-xs text-muted-foreground">
             Playing part {Math.min(index, ready.length - 1) + 1} of {total}. Parts play one after
             another as one video.
@@ -638,7 +652,7 @@ function SeriesCard({ parts }: { parts: VideoRow[] }) {
             </Button>
             {ready.map((p, i) => (
               <Button key={p.id} size="sm" variant="ghost" asChild>
-                <a href={p.output_url!} download target="_blank" rel="noreferrer">
+                <a href={p.output_url} download target="_blank" rel="noreferrer">
                   <Download className="size-3.5" /> Part {i + 1}
                 </a>
               </Button>
