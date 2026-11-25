@@ -1,8 +1,10 @@
 # Pellux AI roadmap
 
 ## Sign-in module recovery
-- [ ] Keep Reload visible when a route download fails after the shell mounts; unify early and route retry handling.
-- [ ] Pre-bundle dependencies observed replacing page downloads mid-load; verify normal and deliberately failed sign-in loads.
+- [x] Keep Reload visible when a route download fails after the shell mounts; unify early and route retry handling and load /auth without an extra lazy page chunk.
+- [x] Pre-bundle the four dependencies observed replacing page downloads mid-load. Phone tests verified normal sign-in, failed entry and auth downloads, blocked storage and a stalled download; Reload restores sign-in, with one automatic retry for these cases. Four regression tests and build pass.
+- [x] Rule: Pellux AI pages must load or show recovery instead of remaining blank. Read root shell/error boundary, router listeners, protected layout, auth, server fallback, editor preview handler/compiler and published-project handler. Shared public/workspace pages use the repaired guard; previews already report errors with Reload preview; published apps are independently rendered and unchanged. No background job or database function loads browser modules.
+- [x] Verified Chat, Build, Settings and History loading as a temporary test account, plus Chat preload-error recovery without console errors. Owner session unavailable this turn; no roles, payments, settings or sample data changed. Publish Pellux AI to deliver these changes to the live site.
 
 ## Requested example domains
 - [x] Add 1,000 sample .com/.ai listings at $0.99 to GetDomain's marketplace management; preserve existing records and sample purchase protections.
