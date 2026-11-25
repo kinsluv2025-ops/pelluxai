@@ -1,5 +1,10 @@
 # Pellux AI roadmap
 
+## GetDomain transfers and duplicate building code
+- [x] Ran the owner's saved-domain verification after the reported Telus A-record update: returned unverified / Waiting for DNS. Public resolvers and authoritative Telus still returned no A records; do not bypass verification.
+- [ ] Connect real inbound/outbound domain transfers; waiting for the user's receiving/sending registrar account choice and working registrar credentials. Existing transfer controls simulate progress and cannot be treated as real transfers.
+- [x] Consolidated repeated editor icon imports and removed the duplicate toolbar Settings button; the persistent project-rail Settings control still opens the shared dialog. GetDomain homepage unchanged.
+
 ## GetDomain account publication and owned domain
 - [x] Keep custom-domain serving from shadowing the app: a project's own `location.origin + "/api/..."` data call, the sign-in script and asset paths now fall through to the app handler instead of receiving the project's index.html; page navigations still serve the project. Verified with a direct check of the serving guard.
 - [x] Confirm My Account, DNS Manager and Admin shortcuts are present in the live GetDomain page.

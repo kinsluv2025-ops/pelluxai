@@ -48,7 +48,9 @@ export function ProjectSettingsDialog({
   onOpenChange,
   tab,
   onTabChange,
+  showTrigger = true,
 }: {
+  showTrigger?: boolean;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
   tab?: string;
@@ -120,11 +122,11 @@ export function ProjectSettingsDialog({
 
   return (
     <Dialog {...(open === undefined ? {} : { open, onOpenChange: (o: boolean) => onOpenChange?.(o) })}>
-      <DialogTrigger asChild>
+      {showTrigger && <DialogTrigger asChild>
         <Button size="sm" variant="outline" aria-label="Project settings">
           <Settings className="size-3.5" /> Settings
         </Button>
-      </DialogTrigger>
+      </DialogTrigger>}
       <DialogContent className="max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Project settings</DialogTitle>

@@ -1,7 +1,6 @@
 import { playSound } from "@/lib/sound-effects";
 import { openSandboxedTab } from "@/lib/sandboxed-tab";
 import { useDraft } from "@/hooks/use-draft";
-import { Maximize2, Minimize2, Square, Palette, MousePointerClick, X as XIcon } from "lucide-react";
 import { detectBuildProject } from "@/lib/project-build-detect";
 import { inlineLocalAssets } from "@/lib/inline-assets";
 import { compileProject } from "@/lib/browser-compiler";
@@ -15,6 +14,13 @@ import { parseShortProjectId, shortProjectIdRange } from "@/lib/short-project-id
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Editor from "@monaco-editor/react";
 import {
+  Maximize2,
+  Minimize2,
+  Square,
+  Palette,
+  MousePointerClick,
+  MessageSquare,
+  SlidersHorizontal,
   AlertTriangle,
   Brain,
   ChevronDown,
@@ -38,7 +44,6 @@ import { toast } from "sonner";
 import { ChatAttachBar, type ChatAttachHandle } from "@/components/chat-attach-bar";
 
 import { Button } from "@/components/ui/button";
-import { MessageSquare, SlidersHorizontal } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
 import { ErrorState } from "@/components/app-shell";
 import { ProjectSettingsDialog } from "@/components/project-settings-dialog";
@@ -801,6 +806,7 @@ ${t}` : t);
               <ProjectHistoryDialog versions={versions.data ?? []} restoring={restore.isPending} onRestore={(v) => restore.mutate(v)} open={historyOpen} onOpenChange={setHistoryOpen} />
               <BackendHub projectId={id} />
               <ProjectSettingsDialog
+                showTrigger={false}
                 projectId={id}
                 projectName={project.data?.project.name ?? "project"}
                 projectDescription={project.data?.project.description}
@@ -1042,7 +1048,7 @@ ${t}` : t);
               <div className="flex items-center gap-2 rounded-full border border-primary/40 bg-primary/10 px-3 py-1 text-xs">
                 <MousePointerClick className="size-3.5 shrink-0 text-primary" />
                 <span className="min-w-0 flex-1 truncate">Editing: {picked}</span>
-                <button type="button" aria-label="Clear selected element" onClick={() => setPicked(null)} className="rounded-full p-0.5 hover:bg-accent"><XIcon className="size-3" /></button>
+                <button type="button" aria-label="Clear selected element" onClick={() => setPicked(null)} className="rounded-full p-0.5 hover:bg-accent"><X className="size-3" /></button>
               </div>
             )}
             {inspecting && <p className="text-xs text-primary">Tap any part of the preview to select it…</p>}
