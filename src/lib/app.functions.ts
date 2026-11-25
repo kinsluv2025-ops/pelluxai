@@ -1101,6 +1101,50 @@ export const proposeProjectChanges = createServerFn({ method: "POST" })
         parsed.summary = `${parsed.summary}\n\nSkipped ${broken.length} file(s) that failed a syntax check: ${[...bad].join(", ")}.`.trim();
       }
     }
+    // Verify like a real dev server: missing imports, then an E2B install + build. Errors go back to the AI to fix.
+    {
+      const { mergeOperations, findMissingImports } = await import("@/lib/build-verify");
+      const { containerVerify } = await import("@/lib/build-verify.server");
+      const touched = () => new Set(operations.flatMap((op) => (op.type === "RENAME_FILE" ? [op.newPath] : [op.path])));
+      const errorsNow = async (useContainer: boolean) => {
+        const merged = mergeOperations(files ?? [], operations as any);
+        const missing = findMissingImports(merged, touched());
+        if (missing.length) return missing.join("\n");
+        return useContainer ? await containerVerify(merged, cancellation.signal) : null;
+      };
+      const useContainer = operations.some((op) => /\.(tsx?|jsx?)$|package\.json$/.test(op.path));
+      let problems = await errorsNow(useContainer);
+      for (let pass = 0; pass < 2 && problems; pass++) {
+        await cancellation.checkpoint();
+        void (supabaseAdmin as any).from("project_build_runs")
+          .update({ live_text: `Checking the build… found a problem, fixing it (pass ${pass + 1} of 2):\n${problems.slice(0, 1500)}`, live_updated_at: new Date().toISOString() })
+          .eq("id", buildId).then(() => {}, () => {});
+        const merged = mergeOperations(files ?? [], operations as any);
+        const relevant = merged.filter((f) => touched().has(f.path) || problems!.includes(f.path)).slice(0, 25);
+        try {
+          const repairRaw = await generateTextOnce(
+            [
+              { role: "system", content: `You fix build errors in a web project. Read each error, find the exact file and line, and fix the root cause: create any missing imported file, fix wrong import paths, types and exports. Return the COMPLETE content of every file you change or create. Never remove features to silence errors.\n\n${FILE_BLOCK_FORMAT}` },
+              { role: "user", content: `Original request: ${data.instruction}\n\nBuild errors:\n${problems.slice(0, 6000)}\n\nFiles:\n${relevant.map((f) => `--- ${f.path}\n${f.content.slice(0, 40_000)}`).join("\n\n")}` },
+            ],
+            model,
+            cancellation.signal,
+          );
+          const fixMap = parseRepairFiles(repairRaw);
+          for (const [path, content] of fixMap) {
+            if (checkSyntax(path, content)) continue;
+            const i = operations.findIndex((op) => (op.type === "CREATE_FILE" || op.type === "UPDATE_FILE") && op.path === path);
+            if (i >= 0) operations[i] = { ...(operations[i] as any), content };
+            else operations.push({ type: (files ?? []).some((f) => f.path === path) ? "UPDATE_FILE" : "CREATE_FILE", path, content } as any);
+          }
+        } catch (error) {
+          console.error("[build] verify repair failed", error instanceof Error ? error.message : "");
+          break;
+        }
+        problems = await errorsNow(useContainer);
+      }
+      if (problems) parsed.summary = `${parsed.summary}\n\nStill seeing a build problem after 2 automatic fixes:\n${problems.slice(0, 400)}`.trim();
+    }
     await cancellation.checkpoint();
     assertProjectSize(operations.flatMap((op) => op.type === "CREATE_FILE" || op.type === "UPDATE_FILE" ? [{ path: op.path, content: op.content }] : []));
     creditsSpent = free ? 0 : micro ? buildCreditCost(operations as { type: string; path: string; content?: string }[]) : held;
