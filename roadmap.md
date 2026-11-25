@@ -1,5 +1,10 @@
 # Pellux AI roadmap
 
+## GetDomain account publication and owned domain
+- [x] Confirm My Account, DNS Manager and Admin shortcuts are present in the live GetDomain page.
+- [x] Save getdomain.com to the owner's GetDomain project through authenticated Settings; reload confirms saved domain and Waiting for DNS. No registrar records changed.
+- [ ] Finish getdomain.com DNS connection: awaiting user's domain provider and changes at that provider; domain ownership and certificate readiness are not verified.
+
 ## Account navigation and DNS options
 - [x] Added phone Admin/Account navigation, homepage account menu, account ID/email/joined details and profile photo setting; owner's Admin navigation and profile save/reload verified without changing roles.
 - [x] Added Pellux AI Settings → Domains & DNS records using existing project domain connection/verification; owner's DNS panel opened on phone. GetDomain homepage and DNS records unchanged; account-area question remains available if GetDomain was intended.
