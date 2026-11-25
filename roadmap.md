@@ -1,5 +1,10 @@
 # Pellux AI roadmap
 
+## Publish GetDomain samples
+- [x] Add Marketplace browsing to GetDomain's saved page without replacing Home: search, extension/category filters, 40-row pages, retry and sample-only display without purchase controls.
+- [x] Phone and desktop visitor checks verify 1,000 rows, 500 AI rows, $0.99 prices, name search, direct-link reload and return Home; eight existing price/payment tests pass.
+- [x] Saved and verified GetDomain's published-page catalog; request Pellux AI deployment to deliver the latest marketplace services.
+
 ## Sign-in module recovery
 - [x] Keep Reload visible when a route download fails after the shell mounts; unify early and route retry handling and load /auth without an extra lazy page chunk.
 - [x] Pre-bundle the four dependencies observed replacing page downloads mid-load. Phone tests verified normal sign-in, failed entry and auth downloads, blocked storage and a stalled download; Reload restores sign-in, with one automatic retry for these cases. Four regression tests and build pass.
