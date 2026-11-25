@@ -18,7 +18,7 @@ export async function containerVerify(files: { path: string; content: string }[]
     const handle = await e2bSandboxProvider.create({ files: code, startCommand: "true", timeoutSeconds: 300 });
     id = handle.externalId;
     const tag = "/tmp/pellux-verify";
-    await e2bSandboxProvider.exec(id, `nohup bash -lc 'npm install --no-audit --no-fund --legacy-peer-deps > ${tag}.log 2>&1 && ${check} >> ${tag}.log 2>&1; echo $? > ${tag}.done' >/dev/null 2>&1 &`);
+    await e2bSandboxProvider.exec(id, `nohup bash -lc '(node -v | grep -qE "^v(2[2-9]|[3-9][0-9])" || (export N_PREFIX=$HOME/.n; npx --yes n 22 > ${tag}.node.log 2>&1)); export PATH=$HOME/.n/bin:$PATH; node -v > ${tag}.log; npm install --no-audit --no-fund --legacy-peer-deps >> ${tag}.log 2>&1 && ${check} >> ${tag}.log 2>&1; echo $? > ${tag}.done' >/dev/null 2>&1 &`);
     const deadline = Date.now() + 180_000;
     while (Date.now() < deadline) {
       if (signal?.aborted) return null;
