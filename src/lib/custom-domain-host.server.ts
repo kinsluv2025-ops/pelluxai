@@ -20,11 +20,24 @@ function pageHeaders(ownOrigin: boolean): Record<string, string> {
   };
 }
 
+/**
+ * Paths the app itself must answer, even when the request arrives on a project's
+ * custom domain: API calls, the drop-in sign-in script and any file with an
+ * extension. Without this, every GET on a custom domain (including a page's own
+ * `location.origin + "/api/..."` data call) would be answered with the project's
+ * index.html instead of the real response.
+ */
+export function isAppOwnedPath(pathname: string): boolean {
+  return pathname === "/api" || pathname.startsWith("/api/") || /\.[a-z0-9]{1,8}$/.test(pathname);
+}
+
 /** Serves published projects on name.pelluxai.app (or name.pelluxai.com) or on a user's custom domain. */
 export async function serveCustomDomain(request: Request): Promise<Response | null> {
-  const host = (new URL(request.url).hostname || "").toLowerCase();
+  const url = new URL(request.url);
+  const host = (url.hostname || "").toLowerCase();
   if (!host || OWN_HOSTS.test(host)) return null;
   if (request.method !== "GET" && request.method !== "HEAD") return null;
+  if (isAppOwnedPath(url.pathname)) return null;
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
   const sub = host.match(/^([a-z0-9][a-z0-9-]{1,47})\.pelluxai\.(?:com|app)$/)?.[1];

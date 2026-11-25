@@ -1,9 +1,12 @@
 # Pellux AI roadmap
 
 ## GetDomain account publication and owned domain
+- [x] Keep custom-domain serving from shadowing the app: a project's own `location.origin + "/api/..."` data call, the sign-in script and asset paths now fall through to the app handler instead of receiving the project's index.html; page navigations still serve the project. Verified with a direct check of the serving guard.
 - [x] Confirm My Account, DNS Manager and Admin shortcuts are present in the live GetDomain page.
 - [x] Save getdomain.com to the owner's GetDomain project through authenticated Settings; reload confirms saved domain and Waiting for DNS. No registrar records changed.
-- [ ] Finish getdomain.com DNS connection: awaiting user's domain provider and changes at that provider; domain ownership and certificate readiness are not verified.
+- [x] Give the exact record values and the correct place: the marketplace DNS Manager stores records only in a page-level object (no provider call), so records added there never reach public DNS; nameservers are dns1/dns2.cidc.telus.com, so A @ and A www -> 185.158.133.1 (or ALIAS/ANAME -> pelluxai.com) must be added at Telus.
+- [ ] Run the domain check after the user adds the records at Telus, then confirm sign-in works on getdomain.com.
+- [ ] Finish getdomain.com DNS connection: domain is saved on the project (custom_domain=getdomain.com, verified=false, published=true) but public DNS has no A/CNAME record and its nameservers are dns1/dns2.cidc.telus.com, so the record must be added at that DNS provider (A @ -> 185.158.133.1, or ALIAS/ANAME/CNAME flattening -> pelluxai.com), then Check domain in Project Settings -> Domains. User declined the platform connect card; record values given in chat instead. Domain purchase location reported by user as GetDomain.com; registrar ownership and certificate readiness are not verified.
 
 ## Account navigation and DNS options
 - [x] Added phone Admin/Account navigation, homepage account menu, account ID/email/joined details and profile photo setting; owner's Admin navigation and profile save/reload verified without changing roles.
