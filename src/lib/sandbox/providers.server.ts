@@ -24,13 +24,13 @@ export const RUNTIME_PROFILES = {
   },
   node: {
     label: "Node.js (npm start)",
-    command: "(sudo swapon --show | grep -q swapfile || (sudo fallocate -l 1G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile))  >/dev/null 2>&1; (node -v | grep -qE "^v(2[2-9]|[3-9][0-9])" || (export N_PREFIX=$HOME/.n; npx --yes n 22 >/dev/null 2>&1)); export PATH=$HOME/.n/bin:$PATH; NODE_OPTIONS=--max-old-space-size=384 npm install --omit=dev --no-audit --no-fund --legacy-peer-deps && PORT=3000 npm start",
+    command: `(sudo swapon --show | grep -q swapfile || (sudo fallocate -l 1G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile))  >/dev/null 2>&1; (node -v | grep -qE "^v(2[2-9]|[3-9][0-9])" || (export N_PREFIX=$HOME/.n; npx --yes n 22 >/dev/null 2>&1)); export PATH=$HOME/.n/bin:$PATH; NODE_OPTIONS=--max-old-space-size=384 npm install --omit=dev --no-audit --no-fund --legacy-peer-deps && PORT=3000 npm start`,
     port: 3000,
     workdir: "/home/user/app",
   },
   vite: {
     label: "Vite dev server",
-    command: "(sudo swapon --show | grep -q swapfile || (sudo fallocate -l 1G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile))  >/dev/null 2>&1; (node -v | grep -qE "^v(2[2-9]|[3-9][0-9])" || (export N_PREFIX=$HOME/.n; npx --yes n 22 >/dev/null 2>&1)); export PATH=$HOME/.n/bin:$PATH; NODE_OPTIONS=--max-old-space-size=384 npm install --omit=dev --no-audit --no-fund --legacy-peer-deps && npm run dev -- --host 0.0.0.0 --port 3000",
+    command: `(sudo swapon --show | grep -q swapfile || (sudo fallocate -l 1G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile))  >/dev/null 2>&1; (node -v | grep -qE "^v(2[2-9]|[3-9][0-9])" || (export N_PREFIX=$HOME/.n; npx --yes n 22 >/dev/null 2>&1)); export PATH=$HOME/.n/bin:$PATH; NODE_OPTIONS=--max-old-space-size=384 npm install --omit=dev --no-audit --no-fund --legacy-peer-deps && npm run dev -- --host 0.0.0.0 --port 3000`,
     port: 3000,
     workdir: "/home/user/app",
   },
