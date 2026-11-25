@@ -230,6 +230,8 @@ export function ProjectSettingsDialog({
               <div className="flex items-center justify-between"><span className="font-medium">Project ID</span><span className="flex items-center gap-1 text-xs text-primary"><CheckCircle2 className="size-3" />Verified owner</span></div>
               <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-xs">
                 <span className="text-muted-foreground">Project ID</span><CopyCell value={`PLX-PROJECT-${projectId.slice(0, 8).toUpperCase()}`} />
+                <span className="text-muted-foreground">Full ID</span><CopyCell value={projectId} />
+                <span className="text-muted-foreground">DNS verify</span><CopyCell value={`pellux_verify=${projectId}`} />
               </div>
             </div>
             <PublishControls projectId={projectId} projectName={projectName} />
