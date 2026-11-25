@@ -129,12 +129,13 @@ export const Route = createFileRoute("/api/public/stripe-webhook")({
           return new Response("ok", { status: 200 });
         }
 
-        if (event.type !== "checkout.session.completed") {
+        if (event.type !== "checkout.session.completed" && event.type !== "checkout.session.async_payment_succeeded") {
           return new Response("ignored", { status: 200 });
         }
 
         const session = obj;
         if ((session["mode"] as string) === "subscription") {
+          if (event.type !== "checkout.session.completed") return new Response("ignored", { status: 200 });
           const refUser = String(session["client_reference_id"] ?? "");
           const subId = String(session["subscription"] ?? "");
           if (refUser && subId) {
@@ -163,6 +164,12 @@ export const Route = createFileRoute("/api/public/stripe-webhook")({
             });
           }
           return new Response("ok", { status: 200 });
+        }
+        // Completion may precede settlement for delayed payment methods.
+        // Keep every credit-purchase write behind the same paid-only gate.
+        const { paidCreditCheckout } = await import("@/lib/credit-payment");
+        if (!paidCreditCheckout(event.type, session)) {
+          return new Response("Awaiting confirmed payment", { status: 200 });
         }
         const metadata = (session["metadata"] ?? {}) as Record<string, string>;
         const sessionId = String(session["id"] ?? "");

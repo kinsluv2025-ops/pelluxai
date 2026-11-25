@@ -1,4 +1,5 @@
 - Domain registrar keys are saved via owner-only domain API actions into service-role-only `project_secrets` (masked previews only), so keys never reach buyers.
+- Credit fulfillment gates all purchase writes on settled one-time checkout events; both immediate and delayed payments use the shared gate to prevent spending unpaid credits.
 - Signed video delivery checks a completed saved generation by generation ID (or legacy gateway job ID) on every request and streams provider or gateway bytes uncached without exposing provider links, so deletion revokes future playback.
 - Studio, status replies and connected-tool listings issue generation-ID signed video links, never provider output URLs, so deletion revokes all newly shared links.
 - Video provider addresses live in service-only private_video_sources; a generations write trigger replaces public-row addresses and cascaded deletion removes their sources, so live updates and direct client reads cannot expose upstream links.
