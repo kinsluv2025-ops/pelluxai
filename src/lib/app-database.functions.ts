@@ -16,7 +16,7 @@ const cleanErr = (e: any) => String(e?.message ?? "Query failed").slice(0, 500);
 
 export const getAppDatabase = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: { projectId: string }) => idInput.parse(i))
+  .validator((i: { projectId: string }) => idInput.parse(i))
   .handler(async ({ data, context }) => {
     const db = await ownerDb(context, data.projectId);
     const { data: row } = await db.from("app_databases").select("schema_name, created_at").eq("project_id", data.projectId).maybeSingle();
@@ -28,7 +28,7 @@ export const getAppDatabase = createServerFn({ method: "POST" })
 
 export const createAppDatabase = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: { projectId: string }) => idInput.parse(i))
+  .validator((i: { projectId: string }) => idInput.parse(i))
   .handler(async ({ data, context }) => {
     const db = await ownerDb(context, data.projectId);
     const { error } = await db.rpc("appdb_provision", { _project_id: data.projectId, _user: context.userId });
@@ -38,7 +38,7 @@ export const createAppDatabase = createServerFn({ method: "POST" })
 
 export const runAppSql = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: { projectId: string; sql: string }) => idInput.extend({ sql: z.string().min(1).max(100_000) }).parse(i))
+  .validator((i: { projectId: string; sql: string }) => idInput.extend({ sql: z.string().min(1).max(100_000) }).parse(i))
   .handler(async ({ data, context }) => {
     const db = await ownerDb(context, data.projectId);
     const t = Date.now();
@@ -49,7 +49,7 @@ export const runAppSql = createServerFn({ method: "POST" })
 
 export const applyAppMigration = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: { projectId: string; name: string; sql: string }) =>
+  .validator((i: { projectId: string; name: string; sql: string }) =>
     idInput.extend({ name: z.string().trim().min(1).max(80).regex(/^[\w -]+$/), sql: z.string().min(1).max(100_000) }).parse(i),
   )
   .handler(async ({ data, context }) => {
@@ -70,7 +70,7 @@ const IDENT = /^[a-z_][a-z0-9_]{0,62}$/;
 
 export const listAppDbExtras = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: { projectId: string }) => idInput.parse(i))
+  .validator((i: { projectId: string }) => idInput.parse(i))
   .handler(async ({ data, context }) => {
     const db = await ownerDb(context, data.projectId);
     const { data: rules } = await db.from("app_db_rules").select("table_name, read_rule, write_rule, writable_columns").eq("project_id", data.projectId);
@@ -83,7 +83,7 @@ export const listAppDbExtras = createServerFn({ method: "POST" })
 
 export const setAppDbRule = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: { projectId: string; table: string; read: string; write: string; writableColumns?: string[] }) =>
+  .validator((i: { projectId: string; table: string; read: string; write: string; writableColumns?: string[] }) =>
     idInput.extend({ table: z.string().regex(IDENT), read: RULE, write: RULE, writableColumns: z.array(z.string().regex(IDENT)).max(100).optional() }).parse(i),
   )
   .handler(async ({ data, context }) => {
@@ -95,7 +95,7 @@ export const setAppDbRule = createServerFn({ method: "POST" })
 
 export const saveAppJob = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: { projectId: string; name: string; everyMinutes: number; kind: "sql" | "http"; target: string }) =>
+  .validator((i: { projectId: string; name: string; everyMinutes: number; kind: "sql" | "http"; target: string }) =>
     idInput.extend({ name: z.string().trim().min(1).max(80), everyMinutes: z.number().int().min(1).max(10080), kind: z.enum(["sql", "http"]), target: z.string().trim().min(1).max(10_000) }).parse(i),
   )
   .handler(async ({ data, context }) => {
@@ -113,7 +113,7 @@ export const saveAppJob = createServerFn({ method: "POST" })
 
 export const updateAppJob = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: { projectId: string; jobId: string; action: "pause" | "resume" | "delete" | "run" }) =>
+  .validator((i: { projectId: string; jobId: string; action: "pause" | "resume" | "delete" | "run" }) =>
     idInput.extend({ jobId: z.string().uuid(), action: z.enum(["pause", "resume", "delete", "run"]) }).parse(i),
   )
   .handler(async ({ data, context }) => {
@@ -129,7 +129,7 @@ export const updateAppJob = createServerFn({ method: "POST" })
 /** Gives every project its own database automatically; safe to call repeatedly. */
 export const ensureAppDatabase = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: { projectId: string }) => idInput.parse(i))
+  .validator((i: { projectId: string }) => idInput.parse(i))
   .handler(async ({ data, context }) => {
     const db = await ownerDb(context, data.projectId);
     const { data: row } = await db.from("app_databases").select("schema_name").eq("project_id", data.projectId).maybeSingle();

@@ -241,7 +241,7 @@ export function ProjectSettingsDialog({
           </TabsContent>
 
           <TabsContent value="domains" className="space-y-3 pt-3">
-            <p className="text-xs text-muted-foreground">Show this project on your own address, like app.yoursite.com.</p>
+            <p className="text-xs text-muted-foreground">Pellux AI hosts your project at pelluxai.com. Connect your own address below.</p>
             <div className="flex gap-2">
               <Input value={domain} placeholder="app.yoursite.com" onChange={(e) => setDomain(e.target.value.toLowerCase().trim())} aria-label="Custom domain" />
               <Button size="sm" onClick={() => saveDomain.mutate(domain || null)} disabled={saveDomain.isPending || domain === (saved ?? "")}>
@@ -260,7 +260,7 @@ export function ProjectSettingsDialog({
                     {verified ? (live ? "Active" : "Connected — publish to go live") : "Waiting for DNS"}
                   </span>
                 </div>
-                <p className="text-muted-foreground">Add the records at the provider serving your nameservers (tap to copy):</p>
+                <p className="text-muted-foreground">Add these Pellux AI hosting records at your DNS provider. DNS values use an IP address or hostname, never https:// or a trailing slash.</p>
                 {state.data?.dnsRecords?.length ? <div className="min-w-0 space-y-3">{state.data.dnsRecords.map(record => <div key={`${record.type}:${record.name}`} className="min-w-0 space-y-1 border-b border-border pb-2"><span className="font-medium">{record.type}</span><CopyCell value={record.name} wrap/><CopyCell value={record.value} wrap/></div>)}<p className="text-muted-foreground">A records route visitors; TXT records prove ownership for HTTPS hosting. Both are required. Once they resolve, this address enables sign-in on its next visit.</p></div> : <>
                 <div className="grid grid-cols-[auto_1fr_1fr] gap-x-3 gap-y-1 font-mono">
                   <span className="text-muted-foreground">Type</span>
@@ -274,7 +274,7 @@ export function ProjectSettingsDialog({
                   <p className="text-muted-foreground">Root domains: use ALIAS/ANAME or CNAME flattening. If your provider doesn't support it, use a subdomain like app or www.</p>
                 )}
                 </>}
-                <p className="text-muted-foreground">Correct conflicting website records for the same name. Keep your email records unchanged. Hosting also needs its ownership proof and HTTPS certificate.</p>
+                <p className="text-muted-foreground">Keep the exact hosting-issued TXT names and values, even when they name the hosting provider: they are ownership proof, not website branding. Removing them prevents secure hosting. Keep your email records unchanged.</p>
                 {!live && <p className="text-muted-foreground">The project must be published to show on this domain.</p>}
                 <div className="flex gap-2">
                   <Button size="sm" variant="outline" onClick={() => verify.mutate()} disabled={verify.isPending}>

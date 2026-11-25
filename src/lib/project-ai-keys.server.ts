@@ -15,7 +15,7 @@ const ENDPOINTS: Record<ProjectKeyProvider, { chat: string; models: string; mode
     models: "https://generativelanguage.googleapis.com/v1beta/openai/models",
     model: "gemini-3.8-flash",
   },
-  grok: { chat: "https://api.x.ai/v1/chat/completions", models: "https://api.x.ai/v1/models", model: "grok-build-0.1" },
+  grok: { chat: "https://api.x.ai/v1/chat/completions", models: "https://api.x.ai/v1/models", model: "" },
   lovable: {
     chat: "https://ai.gateway.lovable.dev/v1/chat/completions",
     models: "https://ai.gateway.lovable.dev/v1/models",
@@ -42,6 +42,24 @@ export async function testProjectKey(provider: ProjectKeyProvider, key: string):
 /** Project builder order: OpenAI → Gemini → Grok → Lovable, using the project's own keys. */
 export const BUILD_ORDER: ProjectKeyProvider[] = ["openai", "gemini", "grok", "lovable"];
 
+/** Resolve only text models actually available to this credential; never guess a provider ID. */
+export async function availableGrokBuildModel(key: string, signal?: AbortSignal): Promise<string> {
+  const response = await fetch(ENDPOINTS.grok.models, {
+    headers: { Authorization: `Bearer ${key}` },
+    signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(15_000)]) : AbortSignal.timeout(15_000),
+  });
+  if (!response.ok) {
+    await response.body?.cancel();
+    throw new Error(`project-key grok models ${response.status}`);
+  }
+  const payload = await response.json() as { data?: Array<{ id?: string }> };
+  const ids = (payload.data ?? []).flatMap(row => typeof row.id === "string" && /^grok-/.test(row.id) && !/image|video|audio|vision|imagine|build/i.test(row.id) ? [row.id] : []);
+  const preferred = ["grok-4-1-fast-non-reasoning", "grok-4-fast-non-reasoning", "grok-3-mini", "grok-3", "grok-2-latest"];
+  const chosen = preferred.find(id => ids.includes(id)) ?? ids.sort()[0];
+  if (!chosen) throw new Error("No Grok text model is available for this key.");
+  return chosen;
+}
+
 export async function projectKeyText(
   provider: ProjectKeyProvider,
   key: string,
@@ -51,10 +69,11 @@ export async function projectKeyText(
   onText?: (text: string) => void,
 ): Promise<string> {
   const ep = ENDPOINTS[provider];
+  const selectedModel = provider === "grok" ? await availableGrokBuildModel(key, signal) : provider === "lovable" && model ? model : ep.model;
   const res = await fetch(ep.chat, {
     method: "POST",
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ model: provider === "lovable" && model ? model : ep.model, messages, ...(onText ? { stream: true } : {}) }),
+    body: JSON.stringify({ model: selectedModel, messages, ...(onText ? { stream: true } : {}) }),
     signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(120_000)]) : AbortSignal.timeout(120_000),
   });
   if (!res.ok) {

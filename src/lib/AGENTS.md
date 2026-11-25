@@ -15,3 +15,6 @@
 - VibeSave resolves public X video posts through a project-session-authenticated function and a fixed provider endpoint; only HTTPS video.twimg.com MP4 outputs are accepted, preventing arbitrary server fetches and fake sample downloads.
 - VibeSave opaque previews send project session tokens in bounded request bodies to avoid dev preflight interception; published apps retain bearer headers for compatibility, and both paths verify the same project session.
 - Annual domain billing snapshots prices at reservation, discounts only the first yearly invoice and reads current Stripe state for signed events; registrar renewal remains separate and automatic ownership transfer is skipped, preventing stale billing updates and duplicate renewal responsibilities.
+- Custom-domain verification requires configured hosting proof and matching routing; empty proof lists must fail closed to protect authenticated origins.
+- Grok builder requests select a text model from the saved credential's live catalogue instead of inventing IDs, preventing unavailable-model build failures.
+- GetDomain auth recovery replaces only its marked script section from the shared template; preserve other customer code and reject missing markers to avoid destructive repairs.

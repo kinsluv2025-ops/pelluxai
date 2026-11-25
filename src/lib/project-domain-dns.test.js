@@ -23,6 +23,10 @@ describe("GetDomain DNS verification", () => {
   it("rejects conflicting A records even when one address is correct", async () => {
     expect((await inspectDomainDns("getdomain.com", records, dns(["185.158.133.1", "192.0.2.1"]))).verified).toBe(false);
   });
+  it("never treats absent ownership instructions as successful ownership verification", async () => {
+    expect((await inspectDomainDns("getdomain.com", [], dns(["185.158.133.1"]))).verified).toBe(false);
+    expect((await inspectDomainDns("getdomain.com", records.filter(record => record.type === "A"), dns(["185.158.133.1"]))).verified).toBe(false);
+  });
   it("does not clear saved verification on a resolver outage", async () => {
     const result = await inspectDomainDns("getdomain.com", records, async () => { throw new Error("timeout"); });
     expect(result.available).toBe(false);

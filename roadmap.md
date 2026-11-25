@@ -1,5 +1,10 @@
 # Pellux AI roadmap
 
+## Pellux DNS branding and current error repairs
+- [x] Clarify Pellux DNS targets without removing hosting-issued ownership proof; GetDomain has no customer-visible Lovable branding and its Home source is unchanged. Missing ownership instructions now fail closed.
+- [x] Repair confirmed builder provider errors and database validation warnings; live saved-key catalogue returns an available Grok text model without a charged generation. Restore truncated GetDomain auth script through owner-checked save/readback. Pellux home/auth and GetDomain sign-in popup load; GetDomain has no page errors. All 294 regression tests pass; preview build OK. Newly charged AI generation was not exercised.
+- [ ] Activate GetDomain sign-in once external DNS records and HTTPS hosting resolve (blocked by missing Telus records and hosting primary redirect).
+
 ## Blocking app-database security finding
 - [x] Enforce owner-approved visitor fields for isolated app-database inserts/updates, protect identity/privilege fields, and consolidate duplicate dispatch. Existing records, read rules and administrator access unchanged; visitor field approval defaults closed.
 - [x] Verify 29 regression tests and real owner save/readback: approved insert/update succeeded, unauthorized fields rejected without changing paid state. Read the shared SDK, owner SQL/migrations, owner-created jobs, cron authorization, app-admin checks and service-only database execution permissions; these remain appropriately privileged. Temporary test table and access rule removed.

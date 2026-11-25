@@ -35,7 +35,7 @@ export async function inspectDomainDns(domain: string, records: HostingDnsRecord
     return {
       addresses, targets,
       routing: addresses.length > 0 && targets.length > 0 && addresses.every(address => targets.includes(address)),
-      proof: proofs.every((record, i) => proofValues[i]?.includes(record.value)),
+      proof: proofs.length > 0 && proofs.every((record, i) => proofValues[i]?.includes(record.value)),
     };
   }));
   const answers = results.flatMap(result => result.status === "fulfilled" ? [result.value] : []);
