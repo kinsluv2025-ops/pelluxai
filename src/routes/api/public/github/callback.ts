@@ -18,6 +18,10 @@ export const Route = createFileRoute("/api/public/github/callback")({
     handlers: {
       GET: async ({ request }) => {
         const url = new URL(request.url);
+        const { githubCallbackOrigin } = await import("@/lib/github-origin");
+        let origin: string;
+        try { origin = githubCallbackOrigin(url.origin, process.env['NODE_ENV'] === 'development'); }
+        catch { return page(false, "GitHub sign-in must return to an approved Pellux AI address."); }
         const code = url.searchParams.get("code");
         const state = url.searchParams.get("state");
         if (!code || !state || state.length > 100) return page(false, "GitHub connection was cancelled.");
@@ -44,7 +48,7 @@ export const Route = createFileRoute("/api/public/github/callback")({
             client_id: clientId,
             client_secret: clientSecret,
             code,
-            redirect_uri: `${url.origin}/api/public/github/callback`,
+            redirect_uri: `${origin}/api/public/github/callback`,
           }),
         });
         const tok = (await tokenRes.json().catch(() => ({}))) as { access_token?: string; error_description?: string };

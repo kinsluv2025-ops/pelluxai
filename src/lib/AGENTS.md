@@ -20,3 +20,4 @@
 - GetDomain auth recovery replaces only its marked script section from the shared template; preserve other customer code and reject missing markers to avoid destructive repairs.
 - Domain transfer-request notices derive the recipient from the marketplace owner and contact details from the authenticated account; fixed-template sends use request-ID deduplication and cannot invalidate the saved request.
 - Use the current server-function validator API without changing validation schemas; Vite native path resolution replaces only the deprecated paths plugin and preserves hosting/security plugins.
+- GitHub authorization and token exchange share an exact app-origin allowlist; local port 8080 is development-only, so shared hosting suffixes cannot receive authorization codes.
