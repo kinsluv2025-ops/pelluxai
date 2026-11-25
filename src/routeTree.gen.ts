@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as ProjectIdRouteImport } from './routes/$projectId'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AiCodeAssistantRouteImport } from './routes/ai-code-assistant'
 import { Route as AuthRouteImport } from './routes/auth'
@@ -74,6 +75,11 @@ import { Route as ApiPublicV1LivekitTokenRouteImport } from './routes/api/public
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProjectIdRoute = ProjectIdRouteImport.update({
+  id: '/$projectId',
+  path: '/$projectId',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
@@ -391,6 +397,7 @@ const ApiPublicV1LivekitTokenRoute = ApiPublicV1LivekitTokenRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/$projectId': typeof ProjectIdRoute
   '/ai-code-assistant': typeof AiCodeAssistantRoute
   '/auth': typeof AuthRoute
   '/download': typeof DownloadRoute
@@ -453,6 +460,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/$projectId': typeof ProjectIdRoute
   '/ai-code-assistant': typeof AiCodeAssistantRoute
   '/auth': typeof AuthRoute
   '/download': typeof DownloadRoute
@@ -517,6 +525,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
+  '/$projectId': typeof ProjectIdRoute
   '/ai-code-assistant': typeof AiCodeAssistantRoute
   '/auth': typeof AuthRoute
   '/download': typeof DownloadRoute
@@ -581,6 +590,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/$projectId'
     | '/ai-code-assistant'
     | '/auth'
     | '/download'
@@ -643,6 +653,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/$projectId'
     | '/ai-code-assistant'
     | '/auth'
     | '/download'
@@ -706,6 +717,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/_authenticated'
+    | '/$projectId'
     | '/ai-code-assistant'
     | '/auth'
     | '/download'
@@ -770,6 +782,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
+  ProjectIdRoute: typeof ProjectIdRoute
   AiCodeAssistantRoute: typeof AiCodeAssistantRoute
   AuthRoute: typeof AuthRoute
   DownloadRoute: typeof DownloadRoute
@@ -819,6 +832,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/$projectId': {
+      id: '/$projectId'
+      path: '/$projectId'
+      fullPath: '/$projectId'
+      preLoaderRoute: typeof ProjectIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated': {
@@ -1314,6 +1334,7 @@ const ApiPublicProjectAuthRouteWithChildren =
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
+  ProjectIdRoute: ProjectIdRoute,
   AiCodeAssistantRoute: AiCodeAssistantRoute,
   AuthRoute: AuthRoute,
   DownloadRoute: DownloadRoute,
