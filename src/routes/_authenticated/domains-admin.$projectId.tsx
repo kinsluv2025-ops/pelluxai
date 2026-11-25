@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
+import { DomainRegistrarSettings } from "@/components/domain-registrar-settings";
 
 type Listing = { id?: string | undefined; name: string; price_cents: number; renewal_price_cents: number | null; category: string; description: string; status: string; is_demo: boolean };
 const empty: Listing = { name: "", price_cents: 99, renewal_price_cents: null, category: "Business", description: "", status: "Available", is_demo: false };
@@ -46,6 +47,7 @@ function DomainAdmin() {
     <div className="flex flex-wrap items-center justify-between gap-4"><div><h1 className="text-2xl font-semibold">Pellux Domains</h1><p className="mt-2 text-sm text-muted-foreground">Marketplace management</p></div><Button onClick={() => setDraft({ ...empty })}><Plus size={16}/>Add domain</Button></div>
     {(error || query.error) && <p role="alert" className="text-sm text-destructive">{error || query.error?.message}</p>}
     <div className="border-y border-border py-4 text-sm text-muted-foreground">Only list domains you own and can transfer. Sample listings never accept payments. Purchased domains require a registrar transfer; payment does not transfer ownership automatically.</div>
+    <DomainRegistrarSettings call={call} projectId={projectId}/>
     {draft && <form className="space-y-4 border-b border-border pb-8" onSubmit={e => { e.preventDefault(); void mutate({ action: "save", listing: draft }); }}>
       <div className="flex justify-between"><h2 className="font-semibold">{draft.id ? "Edit domain" : "New domain"}</h2><Button type="button" variant="ghost" size="icon" aria-label="Cancel editing" onClick={()=>setDraft(null)}><X size={18}/></Button></div>
       <div className="grid gap-4 sm:grid-cols-2"><div><Label htmlFor="domain-name">Domain name</Label><Input id="domain-name" placeholder="yourdomain.com" required value={draft.name} onChange={e=>setDraft({...draft,name:e.target.value})}/></div><div><Label htmlFor="domain-price">Price (USD)</Label><Input id="domain-price" type="number" min="0.99" max="1000000" step="0.01" required value={draft.price_cents/100} onChange={e=>setDraft({...draft,price_cents:Math.round(Number(e.target.value)*100)})}/></div></div>

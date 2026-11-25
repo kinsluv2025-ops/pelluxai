@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { Database } from "@/integrations/supabase/types";
 import { domainPriceSchema } from "@/lib/domain-price";
 import { domainBillingSchema, domainCheckoutPricing, domainIntroCoupon } from "@/lib/domain-billing";
+import { readTransferSettings, transferSettingsSchema, TRANSFER_SETTINGS_KEY } from "@/lib/domain-transfer-settings";
 
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Content-Type, Authorization", "Access-Control-Allow-Methods": "GET, POST, OPTIONS" };
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: cors });
@@ -62,6 +63,8 @@ const schema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("registrar_save"), registrar: z.enum(REGISTRARS), fields: z.record(z.string(), z.string().trim().max(500)) }),
   z.object({ action: z.literal("registrar_clear"), registrar: z.enum(REGISTRARS) }),
   z.object({ action: z.literal("registrar_test"), registrar: z.enum(REGISTRARS) }),
+  z.object({ action: z.literal("transfer_settings") }),
+  z.object({ action: z.literal("transfer_settings_save"), settings: transferSettingsSchema }),
 ]).and(z.object({ token: z.string().min(10).max(200).optional() }));
 
 function publicClient() {
@@ -96,7 +99,7 @@ export const Route = createFileRoute("/api/public/domains/$projectId")({
       if (!token) return json({ error: "Sign in to GetDomains with your Pellux AI email first" }, 401);
       const d = parsed.data;
       try {
-        if (d.action === "admin" || d.action === "save" || d.action === "delete" || d.action === "cancel_renewal" || d.action === "registrar_status" || d.action === "registrar_save" || d.action === "registrar_clear" || d.action === "registrar_test" || d.action === "transfer_run" || d.action === "transfer_update") {
+        if (d.action === "admin" || d.action === "save" || d.action === "delete" || d.action === "cancel_renewal" || d.action === "registrar_status" || d.action === "registrar_save" || d.action === "registrar_clear" || d.action === "registrar_test" || d.action === "transfer_run" || d.action === "transfer_update" || d.action === "transfer_settings" || d.action === "transfer_settings_save") {
           const client = publicClient();
           const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
           const { data: identity } = await client.auth.getUser(token).catch(() => ({ data: { user: null } }));
@@ -115,6 +118,17 @@ export const Route = createFileRoute("/api/public/domains/$projectId")({
             const member = await getSessionUser(params.projectId, token);
             if (!member) return json({ error: "Sign in to GetDomains with your Pellux AI email to manage domains" }, 401);
             if (!(await checkAppAdmin(db, params.projectId, member.id))) return json({ error: "Only the marketplace owner can manage domains" }, 403);
+          }
+          if (d.action === "transfer_settings" || d.action === "transfer_settings_save") {
+            const sdb = db as any;
+            if (d.action === "transfer_settings_save") {
+              const { error } = await sdb.from("project_secrets").upsert({ project_id: params.projectId, name: TRANSFER_SETTINGS_KEY, value: JSON.stringify(d.settings), updated_at: new Date().toISOString() }, { onConflict: "project_id,name" });
+              if (error) throw new Error("Could not save receiving registrar");
+              return json({ ok: true });
+            }
+            const { data: row, error } = await sdb.from("project_secrets").select("value").eq("project_id", params.projectId).eq("name", TRANSFER_SETTINGS_KEY).maybeSingle();
+            if (error) throw new Error("Could not load receiving registrar");
+            return json({ settings: readTransferSettings(row?.value), executionAvailable: false });
           }
           if (d.action === "registrar_status" || d.action === "registrar_save" || d.action === "registrar_clear" || d.action === "registrar_test") {
             // Registrar keys are stored service-role-only and only masked previews are returned.

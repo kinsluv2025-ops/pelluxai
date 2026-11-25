@@ -2,7 +2,9 @@
 
 ## GetDomain transfers and duplicate building code
 - [x] Ran the owner's saved-domain verification after the reported Telus A-record update: returned unverified / Waiting for DNS. Public resolvers and authoritative Telus still returned no A records; do not bypass verification.
-- [ ] Connect real inbound/outbound domain transfers; waiting for the user's receiving/sending registrar account choice and working registrar credentials. Existing transfer controls simulate progress and cannot be treated as real transfers.
+- [x] Add GetDomain Admin → Plans & Transfer Settings with persisted receiving registrar selection, private Namecheap/GoDaddy/Dynadot/Porkbun credentials, saved-key connection testing and removal; owner save/reload verified. Customers can name any source registrar. Home unchanged.
+- [x] Remove seeded transfer progress, simulated completion and fake outbound authorization. Four new rule tests and ten payment/billing tests pass; phone customer request clears the entered code, creates no transfer and shows service unavailable; no browser errors.
+- [ ] Enable real inbound/outbound execution after the owner configures a receiving registrar/reseller account and credentials; provider-specific transfer eligibility, fees, execution and polling must be implemented against that account. Connection testing alone does not enable transfers. Publish Pellux AI to deliver new marketplace SDK/settings services.
 - [x] Consolidated repeated editor icon imports and removed the duplicate toolbar Settings button; the persistent project-rail Settings control still opens the shared dialog. GetDomain homepage unchanged.
 
 ## GetDomain account publication and owned domain
