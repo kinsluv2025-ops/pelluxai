@@ -2,6 +2,7 @@ import { template as projectCode } from './project-code'
 import { template as welcome } from './welcome'
 import { template as projectWelcome } from './project-welcome'
 import { template as domainOffer } from './domain-offer'
+import { template as domainTransferRequest } from './domain-transfer-request'
 import { template as projectMessage } from './project-message'
 import { template as accountAlert } from './account-alert'
 import type { ComponentType } from 'react'
@@ -28,6 +29,7 @@ export const TEMPLATES: Record<string, TemplateEntry> = {
   welcome,
   'project-welcome': projectWelcome,
   'domain-offer': domainOffer,
+  'domain-transfer-request': domainTransferRequest,
   'project-message': projectMessage,
   'account-alert': accountAlert,
   // Add templates here as they are created, e.g.:

@@ -49,7 +49,7 @@ export const getGithubStatus = createServerFn({ method: "GET" })
 /** Returns the GitHub authorize URL for a one-click connect. */
 export const startGithubConnect = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
-  .inputValidator((input: unknown) => z.object({ origin: z.string().url() }).parse(input))
+  .validator((input: unknown) => z.object({ origin: z.string().url() }).parse(input))
   .handler(async ({ data, context }) => {
     const { safeReturnBase } = await import("@/lib/site");
     const u = new URL(data.origin);
@@ -98,7 +98,7 @@ export const listGithubRepos = createServerFn({ method: "GET" })
 /** Pushes all project files to a user's GitHub repo as one commit. Uses the connected account, or a one-time token. */
 export const pushProjectToGithub = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
-  .inputValidator((input: unknown) =>
+  .validator((input: unknown) =>
     z
       .object({
         projectId: z.string().uuid(),

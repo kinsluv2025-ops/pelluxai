@@ -24,7 +24,7 @@ async function ownerDb(context: any, projectId: string) {
 /** Which provider keys this project has saved. The keys themselves never leave the server. */
 export const getProjectAiKeyStatus = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: { projectId: string }) => idInput.parse(i))
+  .validator((i: { projectId: string }) => idInput.parse(i))
   .handler(async ({ data, context }) => {
     const db = await ownerDb(context, data.projectId);
     const { data: row } = await db
@@ -60,7 +60,7 @@ async function checkKey(provider: ProjectAiProvider, key: string) {
 
 export const saveProjectAiKey = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: { projectId: string; apiKey: string | null; provider?: ProjectAiProvider }) =>
+  .validator((i: { projectId: string; apiKey: string | null; provider?: ProjectAiProvider }) =>
     idInput
       .extend({ apiKey: z.string().trim().min(20).max(500).regex(/^\S+$/).nullable(), provider: providerSchema.default("lovable") })
       .parse(i),

@@ -11,7 +11,7 @@ async function assertOwner(supabase: any, projectId: string, userId: string) {
 
 export const getCodeProtection = createServerFn({ method: "GET" })
   .middleware([requireActiveUser])
-  .inputValidator((i: unknown) => id.parse(i))
+  .validator((i: unknown) => id.parse(i))
   .handler(async ({ data, context }) => {
     await assertOwner(context.supabase, data.projectId, context.userId);
     const { data: row } = await context.supabase
@@ -29,7 +29,7 @@ export const getCodeProtection = createServerFn({ method: "GET" })
 
 export const saveCodeProtection = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
-  .inputValidator((i: unknown) =>
+  .validator((i: unknown) =>
     id.extend({ hideCode: z.boolean(), blockCopy: z.boolean(), obfuscatePublish: z.boolean() }).parse(i),
   )
   .handler(async ({ data, context }) => {

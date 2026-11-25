@@ -58,7 +58,7 @@ export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 export const getCloudBackend = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: { projectId: string }) => idInput.parse(i))
+  .validator((i: { projectId: string }) => idInput.parse(i))
   .handler(async ({ data, context }) => {
     const { db } = await ownerAdmin(context, data.projectId);
     const s = await readSecrets(db, data.projectId);
@@ -94,7 +94,7 @@ export const getCloudBackend = createServerFn({ method: "POST" })
 
 export const connectCloudBackend = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { projectId: string; url: string; key: string }) => cloudConnectionSchema.parse(input))
+  .validator((input: { projectId: string; url: string; key: string }) => cloudConnectionSchema.parse(input))
   .handler(async ({ data, context }) => {
     const { db } = await ownerAdmin(context, data.projectId);
     const existing = await readSecrets(db, data.projectId);
@@ -119,7 +119,7 @@ export const connectCloudBackend = createServerFn({ method: "POST" })
 
 export const provisionCloudBackend = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: { projectId: string; region?: "americas" | "emea" | "apac" }) =>
+  .validator((i: { projectId: string; region?: "americas" | "emea" | "apac" }) =>
     idInput.extend({ region: z.enum(["americas", "emea", "apac"]).optional() }).parse(i),
   )
   .handler(async ({ data, context }) => {

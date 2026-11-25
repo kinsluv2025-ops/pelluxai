@@ -26,7 +26,7 @@ async function visitorKey(suffix: string) {
 
 export const playgroundChat = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
-  .inputValidator((input: { prompt: string }) =>
+  .validator((input: { prompt: string }) =>
     z.object({ prompt: z.string().trim().min(1).max(1000) }).parse(input),
   )
   .handler(async ({ data }) => {
@@ -57,7 +57,7 @@ export const playgroundChat = createServerFn({ method: "POST" })
 
 export const playgroundImage = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
-  .inputValidator((input: { prompt: string }) =>
+  .validator((input: { prompt: string }) =>
     z.object({ prompt: z.string().trim().min(1).max(600) }).parse(input),
   )
   .handler(async ({ data }) => {

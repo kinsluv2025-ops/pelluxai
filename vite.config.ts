@@ -7,8 +7,9 @@
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 import { mcpPlugin } from "@lovable.dev/mcp-js/stacks/tanstack/vite";
 import { fileURLToPath } from "node:url";
+import type { ConfigEnv } from "vite";
 
-export default defineConfig({
+const pelluxConfig = defineConfig({
   tanstackStart: {
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
     // nitro/vite builds from this
@@ -19,6 +20,7 @@ export default defineConfig({
   vite: {
     optimizeDeps: { include: ["jszip", "livekit-client", "@monaco-editor/react", "@radix-ui/react-switch", "@radix-ui/react-tabs", "sucrase"] },
     resolve: {
+      tsconfigPaths: true,
       alias: {
         "entities/lib/decode.js": fileURLToPath(new URL("./node_modules/entities/lib/decode.js", import.meta.url)),
         "entities/lib/encode.js": fileURLToPath(new URL("./node_modules/entities/lib/encode.js", import.meta.url)),
@@ -27,3 +29,12 @@ export default defineConfig({
     },
   },
 });
+
+export default async (environment: ConfigEnv) => {
+  const config = await pelluxConfig(environment);
+  return {
+    ...config,
+    // Native Vite path resolution replaces only this deprecated plugin; preserve all hosting/security plugins.
+    plugins: config.plugins?.filter(plugin => !plugin || typeof plugin !== 'object' || !('name' in plugin) || plugin.name !== 'vite-tsconfig-paths'),
+  };
+};

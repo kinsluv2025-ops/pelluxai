@@ -8,7 +8,7 @@ import { submitVideoPart } from '@/lib/video-submission';
 
 export const createChatMedia = createServerFn({ method: 'POST' })
   .middleware([requireActiveUser])
-  .inputValidator((input: unknown) => z.object({
+  .validator((input: unknown) => z.object({
     conversationId: z.string().uuid(), prompt: z.string().min(1).max(4000),
     kind: z.enum(['image', 'video']), aspectRatio: z.enum(['1:1', '16:9', '9:16']),
     model: z.string().min(1).max(150).optional(),

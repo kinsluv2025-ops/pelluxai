@@ -28,7 +28,7 @@ export const getSandboxStatus = createServerFn({ method: "GET" })
 /** Latest sandbox for a project, refreshed against the provider. */
 export const getProjectSandbox = createServerFn({ method: "GET" })
   .middleware([requireActiveUser])
-  .inputValidator((input: { projectId: string }) =>
+  .validator((input: { projectId: string }) =>
     z.object({ projectId: z.string().uuid() }).parse(input),
   )
   .handler(async ({ data, context }) => {
@@ -70,7 +70,7 @@ export const getProjectSandbox = createServerFn({ method: "GET" })
 
 export const startProjectSandbox = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
-  .inputValidator((input: { projectId: string; profile?: (typeof PROFILE_IDS)[number] }) =>
+  .validator((input: { projectId: string; profile?: (typeof PROFILE_IDS)[number] }) =>
     z
       .object({
         projectId: z.string().uuid(),
@@ -140,7 +140,7 @@ export const startProjectSandbox = createServerFn({ method: "POST" })
 
 export const stopProjectSandbox = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
-  .inputValidator((input: { sandboxId: string }) =>
+  .validator((input: { sandboxId: string }) =>
     z.object({ sandboxId: z.string().uuid() }).parse(input),
   )
   .handler(async ({ data, context }) => {
@@ -170,7 +170,7 @@ export const stopProjectSandbox = createServerFn({ method: "POST" })
 /** Owner terminal: runs one command in the caller's own running sandbox container. */
 export const runSandboxCommand = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
-  .inputValidator((input: { sandboxId: string; command: string }) =>
+  .validator((input: { sandboxId: string; command: string }) =>
     z.object({ sandboxId: z.string().uuid(), command: z.string().trim().min(1).max(4000) }).parse(input),
   )
   .handler(async ({ data, context }) => {

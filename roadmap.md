@@ -1,5 +1,12 @@
 # Pellux AI roadmap
 
+## Transfer email notifications and latest publication
+- [x] Wire new transfer-request emails to the server-resolved marketplace owner with domain, registrar and account contact details; request-ID deduplication, no duplicate sends, suppression respected, and saved requests survive delivery failure. Real temporary customer submission/reload and owner Admin inbox verified; fixture removed. Actual email delivery awaits sender reconnection.
+- [x] Replace all 101 deprecated server-function validators without changing their schemas; replace the deprecated paths plugin with native Vite resolution while retaining hosting plugins. All 298 tests pass; current build OK. Real owner /auth and /build and customer GetDomain flow load without page errors; no new validator warnings after reload.
+- [ ] Publish the latest repairs after the security check; verify the published Pellux/GetDomain pages where possible.
+- [ ] Reconnect a verified email sender (current managed sender was removed); required for real notification delivery.
+- [ ] Finish external GetDomain DNS/HTTPS; retain mandatory hosting ownership proof, since A/CNAME routing cannot safely replace it.
+
 ## Pellux DNS branding and current error repairs
 - [x] Clarify Pellux DNS targets without removing hosting-issued ownership proof; GetDomain has no customer-visible Lovable branding and its Home source is unchanged. Missing ownership instructions now fail closed.
 - [x] Repair confirmed builder provider errors and database validation warnings; live saved-key catalogue returns an available Grok text model without a charged generation. Restore truncated GetDomain auth script through owner-checked save/readback. Pellux home/auth and GetDomain sign-in popup load; GetDomain has no page errors. All 294 regression tests pass; preview build OK. Newly charged AI generation was not exercised.

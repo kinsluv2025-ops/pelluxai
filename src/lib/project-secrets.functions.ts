@@ -15,7 +15,7 @@ async function ownerDb(context: any, projectId: string) {
 /** Lists saved secret names with a masked preview; full values never leave the server. */
 export const listProjectSecrets = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: { projectId: string }) => idInput.parse(i))
+  .validator((i: { projectId: string }) => idInput.parse(i))
   .handler(async ({ data, context }) => {
     const db = await ownerDb(context, data.projectId);
     const { data: rows, error } = await db.from("project_secrets").select("name,value,updated_at").eq("project_id", data.projectId).order("name");
@@ -25,7 +25,7 @@ export const listProjectSecrets = createServerFn({ method: "POST" })
 
 export const saveProjectSecret = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: { projectId: string; name: string; value: string }) =>
+  .validator((i: { projectId: string; name: string; value: string }) =>
     idInput.extend({ name: z.string().regex(SECRET_NAME_RE, "Use capital letters, numbers and _ only"), value: z.string().trim().min(1).max(10000) }).parse(i),
   )
   .handler(async ({ data, context }) => {
@@ -40,7 +40,7 @@ export const saveProjectSecret = createServerFn({ method: "POST" })
 
 export const deleteProjectSecret = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: { projectId: string; name: string }) => idInput.extend({ name: z.string().regex(SECRET_NAME_RE) }).parse(i))
+  .validator((i: { projectId: string; name: string }) => idInput.extend({ name: z.string().regex(SECRET_NAME_RE) }).parse(i))
   .handler(async ({ data, context }) => {
     const db = await ownerDb(context, data.projectId);
     const { error } = await db.from("project_secrets").delete().eq("project_id", data.projectId).eq("name", data.name);

@@ -220,7 +220,10 @@ export const Route = createFileRoute("/api/public/domains/$projectId")({
         const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
         if (d.action === "transfer_request") {
           const { saveTransferRequest } = await import("@/lib/domain-transfer-requests.server");
-          return json(await saveTransferRequest(db, params.projectId, user, d.request));
+          const saved = await saveTransferRequest(db, params.projectId, user, d.request);
+          const { notifyNewTransferRequest } = await import("@/lib/domain-transfer-notifications.server");
+          const ownerNotification = await notifyNewTransferRequest(db, params.projectId, user, saved);
+          return json({ ...saved, ownerNotification });
         }
         if (d.action === "transfer_requests") {
           const { listTransferRequests } = await import("@/lib/domain-transfer-requests.server");

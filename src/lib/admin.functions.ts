@@ -150,7 +150,7 @@ export const adminOverview = createServerFn({ method: "GET" })
 
 export const adminListUsers = createServerFn({ method: "GET" })
   .middleware([requireActiveUser])
-  .inputValidator((input: { search?: string }) =>
+  .validator((input: { search?: string }) =>
     z.object({ search: z.string().max(120).optional() }).parse(input ?? {}),
   )
   .handler(async ({ data, context }) => {
@@ -188,7 +188,7 @@ const ROLE_VALUES = ["SUPER_ADMIN", "ADMIN", "SUPPORT", "MODERATOR", "ANALYST"] 
 /** Grant or revoke an admin role. SUPER_ADMIN only. */
 export const adminSetUserRole = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
-  .inputValidator((input: { userId: string; role: AdminRole; grant: boolean }) =>
+  .validator((input: { userId: string; role: AdminRole; grant: boolean }) =>
     z
       .object({
         userId: z.string().uuid(),
@@ -228,7 +228,7 @@ export const adminSetUserRole = createServerFn({ method: "POST" })
  */
 export const adminInviteUser = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
-  .inputValidator((input: { email: string; role?: AdminRole | "NONE" }) =>
+  .validator((input: { email: string; role?: AdminRole | "NONE" }) =>
     z
       .object({
         email: z.string().email().max(200),
@@ -294,7 +294,7 @@ export const adminInviteUser = createServerFn({ method: "POST" })
 
 export const adminSetSuspended = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
-  .inputValidator((input: { userId: string; suspended: boolean }) =>
+  .validator((input: { userId: string; suspended: boolean }) =>
     z.object({ userId: z.string().uuid(), suspended: z.boolean() }).parse(input),
   )
   .handler(async ({ data, context }) => {
@@ -316,7 +316,7 @@ export const adminSetSuspended = createServerFn({ method: "POST" })
 
 export const adminListTable = createServerFn({ method: "GET" })
   .middleware([requireActiveUser])
-  .inputValidator((input: { table: string }) =>
+  .validator((input: { table: string }) =>
     z
       .object({
         table: z.enum([
@@ -371,7 +371,7 @@ export const adminProviders = createServerFn({ method: "GET" })
 
 export const adminUpdateProvider = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
-  .inputValidator((input: { kind: string; enabled: boolean; defaultModel: string }) =>
+  .validator((input: { kind: string; enabled: boolean; defaultModel: string }) =>
     z
       .object({
         kind: z.enum(["text", "image", "video"]),
@@ -417,7 +417,7 @@ export const adminProviderKeys = createServerFn({ method: "GET" })
 /** Store or clear an API key for a provider. Value is write-only and audited. */
 export const adminSetProviderKey = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
-  .inputValidator((input: { kind: string; apiKey?: string; baseUrl?: string; clear?: boolean }) =>
+  .validator((input: { kind: string; apiKey?: string; baseUrl?: string; clear?: boolean }) =>
     z
       .object({
         kind: z.enum([
@@ -506,7 +506,7 @@ export const adminListCustomProviders = createServerFn({ method: "GET" })
 
 export const adminSetCustomProvider = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
-  .inputValidator((input: { slug: string; endpoint?: string; model?: string; apiKey?: string; clear?: boolean }) =>
+  .validator((input: { slug: string; endpoint?: string; model?: string; apiKey?: string; clear?: boolean }) =>
     z
       .object({
         slug: z.string().trim().toLowerCase().regex(/^[a-z0-9][a-z0-9-]{1,30}$/, "Name: letters, numbers and dashes only."),
@@ -555,7 +555,7 @@ export const adminSetCustomProvider = createServerFn({ method: "POST" })
  */
 export const adminSandboxAction = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
-  .inputValidator((input: { sandboxId: string; action: string; reason?: string }) =>
+  .validator((input: { sandboxId: string; action: string; reason?: string }) =>
     z
       .object({
         sandboxId: z.string().min(1).max(120),
@@ -575,7 +575,7 @@ export const adminSandboxAction = createServerFn({ method: "POST" })
 /** Filterable audit-log query used by the /admin audit view (and its CSV export). */
 export const adminListAuditLogs = createServerFn({ method: "GET" })
   .middleware([requireActiveUser])
-  .inputValidator(
+  .validator(
     (input: {
       search?: string;
       action?: string;
@@ -663,7 +663,7 @@ const UNIT_COST: Record<string, number> = { image: 0.04, video: 0.35 };
 
 export const adminUsageDashboard = createServerFn({ method: "GET" })
   .middleware([requireActiveUser])
-  .inputValidator((input: { days?: number }) =>
+  .validator((input: { days?: number }) =>
     z.object({ days: z.number().int().min(1).max(90).default(7) }).parse(input ?? {}),
   )
   .handler(async ({ data, context }) => {
@@ -762,7 +762,7 @@ export const adminUsageDashboard = createServerFn({ method: "GET" })
 /** Daily AI usage + cost trend and a live feed of the newest chat messages. */
 export const adminAiDashboard = createServerFn({ method: "GET" })
   .middleware([requireActiveUser])
-  .inputValidator((input: { days?: number }) =>
+  .validator((input: { days?: number }) =>
     z.object({ days: z.number().int().min(1).max(60).default(14) }).parse(input ?? {}),
   )
   .handler(async ({ data, context }) => {
@@ -861,7 +861,7 @@ const buttonId = z
 
 export const adminSetPricing = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
-  .inputValidator((input: unknown) =>
+  .validator((input: unknown) =>
     z
       .object({
         packs: z
@@ -943,7 +943,7 @@ export const adminListConnectors = createServerFn({ method: "GET" })
 
 export const adminSaveConnector = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
-  .inputValidator((input: unknown) =>
+  .validator((input: unknown) =>
     z
       .object({
         id: z.string().regex(/^[a-z0-9-]{1,40}$/).optional(),
@@ -983,7 +983,7 @@ export const adminSaveConnector = createServerFn({ method: "POST" })
 
 export const adminDeleteConnector = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
-  .inputValidator((input: unknown) => z.object({ id: z.string().regex(/^[a-z0-9-]{1,40}$/) }).parse(input))
+  .validator((input: unknown) => z.object({ id: z.string().regex(/^[a-z0-9-]{1,40}$/) }).parse(input))
   .handler(async ({ data, context }) => {
     await requireAdmin(context as never, WRITE_ROLES);
     const { readSettingsBlob, writeSettingsBlob } = await import("@/lib/pricing.server");
@@ -1043,7 +1043,7 @@ export const adminListProjectKeys = createServerFn({ method: "GET" })
 
 export const adminSetBuilderFallback = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
-  .inputValidator((i: { enabled: boolean }) => z.object({ enabled: z.boolean() }).parse(i))
+  .validator((i: { enabled: boolean }) => z.object({ enabled: z.boolean() }).parse(i))
   .handler(async ({ data, context }) => {
     await requireAdmin(context as never, WRITE_ROLES);
     const { readSettingsBlob, writeSettingsBlob } = await import("@/lib/pricing.server");
@@ -1054,7 +1054,7 @@ export const adminSetBuilderFallback = createServerFn({ method: "POST" })
 
 export const adminTestProjectKey = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
-  .inputValidator((i: { projectId: string; provider: string }) =>
+  .validator((i: { projectId: string; provider: string }) =>
     z.object({ projectId: z.string().uuid(), provider: projectKeyProvider }).parse(i),
   )
   .handler(async ({ data, context }) => {
@@ -1070,7 +1070,7 @@ export const adminTestProjectKey = createServerFn({ method: "POST" })
 
 export const adminSetProjectKey = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
-  .inputValidator((i: { projectId: string; provider: string; apiKey: string | null }) =>
+  .validator((i: { projectId: string; provider: string; apiKey: string | null }) =>
     z
       .object({
         projectId: z.string().uuid(),
@@ -1122,7 +1122,7 @@ export const adminBuilderStatus = createServerFn({ method: "GET" })
 
 export const adminSetBuilderControls = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
-  .inputValidator((input: BuilderControls) => z.object({
+  .validator((input: BuilderControls) => z.object({
     enabled: z.boolean(),
     providers: z.object({ openai: z.boolean(), gemini: z.boolean(), grok: z.boolean(), lovable: z.boolean() }),
     primary: z.enum(["grok", "openai", "gemini", "platform"]).optional(),
@@ -1139,7 +1139,7 @@ export const adminSetBuilderControls = createServerFn({ method: "POST" })
 /** Add (or remove, with a negative amount) purchased credits for a user. SUPER_ADMIN/ADMIN only. */
 export const adminAdjustCredits = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
-  .inputValidator((input: { userId: string; amount: number }) =>
+  .validator((input: { userId: string; amount: number }) =>
     z
       .object({
         userId: z.string().uuid(),
@@ -1186,7 +1186,7 @@ export const adminLivePlatformAi = createServerFn({ method: "POST" })
 
 export const adminLiveKey = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
-  .inputValidator((d: unknown) => z.object({ kind: z.enum(["grok", "openai", "gemini", "anthropic"]) }).parse(d))
+  .validator((d: unknown) => z.object({ kind: z.enum(["grok", "openai", "gemini", "anthropic"]) }).parse(d))
   .handler(async ({ context, data }) => {
     await requireAdmin(context as never);
     const { liveTestOwnKey } = await import("@/lib/ai/providers.server");

@@ -47,7 +47,7 @@ export const getMyCredits = createServerFn({ method: "GET" })
 /** Starts a Stripe Checkout session for a credit pack and returns its URL. */
 export const startCheckout = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
-  .inputValidator((input: { packId: string; returnUrl?: string }) =>
+  .validator((input: { packId: string; returnUrl?: string }) =>
     z
       .object({
         packId: z.enum(["micro", "starter", "pro", "developer"]),

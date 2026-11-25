@@ -15,7 +15,7 @@ async function ownerDb(context: any, projectId: string) {
 
 export const listAppTables = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: { projectId: string }) => idInput.parse(i))
+  .validator((i: { projectId: string }) => idInput.parse(i))
   .handler(async ({ data, context }) => {
     const db = await ownerDb(context, data.projectId);
     const { data: rows, error } = await db.from("project_app_rows").select("tbl").eq("project_id", data.projectId).limit(20000);
@@ -27,7 +27,7 @@ export const listAppTables = createServerFn({ method: "POST" })
 
 export const listAppRows = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: { projectId: string; table: string; page?: number }) =>
+  .validator((i: { projectId: string; table: string; page?: number }) =>
     idInput.extend({ table: tableName, page: z.number().int().min(0).max(1000).default(0) }).parse(i),
   )
   .handler(async ({ data, context }) => {
@@ -47,7 +47,7 @@ export const listAppRows = createServerFn({ method: "POST" })
 
 export const updateAppRow = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: { projectId: string; rowId: string; json: string }) =>
+  .validator((i: { projectId: string; rowId: string; json: string }) =>
     idInput.extend({ rowId: z.string().uuid(), json: z.string().max(200_000) }).parse(i),
   )
   .handler(async ({ data, context }) => {
@@ -62,7 +62,7 @@ export const updateAppRow = createServerFn({ method: "POST" })
 
 export const deleteAppRow = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: { projectId: string; rowId: string }) => idInput.extend({ rowId: z.string().uuid() }).parse(i))
+  .validator((i: { projectId: string; rowId: string }) => idInput.extend({ rowId: z.string().uuid() }).parse(i))
   .handler(async ({ data, context }) => {
     const db = await ownerDb(context, data.projectId);
     const { error } = await db.from("project_app_rows").delete().eq("id", data.rowId).eq("project_id", data.projectId);

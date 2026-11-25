@@ -6,7 +6,7 @@ import { requireActiveUser } from "@/lib/active-user.server";
 /** Plan mode: AI drafts a step-by-step plan; no files are changed. */
 export const planProjectChanges = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
-  .inputValidator((input: { projectId: string; instruction: string; tier?: "fast" | "deep" }) =>
+  .validator((input: { projectId: string; instruction: string; tier?: "fast" | "deep" }) =>
     z
       .object({
         projectId: z.string().uuid(),
@@ -76,7 +76,7 @@ const slugSchema = z
 
 export const publishProject = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
-  .inputValidator((input: { projectId: string; slug: string }) =>
+  .validator((input: { projectId: string; slug: string }) =>
     z.object({ projectId: z.string().uuid(), slug: slugSchema }).parse(input),
   )
   .handler(async ({ data, context }) => {
@@ -95,7 +95,7 @@ export const publishProject = createServerFn({ method: "POST" })
 
 export const unpublishProject = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
-  .inputValidator((input: { projectId: string }) => z.object({ projectId: z.string().uuid() }).parse(input))
+  .validator((input: { projectId: string }) => z.object({ projectId: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     const { error } = await (context.supabase as any)
       .from("projects")
@@ -108,7 +108,7 @@ export const unpublishProject = createServerFn({ method: "POST" })
 
 export const getPublishState = createServerFn({ method: "GET" })
   .middleware([requireActiveUser])
-  .inputValidator((input: { projectId: string }) => z.object({ projectId: z.string().uuid() }).parse(input))
+  .validator((input: { projectId: string }) => z.object({ projectId: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     const { data: row } = await (context.supabase as any)
       .from("projects")
@@ -141,7 +141,7 @@ const domainSchema = z
 /** Save a custom domain for a project and check whether its DNS already points to Pellux. */
 export const setProjectDomain = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
-  .inputValidator((input: { projectId: string; domain: string | null }) =>
+  .validator((input: { projectId: string; domain: string | null }) =>
     z.object({ projectId: z.string().uuid(), domain: domainSchema.nullable() }).parse(input),
   )
   .handler(async ({ data, context }) => {
@@ -159,7 +159,7 @@ export const setProjectDomain = createServerFn({ method: "POST" })
 
 export const verifyProjectDomain = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
-  .inputValidator((input: { projectId: string }) => z.object({ projectId: z.string().uuid() }).parse(input))
+  .validator((input: { projectId: string }) => z.object({ projectId: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     const { data: row } = await (context.supabase as any)
       .from("projects")
@@ -189,7 +189,7 @@ export const verifyProjectDomain = createServerFn({ method: "POST" })
 /** Chat mode: AI answers questions about the project; no files are changed. */
 export const askProjectQuestion = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
-  .inputValidator((input: { projectId: string; question: string; tier?: "fast" | "deep"; images?: string[] }) =>
+  .validator((input: { projectId: string; question: string; tier?: "fast" | "deep"; images?: string[] }) =>
     z
       .object({
         projectId: z.string().uuid(),
@@ -239,7 +239,7 @@ export const askProjectQuestion = createServerFn({ method: "POST" })
 /** Free pre-build check: explains the approach and asks questions only when the request is genuinely unclear. */
 export const reviewBuildRequest = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
-  .inputValidator((input: { projectId: string; instruction: string }) =>
+  .validator((input: { projectId: string; instruction: string }) =>
     z.object({ projectId: z.string().uuid(), instruction: z.string().min(2).max(20_000) }).parse(input),
   )
   .handler(async ({ data, context }) => {
@@ -268,7 +268,7 @@ export const reviewBuildRequest = createServerFn({ method: "POST" })
 /** Free follow-up ideas shown as tappable chips after each reply, based on what just happened. */
 export const suggestNextSteps = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
-  .inputValidator((input: { projectId: string; request: string; reply: string }) =>
+  .validator((input: { projectId: string; request: string; reply: string }) =>
     z.object({ projectId: z.string().uuid(), request: z.string().max(4_000), reply: z.string().max(4_000) }).parse(input),
   )
   .handler(async ({ data, context }) => {

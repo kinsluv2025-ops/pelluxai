@@ -84,7 +84,7 @@ export const listConversations = createServerFn({ method: "GET" })
 
 export const createConversation = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
-  .inputValidator((input: { title?: string; model?: string }) =>
+  .validator((input: { title?: string; model?: string }) =>
     z.object({ title: z.string().max(120).optional(), model: z.string().max(80).optional() }).parse(
       input,
     ),
@@ -105,7 +105,7 @@ export const createConversation = createServerFn({ method: "POST" })
 
 export const renameConversation = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
-  .inputValidator((input: { id: string; title: string }) =>
+  .validator((input: { id: string; title: string }) =>
     z.object({ id: z.string().uuid(), title: z.string().min(1).max(120) }).parse(input),
   )
   .handler(async ({ data, context }) => {
@@ -119,7 +119,7 @@ export const renameConversation = createServerFn({ method: "POST" })
 
 export const deleteConversation = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
-  .inputValidator((input: { id: string }) => z.object({ id: z.string().uuid() }).parse(input))
+  .validator((input: { id: string }) => z.object({ id: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     const { error } = await context.supabase.from("conversations").delete().eq("id", data.id);
     fail(error);
@@ -128,7 +128,7 @@ export const deleteConversation = createServerFn({ method: "POST" })
 
 export const listMessages = createServerFn({ method: "GET" })
   .middleware([requireActiveUser])
-  .inputValidator((input: { conversationId: string }) =>
+  .validator((input: { conversationId: string }) =>
     z.object({ conversationId: z.string().uuid() }).parse(input),
   )
   .handler(async ({ data, context }) => {
@@ -143,7 +143,7 @@ export const listMessages = createServerFn({ method: "GET" })
 
 export const saveMessage = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
-  .inputValidator((input: { conversationId: string; role: string; content: string }) =>
+  .validator((input: { conversationId: string; role: string; content: string }) =>
     z
       .object({
         conversationId: z.string().uuid(),
@@ -174,7 +174,7 @@ export const saveMessage = createServerFn({ method: "POST" })
 
 export const deleteMessagesFrom = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
-  .inputValidator((input: { conversationId: string; createdAt: string }) =>
+  .validator((input: { conversationId: string; createdAt: string }) =>
     z.object({ conversationId: z.string().uuid(), createdAt: z.string() }).parse(input),
   )
   .handler(async ({ data, context }) => {
@@ -206,7 +206,7 @@ export const getProviderStatus = createServerFn({ method: "GET" })
 /** OCR for chat image attachments — extracted text is added to the context. */
 export const extractImageText = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
-  .inputValidator((input: { dataUrl: string; name?: string }) =>
+  .validator((input: { dataUrl: string; name?: string }) =>
     z
       .object({
         dataUrl: z
@@ -250,7 +250,7 @@ export const extractImageText = createServerFn({ method: "POST" })
 
 export const generateImage = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
-  .inputValidator((input: unknown) => imageRequestSchema.parse(input))
+  .validator((input: unknown) => imageRequestSchema.parse(input))
   .handler(async ({ data, context }) => {
     const { gatewayImageProvider, resolveProvider } = await import("@/lib/ai/providers.server");
     const { enforceRateLimit } = await import("@/lib/api-guard.server");
@@ -314,7 +314,7 @@ export const generateImage = createServerFn({ method: "POST" })
 
 export const saveEditedImage = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
-  .inputValidator((input: unknown) =>
+  .validator((input: unknown) =>
     z
       .object({
         prompt: z.string().min(1).max(4_000),
@@ -360,7 +360,7 @@ export const saveEditedImage = createServerFn({ method: "POST" })
 
 export const listGenerations = createServerFn({ method: "GET" })
   .middleware([requireActiveUser])
-  .inputValidator((input: { type?: "image" | "video" }) =>
+  .validator((input: { type?: "image" | "video" }) =>
     z.object({ type: z.enum(["image", "video"]).optional() }).parse(input ?? {}),
   )
   .handler(async ({ data, context }) => {
@@ -403,7 +403,7 @@ export const listGenerations = createServerFn({ method: "GET" })
 
 export const deleteGeneration = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
-  .inputValidator((input: { id: string }) => z.object({ id: z.string().uuid() }).parse(input))
+  .validator((input: { id: string }) => z.object({ id: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     const { error } = await context.supabase.from("generations").delete().eq("id", data.id);
     fail(error);
@@ -412,7 +412,7 @@ export const deleteGeneration = createServerFn({ method: "POST" })
 
 export const createVideoJob = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
-  .inputValidator((input: unknown) => videoRequestSchema.parse(input))
+  .validator((input: unknown) => videoRequestSchema.parse(input))
   .handler(async ({ data, context }) => {
     const { startVideoJob } = await import('@/lib/video-jobs.server');
     return startVideoJob(data, context);
@@ -420,7 +420,7 @@ export const createVideoJob = createServerFn({ method: "POST" })
 
 export const getVideoJobStatus = createServerFn({ method: "GET" })
   .middleware([requireActiveUser])
-  .inputValidator((input: { id: string }) => z.object({ id: z.string().uuid() }).parse(input))
+  .validator((input: { id: string }) => z.object({ id: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     const { enforceRateLimit } = await import('@/lib/api-guard.server');
     enforceRateLimit('videoStatus', context.userId);
@@ -431,7 +431,7 @@ export const getVideoJobStatus = createServerFn({ method: "GET" })
 /** A fresh user-authorized, charged job; never overwrite a completed video. */
 export const retryVideoJob = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
-  .inputValidator((input: { id: string }) => z.object({ id: z.string().uuid() }).parse(input))
+  .validator((input: { id: string }) => z.object({ id: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     const { data: row, error } = await context.supabase.from('generations')
       .select('id, type, status, prompt, model, metadata').eq('id', data.id).single();
@@ -452,7 +452,7 @@ const codeActions = ["generate", "explain", "debug", "refactor", "tests", "readm
 
 export const codeAssist = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
-  .inputValidator(
+  .validator(
     (input: { action: string; instruction?: string; code?: string; filename?: string }) =>
       z
         .object({
@@ -522,7 +522,7 @@ export const listProjects = createServerFn({ method: "GET" })
 
 export const getProject = createServerFn({ method: "GET" })
   .middleware([requireActiveUser])
-  .inputValidator((input: { id: string }) => z.object({ id: z.string().uuid() }).parse(input))
+  .validator((input: { id: string }) => z.object({ id: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     const { data: project, error } = await context.supabase
       .from("projects")
@@ -541,7 +541,7 @@ export const getProject = createServerFn({ method: "GET" })
 
 export const createProject = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
-  .inputValidator((input: { name: string; description?: string }) =>
+  .validator((input: { name: string; description?: string }) =>
     z.object({ name: z.string().min(1).max(80), description: z.string().max(500).optional() }).parse(
       input,
     ),
@@ -562,7 +562,7 @@ export const createProject = createServerFn({ method: "POST" })
 
 export const updateProject = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
-  .inputValidator((input: { id: string; name: string; description?: string | null; iconUrl?: string | null; bannerUrl?: string | null }) =>
+  .validator((input: { id: string; name: string; description?: string | null; iconUrl?: string | null; bannerUrl?: string | null }) =>
     z
       .object({
         id: z.string().uuid(),
@@ -601,7 +601,7 @@ export const updateProject = createServerFn({ method: "POST" })
 
 export const deleteProject = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
-  .inputValidator((input: { id: string }) => z.object({ id: z.string().uuid() }).parse(input))
+  .validator((input: { id: string }) => z.object({ id: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     const { error } = await context.supabase.from("projects").delete().eq("id", data.id);
     fail(error);
@@ -651,7 +651,7 @@ async function snapshotVersion(
 /** AI turns a description into STRUCTURED FILES — never shell commands. */
 export const generateProject = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
-  .inputValidator((input: { prompt: string; projectId?: string; buildId?: string }) =>
+  .validator((input: { prompt: string; projectId?: string; buildId?: string }) =>
     z.object({ prompt: z.string().min(4).max(40_000), projectId: z.string().uuid().optional(), buildId: z.string().uuid().optional() }).parse(
       input,
     ),
@@ -798,7 +798,7 @@ export const generateProject = createServerFn({ method: "POST" })
 /** Stop is explicit; closing a page alone must not cancel a background build. */
 export const cancelProjectBuild = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
-  .inputValidator((input: { projectId: string; buildId: string }) =>
+  .validator((input: { projectId: string; buildId: string }) =>
     z.object({ projectId: z.string().uuid(), buildId: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     const { data: owned } = await context.supabase.from("projects").select("id")
@@ -815,7 +815,7 @@ export const cancelProjectBuild = createServerFn({ method: "POST" })
 /** AI proposes structured file operations, with durable cancellation and atomic auto-apply. */
 export const proposeProjectChanges = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
-  .inputValidator(
+  .validator(
     (input: { projectId: string; buildId?: string; instruction: string; tier?: "fast" | "deep"; plan?: string; freeFix?: boolean; escalate?: boolean; autoApply?: boolean; images?: string[] }) =>
       z
         .object({
@@ -1217,7 +1217,7 @@ async function saveOperations(context: { supabase: any; userId: string }, data: 
 
 export const applyProjectChanges = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
-  .inputValidator((input: { projectId: string; operations: unknown[]; description?: string }) =>
+  .validator((input: { projectId: string; operations: unknown[]; description?: string }) =>
     z
       .object({
         projectId: z.string().uuid(),
@@ -1230,7 +1230,7 @@ export const applyProjectChanges = createServerFn({ method: "POST" })
 
 export const saveProjectFile = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
-  .inputValidator((input: { projectId: string; path: string; content: string }) =>
+  .validator((input: { projectId: string; path: string; content: string }) =>
     z
       .object({
         projectId: z.string().uuid(),
@@ -1263,7 +1263,7 @@ export const saveProjectFile = createServerFn({ method: "POST" })
 
 export const deleteProjectFile = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
-  .inputValidator((input: { projectId: string; path: string }) =>
+  .validator((input: { projectId: string; path: string }) =>
     z.object({ projectId: z.string().uuid(), path: safePathSchema }).parse(input),
   )
   .handler(async ({ data, context }) => {
@@ -1281,7 +1281,7 @@ export const deleteProjectFile = createServerFn({ method: "POST" })
 
 export const renameProjectFile = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
-  .inputValidator((input: { projectId: string; path: string; newPath: string }) =>
+  .validator((input: { projectId: string; path: string; newPath: string }) =>
     z
       .object({ projectId: z.string().uuid(), path: safePathSchema, newPath: safePathSchema })
       .parse(input),
@@ -1301,7 +1301,7 @@ export const renameProjectFile = createServerFn({ method: "POST" })
 
 export const listProjectVersions = createServerFn({ method: "GET" })
   .middleware([requireActiveUser])
-  .inputValidator((input: { projectId: string }) =>
+  .validator((input: { projectId: string }) =>
     z.object({ projectId: z.string().uuid() }).parse(input),
   )
   .handler(async ({ data, context }) => {
@@ -1318,7 +1318,7 @@ export const listProjectVersions = createServerFn({ method: "GET" })
 /** Compare a build's before snapshot with the next snapshot, or current files for the latest build. */
 export const getLastBuildChanges = createServerFn({ method: "GET" })
   .middleware([requireActiveUser])
-  .inputValidator((input: { projectId: string; versionId?: string }) => z.object({ projectId: z.string().uuid(), versionId: z.string().uuid().optional() }).parse(input))
+  .validator((input: { projectId: string; versionId?: string }) => z.object({ projectId: z.string().uuid(), versionId: z.string().uuid().optional() }).parse(input))
   .handler(async ({ data, context }) => {
     const { loadBuildChanges } = await import("@/lib/build-changes.server");
     return loadBuildChanges(context.supabase, data.projectId, data.versionId);
@@ -1326,7 +1326,7 @@ export const getLastBuildChanges = createServerFn({ method: "GET" })
 
 export const restoreProjectVersion = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
-  .inputValidator((input: { projectId: string; versionId: string }) =>
+  .validator((input: { projectId: string; versionId: string }) =>
     z.object({ projectId: z.string().uuid(), versionId: z.string().uuid() }).parse(input),
   )
   .handler(async ({ data, context }) => {
@@ -1367,7 +1367,7 @@ export const getProfile = createServerFn({ method: "GET" })
 
 export const updateProfile = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
-  .inputValidator((input: Record<string, unknown>) =>
+  .validator((input: Record<string, unknown>) =>
     z
       .object({
         display_name: z.string().max(80).nullable().optional(),
@@ -1389,7 +1389,7 @@ export const updateProfile = createServerFn({ method: "POST" })
 
 export const getUsage = createServerFn({ method: "GET" })
   .middleware([requireActiveUser])
-  .inputValidator((input: { days?: number }) =>
+  .validator((input: { days?: number }) =>
     z.object({ days: z.number().int().min(1).max(365).optional() }).parse(input ?? {}),
   )
   .handler(async ({ data, context }) => {
@@ -1436,7 +1436,7 @@ export const getUsage = createServerFn({ method: "GET" })
 /** What the AI has written so far for a running build (owner only). */
 export const getBuildLiveText = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
-  .inputValidator((input: { projectId: string; buildId: string }) =>
+  .validator((input: { projectId: string; buildId: string }) =>
     z.object({ projectId: z.string().uuid(), buildId: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     const { data: owned } = await context.supabase.from("projects").select("id")

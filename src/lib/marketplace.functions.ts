@@ -23,7 +23,7 @@ const image = z
 
 export const getProjectListing = createServerFn({ method: "GET" })
   .middleware([requireActiveUser])
-  .inputValidator((input: { projectId: string }) => z.object({ projectId: z.string().uuid() }).parse(input))
+  .validator((input: { projectId: string }) => z.object({ projectId: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     const { data: row } = await context.supabase
       .from("projects")
@@ -52,7 +52,7 @@ export const MARKETPLACE_CURRENCIES = ["USD", "EUR", "GBP", "NGN", "USDT"] as co
 
 export const saveProjectListing = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
-  .inputValidator((input: unknown) =>
+  .validator((input: unknown) =>
     z
       .object({
         projectId: z.string().uuid(),
@@ -109,7 +109,7 @@ export const saveProjectListing = createServerFn({ method: "POST" })
  */
 export const transferProject = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
-  .inputValidator((input: unknown) =>
+  .validator((input: unknown) =>
     z.object({ projectId: z.string().uuid(), email: z.string().trim().toLowerCase().email() }).parse(input),
   )
   .handler(async ({ data, context }) => {

@@ -18,7 +18,7 @@ export const listApiKeys = createServerFn({ method: "GET" })
 /** Creates a key and returns the plaintext once — it cannot be read again. */
 export const createApiKey = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
-  .inputValidator((input: { name?: string }) =>
+  .validator((input: { name?: string }) =>
     z.object({ name: z.string().trim().min(1).max(60).optional() }).parse(input ?? {}),
   )
   .handler(async ({ data, context }) => {
@@ -50,7 +50,7 @@ export const createApiKey = createServerFn({ method: "POST" })
 
 export const revokeApiKey = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
-  .inputValidator((input: { id: string }) => z.object({ id: z.string().uuid() }).parse(input))
+  .validator((input: { id: string }) => z.object({ id: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     const { error } = await context.supabase
       .from("user_api_keys")

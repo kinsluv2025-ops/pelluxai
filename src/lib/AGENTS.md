@@ -18,3 +18,5 @@
 - Custom-domain verification requires configured hosting proof and matching routing; empty proof lists must fail closed to protect authenticated origins.
 - Grok builder requests select a text model from the saved credential's live catalogue instead of inventing IDs, preventing unavailable-model build failures.
 - GetDomain auth recovery replaces only its marked script section from the shared template; preserve other customer code and reject missing markers to avoid destructive repairs.
+- Domain transfer-request notices derive the recipient from the marketplace owner and contact details from the authenticated account; fixed-template sends use request-ID deduplication and cannot invalidate the saved request.
+- Use the current server-function validator API without changing validation schemas; Vite native path resolution replaces only the deprecated paths plugin and preserves hosting/security plugins.

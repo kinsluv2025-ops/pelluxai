@@ -18,7 +18,7 @@ const fileSchema = z.object({
 /** Create a project from a list of files (ZIP or folder upload, done in the browser). */
 export const importProjectFiles = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
-  .inputValidator((input: { name: string; files: { path: string; content: string }[] }) =>
+  .validator((input: { name: string; files: { path: string; content: string }[] }) =>
     z
       .object({ name: z.string().min(1).max(80), files: z.array(fileSchema).min(1).max(MAX_FILES) })
       .parse(input),
@@ -60,7 +60,7 @@ const GH_SKIP = /(^|\/)(node_modules|\.git|dist|build|\.next|coverage)\//;
 /** Import a whole GitHub repository (all folders) using the user's connected GitHub account. */
 export const importGithubRepo = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
-  .inputValidator((input: { url: string }) => z.object({ url: z.string().min(3).max(300) }).parse(input))
+  .validator((input: { url: string }) => z.object({ url: z.string().min(3).max(300) }).parse(input))
   .handler(async ({ data, context }) => {
     const m = data.url
       .trim()

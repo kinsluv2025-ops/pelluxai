@@ -5,7 +5,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 /** After Google/Apple sign-in on pelluxai.com, links that verified email to a project's account. */
 export const linkProjectSocialAccount = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: { projectId: string; nonce?: string }) =>
+  .validator((i: { projectId: string; nonce?: string }) =>
     z.object({ projectId: z.string().uuid(), nonce: z.string().regex(/^[a-f0-9]{32,64}$/).optional() }).parse(i),
   )
   .handler(async ({ data, context }) => {
@@ -36,7 +36,7 @@ async function ownerAdmin(context: any, projectId: string) {
 /** Project admin panel: list the people who signed up to this project's app. */
 export const listProjectAccounts = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: { projectId: string }) => z.object({ projectId: z.string().uuid() }).parse(i))
+  .validator((i: { projectId: string }) => z.object({ projectId: z.string().uuid() }).parse(i))
   .handler(async ({ data, context }) => {
     const db = await ownerAdmin(context, data.projectId);
     const { data: rows, error } = await db
@@ -52,7 +52,7 @@ export const listProjectAccounts = createServerFn({ method: "POST" })
 /** Project admin panel: remove an account and sign it out everywhere. */
 export const deleteProjectAccount = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: { projectId: string; accountId: string }) =>
+  .validator((i: { projectId: string; accountId: string }) =>
     z.object({ projectId: z.string().uuid(), accountId: z.string().uuid() }).parse(i),
   )
   .handler(async ({ data, context }) => {
@@ -66,7 +66,7 @@ export const deleteProjectAccount = createServerFn({ method: "POST" })
 /** Project admin panel: sign every user out of this project's app. */
 export const signOutAllProjectAccounts = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: { projectId: string }) => z.object({ projectId: z.string().uuid() }).parse(i))
+  .validator((i: { projectId: string }) => z.object({ projectId: z.string().uuid() }).parse(i))
   .handler(async ({ data, context }) => {
     const db = await ownerAdmin(context, data.projectId);
     const { error } = await db.from("project_sessions").delete().eq("project_id", data.projectId);
@@ -77,7 +77,7 @@ export const signOutAllProjectAccounts = createServerFn({ method: "POST" })
 /** Project settings → Auth: sign-in methods and the owner's own Google keys (secret never returned). */
 export const getProjectAuthSettings = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: { projectId: string }) => z.object({ projectId: z.string().uuid() }).parse(i))
+  .validator((i: { projectId: string }) => z.object({ projectId: z.string().uuid() }).parse(i))
   .handler(async ({ data, context }) => {
     const db = await ownerAdmin(context, data.projectId);
     const { data: r } = await db.from("project_auth_settings").select("*").eq("project_id", data.projectId).maybeSingle();
@@ -101,7 +101,7 @@ export const getProjectAuthSettings = createServerFn({ method: "POST" })
 
 export const saveProjectAuthSettings = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: {
+  .validator((i: {
     projectId: string; email: boolean; phone: boolean; google: boolean; apple: boolean;
     googleClientId: string; googleClientSecret?: string; clearGoogle?: boolean; requireEmailVerification?: boolean;
     twilioAccountSid?: string; twilioAuthToken?: string; twilioFrom?: string;

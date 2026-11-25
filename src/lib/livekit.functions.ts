@@ -61,7 +61,7 @@ export const startDevTrial = createServerFn({ method: "POST" })
 /** Starts a monthly or yearly Stripe subscription checkout. */
 export const startDevSubscription = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
-  .inputValidator((input: { returnUrl?: string; interval?: "month" | "year" }) =>
+  .validator((input: { returnUrl?: string; interval?: "month" | "year" }) =>
     z
       .object({ returnUrl: z.string().url().max(400).optional(), interval: z.enum(["month", "year"]).default("month") })
       .parse(input),
@@ -102,7 +102,7 @@ export const startDevSubscription = createServerFn({ method: "POST" })
 /** Issues a test room token for the signed-in subscriber. */
 export const createMyRoomToken = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
-  .inputValidator((input: { room: string }) =>
+  .validator((input: { room: string }) =>
     z.object({ room: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/) }).parse(input),
   )
   .handler(async ({ data, context }) => {
