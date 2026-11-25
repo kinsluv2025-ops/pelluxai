@@ -32,6 +32,15 @@ test("recovery reloads only once within a minute", () => {
   expect(target.reloads).toBe(1);
 });
 
+test("route failures delegate to the early banner without a competing reload", () => {
+  const target = browser();
+  let calls = 0;
+  target.__pelluxRecoverModule = () => { calls++; return false; };
+  expect(recoverModuleLoad(target)).toBe(false);
+  expect(calls).toBe(1);
+  expect(target.reloads).toBe(0);
+});
+
 test("blocked storage recovery preserves Chat and prevents reload loops", () => {
   const target = browser(true);
   expect(recoverModuleLoad(target, 100_000)).toBe(true);

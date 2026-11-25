@@ -25,7 +25,7 @@
 - ghdtrading's saved frontend uses the PelluxAuth SDK invocation adapter for project-scoped bot calls, configuration and history; preview replaces that client with the existing isolated demo, so no workspace credentials or live orders enter demo mode.
 - Imported project proxy displays use a display-only masking helper and password-type edit fields; masked addresses must never replace stored connection credentials.
 - Myndely editor preview substitutes explicit local-only account, room and messaging modules; public compilation and imported source stay unchanged to avoid touching real accounts, broadcasts or payments.
-- Install browser module-load recovery before router initialization; recognize import failures specifically and persist a cooldown with a URL fallback when session storage is blocked to avoid blank screens and reload loops.
+- Keep /auth eager and route failures delegated to the early Reload guard; retain its banner until recovery, with a cooldown and URL fallback when storage is blocked.
 
 - Cloud authentication emails use the managed auth email handler with all six action types; /lovable/ email routes bypass app redirects while retaining their own signature or API-key checks.
 - Project verification-code sends must reject suppressed delivery as well as thrown send failures and delete unusable codes, so sign-up and sign-in never announce an unsent code.

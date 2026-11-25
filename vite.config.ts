@@ -17,7 +17,7 @@ export default defineConfig({
   plugins: [mcpPlugin()],
   // Pre-bundle lazily discovered deps so the dev optimizer never swaps chunks mid-load.
   vite: {
-    optimizeDeps: { include: ["jszip", "livekit-client"] },
+    optimizeDeps: { include: ["jszip", "livekit-client", "@monaco-editor/react", "@radix-ui/react-switch", "@radix-ui/react-tabs", "sucrase"] },
     resolve: {
       alias: {
         "entities/lib/decode.js": fileURLToPath(new URL("./node_modules/entities/lib/decode.js", import.meta.url)),

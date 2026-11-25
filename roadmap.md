@@ -1,5 +1,9 @@
 # Pellux AI roadmap
 
+## Sign-in module recovery
+- [ ] Keep Reload visible when a route download fails after the shell mounts; unify early and route retry handling.
+- [ ] Pre-bundle dependencies observed replacing page downloads mid-load; verify normal and deliberately failed sign-in loads.
+
 ## Requested example domains
 - [x] Add 1,000 sample .com/.ai listings at $0.99 to GetDomain's marketplace management; preserve existing records and sample purchase protections.
 - [x] Verified 500 .com + 500 .ai, all 99 cents and is_demo; signed-in phone management shows all 1,000 and the sample flag. Existing reservation function rejects samples; eight tests and build pass. GetDomain home design unchanged.

@@ -16,6 +16,8 @@ function safeNext(v: unknown): string | undefined {
 }
 
 export const Route = createFileRoute("/auth")({
+  // The entry screen must not wait on an extra lazy route download after updates.
+  codeSplitGroupings: [],
   validateSearch: (search: Record<string, unknown>): AuthSearch => ({
     mode: search["mode"] === "signup" ? "signup" : search["mode"] === "signin" ? "signin" : undefined,
     next: safeNext(search["next"]),

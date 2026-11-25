@@ -7,10 +7,14 @@ export function isModuleLoadError(error: unknown): boolean {
   return /Importing a module script failed|Failed to fetch dynamically imported module|error loading dynamically imported module|Unable to preload CSS|Loading (?:chunk|CSS chunk) .+ failed/i.test(message);
 }
 
-type RecoveryBrowser = Pick<Window, "location" | "sessionStorage">;
+type RecoveryBrowser = Pick<Window, "location" | "sessionStorage"> & {
+  __pelluxRecoverModule?: () => boolean;
+};
 
 /** Reload fresh assets once, including in browsers that deny session storage. */
 export function recoverModuleLoad(browser: RecoveryBrowser, now = Date.now()): boolean {
+  // The pre-hydration guard owns the banner, delay and cooldown when present.
+  if (browser.__pelluxRecoverModule) return browser.__pelluxRecoverModule();
   const url = new URL(browser.location.href);
   let last = Number(url.searchParams.get(URL_RELOAD_KEY) || 0);
   let storageAvailable = true;
@@ -38,6 +42,7 @@ let installed = false;
 export function installModuleLoadRecovery() {
   if (typeof window === "undefined" || installed) return;
   installed = true;
+  if ((window as RecoveryBrowser).__pelluxRecoverModule) return;
   window.addEventListener("vite:preloadError", (event) => {
     if (recoverModuleLoad(window)) event.preventDefault();
   });

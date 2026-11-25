@@ -4,6 +4,7 @@ import {
   Link,
   createRootRouteWithContext,
   useRouter,
+  useRouterState,
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
@@ -40,6 +41,7 @@ function NotFoundComponent() {
 function ErrorComponent({ error, reset }: { error: unknown; reset: () => void }) {
   console.error(error);
   const router = useRouter();
+  const moduleFailed = isModuleLoadError(error);
   useEffect(() => {
     if (isModuleLoadError(error) && recoverModuleLoad(window)) return;
     reportLovableError(error, { boundary: "tanstack_root_error_component" });
@@ -49,10 +51,10 @@ function ErrorComponent({ error, reset }: { error: unknown; reset: () => void })
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
         <h1 className="text-xl font-semibold tracking-tight text-foreground">
-          This page didn't load
+          {moduleFailed ? "Pellux AI was just updated" : "This page didn't load"}
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          Something went wrong on our end. You can try refreshing or head back home.
+          {moduleFailed ? "Reload to continue." : "Something went wrong on our end. You can try refreshing or head back home."}
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-2">
           <Button
@@ -66,7 +68,7 @@ function ErrorComponent({ error, reset }: { error: unknown; reset: () => void })
             }}
             className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
           >
-            Try again
+            {moduleFailed ? "Reload" : "Try again"}
           </Button>
           <a
             href="/"
@@ -116,13 +118,14 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 const EARLY_MODULE_RECOVERY = `(function(){var K="pellux-chunk-reload",U="_pellux_reload",C=60000;
 function bad(m){return /Importing a module script failed|Failed to fetch dynamically imported module|error loading dynamically imported module|Unable to preload CSS|Loading (?:chunk|CSS chunk) .+ failed/i.test(String(m||""))}
 function banner(){if(document.getElementById("pellux-reload-banner")||!document.body)return;var d=document.createElement("div");d.id="pellux-reload-banner";d.setAttribute("role","alert");d.style.cssText="position:fixed;inset:auto 16px 16px 16px;z-index:2147483647;padding:14px 16px;border-radius:12px;background:#111;color:#fff;font:14px system-ui;display:flex;gap:12px;align-items:center;justify-content:space-between";d.innerHTML="<span>Pellux AI was just updated. Reload to continue.</span>";var b=document.createElement("button");b.textContent="Reload";b.style.cssText="background:#fff;color:#111;border:0;border-radius:8px;padding:8px 14px;font-weight:600";b.onclick=function(){var u=new URL(location.href);u.searchParams.delete(U);location.replace(u.href)};d.appendChild(b);document.body.appendChild(d)}
-var done=0;function recover(){if(done)return;done=1;if(!document.body){addEventListener("DOMContentLoaded",function(){done=0;recover()});return}var u=new URL(location.href),last=Number(u.searchParams.get(U)||0),now=Date.now(),ok=true;try{var s=sessionStorage.getItem(K);if(s!=="1")last=Math.max(last,Number(s)||0);if(!(last&&now-last<C))sessionStorage.setItem(K,String(now))}catch(e){ok=false}
-if(last&&now-last<C){if(document.body)banner();else addEventListener("DOMContentLoaded",banner);return}
-banner();setTimeout(function(){if(ok)location.reload();else{u.searchParams.set(U,String(now));location.replace(u.href)}},1500)}
+var done=0;function recover(){window.__pelluxModuleFailed=true;banner();if(done)return false;if(!document.body){addEventListener("DOMContentLoaded",recover,{once:true});return false}done=1;var u=new URL(location.href),last=Number(u.searchParams.get(U)||0),now=Date.now(),ok=true;try{var s=sessionStorage.getItem(K);if(s!=="1")last=Math.max(last,Number(s)||0);if(!(last&&now-last<C))sessionStorage.setItem(K,String(now))}catch(e){ok=false}
+if(last&&now-last<C)return false;
+setTimeout(function(){if(ok)location.reload();else{u.searchParams.set(U,String(now));location.replace(u.href)}},1500);return true}
+window.__pelluxRecoverModule=recover;
 addEventListener("error",function(e){var t=e.target;if((t&&t.tagName==="SCRIPT"&&t.type==="module")||bad(e.error&&e.error.message||e.message))recover()},true);
 addEventListener("unhandledrejection",function(e){if(bad(e.reason&&e.reason.message||e.reason))recover()});
 addEventListener("vite:preloadError",function(e){e.preventDefault();recover()});
-addEventListener("load",function(){setTimeout(function(){if(!window.__pelluxReady)banner()},12000)});})();`;
+setTimeout(function(){if(!window.__pelluxReady){banner();if(!document.body)addEventListener("DOMContentLoaded",banner,{once:true})}},12000);})();`;
 
 function RootShell({ children }: { children: ReactNode }) {
   return (
@@ -141,11 +144,15 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  const ready = useRouterState({ select: (state) => state.status === "idle" && !state.isLoading });
   useEffect(() => {
-    // Tells the early recovery script the app started, so its fallback banner never shows.
-    (window as Window & { __pelluxReady?: boolean }).__pelluxReady = true;
-    document.getElementById("pellux-reload-banner")?.remove();
-  }, []);
+    // A mounted shell alone cannot establish that the requested page loaded.
+    (window as Window & { __pelluxReady?: boolean }).__pelluxReady = ready;
+    // Mounting the shell is not proof that the sign-in/chat chunk loaded.
+    if (ready && !(window as Window & { __pelluxModuleFailed?: boolean }).__pelluxModuleFailed) {
+      document.getElementById("pellux-reload-banner")?.remove();
+    }
+  }, [ready]);
 
   return (
     <QueryClientProvider client={queryClient}>
