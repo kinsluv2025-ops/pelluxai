@@ -119,7 +119,13 @@ export const getPublishState = createServerFn({ method: "GET" })
     const dnsRecords = owned ? await (async () => {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const { hostingDnsRecords } = await import("@/lib/project-domain-dns.server");
-      return hostingDnsRecords(supabaseAdmin, data.projectId);
+      const stored = await hostingDnsRecords(supabaseAdmin, data.projectId);
+      const domain = row?.custom_domain as string | null | undefined;
+      if (stored.length || !domain) return stored;
+      // Routing records are the same for every Pellux project, so show them right away.
+      const apex = domain.replace(/^www\./, "");
+      const names = domain.split(".").length > 2 && !domain.startsWith("www.") ? [domain] : [apex, `www.${apex}`];
+      return names.map(name => ({ type: "A" as const, name, value: "185.158.133.1" }));
     })() : [];
     return {
       isPublished: Boolean(row?.is_published),
