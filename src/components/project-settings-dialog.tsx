@@ -99,7 +99,7 @@ export function ProjectSettingsDialog({
   const saveDomain = useMutation({
     mutationFn: (value: string | null) => setProjectDomain({ data: { projectId, domain: value } }),
     onSuccess: async (_r, value) => {
-      toast.success(value ? "Domain saved. Add the DNS record below." : "Domain removed");
+      toast.success(value ? "Domain saved. Add the DNS record below." : "Domain disconnected");
       await refresh();
     },
     onError: (e) => toast.error(e instanceof Error ? e.message : "Could not save the domain."),
@@ -280,8 +280,8 @@ export function ProjectSettingsDialog({
                   <Button size="sm" variant="outline" onClick={() => verify.mutate()} disabled={verify.isPending}>
                     {verify.isPending && <Loader2 className="size-4 animate-spin" />}Check DNS
                   </Button>
-                  <Button size="sm" variant="ghost" onClick={() => saveDomain.mutate(null)} disabled={saveDomain.isPending}>
-                    Remove domain
+                  <Button size="sm" variant="destructive" onClick={() => { if (window.confirm(`Disconnect ${saved} from this project? Visitors will no longer reach it at this address.`)) { setDomain(""); saveDomain.mutate(null); } }} disabled={saveDomain.isPending}>
+                    {saveDomain.isPending && <Loader2 className="size-4 animate-spin" />}Disconnect domain
                   </Button>
                 </div>
               </div>
