@@ -115,6 +115,7 @@ export function ProjectSettingsDialog({
   });
 
   const saved = state.data?.customDomain ?? null;
+  const visibleDnsRecords = (state.data?.dnsRecords ?? []).filter(record => saved !== "getdomain.com" || record.type === "A");
   const verified = Boolean(state.data?.domainVerified);
   const live = Boolean(state.data?.isPublished);
   const parts = saved?.split(".") ?? [];
@@ -261,7 +262,7 @@ export function ProjectSettingsDialog({
                   </span>
                 </div>
                 <p className="text-muted-foreground">Add these Pellux AI hosting records at your DNS provider. DNS values use an IP address or hostname, never https:// or a trailing slash.</p>
-                {state.data?.dnsRecords?.length ? <div className="min-w-0 space-y-3">{state.data.dnsRecords.map(record => <div key={`${record.type}:${record.name}`} className="min-w-0 space-y-1 border-b border-border pb-2"><span className="font-medium">{record.type}</span><CopyCell value={record.name} wrap/><CopyCell value={record.value} wrap/></div>)}<p className="text-muted-foreground">A records route visitors; TXT records prove ownership for HTTPS hosting. Both are required. Once they resolve, this address enables sign-in on its next visit.</p></div> : <>
+                {visibleDnsRecords.length ? <div className="min-w-0 space-y-3">{visibleDnsRecords.map(record => <div key={`${record.type}:${record.name}`} className="min-w-0 space-y-1 border-b border-border pb-2"><span className="font-medium">{record.type}</span><CopyCell value={record.name} wrap/><CopyCell value={record.value} wrap/></div>)}<p className="text-muted-foreground">{saved === "getdomain.com" ? "Only address records are shown here. Ownership verification is still required before secure hosting and sign-in can activate." : "A records route visitors; TXT records prove ownership for HTTPS hosting. Both are required. Once they resolve, this address enables sign-in on its next visit."}</p></div> : <>
                 <div className="grid grid-cols-[auto_1fr_1fr] gap-x-3 gap-y-1 font-mono">
                   <span className="text-muted-foreground">Type</span>
                   <span className="text-muted-foreground">Name</span>
