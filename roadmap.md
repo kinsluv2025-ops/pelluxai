@@ -3,7 +3,7 @@
 ## Transfer email notifications and latest publication
 - [x] Wire new transfer-request emails to the server-resolved marketplace owner with domain, registrar and account contact details; request-ID deduplication, no duplicate sends, suppression respected, and saved requests survive delivery failure. Real temporary customer submission/reload and owner Admin inbox verified; fixture removed. Actual email delivery awaits sender reconnection.
 - [x] Replace all 101 deprecated server-function validators without changing their schemas; replace the deprecated paths plugin with native Vite resolution while retaining hosting plugins. All 298 tests pass; current build OK. Real owner /auth and /build and customer GetDomain flow load without page errors; no new validator warnings after reload.
-- [ ] Publish the latest repairs after the security check; verify the published Pellux/GetDomain pages where possible.
+- [x] Request publication of the latest repairs after basic security checks reported no issues; deployment is scheduled for pelluxai.com, not confirmed complete. Preview customer/owner flows are verified; getdomain.com still lacks required external DNS records.
 - [ ] Reconnect a verified email sender (current managed sender was removed); required for real notification delivery.
 - [ ] Finish external GetDomain DNS/HTTPS; retain mandatory hosting ownership proof, since A/CNAME routing cannot safely replace it.
 
