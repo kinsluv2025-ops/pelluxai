@@ -1,0 +1,2 @@
+ALTER TABLE public.app_db_rules ADD COLUMN writable_columns text[] NOT NULL DEFAULT '{}';
+COMMENT ON COLUMN public.app_db_rules.writable_columns IS 'Explicit project-owner-approved visitor insert/update columns. Empty denies visitor field writes; app admins retain privileged access.';

@@ -3,7 +3,7 @@
 - `anthropic/` models use the Admin Anthropic key and are excluded from text failover so Claude runs only when chosen.
 - Each app can get its own isolated Postgres schema + NOLOGIN role (`appdb_*`), reached only by owner server functions via service-role `appdb_exec`, which switches to that role so app SQL cannot touch other schemas.
 - Code runs try each configured sandbox (E2B, Daytona, Fly.io) in order via createSandboxWithFailover, and status/stop use the provider saved on the row, so one outage never blocks runs.
-- Visitors reach an app's own database only through the `app-db` project function, with owner-set per-table rules in `app_db_rules` (default closed) and SQL built server-side from validated identifiers, so apps never send raw SQL.
+- Visitors reach isolated app databases only through `app-db`: owner-set per-table rules and explicit writable columns fail closed, protected fields are rejected, and approved identities are server-stamped before parameterized SQL, so table access never grants arbitrary field control.
 - App scheduled jobs (`app_cron_jobs`) run from the shared per-minute bot-cron call and are claimed by moving `next_run_at` first, so overlapping cron calls can't run a job twice.
 - Custom AI platforms: provider_credentials kind `custom:<slug>`, base_url `<endpoint>#model=<id>`, tried last in build failover.
 - Builds save streamed AI text to project_build_runs.live_text (~1s throttle); the chat polls it, so progress survives leaving the page.

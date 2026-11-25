@@ -73,22 +73,22 @@ export const listAppDbExtras = createServerFn({ method: "POST" })
   .inputValidator((i: { projectId: string }) => idInput.parse(i))
   .handler(async ({ data, context }) => {
     const db = await ownerDb(context, data.projectId);
-    const { data: rules } = await db.from("app_db_rules").select("table_name, read_rule, write_rule").eq("project_id", data.projectId);
+    const { data: rules } = await db.from("app_db_rules").select("table_name, read_rule, write_rule, writable_columns").eq("project_id", data.projectId);
     const { data: jobs } = await db.from("app_cron_jobs").select("id, name, every_minutes, kind, target, active, next_run_at, last_run_at, last_status, last_output").eq("project_id", data.projectId).order("created_at");
     return {
-      rules: (rules ?? []) as { table_name: string; read_rule: string; write_rule: string }[],
+      rules: (rules ?? []) as { table_name: string; read_rule: string; write_rule: string; writable_columns: string[] }[],
       jobs: (jobs ?? []) as { id: string; name: string; every_minutes: number; kind: string; target: string; active: boolean; next_run_at: string; last_run_at: string | null; last_status: string | null; last_output: string | null }[],
     };
   });
 
 export const setAppDbRule = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: { projectId: string; table: string; read: string; write: string }) =>
-    idInput.extend({ table: z.string().regex(IDENT), read: RULE, write: RULE }).parse(i),
+  .inputValidator((i: { projectId: string; table: string; read: string; write: string; writableColumns?: string[] }) =>
+    idInput.extend({ table: z.string().regex(IDENT), read: RULE, write: RULE, writableColumns: z.array(z.string().regex(IDENT)).max(100).optional() }).parse(i),
   )
   .handler(async ({ data, context }) => {
     const db = await ownerDb(context, data.projectId);
-    const { error } = await db.from("app_db_rules").upsert({ project_id: data.projectId, table_name: data.table, read_rule: data.read, write_rule: data.write, updated_at: new Date().toISOString() });
+    const { error } = await db.from("app_db_rules").upsert({ project_id: data.projectId, table_name: data.table, read_rule: data.read, write_rule: data.write, ...(data.writableColumns ? { writable_columns: [...new Set(data.writableColumns)] } : {}), updated_at: new Date().toISOString() });
     if (error) throw new Error("Could not save the rule.");
     return { ok: true };
   });

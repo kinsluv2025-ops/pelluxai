@@ -351,6 +351,13 @@
       "when": 1795584942238,
       "tag": "0049_domain_transfer_requests",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1795586555868,
+      "tag": "0050_app_db_write_field_allowlist",
+      "breakpoints": true
     }
   ]
 }

@@ -25,8 +25,9 @@ function useExtras(projectId: string) {
 export function AppDbAccessRules({ projectId, tables }: { projectId: string; tables: string[] }) {
   const qc = useQueryClient();
   const extras = useExtras(projectId);
+  const [fieldDrafts, setFieldDrafts] = useState<Record<string, string>>({});
   const save = useMutation({
-    mutationFn: (v: { table: string; read: string; write: string }) => setAppDbRule({ data: { projectId, ...v } as any }),
+    mutationFn: (v: { table: string; read: string; write: string; writableColumns?: string[] }) => setAppDbRule({ data: { projectId, ...v } }),
     onSuccess: async () => { toast.success("Rule saved"); await qc.invalidateQueries({ queryKey: ["app-db-extras", projectId] }); },
     onError: (e) => toast.error(errMsg(e)),
   });
@@ -53,6 +54,16 @@ export function AppDbAccessRules({ projectId, tables }: { projectId: string; tab
                 </select>
               </label>
             ))}
+            <form className="flex flex-wrap items-end gap-2 sm:col-span-3" onSubmit={(e) => {
+              e.preventDefault();
+              save.mutate({ table: t, read: r?.read_rule ?? "admin", write: r?.write_rule ?? "admin", writableColumns: (fieldDrafts[t] ?? r?.writable_columns.join(", ") ?? "").split(",").map((s) => s.trim()).filter(Boolean) });
+            }}>
+              <label className="min-w-0 flex-1 space-y-1 text-xs text-muted-foreground">
+                Editable fields
+                <Input aria-label={`Editable fields for ${t}`} placeholder="title, content" value={fieldDrafts[t] ?? r?.writable_columns.join(", ") ?? ""} onChange={(e) => setFieldDrafts((v) => ({ ...v, [t]: e.target.value }))} />
+              </label>
+              <Button type="submit" size="sm" disabled={save.isPending || extras.isLoading}>Save fields</Button>
+            </form>
           </div>
         );
       })}

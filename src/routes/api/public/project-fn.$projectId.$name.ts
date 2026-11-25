@@ -89,21 +89,6 @@ export const Route = createFileRoute("/api/public/project-fn/$projectId/$name")(
           if (r.error) return json({ error: r.error }, r.status ?? 400);
           return json({ data: r.data, count: r.count });
         }
-        if (name === "app-db") {
-          // The app's own isolated database; per-table access rules live in app_db_rules (see app-db-client.server).
-          const { supabaseAdmin: adb } = await import("@/integrations/supabase/client.server");
-          const { getSessionUser: gsu } = await import("@/lib/project-auth.server");
-          const acct: any = token ? await gsu(projectId, token).catch(() => null) : null;
-          if (token && !acct?.id) return json({ error: "unauthorized" }, 401);
-          if (limited(`${projectId}:${acct?.id ?? request.headers.get("cf-connecting-ip") ?? "anon"}:db`, 300)) return json({ error: "rate_limited" }, 429);
-          const { data: has } = await (adb as any).from("app_databases").select("project_id").eq("project_id", projectId).maybeSingle();
-          if (!has) return json({ error: "not_found" }, 404);
-          const isAdmin = acct?.id ? await (await import("@/lib/app-admin.server")).checkAppAdmin(adb, projectId, acct.id) : false;
-          const { runAppDbQuery } = await import("@/lib/app-db-client.server");
-          const r: any = await runAppDbQuery(adb, projectId, { accountId: acct?.id ?? null, isAdmin }, (input as any).query);
-          if (r.error) return json({ error: r.error }, r.status ?? 400);
-          return json({ data: r.data, count: r.count });
-        }
         if (name === "send-email") {
           // Apps send plain emails from Pellux's sender. Every account, including the owner, may only email its own verified address.
           const mail = z.object({ to: z.string().trim().max(254), subject: z.string().trim().min(1).max(150), message: z.string().trim().min(1).max(5000) }).safeParse(input);

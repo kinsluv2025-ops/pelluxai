@@ -26,10 +26,13 @@ export function allowed(rule: Rule, who: Who) {
 }
 
 const scalar = (v: unknown) => v === null || ["string", "number", "boolean"].includes(typeof v);
+const IDENTITY_FIELDS = new Set(["owner_id", "user_id", "account_id", "author_id", "created_by", "creator_id", "sender_id"]);
+const PROTECTED_FIELDS = new Set(["id", "created_at", "updated_at", "role", "roles", "is_admin", "admin", "permissions", "balance", "credits", "wallet_balance", "verified", "is_verified", "is_moderator", "is_banned", "banned"]);
 
 /** Builds parameterised SQL; returns an error string for invalid input. */
-export function buildQuery(query: AppDbQuery, rule: Rule, who: Who): { sql: string; params: unknown[] } | { error: string } {
+export function buildQuery(query: AppDbQuery, rule: Rule, who: Who, writableColumns: readonly string[] = []): { sql: string; params: unknown[] } | { error: string } {
   if (!isIdent(query.table)) return { error: "invalid_table" };
+  if (!allowed(rule, who)) return { error: "forbidden" };
   const params: unknown[] = [];
   const p = (v: unknown) => { params.push(v === null ? null : String(v)); return `$${params.length}`; };
   const where = { ...(query.where ?? {}) };
@@ -51,6 +54,19 @@ export function buildQuery(query: AppDbQuery, rule: Rule, who: Who): { sql: stri
     return { sql: `DELETE FROM ${t}${whereSql} RETURNING *`, params };
   }
   const values = { ...(query.values ?? {}) };
+  if (!who.isAdmin) {
+    const approved = new Set(writableColumns);
+    if (!approved.size) return { error: "field_not_writable" };
+    for (const key of Object.keys(values)) {
+      // Ownership is server-stamped for owner-scoped inserts, never transferred by updates.
+      if (key === "owner_id" && scopeOwner && query.op === "insert") continue;
+      if (!approved.has(key) || PROTECTED_FIELDS.has(key)) return { error: "field_not_writable" };
+      if (IDENTITY_FIELDS.has(key)) {
+        if (query.op !== "insert" || !who.accountId) return { error: "field_not_writable" };
+        values[key] = who.accountId;
+      }
+    }
+  }
   if (scopeOwner) { if (query.op === "insert") values["owner_id"] = who.accountId; else delete values["owner_id"]; }
   const entries = Object.entries(values);
   if (!entries.length) return { error: "values_required" };
@@ -73,11 +89,12 @@ export function buildQuery(query: AppDbQuery, rule: Rule, who: Who): { sql: stri
 
 export async function runAppDbQuery(db: any, projectId: string, who: Who, query: AppDbQuery) {
   if (!isIdent(query?.table) || !["select", "insert", "update", "delete"].includes(query.op)) return { error: "invalid_body", status: 400 };
-  const { data: r } = await db.from("app_db_rules").select("read_rule, write_rule").eq("project_id", projectId).eq("table_name", query.table).maybeSingle();
+  const { data: r, error: ruleError } = await db.from("app_db_rules").select("read_rule, write_rule, writable_columns").eq("project_id", projectId).eq("table_name", query.table).maybeSingle();
+  if (ruleError) return { error: "rules_unavailable", status: 503 };
   if (!r && !who.isAdmin) return { error: "forbidden", status: 403 };
   const rule = (query.op === "select" ? r?.read_rule : r?.write_rule) ?? "admin";
   if (!allowed(rule, who)) return { error: who.accountId ? "forbidden" : "unauthorized", status: who.accountId ? 403 : 401 };
-  const built = buildQuery(query, rule, who);
+  const built = buildQuery(query, rule, who, Array.isArray(r?.writable_columns) ? r.writable_columns : []);
   if ("error" in built) return { error: built.error, status: 400 };
   const { data, error } = await db.rpc("appdb_exec", { _project_id: projectId, _sql: built.sql, _params: built.params });
   if (error) return { error: String(error.message ?? "query_failed").slice(0, 300), status: 400 };

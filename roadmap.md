@@ -1,5 +1,10 @@
 # Pellux AI roadmap
 
+## Blocking app-database security finding
+- [x] Enforce owner-approved visitor fields for isolated app-database inserts/updates, protect identity/privilege fields, and consolidate duplicate dispatch. Existing records, read rules and administrator access unchanged; visitor field approval defaults closed.
+- [x] Verify 29 regression tests and real owner save/readback: approved insert/update succeeded, unauthorized fields rejected without changing paid state. Read the shared SDK, owner SQL/migrations, owner-created jobs, cron authorization, app-admin checks and service-only database execution permissions; these remain appropriately privileged. Temporary test table and access rule removed.
+- [x] Resolve only the blocking finding after final verification; separate GitHub redirect warning remains unchanged.
+
 ## GetDomain DNS, saved transfer requests and offer
 - [x] Fix GetDomain's invisible sign-in popup and hidden required signup field blocking sign-in; shared popup recovery, signup verification and signed-in Home account control now use real account state. Temporary marketplace customer signed in successfully through the form.
 - [x] Correct incomplete DNS instructions: owner's settings show the exact two A and two hosting-issued TXT records. Shared manual verification and arriving custom-domain HTTPS activation verify DNS with two resolvers and keep sandbox isolation on missing proof or failures; real owner check still returns unverified.

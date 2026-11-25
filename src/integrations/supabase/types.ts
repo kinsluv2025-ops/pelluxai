@@ -188,6 +188,7 @@ export type Database = {
           read_rule: string
           table_name: string
           updated_at: string
+          writable_columns: string[]
           write_rule: string
         }
         Insert: {
@@ -195,6 +196,7 @@ export type Database = {
           read_rule?: string
           table_name: string
           updated_at?: string
+          writable_columns?: string[]
           write_rule?: string
         }
         Update: {
@@ -202,6 +204,7 @@ export type Database = {
           read_rule?: string
           table_name?: string
           updated_at?: string
+          writable_columns?: string[]
           write_rule?: string
         }
         Relationships: []
