@@ -68,8 +68,8 @@ export async function serveCustomDomain(request: Request): Promise<Response | nu
     if (dnsCheckTimes.size > 500) dnsCheckTimes.clear();
     dnsCheckTimes.set(project.id, Date.now());
     try {
-      const { hostingDnsRecords, inspectDomainDns, canAutomaticallyActivateDomain } = await import("@/lib/project-domain-dns.server");
-      const records = await hostingDnsRecords(supabaseAdmin, project.id);
+      const { pelluxDnsRecords, inspectDomainDns, canAutomaticallyActivateDomain } = await import("@/lib/project-domain-dns.server");
+      const records = pelluxDnsRecords(project.custom_domain, project.id);
       // Automatic activation is only for explicitly configured hosting records,
       // never merely a customer claim or the shared hosting address.
       if (canAutomaticallyActivateDomain(project.custom_domain, records)) {

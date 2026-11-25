@@ -21,3 +21,4 @@
 - Domain transfer-request notices derive the recipient from the marketplace owner and contact details from the authenticated account; fixed-template sends use request-ID deduplication and cannot invalidate the saved request.
 - Use the current server-function validator API without changing validation schemas; Vite native path resolution replaces only the deprecated paths plugin and preserves hosting/security plugins.
 - GitHub authorization and token exchange share an exact app-origin allowlist; local port 8080 is development-only, so shared hosting suffixes cannot receive authorization codes.
+- Custom-domain records are derived per project (A apex/www + _pelluxai TXT = pellux_verify=<projectId>) by pelluxDnsRecords; verification requires both, so no stored hosting records are needed and unowned domains can't be claimed.

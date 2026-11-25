@@ -4,9 +4,21 @@ export const HOSTING_DNS_KEY = "HOSTING_DNS_RECORDS";
 const recordsSchema = z.array(z.object({ type: z.enum(["A", "TXT"]), name: z.string().min(1).max(253), value: z.string().min(1).max(500) })).max(20);
 export type HostingDnsRecord = z.infer<typeof recordsSchema>[number];
 type Db = { from: (name: string) => any };
+export const PELLUX_IP = "185.158.133.1";
+/** Pellux records for every project: A for apex + www, and a _pelluxai TXT per host proving this project owns it. */
+export function pelluxDnsRecords(domain: string, projectId: string): HostingDnsRecord[] {
+  const d = domain.toLowerCase().replace(/\.$/, "");
+  const apex = d.replace(/^www\./, "");
+  const hosts = d.split(".").length > 2 && !d.startsWith("www.") ? [d] : [apex, `www.${apex}`];
+  const value = `pellux_verify=${projectId}`;
+  return [
+    ...hosts.map(name => ({ type: "A" as const, name, value: PELLUX_IP })),
+    ...hosts.map(name => ({ type: "TXT" as const, name: `_pelluxai.${name}`, value })),
+  ];
+}
 export function canAutomaticallyActivateDomain(domain: string, records: HostingDnsRecord[]) {
   return records.some(record => record.type === "A" && record.name === domain)
-    && records.some(record => record.type === "TXT" && record.name === `_lovable.${domain}` && record.value.startsWith("lovable_verify="));
+    && records.some(record => record.type === "TXT" && record.name === `_pelluxai.${domain}` && record.value.startsWith("pellux_verify="));
 }
 export async function hostingDnsRecords(db: Db, projectId: string): Promise<HostingDnsRecord[]> {
   const { data, error } = await db.from("project_secrets").select("value").eq("project_id", projectId).eq("name", HOSTING_DNS_KEY).maybeSingle();
@@ -17,7 +29,7 @@ export async function hostingDnsRecords(db: Db, projectId: string): Promise<Host
 
 export async function inspectDomainDns(domain: string, records: HostingDnsRecord[], fetcher: typeof fetch = fetch) {
   const resolvers = ["https://cloudflare-dns.com/dns-query", "https://dns.google/resolve"];
-  const proofs = records.filter(record => record.type === "TXT" && (record.name === `_lovable.${domain}`));
+  const proofs = records.filter(record => record.type === "TXT" && (record.name === `_pelluxai.${domain}`));
   const configuredAddresses = records.filter(record => record.type === "A" && record.name === domain).map(record => record.value);
   const lookup = async (resolver: string, name: string, type: "A" | "TXT") => {
     const response = await fetcher(`${resolver}?name=${encodeURIComponent(name)}&type=${type}`, { headers: { accept: "application/dns-json" }, signal: AbortSignal.timeout(8000) });
@@ -49,5 +61,6 @@ export async function inspectDomainDns(domain: string, records: HostingDnsRecord
 }
 
 export async function verifyStoredProjectDns(db: Db, projectId: string, domain: string) {
-  return inspectDomainDns(domain, await hostingDnsRecords(db, projectId));
+  void db;
+  return inspectDomainDns(domain, pelluxDnsRecords(domain, projectId));
 }
