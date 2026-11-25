@@ -1,1 +1,3 @@
 - Each project's own database is created automatically on editor open; Data/Database/Secrets/Cloud sit under one Backend hub.
+- Account navigation uses AccountMenu with the shared server-verified admin query; profile shortcuts never grant permissions.
+- Account DNS options reuse ProjectSettingsDialog for owner-scoped domain connection and verification rather than a second DNS implementation.

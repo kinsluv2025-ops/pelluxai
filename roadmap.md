@@ -1,5 +1,9 @@
 # Pellux AI roadmap
 
+## Account navigation and DNS options
+- [x] Added phone Admin/Account navigation, homepage account menu, account ID/email/joined details and profile photo setting; owner's Admin navigation and profile save/reload verified without changing roles.
+- [x] Added Pellux AI Settings → Domains & DNS records using existing project domain connection/verification; owner's DNS panel opened on phone. GetDomain homepage and DNS records unchanged; account-area question remains available if GetDomain was intended.
+
 ## Annual domain billing
 - [x] Add opt-in first-year/annual renewal pricing without changing samples or Home; all 1,000 sample listings still have no recurring price.
 - [x] Create annual Stripe checkout with once-only first-invoice discount, reservation price snapshots, current signed subscription/invoice event handling, owner cancellation and buyer portal action; registrar renewal remains separate.

@@ -24,6 +24,7 @@ import { CreditBadge } from "@/components/credit-badge";
 import { BrandLogo } from "@/components/brand-logo";
 import { NotificationsBell } from "@/components/notifications-bell";
 import { cn } from "@/lib/utils";
+import { AccountMenu } from "@/components/account-menu";
 
 const NAV = [
   { to: "/chat", label: "Chat", icon: MessageSquare },
@@ -157,6 +158,7 @@ export function AppShell({
           <div className="flex items-center justify-between gap-2">
             <p className="truncate px-1 text-xs text-muted-foreground">{email ?? "Signed in"}</p>
             <CreditBadge />
+            <AccountMenu />
           </div>
           <Button variant="ghost" size="sm" className="mt-2 w-full justify-start" onClick={signOut}>
             <LogOut className="size-4" /> Sign out
@@ -178,7 +180,7 @@ export function AppShell({
             <Menu className="size-5" />
           </button>
           <ClickLogo />
-          <div className="ml-auto flex items-center gap-1"><NotificationsBell /><CreditBadge /></div>
+          <div className="ml-auto flex items-center gap-1"><NotificationsBell /><AccountMenu /></div>
         </header>
 
         <main className={cn("min-w-0 flex-1 md:pb-0", /^\/build\/./.test(pathname) ? "pb-0" : "pb-20")}>{children}</main>
@@ -203,6 +205,8 @@ export function AppShell({
               {item.label}
             </Link>
           ))}
+          <Link to="/settings" className="flex flex-1 flex-col items-center gap-1 py-2 text-[10px] text-muted-foreground"><Settings className="size-5" />Account</Link>
+          {isAdmin && <Link to="/admin" className="flex flex-1 flex-col items-center gap-1 py-2 text-[10px] text-primary"><Shield className="size-5" />Admin</Link>}
         </nav>
       </div>
     </div>

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Shield } from "lucide-react";
+import { Copy, Shield } from "lucide-react";
 import { getMyAdminRoles } from "@/lib/admin.functions";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -13,6 +13,7 @@ import { PageHeader } from "@/components/app-shell";
 import { getProfile, getProviderStatus, getUsage, updateProfile } from "@/lib/app.functions";
 import { DeveloperKeysPanel } from "@/components/developer-keys";
 import { NotificationSettings } from "@/components/notification-settings";
+import { AccountDomains } from "@/components/account-domains";
 import { DEFAULT_IMAGE_MODEL, DEFAULT_TEXT_MODEL, IMAGE_MODELS, TEXT_MODELS } from "@/lib/ai/types";
 
 export const Route = createFileRoute("/_authenticated/settings")({
@@ -21,6 +22,10 @@ export const Route = createFileRoute("/_authenticated/settings")({
       { title: "Settings — Pellux AI" },
       { name: "description", content: "Manage your Pellux AI profile, defaults, security and usage." },
       { name: "robots", content: "noindex" },
+      { property: "og:title", content: "Account settings — Pellux AI" },
+      { property: "og:description", content: "Manage your Pellux AI account, profile and preferences." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: SettingsPage,
@@ -38,10 +43,13 @@ function SettingsPage() {
   const [imageModel, setImageModel] = useState<string>(DEFAULT_IMAGE_MODEL);
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
+  const [avatarUrl, setAvatarUrl] = useState("");
+  const { user } = Route.useRouteContext();
 
   useEffect(() => {
     if (!profile.data) return;
     setDisplayName(profile.data.display_name ?? "");
+    setAvatarUrl(profile.data.avatar_url ?? "");
     setTextModel(profile.data.default_text_model ?? DEFAULT_TEXT_MODEL);
     setImageModel(profile.data.default_image_model ?? DEFAULT_IMAGE_MODEL);
   }, [profile.data]);
@@ -51,6 +59,7 @@ function SettingsPage() {
       updateProfile({
         data: {
           display_name: displayName || null,
+          avatar_url: avatarUrl.trim() || null,
           default_text_model: textModel,
           default_image_model: imageModel,
         },
@@ -85,6 +94,15 @@ function SettingsPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-6 p-6">
       <PageHeader title="Settings" description="Profile, model defaults, security and usage." />
+      <section className="space-y-3 border-b border-border pb-6">
+        <h2 className="font-medium">My account</h2>
+        <dl className="space-y-3 text-sm">
+          <div><dt className="text-muted-foreground">Email</dt><dd className="break-all">{user.email}</dd></div>
+          <div><dt className="text-muted-foreground">User account ID</dt><dd className="flex min-w-0 items-center gap-2"><span className="break-all font-mono text-xs">{user.id}</span><Button variant="ghost" size="icon" aria-label="Copy account ID" title="Copy account ID" onClick={() => { void navigator.clipboard.writeText(user.id).then(() => toast.success("Account ID copied"), () => toast.error("Could not copy account ID")); }}><Copy className="size-4" /></Button></dd></div>
+          <div><dt className="text-muted-foreground">Joined</dt><dd>{new Date(user.created_at).toLocaleDateString()}</dd></div>
+        </dl>
+      </section>
+      {adminRoles.isError && <Button variant="outline" disabled={adminRoles.isFetching} onClick={() => void adminRoles.refetch()}>Retry Admin access check</Button>}
       {(adminRoles.data?.roles.length ?? 0) > 0 && (
         <Link to="/admin" className="flex items-center gap-2 rounded-xl border border-primary/40 bg-primary/5 p-4 text-sm font-medium hover:bg-primary/10">
           <Shield className="size-4 text-primary" /> Open Admin panel
@@ -93,6 +111,10 @@ function SettingsPage() {
 
       <section className="space-y-3 rounded-xl border border-border bg-card p-4">
         <h2 className="text-sm font-medium">Profile & defaults</h2>
+        <div className="space-y-1.5">
+          <Label htmlFor="avatar-url">Profile photo URL</Label>
+          <Input id="avatar-url" type="url" value={avatarUrl} onChange={(e) => setAvatarUrl(e.target.value)} />
+        </div>
         <div className="space-y-1.5">
           <Label htmlFor="display-name">Display name</Label>
           <Input id="display-name" value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
@@ -166,6 +188,7 @@ function SettingsPage() {
       </section>
 
       <NotificationSettings />
+      <AccountDomains />
 
       <DeveloperKeysPanel />
 

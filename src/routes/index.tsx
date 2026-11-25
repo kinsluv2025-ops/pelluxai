@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { AccountMenu } from "@/components/account-menu";
 import { PromptDemo, FeatureBento, Gallery, PricingFaq } from "@/components/home/home-sections";
 import { BrandLogo } from "@/components/brand-logo";
 import cliffCity from "@/assets/hero-cliff-city.jpg";
@@ -105,7 +106,8 @@ function AuthNav() {
 
   if (state === "in") {
     return (
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap justify-end gap-2">
+        <AccountMenu />
         {isAdmin && (
           <Button asChild variant="outline" size="sm" className="gap-1.5">
             <Link to="/admin">
