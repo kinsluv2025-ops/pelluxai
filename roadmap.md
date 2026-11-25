@@ -1,5 +1,13 @@
 # Pellux AI roadmap
 
+## GetDomain DNS, saved transfer requests and offer
+- [x] Fix GetDomain's invisible sign-in popup and hidden required signup field blocking sign-in; shared popup recovery, signup verification and signed-in Home account control now use real account state. Temporary marketplace customer signed in successfully through the form.
+- [x] Correct incomplete DNS instructions: owner's settings show the exact two A and two hosting-issued TXT records. Shared manual verification and arriving custom-domain HTTPS activation verify DNS with two resolvers and keep sandbox isolation on missing proof or failures; real owner check still returns unverified.
+- [ ] Finish getdomain.com routing/ownership/HTTPS and verify sign-in on that origin: authoritative Telus still publishes neither A nor ownership TXT records, and hosting currently redirects connected domains to primary pelluxai.com. User must correct Telus records and unset primary redirect in hosting settings; cannot bypass ownership or change external DNS here.
+- [x] Add private signed-in domain/current-registrar requests, customer history, owner Admin inbox and review status; duplicate submissions return the original request. Real customer save/reload and owner review/readback verified on phone and desktop; non-owner Admin access denied. No EPP codes, charges or registrar moves.
+- [x] Save server-set 20% offer on transfer and first-year registration; later renewals and existing paid orders unchanged. Concrete discount, request and auth/DNS regression tests pass; test account/request removed after verification.
+- [ ] Publish Pellux AI to activate the new transfer request services on the public GetDomain page; current preview flow verified.
+
 ## GetDomain transfers and duplicate building code
 - [x] Ran the owner's saved-domain verification after the reported Telus A-record update: returned unverified / Waiting for DNS. Public resolvers and authoritative Telus still returned no A records; do not bypass verification.
 - [x] Add GetDomain Admin → Plans & Transfer Settings with persisted receiving registrar selection, private Namecheap/GoDaddy/Dynadot/Porkbun credentials, saved-key connection testing and removal; owner save/reload verified. Customers can name any source registrar. Home unchanged.

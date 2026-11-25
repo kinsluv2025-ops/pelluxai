@@ -344,6 +344,13 @@
       "when": 1795581151938,
       "tag": "0048_domain_annual_billing",
       "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1795584942238,
+      "tag": "0049_domain_transfer_requests",
+      "breakpoints": true
     }
   ]
 }

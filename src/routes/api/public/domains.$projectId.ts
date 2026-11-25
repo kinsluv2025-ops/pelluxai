@@ -5,6 +5,7 @@ import type { Database } from "@/integrations/supabase/types";
 import { domainPriceSchema } from "@/lib/domain-price";
 import { domainBillingSchema, domainCheckoutPricing, domainIntroCoupon } from "@/lib/domain-billing";
 import { readTransferSettings, transferSettingsSchema, TRANSFER_SETTINGS_KEY } from "@/lib/domain-transfer-settings";
+import { transferRequestSchema, transferRequestStatusSchema } from "@/lib/domain-transfer-request";
 
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Content-Type, Authorization", "Access-Control-Allow-Methods": "GET, POST, OPTIONS" };
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: cors });
@@ -65,6 +66,10 @@ const schema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("registrar_test"), registrar: z.enum(REGISTRARS) }),
   z.object({ action: z.literal("transfer_settings") }),
   z.object({ action: z.literal("transfer_settings_save"), settings: transferSettingsSchema }),
+  z.object({ action: z.literal("transfer_request"), request: transferRequestSchema }),
+  z.object({ action: z.literal("transfer_requests"), page: z.number().int().min(0).max(10000).default(0) }),
+  z.object({ action: z.literal("transfer_requests_admin"), page: z.number().int().min(0).max(10000).default(0) }),
+  z.object({ action: z.literal("transfer_request_review"), requestId: z.string().uuid(), status: transferRequestStatusSchema }),
 ]).and(z.object({ token: z.string().min(10).max(200).optional() }));
 
 function publicClient() {
@@ -99,7 +104,7 @@ export const Route = createFileRoute("/api/public/domains/$projectId")({
       if (!token) return json({ error: "Sign in to GetDomains with your Pellux AI email first" }, 401);
       const d = parsed.data;
       try {
-        if (d.action === "admin" || d.action === "save" || d.action === "delete" || d.action === "cancel_renewal" || d.action === "registrar_status" || d.action === "registrar_save" || d.action === "registrar_clear" || d.action === "registrar_test" || d.action === "transfer_run" || d.action === "transfer_update" || d.action === "transfer_settings" || d.action === "transfer_settings_save") {
+        if (d.action === "admin" || d.action === "save" || d.action === "delete" || d.action === "cancel_renewal" || d.action === "registrar_status" || d.action === "registrar_save" || d.action === "registrar_clear" || d.action === "registrar_test" || d.action === "transfer_run" || d.action === "transfer_update" || d.action === "transfer_settings" || d.action === "transfer_settings_save" || d.action === "transfer_requests_admin" || d.action === "transfer_request_review") {
           const client = publicClient();
           const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
           const { data: identity } = await client.auth.getUser(token).catch(() => ({ data: { user: null } }));
@@ -118,6 +123,16 @@ export const Route = createFileRoute("/api/public/domains/$projectId")({
             const member = await getSessionUser(params.projectId, token);
             if (!member) return json({ error: "Sign in to GetDomains with your Pellux AI email to manage domains" }, 401);
             if (!(await checkAppAdmin(db, params.projectId, member.id))) return json({ error: "Only the marketplace owner can manage domains" }, 403);
+          }
+          if (d.action === "transfer_requests_admin") {
+            const { listTransferRequests } = await import("@/lib/domain-transfer-requests.server");
+            return json(await listTransferRequests(db, params.projectId, d.page));
+          }
+          if (d.action === "transfer_request_review") {
+            const { data: changed, error } = await (db as any).from("domain_transfer_requests").update({ status: d.status, updated_at: new Date().toISOString() })
+              .eq("project_id", params.projectId).eq("id", d.requestId).neq("status", "Closed").select("id");
+            if (error || !changed?.length) throw new Error("This request is closed or unavailable; closed requests cannot be changed.");
+            return json({ ok: true });
           }
           if (d.action === "transfer_settings" || d.action === "transfer_settings_save") {
             const sdb = db as any;
@@ -203,6 +218,14 @@ export const Route = createFileRoute("/api/public/domains/$projectId")({
         const user = await getSessionUser(params.projectId, token);
         if (!user) return json({ error: "Sign in to your buyer account first" }, 401);
         const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+        if (d.action === "transfer_request") {
+          const { saveTransferRequest } = await import("@/lib/domain-transfer-requests.server");
+          return json(await saveTransferRequest(db, params.projectId, user, d.request));
+        }
+        if (d.action === "transfer_requests") {
+          const { listTransferRequests } = await import("@/lib/domain-transfer-requests.server");
+          return json(await listTransferRequests(db, params.projectId, d.page, user.id));
+        }
         if (d.action === "billing_portal") {
           const { data: order } = await db.from("domain_orders").select("stripe_customer_id,stripe_subscription_id").eq("id", d.orderId).eq("project_id", params.projectId).eq("account_id", user.id).eq("status", "paid").maybeSingle();
           if (!order?.stripe_customer_id || !order.stripe_subscription_id) throw new Error("No annual billing subscription for this order");

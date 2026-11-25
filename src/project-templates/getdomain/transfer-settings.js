@@ -9,6 +9,8 @@
   let saved = {};
   let loading = false;
   let busy = false;
+  let inboxPage = 0;
+  let authVersion = 0;
   const section = document.createElement('section');
   section.id = 'gd-transfer-settings';
   section.className = 'mt-lg';
@@ -25,7 +27,8 @@
       <button type="button" id="gd-test-registrar" class="btn btn-outline">Test saved connection</button>
       <button type="button" id="gd-clear-registrar" class="btn btn-outline">Remove saved keys</button>
       <p class="help-text">A successful key test checks account access only. Automated inbound transfers and outbound authorization are not active yet. No domain is moved or charged here.</p>
-    </form>`;
+    </form>
+    <section id="gd-transfer-inbox" hidden><div class="table-header-flex"><h3>Transfer requests</h3><button type="button" class="btn btn-outline btn-xs" id="gd-inbox-refresh">Refresh requests</button></div><p id="gd-inbox-status" role="status"></p><div id="gd-inbox-rows"></div><div id="gd-inbox-pages" hidden><button id="gd-inbox-prev" type="button" class="btn btn-outline" aria-label="Previous request page">←</button><span id="gd-inbox-page"></span><button id="gd-inbox-next" type="button" class="btn btn-outline" aria-label="Next request page">→</button></div></section>`;
   const admin = document.getElementById('view-admin');
   if (!admin) return;
   admin.insertBefore(section, admin.querySelector('.admin-columns'));
@@ -35,6 +38,9 @@
   const fields = document.getElementById('gd-registrar-fields');
   const test = document.getElementById('gd-test-registrar');
   const clear = document.getElementById('gd-clear-registrar');
+  const inbox = document.getElementById('gd-transfer-inbox');
+  const inboxStatus = document.getElementById('gd-inbox-status');
+  const inboxRows = document.getElementById('gd-inbox-rows');
   const call = body => {
     if (!window.PelluxAuth?.domainMarketplace) return Promise.reject(new Error('Refresh the page to load marketplace services.'));
     return window.PelluxAuth.domainMarketplace(body);
@@ -64,19 +70,65 @@
     });
   }
   select.addEventListener('change', renderFields);
+  async function loadInbox() {
+    const version = authVersion;
+    inboxStatus.textContent = 'Loading requests…';
+    try {
+      const data = await call({ action: 'transfer_requests_admin', page: inboxPage });
+      if (version !== authVersion) return;
+      inboxRows.replaceChildren();
+      inboxStatus.textContent = data.total + ' saved requests · 20% off transfer and first-year registration';
+      data.requests.forEach(request => {
+        const row = document.createElement('article');
+        row.className = 'form-group';
+        const domain = document.createElement('h4');
+        domain.textContent = request.domain;
+        const details = document.createElement('p');
+        details.className = 'text-muted';
+        details.textContent = request.current_registrar + ' → GetDomain · ' + (request.contact_email || request.account_id) + ' · ' + request.created_at.slice(0, 10);
+        const label = document.createElement('label');
+        label.textContent = 'Review status';
+        const control = document.createElement('select');
+        control.className = 'select-input';
+        control.setAttribute('aria-label', 'Review status for ' + request.domain);
+        ['New', 'Under review', 'Contacted', 'Closed'].forEach(value => { const option = document.createElement('option'); option.value = value; option.textContent = value; control.appendChild(option); });
+        control.value = request.status;
+        control.disabled = request.status === 'Closed';
+        control.addEventListener('change', () => {
+          if (control.value === 'Closed' && !confirm('Close this request? Closed requests cannot be changed.')) { control.value = request.status; return; }
+          control.disabled = true;
+          void call({ action: 'transfer_request_review', requestId: request.id, status: control.value }).then(loadInbox).catch(error => { inboxStatus.textContent = error.message; control.value = request.status; control.disabled = request.status === 'Closed'; });
+        });
+        row.append(domain, details, label, control);
+        inboxRows.appendChild(row);
+      });
+      document.getElementById('gd-inbox-pages').hidden = data.total <= 50;
+      document.getElementById('gd-inbox-page').textContent = ' Page ' + (inboxPage + 1) + ' ';
+      document.getElementById('gd-inbox-prev').disabled = inboxPage === 0;
+      document.getElementById('gd-inbox-next').disabled = (inboxPage + 1) * 50 >= data.total;
+    } catch (error) { inboxStatus.textContent = error.message || 'Could not load requests.'; }
+  }
+  document.getElementById('gd-inbox-refresh').onclick = loadInbox;
+  document.getElementById('gd-inbox-prev').onclick = () => { inboxPage = Math.max(0, inboxPage - 1); void loadInbox(); };
+  document.getElementById('gd-inbox-next').onclick = () => { inboxPage++; void loadInbox(); };
   async function load() {
     if (loading || busy) return;
     loading = true;
     form.hidden = true;
+    inbox.hidden = true;
+    const version = authVersion;
     status.textContent = 'Checking owner access…';
     try {
       const result = await window.PelluxAuth?.invoke('app-admin', { action: 'whoami' });
       if (!result?.isAdmin) throw new Error('Only the marketplace owner can manage transfer settings.');
       const [config, keys] = await Promise.all([call({ action: 'transfer_settings' }), call({ action: 'registrar_status' })]);
+      if (version !== authVersion) return;
       saved = keys.registrars || {};
       select.value = config.settings.receivingRegistrar || '';
       renderFields();
       form.hidden = false;
+      inbox.hidden = false;
+      void loadInbox();
       status.textContent = 'Setup only — automated transfers are not active.';
     } catch (e) { status.textContent = e.message || 'Could not load transfer settings.'; }
     finally { loading = false; }
@@ -127,5 +179,5 @@
   });
   const previousSwitch = window.switchView;
   window.switchView = function (name) { previousSwitch(name); if (name === 'admin') void load(); };
-  window.PelluxAuth?.onChange(() => { saved = {}; fields.replaceChildren(); form.hidden = true; if (admin.classList.contains('active')) void load(); });
+  window.PelluxAuth?.onChange(() => { authVersion++; saved = {}; fields.replaceChildren(); inboxRows.replaceChildren(); form.hidden = true; inbox.hidden = true; if (admin.classList.contains('active')) void load(); });
 })();

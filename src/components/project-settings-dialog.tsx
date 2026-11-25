@@ -23,19 +23,20 @@ import { useNavigate } from "@tanstack/react-router";
 import { ProjectCodeProtection } from "@/components/project-code-protection";
 import { BuildPanel, DatabasePanel, DatabaseStatus, SecurityPanel, SeoPanel, StoragePanel } from "@/components/project-health-panels";
 
-function CopyCell({ value }: { value: string }) {
+function CopyCell({ value, wrap = false }: { value: string; wrap?: boolean }) {
   return (
-    <button
+    <Button
       type="button"
-      className="flex min-w-0 items-center gap-1 text-left hover:text-primary"
+      variant="ghost"
+      className={`h-auto min-w-0 justify-start gap-1 p-0 text-left text-xs hover:text-primary ${wrap ? "w-full whitespace-normal" : ""}`}
       onClick={() => {
         void navigator.clipboard.writeText(value);
         toast.success("Copied");
       }}
     >
-      <span className="truncate">{value}</span>
+      <span className={wrap ? "min-w-0 break-all whitespace-normal" : "truncate"}>{value}</span>
       <Copy className="size-3 shrink-0 opacity-60" />
-    </button>
+    </Button>
   );
 }
 
@@ -107,7 +108,7 @@ export function ProjectSettingsDialog({
     mutationFn: () => verifyProjectDomain({ data: { projectId } }),
     onSuccess: async (r) => {
       if (r.verified) toast.success("Domain connected");
-      else toast.error("DNS is not pointing to Pellux yet. It can take up to 24 hours.");
+      else toast.error(r.message);
       await refresh();
     },
     onError: (e) => toast.error(e instanceof Error ? e.message : "Could not check the domain."),
@@ -259,7 +260,8 @@ export function ProjectSettingsDialog({
                     {verified ? (live ? "Active" : "Connected — publish to go live") : "Waiting for DNS"}
                   </span>
                 </div>
-                <p className="text-muted-foreground">Add this record at your domain provider (tap to copy):</p>
+                <p className="text-muted-foreground">Add the records at the provider serving your nameservers (tap to copy):</p>
+                {state.data?.dnsRecords?.length ? <div className="min-w-0 space-y-3">{state.data.dnsRecords.map(record => <div key={`${record.type}:${record.name}`} className="min-w-0 space-y-1 border-b border-border pb-2"><span className="font-medium">{record.type}</span><CopyCell value={record.name} wrap/><CopyCell value={record.value} wrap/></div>)}<p className="text-muted-foreground">A records route visitors; TXT records prove ownership for HTTPS hosting. Both are required. Once they resolve, this address enables sign-in on its next visit.</p></div> : <>
                 <div className="grid grid-cols-[auto_1fr_1fr] gap-x-3 gap-y-1 font-mono">
                   <span className="text-muted-foreground">Type</span>
                   <span className="text-muted-foreground">Name</span>
@@ -271,7 +273,8 @@ export function ProjectSettingsDialog({
                 {host === "@" && (
                   <p className="text-muted-foreground">Root domains: use ALIAS/ANAME or CNAME flattening. If your provider doesn't support it, use a subdomain like app or www.</p>
                 )}
-                <p className="text-muted-foreground">Remove any old A or CNAME records with the same name. DNS changes can take up to 24 hours.</p>
+                </>}
+                <p className="text-muted-foreground">Correct conflicting website records for the same name. Keep your email records unchanged. Hosting also needs its ownership proof and HTTPS certificate.</p>
                 {!live && <p className="text-muted-foreground">The project must be published to show on this domain.</p>}
                 <div className="flex gap-2">
                   <Button size="sm" variant="outline" onClick={() => verify.mutate()} disabled={verify.isPending}>

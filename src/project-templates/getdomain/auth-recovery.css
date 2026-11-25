@@ -1,0 +1,22 @@
+.modal-backdrop.open {
+  opacity: 1;
+  visibility: visible;
+}
+.modal-card {
+  width: 100%;
+  max-width: 520px;
+  max-height: 90dvh;
+  overflow-y: auto;
+  background: var(--bg-surface);
+  color: var(--text-main);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-lg);
+}
+#gd-transfer-inbox article,
+#gd-transfer-inbox p,
+#gd-transfer-settings,
+#gd-transfer-request-status {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

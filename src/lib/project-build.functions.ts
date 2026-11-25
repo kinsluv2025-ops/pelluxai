@@ -115,12 +115,19 @@ export const getPublishState = createServerFn({ method: "GET" })
       .select("is_published, published_slug, published_at, custom_domain, custom_domain_verified")
       .eq("id", data.projectId)
       .maybeSingle();
+    const { data: owned } = await context.supabase.from("projects").select("id").eq("id", data.projectId).eq("user_id", context.userId).maybeSingle();
+    const dnsRecords = owned ? await (async () => {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { hostingDnsRecords } = await import("@/lib/project-domain-dns.server");
+      return hostingDnsRecords(supabaseAdmin, data.projectId);
+    })() : [];
     return {
       isPublished: Boolean(row?.is_published),
       slug: (row?.published_slug as string | null) ?? null,
       publishedAt: (row?.published_at as string | null) ?? null,
       customDomain: (row?.custom_domain as string | null) ?? null,
       domainVerified: Boolean(row?.custom_domain_verified),
+      dnsRecords,
     };
   });
 
@@ -130,15 +137,6 @@ const domainSchema = z
   .toLowerCase()
   .regex(/^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/, "Enter a domain like app.example.com")
   .refine((d) => !/(^|\.)(pelluxai\.com|lovable\.app|lovable\.dev)$/.test(d), "Use a domain you own.");
-
-async function dnsLookup(name: string, type: "A" | "CNAME") {
-  const res = await fetch(`https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(name)}&type=${type}`, {
-    headers: { accept: "application/dns-json" },
-    signal: AbortSignal.timeout(8_000),
-  });
-  const json = (await res.json()) as { Answer?: { type: number; data: string }[] };
-  return (json.Answer ?? []).map((a) => a.data.replace(/\.$/, "").toLowerCase());
-}
 
 /** Save a custom domain for a project and check whether its DNS already points to Pellux. */
 export const setProjectDomain = createServerFn({ method: "POST" })
@@ -171,26 +169,21 @@ export const verifyProjectDomain = createServerFn({ method: "POST" })
       .maybeSingle();
     const domain = row?.custom_domain as string | undefined;
     if (!domain) throw new Error("Add a domain first.");
-    let verified = false;
-    try {
-      const [cname, a, target] = await Promise.all([
-        dnsLookup(domain, "CNAME"),
-        dnsLookup(domain, "A"),
-        dnsLookup("pelluxai.com", "A"),
-      ]);
-      verified = cname.includes("pelluxai.com") || (a.length > 0 && a.some((ip) => target.includes(ip)));
-    } catch {
-      throw new Error("Could not check DNS right now. Try again in a minute.");
-    }
-    await (context.supabase as any)
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { verifyStoredProjectDns } = await import("@/lib/project-domain-dns.server");
+    const result = await verifyStoredProjectDns(supabaseAdmin, data.projectId, domain);
+    if (!result.available) throw new Error(result.message);
+    const verified = result.verified;
+    const { error } = await (context.supabase as any)
       .from("projects")
       .update({ custom_domain_verified: verified })
       .eq("id", data.projectId)
       .eq("user_id", context.userId);
+    if (error) throw new Error("Could not save domain verification");
     if (verified) {
       try { await (await import("@/lib/notify.server")).sendPendingNotificationEmails(context.userId); } catch { /* best-effort */ }
     }
-    return { verified };
+    return { verified, message: result.message };
   });
 
 /** Chat mode: AI answers questions about the project; no files are changed. */

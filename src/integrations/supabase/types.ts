@@ -552,6 +552,63 @@ export type Database = {
           },
         ]
       }
+      domain_transfer_requests: {
+        Row: {
+          account_id: string
+          contact_email: string | null
+          created_at: string
+          current_registrar: string
+          domain: string
+          id: string
+          offer_percent: number
+          offer_scope: string
+          project_id: string
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          account_id: string
+          contact_email?: string | null
+          created_at?: string
+          current_registrar: string
+          domain: string
+          id?: string
+          offer_percent?: number
+          offer_scope?: string
+          project_id: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          account_id?: string
+          contact_email?: string | null
+          created_at?: string
+          current_registrar?: string
+          domain?: string
+          id?: string
+          offer_percent?: number
+          offer_scope?: string
+          project_id?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "domain_transfer_requests_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "project_accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "domain_transfer_requests_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       error_logs: {
         Row: {
           created_at: string

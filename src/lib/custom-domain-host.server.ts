@@ -1,6 +1,7 @@
 const OWN_HOSTS = /(^|\.)(lovable\.app|lovable\.dev|lovableproject\.com)$|^(www\.)?pelluxai\.(com|app)$|^localhost$|^127\./;
 const RESERVED_SUBS = new Set(["www", "api", "app", "admin", "mail", "docs"]);
 const SANDBOX = "sandbox allow-scripts allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox";
+const dnsCheckTimes = new Map<string, number>();
 
 /**
  * Owner-authored HTML always runs sandboxed. Pages on shared Pellux hosts
@@ -41,7 +42,7 @@ export async function serveCustomDomain(request: Request): Promise<Response | nu
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
   const sub = host.match(/^([a-z0-9][a-z0-9-]{1,47})\.pelluxai\.(?:com|app)$/)?.[1];
-  let query = (supabaseAdmin as any).from("projects").select("id, custom_domain_verified").eq("is_published", true);
+  let query = (supabaseAdmin as any).from("projects").select("id, custom_domain, custom_domain_verified").eq("is_published", true);
   if (sub) {
     if (RESERVED_SUBS.has(sub)) return null;
     query = query.eq("published_slug", sub);
@@ -60,7 +61,26 @@ export async function serveCustomDomain(request: Request): Promise<Response | nu
     .maybeSingle();
   if (!file) return new Response("This project has no index.html yet.", { status: 404 });
   const { renderPublishedHtml } = await import("@/lib/published-html.server");
-  const ownOrigin = !sub && project.custom_domain_verified === true;
+  let ownOrigin = !sub && project.custom_domain_verified === true;
+  // An arriving HTTPS visit after hosting DNS becomes ready activates the custom
+  // origin without a scheduled job. Keep unverified projects sandboxed on failure.
+  if (!sub && !ownOrigin && project.custom_domain && url.protocol === "https:" && Date.now() - (dnsCheckTimes.get(project.id) ?? 0) > 60_000) {
+    if (dnsCheckTimes.size > 500) dnsCheckTimes.clear();
+    dnsCheckTimes.set(project.id, Date.now());
+    try {
+      const { hostingDnsRecords, inspectDomainDns, canAutomaticallyActivateDomain } = await import("@/lib/project-domain-dns.server");
+      const records = await hostingDnsRecords(supabaseAdmin, project.id);
+      // Automatic activation is only for explicitly configured hosting records,
+      // never merely a customer claim or the shared hosting address.
+      if (canAutomaticallyActivateDomain(project.custom_domain, records)) {
+        const result = await inspectDomainDns(project.custom_domain, records);
+        if (result.available && result.verified) {
+          const { data: changed, error } = await (supabaseAdmin as any).from("projects").update({ custom_domain_verified: true }).eq("id", project.id).eq("custom_domain", project.custom_domain).eq("custom_domain_verified", false).select("id");
+          if (!error && changed?.length) ownOrigin = true;
+        }
+      }
+    } catch { /* DNS outages must not enable an unverified origin. */ }
+  }
   return new Response(await renderPublishedHtml(supabaseAdmin, project.id, file.content), {
     headers: pageHeaders(ownOrigin),
   });

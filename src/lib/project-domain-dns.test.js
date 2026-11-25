@@ -1,0 +1,31 @@
+import { describe, expect, it } from "vitest";
+import { inspectDomainDns, canAutomaticallyActivateDomain } from "./project-domain-dns.server";
+
+const records = [{ type: "A", name: "getdomain.com", value: "185.158.133.1" }, { type: "TXT", name: "_lovable.getdomain.com", value: "lovable_verify=expected-proof" }];
+function dns(addresses, proof = '"lovable_verify=expected-proof"') {
+  return async url => {
+    const query = new URL(url);
+    const isTxt = query.searchParams.get("type") === "TXT";
+    return Response.json({ Status: 0, Answer: isTxt ? (proof ? [{ type: 16, data: proof }] : []) : addresses.map(data => ({ type: 1, data })) });
+  };
+}
+describe("GetDomain DNS verification", () => {
+  it("requires explicitly configured routing and ownership proof before automatic activation", () => {
+    expect(canAutomaticallyActivateDomain("getdomain.com", records)).toBe(true);
+    expect(canAutomaticallyActivateDomain("getdomain.com", records.filter(record => record.type === "A"))).toBe(false);
+    expect(canAutomaticallyActivateDomain("other.example", records)).toBe(false);
+  });
+  it("does not enable the custom origin until both the hosting A record and ownership TXT record resolve", async () => {
+    expect((await inspectDomainDns("getdomain.com", records, dns(["185.158.133.1"], ""))).verified).toBe(false);
+    expect((await inspectDomainDns("getdomain.com", records, dns([]))).verified).toBe(false);
+    expect((await inspectDomainDns("getdomain.com", records, dns(["185.158.133.1"]))).verified).toBe(true);
+  });
+  it("rejects conflicting A records even when one address is correct", async () => {
+    expect((await inspectDomainDns("getdomain.com", records, dns(["185.158.133.1", "192.0.2.1"]))).verified).toBe(false);
+  });
+  it("does not clear saved verification on a resolver outage", async () => {
+    const result = await inspectDomainDns("getdomain.com", records, async () => { throw new Error("timeout"); });
+    expect(result.available).toBe(false);
+    expect(result.verified).toBe(false);
+  });
+});
