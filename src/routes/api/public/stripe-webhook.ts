@@ -39,6 +39,22 @@ export const Route = createFileRoute("/api/public/stripe-webhook")({
             const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
             const { error } = await supabaseAdmin.rpc("complete_domain_order", payment);
             if (error) return new Response("Domain fulfillment needs retry", { status: 500 });
+            const { data: items, error: itemError } = await supabaseAdmin.from("domain_order_items").select("renewal_price_cents").eq("order_id", payment.p_order);
+            if (itemError) return new Response("Domain billing needs retry", { status: 500 });
+            if (items?.some(item => item.renewal_price_cents !== null)) {
+              const { stripeObjectId } = await import("@/lib/domain-billing");
+              const subscriptionId = stripeObjectId(obj["subscription"]);
+              const customerId = stripeObjectId(obj["customer"]);
+              if (obj["mode"] !== "subscription" || !subscriptionId || !customerId) return new Response("Domain billing mismatch", { status: 500 });
+              const { error: linked } = await supabaseAdmin.from("domain_orders").update({ stripe_subscription_id: subscriptionId, stripe_customer_id: customerId }).eq("id", payment.p_order).eq("stripe_session_id", payment.p_session);
+              if (linked) return new Response("Domain billing needs retry", { status: 500 });
+              try {
+                const { syncDomainSubscription } = await import("@/lib/domain-billing.server");
+                await syncDomainSubscription(supabaseAdmin, subscriptionId);
+              } catch { return new Response("Domain billing needs retry", { status: 500 }); }
+              // Annual billing does not push ownership out of the seller's registrar account.
+              return new Response("ok", { status: 200 });
+            }
             try {
               const { data: o } = await supabaseAdmin.from("domain_orders").select("project_id").eq("id", payment.p_order).maybeSingle();
               const { runDomainTransfer } = await import("@/lib/domain-transfer.server");
@@ -49,6 +65,17 @@ export const Route = createFileRoute("/api/public/stripe-webhook")({
           if ((obj["metadata"] as Record<string, string> | undefined)?.["domain_order_id"]) {
             return new Response("Awaiting confirmed payment", { status: 200 });
           }
+        }
+
+        const { domainEventSubscription } = await import("@/lib/domain-billing");
+        const domainSubscriptionId = domainEventSubscription(event.type ?? "", obj);
+        if (domainSubscriptionId) {
+          try {
+            const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+            const { syncDomainSubscription } = await import("@/lib/domain-billing.server");
+            if (await syncDomainSubscription(supabaseAdmin, domainSubscriptionId)) return new Response("ok", { status: 200 });
+          } catch { return new Response("Domain billing needs retry", { status: 500 }); }
+          if ((obj["metadata"] as Record<string, string> | undefined)?.["domain_order_id"]) return new Response("Awaiting domain checkout", { status: 200 });
         }
 
         // Monthly developer plan lifecycle.

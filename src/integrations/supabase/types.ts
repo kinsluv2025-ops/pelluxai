@@ -351,6 +351,7 @@ export type Database = {
           name: string
           price_cents: number
           project_id: string
+          renewal_price_cents: number | null
           reserved_order: string | null
           reserved_until: string | null
           status: string
@@ -364,6 +365,7 @@ export type Database = {
           name: string
           price_cents: number
           project_id: string
+          renewal_price_cents?: number | null
           reserved_order?: string | null
           reserved_until?: string | null
           status?: string
@@ -377,6 +379,7 @@ export type Database = {
           name?: string
           price_cents?: number
           project_id?: string
+          renewal_price_cents?: number | null
           reserved_order?: string | null
           reserved_until?: string | null
           status?: string
@@ -442,18 +445,21 @@ export type Database = {
           name: string
           order_id: string
           price_cents: number
+          renewal_price_cents: number | null
         }
         Insert: {
           listing_id: string
           name: string
           order_id: string
           price_cents: number
+          renewal_price_cents?: number | null
         }
         Update: {
           listing_id?: string
           name?: string
           order_id?: string
           price_cents?: number
+          renewal_price_cents?: number | null
         }
         Relationships: [
           {
@@ -475,12 +481,17 @@ export type Database = {
       domain_orders: {
         Row: {
           account_id: string
+          cancel_at_period_end: boolean
           created_at: string
+          current_period_end: string | null
           id: string
           paid_at: string | null
           project_id: string
           status: string
+          stripe_customer_id: string | null
           stripe_session_id: string | null
+          stripe_subscription_id: string | null
+          subscription_status: string | null
           total_cents: number
           transfer_account: string | null
           transfer_method: string | null
@@ -491,12 +502,17 @@ export type Database = {
         }
         Insert: {
           account_id: string
+          cancel_at_period_end?: boolean
           created_at?: string
+          current_period_end?: string | null
           id?: string
           paid_at?: string | null
           project_id: string
           status?: string
+          stripe_customer_id?: string | null
           stripe_session_id?: string | null
+          stripe_subscription_id?: string | null
+          subscription_status?: string | null
           total_cents: number
           transfer_account?: string | null
           transfer_method?: string | null
@@ -507,12 +523,17 @@ export type Database = {
         }
         Update: {
           account_id?: string
+          cancel_at_period_end?: boolean
           created_at?: string
+          current_period_end?: string | null
           id?: string
           paid_at?: string | null
           project_id?: string
           status?: string
+          stripe_customer_id?: string | null
           stripe_session_id?: string | null
+          stripe_subscription_id?: string | null
+          subscription_status?: string | null
           total_cents?: number
           transfer_account?: string | null
           transfer_method?: string | null

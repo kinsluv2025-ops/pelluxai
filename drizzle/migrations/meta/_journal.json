@@ -337,6 +337,13 @@
       "when": 1795579105129,
       "tag": "0047_domain_listing_minimum_99_cents",
       "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1795581151938,
+      "tag": "0048_domain_annual_billing",
+      "breakpoints": true
     }
   ]
 }

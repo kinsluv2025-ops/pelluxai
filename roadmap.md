@@ -1,5 +1,11 @@
 # Pellux AI roadmap
 
+## Annual domain billing
+- [x] Add opt-in first-year/annual renewal pricing without changing samples or Home; all 1,000 sample listings still have no recurring price.
+- [x] Create annual Stripe checkout with once-only first-invoice discount, reservation price snapshots, current signed subscription/invoice event handling, owner cancellation and buyer portal action; registrar renewal remains separate.
+- [x] Nineteen tests pass; owner saved $0.99/$19 on an unpublished temporary project and read both prices after reload on phone/desktop, with no overflow or browser errors; test project removed and build OK.
+- [ ] Verify Stripe checkout/payment/renewal/cancellation end-to-end: saved webhook present, but Stripe connection test does not report connected; requires working Stripe credentials, test billing and deployment. No real domain listing or payment created.
+
 ## Publish GetDomain samples
 - [x] Add Marketplace browsing to GetDomain's saved page without replacing Home: search, extension/category filters, 40-row pages, retry and sample-only display without purchase controls.
 - [x] Phone and desktop visitor checks verify 1,000 rows, 500 AI rows, $0.99 prices, name search, direct-link reload and return Home; eight existing price/payment tests pass.

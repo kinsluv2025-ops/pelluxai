@@ -1338,7 +1338,7 @@ function PaymentsPanel() {
         {r && (
           <p className={`text-sm ${r.ok ? "text-primary" : "text-destructive"}`}>
             {r.ok ? `Connected (${r.live ? "live mode" : "test mode"}).` : r.error}{" "}
-            {r.webhook ? "Webhook signing secret saved." : "Webhook signing secret missing — payments won't add credits."}
+            {r.webhook ? "Webhook signing secret saved." : "Webhook signing secret missing — payment fulfillment and annual domain billing need this secret."}
           </p>
         )}
       </section>
@@ -1351,8 +1351,9 @@ function PaymentsPanel() {
         <div className="rounded-xl border border-border bg-card p-4 text-xs text-muted-foreground">
           <p className="mb-1 font-medium text-foreground">Stripe webhook endpoint</p>
           <p>
-            Add a webhook in Stripe for <code className="text-foreground">checkout.session.completed</code> and{" "}
-            <code className="text-foreground">customer.subscription.created/updated/deleted</code> pointing at:
+            Add a webhook in Stripe for <code className="text-foreground">checkout.session.completed</code>, <code className="text-foreground">checkout.session.async_payment_succeeded</code>,{" "}
+            <code className="text-foreground">customer.subscription.created</code>, <code className="text-foreground">customer.subscription.updated</code>, <code className="text-foreground">customer.subscription.deleted</code>,{" "}
+            <code className="text-foreground">invoice.paid</code> and <code className="text-foreground">invoice.payment_failed</code> pointing at:
           </p>
           <code className="mt-1 block break-all text-foreground">{`${SITE_URL}/api/public/stripe-webhook`}</code>
           <p className="mt-2">Pack prices and buy button IDs are set in the Plans &amp; Pricing tab.</p>

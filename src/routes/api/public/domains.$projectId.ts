@@ -3,10 +3,11 @@ import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import type { Database } from "@/integrations/supabase/types";
 import { domainPriceSchema } from "@/lib/domain-price";
+import { domainBillingSchema, domainCheckoutPricing, domainIntroCoupon } from "@/lib/domain-billing";
 
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Content-Type, Authorization", "Access-Control-Allow-Methods": "GET, POST, OPTIONS" };
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: cors });
-const listing = z.object({ id: z.string().uuid().optional(), name: z.string().trim().toLowerCase().regex(/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/), price_cents: domainPriceSchema, description: z.string().trim().max(2000), category: z.enum(["Business", "Technology", "AI", "Creative", "Lifestyle", "Finance"]), status: z.enum(["Available", "Sold"]), is_demo: z.boolean() });
+const listing = z.object({ id: z.string().uuid().optional(), name: z.string().trim().toLowerCase().regex(/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/), price_cents: domainPriceSchema, renewal_price_cents: domainPriceSchema.nullable().default(null), description: z.string().trim().max(2000), category: z.enum(["Business", "Technology", "AI", "Creative", "Lifestyle", "Finance"]), status: z.enum(["Available", "Sold"]), is_demo: z.boolean() }).refine(v => domainBillingSchema.safeParse(v).success, { message: "Annual renewal price must be at least the first-year price" });
 const REGISTRARS = ["namecheap", "godaddy", "dynadot", "porkbun"] as const;
 type Registrar = (typeof REGISTRARS)[number];
 const REGISTRAR_FIELDS: Record<Registrar, string[]> = {
@@ -51,6 +52,8 @@ const schema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("transfer_run"), orderId: z.string().uuid() }),
   z.object({ action: z.literal("transfer_update"), orderId: z.string().uuid(), status: z.enum(["Transfer pending", "Ready to push", "Pushed", "Delivered", "Transfer problem"]), note: z.string().trim().max(1000).optional() }),
   z.object({ action: z.literal("orders") }),
+  z.object({ action: z.literal("cancel_renewal"), orderId: z.string().uuid() }),
+  z.object({ action: z.literal("billing_portal"), orderId: z.string().uuid() }),
   z.object({ action: z.literal("offer"), listingId: z.string().uuid(), amount: z.number().int().min(100).max(100000000), message: z.string().max(2000) }),
   z.object({ action: z.literal("admin") }),
   z.object({ action: z.literal("save"), listing }),
@@ -80,7 +83,7 @@ export const Route = createFileRoute("/api/public/domains/$projectId")({
       if (!z.string().uuid().safeParse(params.projectId).success) return json({ error: "Unknown marketplace" }, 404);
       try {
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-        const { data, error } = await supabaseAdmin.from("domain_listings").select("id,name,price_cents,description,category,status,is_demo").eq("project_id", params.projectId).order("created_at");
+        const { data, error } = await supabaseAdmin.from("domain_listings").select("id,name,price_cents,renewal_price_cents,description,category,status,is_demo").eq("project_id", params.projectId).order("created_at");
         if (error) throw error;
         return json({ listings: data ?? [] });
       } catch { return json({ error: "Could not load domains" }, 503); }
@@ -93,7 +96,7 @@ export const Route = createFileRoute("/api/public/domains/$projectId")({
       if (!token) return json({ error: "Sign in to GetDomains with your Pellux AI email first" }, 401);
       const d = parsed.data;
       try {
-        if (d.action === "admin" || d.action === "save" || d.action === "delete" || d.action === "registrar_status" || d.action === "registrar_save" || d.action === "registrar_clear" || d.action === "registrar_test" || d.action === "transfer_run" || d.action === "transfer_update") {
+        if (d.action === "admin" || d.action === "save" || d.action === "delete" || d.action === "cancel_renewal" || d.action === "registrar_status" || d.action === "registrar_save" || d.action === "registrar_clear" || d.action === "registrar_test" || d.action === "transfer_run" || d.action === "transfer_update") {
           const client = publicClient();
           const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
           const { data: identity } = await client.auth.getUser(token).catch(() => ({ data: { user: null } }));
@@ -146,6 +149,15 @@ export const Route = createFileRoute("/api/public/domains/$projectId")({
             const { runDomainTransfer } = await import("@/lib/domain-transfer.server");
             return json(await runDomainTransfer(db, params.projectId, d.orderId));
           }
+          if (d.action === "cancel_renewal") {
+            const { data: order } = await db.from("domain_orders").select("stripe_subscription_id").eq("id", d.orderId).eq("project_id", params.projectId).eq("status", "paid").maybeSingle();
+            if (!order?.stripe_subscription_id) throw new Error("No annual billing subscription for this order");
+            const { stripeRequest } = await import("@/lib/stripe.server");
+            await stripeRequest(`/subscriptions/${encodeURIComponent(order.stripe_subscription_id)}`, { cancel_at_period_end: "true" });
+            const { syncDomainSubscription } = await import("@/lib/domain-billing.server");
+            await syncDomainSubscription(db, order.stripe_subscription_id);
+            return json({ ok: true });
+          }
           if (d.action === "transfer_update") {
             const { error } = await db.from("domain_orders").update({ transfer_status: d.status, transfer_updated_at: new Date().toISOString(), ...(d.note !== undefined ? { transfer_note: d.note } : {}) }).eq("id", d.orderId).eq("project_id", params.projectId).eq("status", "paid");
             if (error) throw new Error("Could not update transfer");
@@ -177,6 +189,15 @@ export const Route = createFileRoute("/api/public/domains/$projectId")({
         const user = await getSessionUser(params.projectId, token);
         if (!user) return json({ error: "Sign in to your buyer account first" }, 401);
         const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+        if (d.action === "billing_portal") {
+          const { data: order } = await db.from("domain_orders").select("stripe_customer_id,stripe_subscription_id").eq("id", d.orderId).eq("project_id", params.projectId).eq("account_id", user.id).eq("status", "paid").maybeSingle();
+          if (!order?.stripe_customer_id || !order.stripe_subscription_id) throw new Error("No annual billing subscription for this order");
+          const { stripeRequest } = await import("@/lib/stripe.server");
+          const { data: project } = await db.from("projects").select("published_slug").eq("id", params.projectId).maybeSingle();
+          const configuration = await stripeRequest<{ id: string }>("/billing_portal/configurations", { "business_profile[headline]": "Manage your Pellux Domains annual billing", "features[payment_method_update][enabled]": "true", "features[invoice_history][enabled]": "true", "features[subscription_cancel][enabled]": "true", "features[subscription_cancel][mode]": "at_period_end", "features[subscription_cancel][proration_behavior]": "none" }, { idempotencyKey: "pellux-domain-portal-v1" });
+          const portal = await stripeRequest<{ url: string }>("/billing_portal/sessions", { customer: order.stripe_customer_id, configuration: configuration.id, return_url: `${new URL(request.url).origin}/p/${project?.published_slug ?? "pellux-domains"}` });
+          return json({ url: portal.url });
+        }
         if (d.action === "orders") {
           const { data: orders, error } = await db.from("domain_orders").select("*,domain_order_items(*)").eq("project_id", params.projectId).eq("account_id", user.id).order("created_at", { ascending: false });
           if (error) throw new Error("Could not load orders");
@@ -204,27 +225,30 @@ export const Route = createFileRoute("/api/public/domains/$projectId")({
           } catch (e) { console.error("Offer email failed", e instanceof Error ? e.name : "unknown"); }
           return json({ ok: true });
         }
-        const { stripeSecretKey, stripeRequest } = await import("@/lib/stripe.server");
+        const { stripeSecretKey, stripeWebhookSecret, stripeRequest } = await import("@/lib/stripe.server");
         if (!(await stripeSecretKey())) throw new Error("Stripe needs a valid secret key in Pellux Admin → Providers before checkout can open.");
         const { data: orderId, error } = await db.rpc("reserve_domain_order", { p_project: params.projectId, p_account: user.id, p_ids: [...new Set(d.ids)] });
         if (error || !orderId) throw new Error(error?.message ?? "Could not reserve domains");
         try {
           const tp = d.transfer_preference;
           if (tp) await db.from("domain_orders").update({ transfer_method: tp.method ?? null, transfer_registrar: tp.registrar?.toLowerCase() ?? null, transfer_account: tp.account_identifier || null }).eq("id", orderId);
-          const { data: items, error: itemError } = await db.from("domain_order_items").select("name,price_cents").eq("order_id", orderId);
+          const { data: items, error: itemError } = await db.from("domain_order_items").select("name,price_cents,renewal_price_cents").eq("order_id", orderId);
           if (itemError || !items?.length) throw new Error("Could not load order");
           const { data: project } = await db.from("projects").select("published_slug").eq("id", params.projectId).maybeSingle();
           const origin = new URL(request.url).origin;
           const appUrl = `${origin}/p/${project?.published_slug ?? "pellux-domains"}`;
-          const form: Record<string, string> = { mode: "payment", success_url: `${appUrl}?checkout=success`, cancel_url: `${appUrl}?checkout=cancelled`, "metadata[domain_order_id]": orderId, "expires_at": String(Math.floor(Date.now()/1000)+1800) };
+          const pricing = domainCheckoutPricing(items);
+          if (pricing.recurring && !(await stripeWebhookSecret())) throw new Error("Save the Stripe webhook signing secret in Admin → Payments before enabling annual billing.");
+          const form: Record<string, string> = { ...pricing.form, success_url: `${appUrl}?checkout=success`, cancel_url: `${appUrl}?checkout=cancelled`, "metadata[domain_order_id]": orderId, "expires_at": String(Math.floor(Date.now()/1000)+1800) };
+          if (pricing.recurring) {
+            form["subscription_data[metadata][domain_order_id]"] = orderId;
+            if (pricing.discount > 0) {
+              const coupon = await stripeRequest<{ id: string }>("/coupons", domainIntroCoupon(pricing.discount), { idempotencyKey: `domain-promo-${orderId}` });
+              form["discounts[0][coupon]"] = coupon.id;
+            }
+          }
           if (user.email) form["customer_email"] = user.email;
-          items.forEach((item, i) => {
-            form[`line_items[${i}][price_data][currency]`] = "usd";
-            form[`line_items[${i}][price_data][unit_amount]`] = String(item.price_cents);
-            form[`line_items[${i}][price_data][product_data][name]`] = item.name;
-            form[`line_items[${i}][quantity]`] = "1";
-          });
-          const session = await stripeRequest<{ id: string; url: string }>("/checkout/sessions", form);
+          const session = await stripeRequest<{ id: string; url: string }>("/checkout/sessions", form, { idempotencyKey: `domain-checkout-${orderId}` });
           const { error: saved } = await db.from("domain_orders").update({ stripe_session_id: session.id }).eq("id", orderId);
           if (saved) throw new Error("Could not save checkout; please contact the seller");
           return json({ url: session.url });

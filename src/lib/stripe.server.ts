@@ -32,17 +32,19 @@ function encodeForm(params: Record<string, string>): string {
 export async function stripeRequest<T>(
   path: string,
   params: Record<string, string>,
+  options: { method?: "POST" | "GET"; idempotencyKey?: string } = {},
 ): Promise<T> {
   const key = await stripeSecretKey();
   if (!key) throw new StripeNotConfiguredError();
 
   const res = await fetch(`${STRIPE_API}${path}`, {
-    method: "POST",
+    method: options.method ?? "POST",
     headers: {
       Authorization: `Bearer ${key}`,
       "Content-Type": "application/x-www-form-urlencoded",
+      ...(options.idempotencyKey ? { "Idempotency-Key": options.idempotencyKey } : {}),
     },
-    body: encodeForm(params),
+    ...(options.method === "GET" ? {} : { body: encodeForm(params) }),
   });
 
   const json = (await res.json()) as T & { error?: { message?: string } };
