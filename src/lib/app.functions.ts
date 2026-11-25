@@ -1109,12 +1109,12 @@ export const proposeProjectChanges = createServerFn({ method: "POST" })
     }
     // Verify like a real dev server: missing imports, then an E2B install + build. Errors go back to the AI to fix.
     {
-      const { mergeOperations, findMissingImports } = await import("@/lib/build-verify");
+      const { mergeOperations, findMissingImports, findStaticPageIssues } = await import("@/lib/build-verify");
       const { containerVerify } = await import("@/lib/build-verify.server");
       const touched = () => new Set(operations.flatMap((op) => (op.type === "RENAME_FILE" ? [op.newPath] : [op.path])));
       const errorsNow = async (useContainer: boolean) => {
         const merged = mergeOperations(files ?? [], operations as any);
-        const missing = findMissingImports(merged, touched());
+        const missing = [...findMissingImports(merged, touched()), ...findStaticPageIssues(merged)];
         if (missing.length) return missing.join("\n");
         return useContainer ? await containerVerify(merged, cancellation.signal) : null;
       };
