@@ -1,0 +1,2 @@
+ALTER TABLE public.domain_listings DROP CONSTRAINT domain_listings_price_cents_check;
+ALTER TABLE public.domain_listings ADD CONSTRAINT domain_listings_price_cents_check CHECK (price_cents >= 99 AND price_cents <= 100000000);

@@ -2,10 +2,11 @@ import { createFileRoute } from "@tanstack/react-router";
 import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import type { Database } from "@/integrations/supabase/types";
+import { domainPriceSchema } from "@/lib/domain-price";
 
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Content-Type, Authorization", "Access-Control-Allow-Methods": "GET, POST, OPTIONS" };
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: cors });
-const listing = z.object({ id: z.string().uuid().optional(), name: z.string().trim().toLowerCase().regex(/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/), price_cents: z.number().int().min(100).max(100000000), description: z.string().trim().max(2000), category: z.enum(["Business", "Technology", "AI", "Creative", "Lifestyle", "Finance"]), status: z.enum(["Available", "Sold"]), is_demo: z.boolean() });
+const listing = z.object({ id: z.string().uuid().optional(), name: z.string().trim().toLowerCase().regex(/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/), price_cents: domainPriceSchema, description: z.string().trim().max(2000), category: z.enum(["Business", "Technology", "AI", "Creative", "Lifestyle", "Finance"]), status: z.enum(["Available", "Sold"]), is_demo: z.boolean() });
 const REGISTRARS = ["namecheap", "godaddy", "dynadot", "porkbun"] as const;
 type Registrar = (typeof REGISTRARS)[number];
 const REGISTRAR_FIELDS: Record<Registrar, string[]> = {

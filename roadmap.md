@@ -1,5 +1,9 @@
 # Pellux AI roadmap
 
+## Requested example domains
+- [x] Add 1,000 sample .com/.ai listings at $0.99 to GetDomain's marketplace management; preserve existing records and sample purchase protections.
+- [x] Verified 500 .com + 500 .ai, all 99 cents and is_demo; signed-in phone management shows all 1,000 and the sample flag. Existing reservation function rejects samples; eight tests and build pass. GetDomain home design unchanged.
+
 ## Recurring VibeSave Failed to fetch
 - [x] Rule: Cloud accounts and saved data must remain reachable inside the project preview, without borrowing workspace credentials.
 - [x] Read startup/retry polling, signup/signin/session/signout, profiles/history/download writes, admin/video calls in the shared adapter; all use the same corrected host. Read editor compiler, version-restored adapter path, published renderer, Cloud connection status/setup, auth and project-function handlers. No background job or database function chooses this browser host; account data, permissions and settings unchanged.
