@@ -126,7 +126,10 @@ addEventListener("error",function(e){var t=e.target;if((t&&t.tagName==="SCRIPT"&
 addEventListener("unhandledrejection",function(e){if(bad(e.reason&&e.reason.message||e.reason))recover()});
 addEventListener("vite:preloadError",function(e){e.preventDefault();recover()});
 function blank(){var b=document.body;if(!b)return true;var t=(b.innerText||"").replace(/Pellux AI was just updated\. Reload to continue\.|Reload/g,"").trim();return t.length<2}
-var n=0,w=setInterval(function(){n++;if(window.__pelluxModuleFailed||!window.__pelluxReady||blank()){if(n>=2||window.__pelluxModuleFailed)banner()}else{var e=document.getElementById("pellux-reload-banner");if(e&&!window.__pelluxModuleFailed)e.remove()}if(n>=10&&!window.__pelluxModuleFailed&&!blank())clearInterval(w)},3000);})();`;
+// Only real evidence raises the bar: an actual module/chunk load failure, or a screen that
+// stays empty across several checks. A page that is merely slow, or that never reports
+// "ready", must not show it — that was the false alarm on healthy projects like LuxMail.
+var n=0,empty=0,w=setInterval(function(){n++;if(blank())empty++;else empty=0;if(window.__pelluxModuleFailed||empty>=3){banner()}else{var e=document.getElementById("pellux-reload-banner");if(e&&!window.__pelluxModuleFailed)e.remove()}if(n>=12&&!window.__pelluxModuleFailed&&!blank())clearInterval(w)},3000);})();`;
 
 function RootShell({ children }: { children: ReactNode }) {
   return (

@@ -226,3 +226,7 @@
 - [ ] Open the DNS, mailbox search and compose windows on the live site: blocked because sign-in there does not hold the session — the server returns a valid token, but the published page runs in an opaque-origin sandbox where the session is lost on reload, so the dashboard cannot be reached. Temporary sign-up accounts created for the check were deleted.
 - [x] Chat page: Reload button instead of blank screen after updates
 - [x] Chat page: Menu button in top bar
+
+## Reload message false alarm on LuxMail
+- [x] Show the "Pellux AI was just updated. Reload to continue." bar only on real evidence: an actual module/chunk load failure, or a screen that stays empty across three checks. A page that merely stops reporting "ready" no longer triggers it.
+- [x] Verified with a signed-in LuxMail builder page (no bar over 20s with "ready" forced false) and a broken /chat load (bar still appears); build OK.
