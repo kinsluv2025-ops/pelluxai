@@ -193,13 +193,15 @@ export const getProviderStatus = createServerFn({ method: "GET" })
   .middleware([requireActiveUser])
   .handler(async () => {
   const { providerStatus, readProviderSettings } = await import("@/lib/ai/providers.server");
-  // Only configured/enabled status and model ids — never key material.
+  // Only whether each kind is usable — model choices and settings stay admin-only.
   const status = providerStatus();
   const settings = await readProviderSettings();
+  const usable = (kind: "text" | "image" | "video") =>
+    Boolean(status[kind].configured) && settings[kind].enabled !== false;
   return {
-    text: { ...status.text, ...settings.text, defaultModel: settings.text.default_model ?? status.text.defaultModel },
-    image: { ...status.image, ...settings.image, defaultModel: settings.image.default_model ?? status.image.defaultModel },
-    video: { ...status.video, ...settings.video, defaultModel: settings.video.default_model ?? status.video.defaultModel },
+    text: { configured: usable("text") },
+    image: { configured: usable("image") },
+    video: { configured: usable("video") },
   };
 });
 
