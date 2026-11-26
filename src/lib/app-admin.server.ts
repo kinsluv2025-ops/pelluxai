@@ -14,7 +14,24 @@ export async function checkAppAdmin(db: any, projectId: string, accountId: strin
 export const PUBLIC_PAYMENT_FIELDS = [
   "activeGateway", "stripePublishableKey", "paypalClientId", "paystackPublicKey",
   "bankName", "bankAccountName", "bankAccountNumber",
+  "monthlyPlanName", "monthlyPrice", "monthlyCurrency", "stripeMonthlyLink",
 ] as const;
+
+/** Monthly plan fields any signed-in app visitor may read so they can subscribe. */
+export const PUBLIC_PLAN_FIELDS = ["monthlyPlanName", "monthlyPrice", "monthlyCurrency", "stripeMonthlyLink"] as const;
+
+/** Project-scoped Resend key name in service-role-only project_secrets. */
+export const APP_RESEND_SECRET = "APP_RESEND_API_KEY";
+
+/** Returns an error message, or null when the value looks like a Resend API key. */
+export function checkResendKey(key: unknown): string | null {
+  if (typeof key !== "string" || !/^re_[A-Za-z0-9_]{10,200}$/.test(key.trim())) return "That doesn't look like a Resend API key (it starts with re_).";
+  return null;
+}
+
+export function maskKey(key: string): string {
+  return key.length > 8 ? `re_••••${key.slice(-4)}` : "re_••••";
+}
 
 const SECRET_LOOKING = /^(sk_|rk_|whsec_|sk-)|secret/i;
 
@@ -33,6 +50,8 @@ export function cleanPaymentSettings(input: unknown): { settings: Record<string,
     if (!(PUBLIC_PAYMENT_FIELDS as readonly string[]).includes(k)) { rejected.push(k); continue; }
     const val = String(v ?? "").trim().slice(0, 200);
     if (SECRET_LOOKING.test(val)) { rejected.push(k); continue; }
+    if (k === "stripeMonthlyLink" && val && !/^https:\/\/(buy\.stripe\.com|checkout\.stripe\.com)\//.test(val)) { rejected.push(k); continue; }
+    if (k === "monthlyPrice" && val && !/^\d{1,6}(\.\d{1,2})?$/.test(val)) { rejected.push(k); continue; }
     settings[k] = val;
   }
   return { settings, rejected };

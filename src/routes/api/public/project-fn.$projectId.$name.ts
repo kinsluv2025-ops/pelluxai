@@ -14,7 +14,7 @@ const NAMES = ["bot-control", "bot-tick", "lbank-balance", "mail-store", "app-ad
 const SECRET_KEYS = new Set(["lbank_api_key", "lbank_secret_key", "api_key", "secret_key", "supabase_key", "vps_api_key"]);
 const body = z
   .object({
-    action: z.enum(["status", "start", "stop", "balance", "get-config", "set-config", "get-stats", "test-keys", "volume-hourly", "get-state", "set-state", "whoami", "list-users", "get-payments", "set-payments", "set-password", "query"]).optional(),
+    action: z.enum(["status", "start", "stop", "balance", "get-config", "set-config", "get-stats", "test-keys", "volume-hourly", "get-state", "set-state", "whoami", "list-users", "get-payments", "set-payments", "set-password", "query", "get-plan", "resend-status", "resend-save", "resend-clear", "resend-test"]).optional(),
     state: z.string().max(1_500_000).optional(),
     hours: z.number().int().min(1).max(720).optional(),
     filled: z.boolean().optional(),
@@ -162,9 +162,48 @@ export const Route = createFileRoute("/api/public/project-fn/$projectId/$name")(
           const { checkAppAdmin, PUBLIC_PAYMENT_FIELDS, cleanPaymentSettings, checkNewPassword } = await import("@/lib/app-admin.server");
           const isAdmin = await checkAppAdmin(db, projectId, user.id as string);
           if (input.action === "whoami") return json({ isAdmin });
-          if (!isAdmin) return json({ error: "forbidden" }, 403);
           // Project-wide settings are stored under the project id as the account key.
           const payKey = { project_id: projectId, account_id: projectId, config_key: "payment_settings" };
+          if (input.action === "get-plan") {
+            const { PUBLIC_PLAN_FIELDS } = await import("@/lib/app-admin.server");
+            const { data } = await (db as any).from("project_fn_config").select("config_value").match(payKey).maybeSingle();
+            let raw: unknown = {};
+            try { raw = data?.config_value ? JSON.parse(data.config_value) : {}; } catch {}
+            const all = cleanPaymentSettings(raw).settings;
+            const plan: Record<string, string> = {};
+            for (const f of PUBLIC_PLAN_FIELDS) if (all[f]) plan[f] = all[f];
+            return json({ plan });
+          }
+          if (!isAdmin) return json({ error: "forbidden" }, 403);
+          if (input.action?.startsWith("resend-")) {
+            const { APP_RESEND_SECRET, checkResendKey, maskKey } = await import("@/lib/app-admin.server");
+            const sk = { project_id: projectId, name: APP_RESEND_SECRET };
+            const load = async () => ((await (db as any).from("project_secrets").select("value").match(sk).maybeSingle()).data?.value as string | undefined) ?? null;
+            if (input.action === "resend-save") {
+              const key = String((input as any).apiKey ?? "").trim();
+              const bad = checkResendKey(key);
+              if (bad) return json({ error: bad }, 400);
+              const { error } = await (db as any).from("project_secrets").upsert({ ...sk, value: key, updated_at: new Date().toISOString() }, { onConflict: "project_id,name" });
+              if (error) return json({ error: "internal_error" }, 500);
+              return json({ connected: true, preview: maskKey(key) });
+            }
+            if (input.action === "resend-clear") {
+              await (db as any).from("project_secrets").delete().match(sk);
+              return json({ connected: false });
+            }
+            const key = await load();
+            if (input.action === "resend-status") return json({ connected: Boolean(key), preview: key ? maskKey(key) : null });
+            // resend-test: one email to the admin's own verified address only.
+            if (!key) return json({ error: "Save a Resend API key first." }, 400);
+            if (limited(`${projectId}:resend-test`, 5)) return json({ error: "rate_limited" }, 429);
+            const { data: me } = await (db as any).from("project_accounts").select("email").eq("id", user.id).maybeSingle();
+            const from = String((input as any).from ?? "").trim() || "onboarding@resend.dev";
+            if (!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(from) || from.length > 254) return json({ error: "Enter a valid sender address." }, 400);
+            const r = await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" }, body: JSON.stringify({ from, to: [me?.email], subject: "Resend is connected", text: "This test email confirms your Resend key works with your app." }) });
+            if (r.ok) return json({ ok: true, to: me?.email });
+            const msg = r.status === 401 || r.status === 403 ? "Resend rejected the key or sender. Check the key and use a sender on a domain you verified in Resend." : "Resend couldn't send the test email right now.";
+            return json({ error: msg }, 400);
+          }
           if (input.action === "list-users") {
             const { data } = await (db as any).from("project_accounts").select("email, phone, display_name, provider, created_at, last_sign_in_at, email_verified").eq("project_id", projectId).order("created_at", { ascending: false }).limit(500);
             return json({ users: data ?? [] });

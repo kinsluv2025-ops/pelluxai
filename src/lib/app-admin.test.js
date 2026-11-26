@@ -20,3 +20,16 @@ describe("owner set password", () => {
     expect(checkNewPassword("a@b.com", "12345678")).toBeNull();
   });
 });
+import { checkResendKey } from "./app-admin.server";
+describe("app Resend key and monthly plan", () => {
+  it("rejects keys not starting with re_", () => {
+    expect(checkResendKey("sk_live_1234567890abc")).not.toBeNull();
+  });
+  it("accepts a Resend key", () => {
+    expect(checkResendKey("re_1234567890abcdef")).toBeNull();
+  });
+  it("accepts only Stripe payment links for the monthly plan", () => {
+    expect(cleanPaymentSettings({ stripeMonthlyLink: "https://evil.example/pay" }).rejected).toEqual(["stripeMonthlyLink"]);
+    expect(cleanPaymentSettings({ stripeMonthlyLink: "https://buy.stripe.com/abc" }).settings).toEqual({ stripeMonthlyLink: "https://buy.stripe.com/abc" });
+  });
+});
