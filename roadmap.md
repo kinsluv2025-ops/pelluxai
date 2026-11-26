@@ -224,3 +224,5 @@
 ## LuxMail phone layouts published
 - [x] Republished LuxMail from the builder as the owner; live published_at refreshed and the served page at pelluxai.com/p/luxmail contains the phone-layout styles (bottom-sheet dialog, safe-area padding, full-width search, wrapping DNS values). Page loads at 390x844 with no page errors.
 - [ ] Open the DNS, mailbox search and compose windows on the live site: blocked because sign-in there does not hold the session — the server returns a valid token, but the published page runs in an opaque-origin sandbox where the session is lost on reload, so the dashboard cannot be reached. Temporary sign-up accounts created for the check were deleted.
+- [x] Chat page: Reload button instead of blank screen after updates
+- [x] Chat page: Menu button in top bar

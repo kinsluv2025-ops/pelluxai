@@ -6,7 +6,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import rehypeHighlight from "rehype-highlight";
-import { Brain, Copy, Palette, Download, FileText, Paperclip, Plus, RefreshCw, Square, Trash2, Pencil, X, Volume2, ArrowUp, Menu, Image, Film, MessageCircle } from "lucide-react";
+import { Brain, Copy, Palette, Download, FileText, Paperclip, Plus, RefreshCw, Square, Trash2, Pencil, X, Volume2, ArrowUp, Menu, Image, Film, MessageCircle, Sparkles } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { ChatMediaCard } from '@/components/chat-media-card';
 import { createChatMedia } from '@/lib/chat-media.functions';
@@ -519,7 +519,20 @@ function ChatPage() {
             <Button variant="ghost" size="icon" className="size-8 shrink-0 lg:hidden" aria-label="Open chat history" aria-expanded={historyOpen} onClick={() => setHistoryOpen(true)}><Menu className="size-4" /></Button>
             <h1 className="truncate text-base font-medium">Pellux Chat</h1>
           </div>
-          <span className="text-xs text-muted-foreground">Private chat</span>
+          <div className="flex items-center gap-2">
+            <span className="hidden text-xs text-muted-foreground sm:inline">Private chat</span>
+            <DropdownMenu><DropdownMenuTrigger asChild>
+              <Button variant="outline" size="sm" className="gap-1.5" aria-label="Open menu"><Menu className="size-4" />Menu</Button>
+            </DropdownMenuTrigger><DropdownMenuContent align="end" className="w-52">
+              <DropdownMenuItem onSelect={() => { setAttachments([]); void navigate({ search: { c: undefined } }); }}><Plus className="size-4" />New chat</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setHistoryOpen(true)}><MessageCircle className="size-4" />Chat history</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setModel(model === DEEP_MODEL ? DEFAULT_TEXT_MODEL : DEEP_MODEL)}><Brain className="size-4" />{model === DEEP_MODEL ? "Turn off deep thinking" : "Deep thinking"}</DropdownMenuItem>
+              <DropdownMenuItem disabled={responding} onSelect={() => fileInputRef.current?.click()}><Paperclip className="size-4" />Attach files</DropdownMenuItem>
+              <DropdownMenuItem disabled={responding} onSelect={() => setCreationMode('image')}><Image className="size-4" />Create image</DropdownMenuItem>
+              <DropdownMenuItem disabled={responding} onSelect={() => setCreationMode('video')}><Film className="size-4" />Create video</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => void navigate({ to: "/" })}><Sparkles className="size-4" />Home</DropdownMenuItem>
+            </DropdownMenuContent></DropdownMenu>
+          </div>
         </header>
         <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border px-4 py-2">
           <div className="flex min-w-0 flex-wrap items-center gap-2">

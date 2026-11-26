@@ -125,7 +125,8 @@ window.__pelluxRecoverModule=recover;
 addEventListener("error",function(e){var t=e.target;if((t&&t.tagName==="SCRIPT"&&t.type==="module")||bad(e.error&&e.error.message||e.message))recover()},true);
 addEventListener("unhandledrejection",function(e){if(bad(e.reason&&e.reason.message||e.reason))recover()});
 addEventListener("vite:preloadError",function(e){e.preventDefault();recover()});
-setTimeout(function(){if(!window.__pelluxReady){banner();if(!document.body)addEventListener("DOMContentLoaded",banner,{once:true})}},12000);})();`;
+function blank(){var b=document.body;if(!b)return true;var t=(b.innerText||"").replace(/Pellux AI was just updated\. Reload to continue\.|Reload/g,"").trim();return t.length<2}
+var n=0,w=setInterval(function(){n++;if(window.__pelluxModuleFailed||!window.__pelluxReady||blank()){if(n>=2||window.__pelluxModuleFailed)banner()}else{var e=document.getElementById("pellux-reload-banner");if(e&&!window.__pelluxModuleFailed)e.remove()}if(n>=10&&!window.__pelluxModuleFailed&&!blank())clearInterval(w)},3000);})();`;
 
 function RootShell({ children }: { children: ReactNode }) {
   return (
