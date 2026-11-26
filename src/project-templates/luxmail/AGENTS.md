@@ -1,0 +1,2 @@
+- Reuse the tested project-SDK adapter in hosted LuxMail; its positional calls and user-only events preserve real identities and required verification.
+- Keep setup and compose drafts account-scoped and distinguish drafts from delivered messages; storage failures must not imply persistence or delivery.
