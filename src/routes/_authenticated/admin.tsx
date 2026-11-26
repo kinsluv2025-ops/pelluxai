@@ -23,6 +23,7 @@ import {
   adminUpdateProvider,
   adminUsageDashboard,
   adminTestPayments,
+  adminTestResend,
   adminRecentPayments,
   type AdminRole,
 } from "@/lib/admin.functions";
@@ -391,6 +392,7 @@ function AdminPage() {
               />
             ))}
           </section>
+          <ResendPanel />
           <ApiKeysPanel />
           <AdminConnectorsPanel />
         </div>
@@ -1061,7 +1063,7 @@ const KEY_LABELS: Record<string, { title: string; hint: string; withBase?: boole
   grok: { title: "Grok (xAI) API key", hint: "Get it at console.x.ai." },
   anthropic: { title: "Anthropic Claude API key", hint: "Get it at console.anthropic.com." },
   lovable: { title: "Lovable AI Gateway key", hint: "Platform AI gateway key." },
-  resend: { title: "Resend API key", hint: "Sends emails (starts with re_)." },
+  resend: { title: "Resend API key", hint: "Sends emails through your Resend account (starts with re_). Test it in the Email (Resend) box above." },
   elevenlabs: { title: "ElevenLabs API key", hint: "Voice and text-to-speech." },
   cloud_mgmt_token: { title: "Supabase management token", hint: "sbp_… token. Lets owners click Enable backend to create a Supabase project for their app." },
   cloud_org_slug: { title: "Supabase organization slug", hint: "Organization the app backends are created in." },
@@ -1385,5 +1387,36 @@ function PaymentsPanel() {
         </div>
       </section>
     </div>
+  );
+}
+
+/** Email (Resend): shows whether a key is saved and sends a test to the admin's own inbox. */
+function ResendPanel() {
+  const keys = useQuery({ queryKey: ["admin", "provider-keys"], queryFn: () => adminProviderKeys() });
+  const status = (keys.data ?? []).find((k) => k.kind === "resend");
+  const [from, setFrom] = useState("");
+  const test = useMutation({
+    mutationFn: () => adminTestResend({ data: from.trim() ? { from: from.trim() } : {} }),
+    onSuccess: (r) => (r.ok ? toast.success(`Test email sent to ${r.to}`) : toast.error(r.error)),
+    onError: (e) => toast.error(e instanceof Error ? e.message : "Not permitted."),
+  });
+  return (
+    <section className="space-y-3 rounded-xl border border-border bg-card p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-sm font-semibold">Email (Resend)</h2>
+        <span className={status?.configured ? "text-xs text-primary" : "text-xs text-muted-foreground"}>
+          {status?.configured ? `Connected · ${status.preview ?? "key saved"}` : "Not connected"}
+        </span>
+      </div>
+      <p className="text-xs text-muted-foreground">
+        Paste your Resend API key in API keys below, then send a test email to your own address. Use a sender on a domain verified in Resend, or leave it empty to use Resend's test sender.
+      </p>
+      <form className="flex flex-col gap-2 sm:flex-row" onSubmit={(e) => { e.preventDefault(); test.mutate(); }}>
+        <Input type="email" placeholder="Sender, e.g. hello@yourdomain.com (optional)" value={from} onChange={(e) => setFrom(e.target.value)} aria-label="Sender address" />
+        <Button type="submit" size="sm" disabled={test.isPending || !status?.configured}>
+          {test.isPending ? "Sending…" : "Send test email"}
+        </Button>
+      </form>
+    </section>
   );
 }

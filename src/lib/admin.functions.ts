@@ -1226,3 +1226,31 @@ export const adminRecentPayments = createServerFn({ method: "GET" })
     if (error) throw new Error(error.message);
     return data ?? [];
   });
+
+/** Checks the saved Resend key by sending one test email to the signed-in admin's own address. */
+export const adminTestResend = createServerFn({ method: "POST" })
+  .middleware([requireActiveUser])
+  .validator((d: { from?: string }) => z.object({ from: z.string().trim().max(254).optional() }).parse(d ?? {}))
+  .handler(async ({ context, data }) => {
+    await requireAdmin(context as never, ["SUPER_ADMIN"]);
+    const { resolveStoredKey } = await import("@/lib/ai/providers.server");
+    const key = await resolveStoredKey("resend");
+    if (!key) return { ok: false as const, error: "No Resend API key saved." };
+    const db = await admin();
+    const { data: u } = await db.auth.admin.getUserById(context.userId);
+    const to = u?.user?.email;
+    if (!to) return { ok: false as const, error: "Your account has no email address." };
+    const from = data.from && /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(data.from) ? data.from : "onboarding@resend.dev";
+    try {
+      const res = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ from: `Pellux AI <${from}>`, to: [to], subject: "Resend test from Pellux AI", text: "Your Resend connection works." }),
+      });
+      if (res.ok) return { ok: true as const, to };
+      if (res.status === 401 || res.status === 403) return { ok: false as const, error: res.status === 401 ? "Resend rejected the API key." : "Resend refused this sender. Verify the sender domain in Resend." };
+      return { ok: false as const, error: `Resend answered ${res.status}.` };
+    } catch {
+      return { ok: false as const, error: "Could not reach Resend." };
+    }
+  });
