@@ -1,11 +1,11 @@
 # Pellux AI roadmap
 
 ## LuxMail builder feature test
-- [ ] Finish DNS draft saving/copy feedback, mailbox filter accessibility, and compose draft preservation; show each working in the builder with a real project account.
+- [x] Finish DNS drafts, mailbox filters and compose drafts; verified in the builder with a real temporary project account (save, copy, filters, draft kept after close and reload). E2B Node 22 tests and build pass.
 - [ ] Connect Resend and confirm a real test send: blocked because the Resend connection card was declined.
 - [x] Builder saved all three additions in LuxMail version 12: DNS setup drafts, combined mailbox search/status filters, and draft-only test email composer/activity.
 - [x] Independent E2B Node 22 install and production build passed; saved logic tests passed with Bun (3 tests, 14 assertions).
-- [ ] Verify signed-in dashboard interactions: public page loads without errors, but project-account sign-in was not established; no real DNS provider or email delivery configured. Generated npm test command needs alignment with its Jest-style tests; Bun test passes.
+- [x] Real project sign-in fixed and verified; test command aligned.
 
 ## Transfer email notifications and latest publication
 - [x] Wire new transfer-request emails to the server-resolved marketplace owner with domain, registrar and account contact details; request-ID deduplication, no duplicate sends, suppression respected, and saved requests survive delivery failure. Real temporary customer submission/reload and owner Admin inbox verified; fixture removed. Actual email delivery awaits sender reconnection.
