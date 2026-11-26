@@ -1,5 +1,11 @@
 # Pellux AI roadmap
 
+## LuxMail builder feature test
+- [ ] Add DNS/DKIM setup dialog without invented provider records or verification.
+- [ ] Add mailbox address search and All/Active/Suspended filters.
+- [ ] Add test email compose dialog with honest delivery status and activity log.
+- [ ] Verify the saved result and E2B Node 22 build; report unavailable live services.
+
 ## Transfer email notifications and latest publication
 - [x] Wire new transfer-request emails to the server-resolved marketplace owner with domain, registrar and account contact details; request-ID deduplication, no duplicate sends, suppression respected, and saved requests survive delivery failure. Real temporary customer submission/reload and owner Admin inbox verified; fixture removed. Actual email delivery awaits sender reconnection.
 - [x] Replace all 101 deprecated server-function validators without changing their schemas; replace the deprecated paths plugin with native Vite resolution while retaining hosting plugins. All 298 tests pass; current build OK. Real owner /auth and /build and customer GetDomain flow load without page errors; no new validator warnings after reload.
