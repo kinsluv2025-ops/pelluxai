@@ -8,8 +8,8 @@ var RT=${JSON.stringify(rt)};
 var s=document.currentScript;var P=(s&&s.dataset.project)||window.PELLUX_PROJECT_ID;var B=${JSON.stringify(base)};
 var C={email:true,phone:true,google:true,apple:true,googleCustom:false,appleCustom:false};var K="pellux_auth_"+P;var L=[];var user=null;
 function wn(){try{return JSON.parse(window.name||"{}")}catch(e){return {}}}
-function store(t){try{t?localStorage.setItem(K,t):localStorage.removeItem(K);return}catch(e){}var o=wn();if(t)o[K]=t;else delete o[K];window.name=JSON.stringify(o)}
-function tok(){try{return localStorage.getItem(K)}catch(e){return wn()[K]||null}}
+function store(t){try{t?localStorage.setItem(K,t):localStorage.removeItem(K)}catch(e){}var o=wn();if(t)o[K]=t;else delete o[K];try{window.name=JSON.stringify(o)}catch(e){}}
+function tok(){var t=null;try{t=localStorage.getItem(K)}catch(e){}return t||wn()[K]||null}
 function emit(){L.forEach(function(f){try{f(user)}catch(e){}})}
 function call(b){b.projectId=P;return fetch(B+"/api/public/project-auth",{method:"POST",headers:{"Content-Type":"text/plain;charset=UTF-8"},body:JSON.stringify(b)}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||"Request failed");return j})})}
 function ok(r){if(r&&r.verificationRequired)return r.phone?{verificationRequired:true,phone:r.phone}:{verificationRequired:true,email:r.email};store(r.token);user=r.user;emit();return r.user}
