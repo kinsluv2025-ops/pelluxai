@@ -1,0 +1,77 @@
+/* YDM Admin: owner-only registrar keys and read-only availability, booking and transfer checks. Server re-verifies the owner on every call. */
+(function () {
+  const providers = {
+    namecheap: { label: 'Namecheap', fields: [['API_USER', 'API user'], ['API_KEY', 'API key'], ['CLIENT_IP', 'Allowed IP address']] },
+    godaddy: { label: 'GoDaddy', fields: [['API_KEY', 'API key'], ['API_SECRET', 'API secret']] },
+    dynadot: { label: 'Dynadot', fields: [['API_KEY', 'API key']] },
+    porkbun: { label: 'Porkbun', fields: [['API_KEY', 'API key'], ['SECRET_KEY', 'Secret API key']] }
+  };
+  const sandboxable = { namecheap: true, godaddy: true };
+  let saved = {};
+  let busy = false;
+  const el = (tag, props = {}, kids = []) => { const n = document.createElement(tag); Object.assign(n, props); for (const k of kids) n.append(k); return n; };
+  const call = body => window.PelluxAuth.domainMarketplace(body);
+  function build() {
+    const admin = document.getElementById('view-admin');
+    if (!admin || document.getElementById('ydm-reg-tester')) return;
+    const existing = document.getElementById('gd-transfer-settings');
+    const select = (existing && document.getElementById('gd-receiving-registrar')) || el('select', { id: 'ydm-reg-provider', className: 'select-input' }, Object.entries(providers).map(([v, p]) => el('option', { value: v, textContent: p.label })));
+    const fields = el('div', { id: 'ydm-reg-fields' });
+    const status = el('p', { id: 'ydm-reg-status', className: 'help-text' }); status.setAttribute('role', 'status');
+    const save = el('button', { type: 'submit', className: 'btn btn-primary', textContent: 'Save registrar keys' });
+    const test = el('button', { type: 'button', className: 'btn btn-outline', textContent: 'Test connection' });
+    const clear = el('button', { type: 'button', className: 'btn btn-outline', textContent: 'Remove saved keys' });
+    const form = el('form', { id: 'ydm-reg-form', className: 'ydm-reg-form' }, [el('label', { htmlFor: 'ydm-reg-provider', textContent: 'Registrar' }), select, fields, el('div', { className: 'ydm-reg-actions' }, [save, test, clear]), status]);
+    const domain = el('input', { id: 'ydm-reg-domain', className: 'text-input', placeholder: 'example.com', autocomplete: 'off', maxLength: 253 });
+    const kinds = [['availability', 'Check availability'], ['booking', 'Test booking quote'], ['transfer', 'Test transfer eligibility']];
+    const checkButtons = kinds.map(([k, label]) => { const b = el('button', { type: 'button', className: 'btn btn-outline', textContent: label }); b.dataset.kind = k; return b; });
+    const result = el('div', { id: 'ydm-reg-result', className: 'ydm-reg-result' }); result.setAttribute('role', 'status');
+    const tester = el('div', { id: 'ydm-reg-tester', className: 'ydm-reg-tester' }, [el('h4', { textContent: 'Test domain services' }), el('label', { htmlFor: 'ydm-reg-domain', textContent: 'Domain to test' }), domain, el('div', { className: 'ydm-reg-actions' }, checkButtons), result,
+      el('p', { className: 'help-text', textContent: 'These tests ask your registrar and the public registry. They never buy, charge or move a domain.' })]);
+    const section = el('section', { id: 'gd-transfer-settings', className: 'ydm-reg-card' }, [el('h3', { textContent: 'Registrar connection' }),
+      el('p', { className: 'text-muted', textContent: 'Saved keys stay private on the server. After saving, they are never shown again — enter them again to change them.' }), form, tester]);
+    if (existing) existing.append(tester); else admin.prepend(section);
+
+    function renderFields() {
+      const r = select.value; const have = saved[r] || {}; fields.replaceChildren();
+      for (const [key, label] of providers[r].fields) {
+        const id = 'ydm-reg-' + key.toLowerCase();
+        const input = el('input', { id, className: 'text-input', type: key === 'CLIENT_IP' || key === 'API_USER' ? 'text' : 'password', autocomplete: 'off', maxLength: 500, placeholder: have[key] === 'Saved' ? 'Saved — leave blank to keep' : (have[key] || '') });
+        input.dataset.key = key; if (key === 'CLIENT_IP' || key === 'API_USER') input.value = key === 'CLIENT_IP' ? (have[key] || '') : '';
+        fields.append(el('label', { htmlFor: id, textContent: label }), input);
+      }
+      if (sandboxable[r]) { const box = el('input', { id: 'ydm-reg-sandbox', type: 'checkbox', checked: have.SANDBOX === 'true' }); box.dataset.key = 'SANDBOX'; fields.append(el('label', { className: 'ydm-reg-check' }, [box, ' Use the registrar\'s test (sandbox) account'])); }
+      status.textContent = Object.keys(have).length ? providers[r].label + ' keys are saved.' : 'No ' + providers[r].label + ' keys saved yet.';
+    }
+    async function refresh() { try { saved = (await call({ action: 'registrar_status' })).registrars || {}; } catch (e) { status.textContent = e.message; } renderFields(); }
+    async function guard(fn) { if (busy) return; busy = true; section.querySelectorAll('button').forEach(b => b.disabled = true); try { await fn(); } catch (e) { (existing ? result : status).textContent = e.message || 'Request failed.'; } finally { busy = false; section.querySelectorAll('button').forEach(b => b.disabled = false); } }
+    if (!existing) select.addEventListener('change', renderFields);
+    form.addEventListener('submit', ev => { ev.preventDefault(); guard(async () => {
+      const values = {}; fields.querySelectorAll('[data-key]').forEach(i => { values[i.dataset.key] = i.type === 'checkbox' ? String(i.checked) : i.value.trim(); });
+      await call({ action: 'registrar_save', registrar: select.value, fields: values }); await refresh(); status.textContent = 'Saved. Use Test connection to confirm the keys work.';
+    }); });
+    test.addEventListener('click', () => guard(async () => { const r = await call({ action: 'registrar_test', registrar: select.value }); status.textContent = (r.ok ? '✓ ' : '✗ ') + r.message; }));
+    clear.addEventListener('click', () => { if (!confirm('Remove the saved ' + providers[select.value].label + ' keys?')) return; guard(async () => { await call({ action: 'registrar_clear', registrar: select.value }); await refresh(); status.textContent = 'Keys removed.'; }); });
+    for (const b of checkButtons) b.addEventListener('click', () => guard(async () => {
+      if (!select.value) { result.textContent = 'Choose and save a registrar first.'; return; }
+      result.replaceChildren(el('p', { textContent: 'Checking…' }));
+      const r = await call({ action: 'registrar_check', registrar: select.value, kind: b.dataset.kind, domain: domain.value });
+      const lines = [];
+      if (!r.ok) lines.push('✗ ' + r.message);
+      else {
+        const q = r.quote; const price = q && q.price != null ? ' · ' + q.price.toFixed(2) + ' ' + (q.currency || '') : '';
+        if (r.kind === 'transfer') { lines.push((r.transfer.eligible ? '✓ ' : '✗ ') + r.transfer.domain + (r.transfer.eligible ? ' looks eligible to transfer in.' : ' cannot be transferred yet.')); r.transfer.reasons.forEach(x => lines.push('• ' + x)); lines.push('Final approval needs the authorization (EPP) code from the current owner.'); }
+        else if (q) { lines.push((q.available ? '✓ ' : '✗ ') + q.domain + (q.available ? ' is available' : ' is already registered') + (q.premium ? ' (premium)' : '') + price); if (r.kind === 'booking') lines.push(q.available ? 'Booking quote only — no order was placed and nothing was charged.' : 'It cannot be booked. Try Test transfer eligibility if the owner wants to move it here.'); }
+      }
+      result.replaceChildren(...lines.map(t => el('p', { textContent: t })));
+    }));
+    const style = el('style', { textContent: '.ydm-reg-card{border:1px solid var(--border,#2a3340);border-radius:14px;padding:20px;margin-bottom:24px;display:grid;gap:14px}.ydm-reg-form,.ydm-reg-tester,#ydm-reg-fields{display:grid;gap:8px}.ydm-reg-actions{display:flex;flex-wrap:wrap;gap:8px}.ydm-reg-actions .btn{min-height:44px}.ydm-reg-check{display:flex;gap:8px;align-items:center}.ydm-reg-result p{margin:4px 0;overflow-wrap:anywhere}@media(max-width:600px){.ydm-reg-actions .btn{width:100%}}' });
+    document.head.append(style);
+    section.dataset.refresh = '1'; section.refresh = refresh;
+  }
+  document.addEventListener('DOMContentLoaded', () => {
+    build();
+    const load = () => { const s = document.getElementById('gd-transfer-settings'); if (s && s.refresh && document.getElementById('view-admin')?.classList.contains('active') && window.PelluxAuth?.getUser) s.refresh(); };
+    new MutationObserver(load).observe(document.getElementById('view-admin') || document.body, { attributes: true, attributeFilter: ['class'] });
+  });
+})();
