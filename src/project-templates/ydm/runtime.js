@@ -7,8 +7,10 @@
   let verificationEmail = '';
   const draftKey = () => 'ydm_drafts_' + (currentUser?.id || 'visitor');
   function readDrafts() {
-    try { return JSON.parse(localStorage.getItem(draftKey()) || JSON.parse(window.name || '{}')[draftKey()] || '{}'); }
-    catch { return {}; }
+    let value = null;
+    try { value = localStorage.getItem(draftKey()); } catch {}
+    if (!value) { try { value = JSON.parse(window.name || '{}')[draftKey()]; } catch {} }
+    try { return JSON.parse(value || '{}'); } catch { return {}; }
   }
   function saveDrafts(values) {
     let saved = false;
@@ -111,6 +113,7 @@
     try { history.replaceState(null, '', '#' + name); } catch {}
     document.querySelectorAll('.ydm-menu').forEach(el => el.open = false);
     if (name === 'marketplace') void loadMarketplace();
+    if (name === 'admin') void PelluxAuth.invoke('app-admin', { action: 'get-payments' }).then(result => { $('ydm-stripe-public').value = result.settings?.stripePublishableKey || ''; }).catch(error => { $('payment-setup-status').style.display = 'block'; $('payment-setup-status').textContent = error.message; });
   };
   window.handleDomainSearch = function (event) {
     event.preventDefault();
@@ -129,6 +132,12 @@
     }
   };
   window.selectSuggestion = el => { $('search-view-input').value = el.dataset.domain || el.textContent.trim().split(' ')[0]; handleDomainSearch({ preventDefault() {}, target: $('search-view-input').form }); };
+  window.showSearchSuggestions = function (show) {
+    const list = $('search-autocomplete'); list.replaceChildren(); list.style.display = show ? 'block' : 'none';
+    if (!show) return;
+    for (const domain of YdmRules.search($('search-view-input').value).slice(0, 3)) { const button = document.createElement('button'); button.className = 'btn btn-outline'; button.textContent = domain; button.dataset.domain = domain; button.addEventListener('click', () => selectSuggestion(button)); list.appendChild(button); }
+  };
+  window.clearSearchResults = function () { $('search-results-section').style.display = 'none'; $('search-view-input').value = ''; $('domain-search-input').value = ''; showSearchSuggestions(false); };
   window.processCheckout = () => showToast('Domain registration is unavailable until a live registrar and payment service are connected. No payment was taken.', 'info');
   window.openCartModal = window.processCheckout;
   window.openNameserverModal = () => showToast('Change nameservers at your current registrar. YDM cannot update them until its registrar service is connected.', 'info');
@@ -145,6 +154,14 @@
     addRecord(event);
     try { saveDrafts({ ...readDrafts(), zones: dnsZones }); showToast('DNS draft saved in this tab. It has not been published.', 'info'); }
     catch (error) { showToast(error.message, 'error'); }
+  };
+  window.exportBindZone = function () {
+    const domain = $('dns-active-domain').value;
+    if (!domain) { showToast('Choose a DNS draft first.', 'info'); return; }
+    let text = '; YDM DNS draft — not published\n$ORIGIN ' + domain + '.\n';
+    for (const row of dnsZones[domain] || []) text += row.name + ' ' + row.ttl + ' IN ' + row.type + ' ' + (row.priority == null ? '' : row.priority + ' ') + row.content + '\n';
+    const url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
+    const link = document.createElement('a'); link.href = url; link.download = domain + '.zone'; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
   window.saveProfileSettings = function () {
     if (!currentUser) { showLoginModal(); return; }
@@ -165,7 +182,11 @@
   window.savePaymentSetup = async function () {
     if (!owner) return;
     const status = $('payment-setup-status'); status.style.display = 'block';
-    try { await PelluxAuth.invoke('app-admin', { action: 'payment-save', settings: { stripePublishableKey: $('ydm-stripe-public').value.trim(), activeGateway: 'stripe' } }); status.textContent = 'Public payment configuration saved. Registrar checkout is not active yet.'; }
+    try {
+      const saved = await PelluxAuth.invoke('app-admin', { action: 'get-payments' });
+      await PelluxAuth.invoke('app-admin', { action: 'set-payments', settings: { ...saved.settings, stripePublishableKey: $('ydm-stripe-public').value.trim(), activeGateway: 'stripe' } });
+      status.textContent = 'Public payment configuration saved. Registrar checkout is not active yet.';
+    }
     catch (error) { status.textContent = error.message || 'Could not save payment settings.'; }
   };
   window.viewReceiptAndClose = () => closeModal('receipt-modal');

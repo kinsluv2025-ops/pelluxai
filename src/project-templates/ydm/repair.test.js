@@ -5,6 +5,8 @@ import vm from 'node:vm';
 const context = vm.createContext({});
 vm.runInContext(readFileSync(new URL('./rules.js', import.meta.url), 'utf8'), context);
 const rules = context.YdmRules;
+const registrarContext = vm.createContext({ window: {} });
+vm.runInContext(readFileSync(new URL('./registrar.js', import.meta.url), 'utf8'), registrarContext);
 
 describe('YDM account and domain rules', () => {
   it('requires explicit server-confirmed admin access', () => {
@@ -24,5 +26,8 @@ describe('YDM account and domain rules', () => {
     expect(rules.domain('https://www.VibeSave.com')).toBe('vibesave.com');
     expect(rules.domain('example.com/path')).toBe(null);
     expect(rules.search('<script>')).toEqual([]);
+  });
+  it('never reports completed registrar actions without a connected service', async () => {
+    for (const name of ['registerDomain', 'initiateTransfer', 'syncDNS']) await expect(registrarContext.window.RegistrarAPI[name]('vibesave.com')).rejects.toThrow('not connected');
   });
 });
