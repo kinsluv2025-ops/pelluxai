@@ -215,6 +215,9 @@ export const adminSetUserRole = createServerFn({ method: "POST" })
         .eq("user_id", data.userId)
         .eq("role", data.role);
       if (error) throw new Error(error.message);
+      // Revoked admins must not keep live-room access through already-issued passes.
+      const lk = await import("@/lib/livekit.server");
+      if (!(await lk.hasActiveDevSubscription(data.userId))) await lk.closeUserLiveKitRooms(data.userId).catch(() => {});
     }
     await audit(context.userId, data.grant ? "ROLE_GRANTED" : "ROLE_REVOKED", "user", data.userId, {
       role: data.role,

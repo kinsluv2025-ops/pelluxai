@@ -17,6 +17,9 @@ export const Route = createFileRoute("/api/public/video/$jobId")({
               .select("id, user_id, metadata, output_url, job_id").eq(jobId.startsWith("video_") ? "job_id" : "id", jobId).eq("type", "video")
               .eq("status", "completed").limit(1).maybeSingle();
             if (error || !data) return false;
+            // Suspended owners lose playback of every previously shared link.
+            const owner = await supabaseAdmin.from("profiles").select("suspended").eq("id", data.user_id).maybeSingle();
+            if (owner.error || owner.data?.suspended) return false;
             const source = await supabaseAdmin.from("private_video_sources")
               .select("source_url").eq("generation_id", data.id).maybeSingle();
             if (source.error) return false;
