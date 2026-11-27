@@ -3,12 +3,12 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { findLeakedSecrets, overallStatus, tablesMissingRules, type SetupStep } from "./backend-setup";
 
-const idInput = z.object({ projectId: z.string().uuid() });
+const idInput = z.object({ projectId: z.string().uuid(), only: z.enum(["database", "rules", "secrets", "cloud"]).optional() });
 
 /** Sets up the app's backend step by step and checks each step; never returns secret values. */
 export const runBackendSetup = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator((i: { projectId: string }) => idInput.parse(i))
+  .validator((i: { projectId: string; only?: "database" | "rules" | "secrets" | "cloud" }) => idInput.parse(i))
   .handler(async ({ data, context }) => {
     const { data: owned } = await context.supabase.from("projects").select("id").eq("id", data.projectId).eq("user_id", context.userId).maybeSingle();
     if (!owned) throw new Error("Only the project owner can do this.");
@@ -16,10 +16,14 @@ export const runBackendSetup = createServerFn({ method: "POST" })
     const db = supabaseAdmin as any;
     const pid = data.projectId;
     const steps: SetupStep[] = [];
+    const want = (id: string) => !data.only || data.only === id || (data.only === "database" && id === "rules");
 
     // 1. Database
     let dbReady = false;
-    try {
+    if (!want("database")) {
+      const { data: row } = await db.from("app_databases").select("project_id").eq("project_id", pid).maybeSingle();
+      dbReady = !!row;
+    } else try {
       const { data: row } = await db.from("app_databases").select("project_id").eq("project_id", pid).maybeSingle();
       if (row) { dbReady = true; steps.push({ id: "database", label: "Database", status: "ok", detail: "Private database is running." }); }
       else {
@@ -31,7 +35,7 @@ export const runBackendSetup = createServerFn({ method: "POST" })
     } catch { steps.push({ id: "database", label: "Database", status: "failed", detail: "Database check failed." }); }
 
     // 2. Access rules (owner-only defaults, fail closed)
-    if (dbReady) {
+    if (!want("rules")) { /* not requested */ } else if (dbReady) {
       try {
         const { data: schema } = await db.rpc("appdb_schema", { _project_id: pid });
         const { data: rules } = await db.from("app_db_rules").select("table_name").eq("project_id", pid);
@@ -44,7 +48,7 @@ export const runBackendSetup = createServerFn({ method: "POST" })
     } else steps.push({ id: "rules", label: "Access rules", status: "skipped", detail: "Waits for the database." });
 
     // 4. Secrets stay private
-    try {
+    if (want("secrets")) try {
       const { data: files } = await db.from("project_files").select("path, content").eq("project_id", pid).limit(2000);
       const leaked = findLeakedSecrets(files ?? []);
       steps.push(leaked.length
@@ -53,7 +57,7 @@ export const runBackendSetup = createServerFn({ method: "POST" })
     } catch { steps.push({ id: "secrets", label: "Secrets protected", status: "failed", detail: "Could not scan app files." }); }
 
     // 5. Cloud sign-in connection (optional)
-    try {
+    if (want("cloud")) try {
       const { data: sec } = await db.from("project_secrets").select("name").eq("project_id", pid).in("name", ["CLOUD_BACKEND_REF", "CLOUD_BACKEND_URL", "CLOUD_BACKEND_ANON_KEY"]);
       const names = new Set((sec ?? []).map((r: any) => r.name));
       if (!names.has("CLOUD_BACKEND_REF")) steps.push({ id: "cloud", label: "Cloud sign-in", status: "skipped", detail: "Optional. Turn on in Cloud backend when the app needs its own accounts." });

@@ -8,7 +8,7 @@ import { AppDataExplorerButton } from "@/components/app-data-explorer-button";
 import { AppDatabaseButton } from "@/components/app-database-button";
 import { CloudBackendButton } from "@/components/cloud-backend-button";
 import { runBackendSetup } from "@/lib/backend-setup.functions";
-import type { SetupStep } from "@/lib/backend-setup";
+import { overallStatus, type SetupStep } from "@/lib/backend-setup";
 
 const ICON = { ok: CheckCircle2, fixed: CheckCircle2, warning: AlertTriangle, failed: XCircle, skipped: MinusCircle };
 const TONE = { ok: "text-primary", fixed: "text-primary", warning: "text-amber-500", failed: "text-destructive", skipped: "text-muted-foreground" };
@@ -26,6 +26,18 @@ export function BackendHub({ projectId }: { projectId: string }) {
       .then((r) => { setSteps(r.steps); setOverall(r.overall); qc.invalidateQueries({ queryKey: ["app-db", projectId] }); })
       .catch(() => { done.current = null; setOverall("failed"); })
       .finally(() => setBusy(false));
+  };
+  const [retrying, setRetrying] = useState<string | null>(null);
+  const retry = (id: SetupStep["id"]) => {
+    setRetrying(id);
+    runBackendSetup({ data: { projectId, only: id as "database" | "rules" | "secrets" | "cloud" } })
+      .then((r) => setSteps((prev) => {
+        const next = (prev ?? []).map((st) => r.steps.find((n) => n.id === st.id) ?? st);
+        setOverall(overallStatus(next));
+        return next;
+      }))
+      .catch(() => {})
+      .finally(() => setRetrying(null));
   };
   useEffect(() => {
     if (done.current === projectId) return;
@@ -47,7 +59,8 @@ export function BackendHub({ projectId }: { projectId: string }) {
           {(steps ?? []).map((st) => { const I = ICON[st.status]; return (
             <li key={st.id} className="grid grid-cols-[auto_minmax(0,1fr)] gap-2 text-xs">
               <I className={`mt-0.5 size-4 ${TONE[st.status]}`} />
-              <div className="min-w-0"><p className="font-medium">{st.label}</p><p className="text-muted-foreground">{st.detail}</p></div>
+              <div className="min-w-0"><p className="font-medium">{st.label}</p><p className="text-muted-foreground">{st.detail}</p>
+                {st.status === "failed" && <Button variant="outline" size="sm" className="mt-1 h-7 gap-1 text-xs" disabled={busy || retrying !== null} onClick={() => retry(st.id)}>{retrying === st.id ? <Loader2 className="size-3 animate-spin" /> : <RefreshCw className="size-3" />} Retry this step</Button>}</div>
             </li>); })}
         </ul>
         <div className="grid gap-2 [&_button]:w-full [&_button]:justify-start">
