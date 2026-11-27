@@ -1,7 +1,7 @@
 /* YDM Admin: owner-only registrar keys and read-only availability, booking and transfer checks. Server re-verifies the owner on every call. */
 (function () {
   const providers = {
-    namecheap: { label: 'Namecheap', fields: [['API_USER', 'API user'], ['API_KEY', 'API key'], ['CLIENT_IP', 'Allowed IP address']] },
+    namecheap: { label: 'Namecheap', fields: [['API_USER', 'API user'], ['API_KEY', 'API key'], ['CLIENT_IP', 'Allowed IP address (your Webshare proxy IP)'], ['PROXY', 'Webshare proxy (host:port:user:pass, optional)']] },
     godaddy: { label: 'GoDaddy', fields: [['API_KEY', 'API key'], ['API_SECRET', 'API secret']] },
     dynadot: { label: 'Dynadot', fields: [['API_KEY', 'API key']] },
     porkbun: { label: 'Porkbun', fields: [['API_KEY', 'API key'], ['SECRET_KEY', 'Secret API key']] }

@@ -1,8 +1,9 @@
+import { namecheapFetch } from "./namecheap-fetch.server";
 // Runs the registrar step for a paid domain order and records the result on the order.
 // Namecheap's public API has no "push to another account" command, so for Namecheap we
 // confirm each domain is in the seller's account, unlock-check it, and mark it ready for push.
 type Db = any;
-const NC = ["API_USER", "API_KEY", "CLIENT_IP", "SANDBOX"];
+const NC = ["API_USER", "API_KEY", "CLIENT_IP", "SANDBOX", "PROXY"];
 
 export async function runDomainTransfer(db: Db, projectId: string, orderId: string): Promise<{ status: string; note: string }> {
   const { data: order } = await db.from("domain_orders").select("id,status,transfer_registrar,transfer_account,transfer_method,domain_order_items(name)").eq("id", orderId).eq("project_id", projectId).maybeSingle();
@@ -23,7 +24,7 @@ export async function runDomainTransfer(db: Db, projectId: string, orderId: stri
   for (const item of order.domain_order_items ?? []) {
     try {
       const q = new URLSearchParams({ ApiUser: v["API_USER"]!, ApiKey: v["API_KEY"]!, UserName: v["API_USER"]!, ClientIp: v["CLIENT_IP"]!, Command: "namecheap.domains.getInfo", DomainName: item.name });
-      const text = await (await fetch(`https://${host}/xml.response?${q}`, { signal: AbortSignal.timeout(15000) })).text();
+      const text = await namecheapFetch(v, `https://${host}/xml.response?${q}`);
       if (/Status="OK"/i.test(text)) notes.push(`${item.name}: in your Namecheap account, ready to push to ${order.transfer_account}`);
       else { ok = false; notes.push(`${item.name}: ${text.match(/<Error[^>]*>([^<]+)<\/Error>/)?.[1] ?? "not found in your Namecheap account"}`); }
     } catch { ok = false; notes.push(`${item.name}: could not reach Namecheap`); }

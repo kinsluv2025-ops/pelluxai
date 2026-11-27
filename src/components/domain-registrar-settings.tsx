@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 
-const providers: Record<string, string[]> = { namecheap: ["API_USER", "API_KEY", "CLIENT_IP", "SANDBOX"], godaddy: ["API_KEY", "API_SECRET", "SANDBOX"], dynadot: ["API_KEY"], porkbun: ["API_KEY", "SECRET_KEY"] };
+const providers: Record<string, string[]> = { namecheap: ["API_USER", "API_KEY", "CLIENT_IP", "SANDBOX", "PROXY"], godaddy: ["API_KEY", "API_SECRET", "SANDBOX"], dynadot: ["API_KEY"], porkbun: ["API_KEY", "SECRET_KEY"] };
 export function DomainRegistrarSettings({ call, projectId }: { call: (body: unknown) => Promise<any>; projectId: string }) {
   const qc = useQueryClient();
   const [selected, setSelected] = useState<string | null>(null);

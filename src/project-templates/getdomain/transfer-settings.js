@@ -1,7 +1,7 @@
 // Injected into the saved GetDomain app, never into its approved Home markup.
 (function () {
   const providers = {
-    namecheap: { label: 'Namecheap', fields: ['API_USER', 'API_KEY', 'CLIENT_IP', 'SANDBOX'] },
+    namecheap: { label: 'Namecheap', fields: ['API_USER', 'API_KEY', 'CLIENT_IP', 'SANDBOX', 'PROXY'] },
     godaddy: { label: 'GoDaddy', fields: ['API_KEY', 'API_SECRET', 'SANDBOX'] },
     dynadot: { label: 'Dynadot', fields: ['API_KEY'] },
     porkbun: { label: 'Porkbun', fields: ['API_KEY', 'SECRET_KEY'] }

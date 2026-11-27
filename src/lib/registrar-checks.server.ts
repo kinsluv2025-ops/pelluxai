@@ -1,3 +1,4 @@
+import { namecheapFetch } from "./namecheap-fetch.server";
 import { parseDynadotCheck, parseGodaddyCheck, parseNamecheapCheck, parsePorkbunCheck, transferEligibility, parseNamecheapTransfer, parseDynadotTransfer, type TransferStart, type RegistrarQuote, type TransferCheck } from "./registrar-checks";
 
 type Creds = Record<string, string>;
@@ -8,7 +9,7 @@ export async function checkAvailability(r: "namecheap" | "godaddy" | "dynadot" |
   const sandbox = v["SANDBOX"] === "true";
   if (r === "namecheap") {
     const q = new URLSearchParams({ ApiUser: v["API_USER"] ?? "", ApiKey: v["API_KEY"] ?? "", UserName: v["API_USER"] ?? "", ClientIp: v["CLIENT_IP"] ?? "", Command: "namecheap.domains.check", DomainList: domain });
-    return parseNamecheapCheck(await (await fetch(`https://${sandbox ? "api.sandbox.namecheap.com" : "api.namecheap.com"}/xml.response?${q}`, { signal })).text(), domain);
+    return parseNamecheapCheck(await namecheapFetch(v, `https://${sandbox ? "api.sandbox.namecheap.com" : "api.namecheap.com"}/xml.response?${q}`), domain);
   }
   if (r === "godaddy") {
     const res = await fetch(`https://${sandbox ? "api.ote-godaddy.com" : "api.godaddy.com"}/v1/domains/available?domain=${encodeURIComponent(domain)}`, { headers: { Authorization: `sso-key ${v["API_KEY"]}:${v["API_SECRET"]}` }, signal });
@@ -35,8 +36,7 @@ export async function startTransfer(r: "namecheap" | "dynadot", v: Creds, domain
   if (r === "namecheap") {
     const sandbox = v["SANDBOX"] === "true";
     const body = new URLSearchParams({ ApiUser: v["API_USER"] ?? "", ApiKey: v["API_KEY"] ?? "", UserName: v["API_USER"] ?? "", ClientIp: v["CLIENT_IP"] ?? "", Command: "namecheap.domains.transfer.create", DomainName: domain, Years: "1", EPPCode: authCode });
-    const res = await fetch(`https://${sandbox ? "api.sandbox.namecheap.com" : "api.namecheap.com"}/xml.response`, { method: "POST", body, signal });
-    return parseNamecheapTransfer(await res.text(), domain);
+    return parseNamecheapTransfer(await namecheapFetch(v, `https://${sandbox ? "api.sandbox.namecheap.com" : "api.namecheap.com"}/xml.response`, { method: "POST", body: body.toString() }, 30000), domain);
   }
   const body = new URLSearchParams({ key: v["API_KEY"] ?? "", command: "transfer", domain, auth: authCode });
   const res = await fetch(`https://api.dynadot.com/api3.json`, { method: "POST", body, signal });

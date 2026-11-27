@@ -13,7 +13,7 @@ const listing = z.object({ id: z.string().uuid().optional(), name: z.string().tr
 const REGISTRARS = ["namecheap", "godaddy", "dynadot", "porkbun"] as const;
 type Registrar = (typeof REGISTRARS)[number];
 const REGISTRAR_FIELDS: Record<Registrar, string[]> = {
-  namecheap: ["API_USER", "API_KEY", "CLIENT_IP", "SANDBOX"],
+  namecheap: ["API_USER", "API_KEY", "CLIENT_IP", "SANDBOX", "PROXY"],
   godaddy: ["API_KEY", "API_SECRET", "SANDBOX"],
   dynadot: ["API_KEY"],
   porkbun: ["API_KEY", "SECRET_KEY"],
@@ -27,7 +27,8 @@ async function testRegistrar(r: Registrar, v: Record<string, string>): Promise<s
   if (r === "namecheap") {
     const host = sandbox ? "api.sandbox.namecheap.com" : "api.namecheap.com";
     const q = new URLSearchParams({ ApiUser: v["API_USER"] ?? "", ApiKey: v["API_KEY"] ?? "", UserName: v["API_USER"] ?? "", ClientIp: v["CLIENT_IP"] ?? "", Command: "namecheap.users.getBalances" });
-    const text = await (await fetch(`https://${host}/xml.response?${q}`, { signal })).text();
+    const { namecheapFetch } = await import("@/lib/namecheap-fetch.server");
+    const text = await namecheapFetch(v, `https://${host}/xml.response?${q}`);
     if (/Status="OK"/i.test(text)) return "Connected to Namecheap";
     throw new Error(text.match(/<Error[^>]*>([^<]+)<\/Error>/)?.[1] ?? "Namecheap rejected the keys");
   }
@@ -166,7 +167,7 @@ export const Route = createFileRoute("/api/public/domains/$projectId")({
             }
             if (d.action === "registrar_test") {
               const v = await load(d.registrar);
-              const missing = REGISTRAR_FIELDS[d.registrar].filter((f) => f !== "SANDBOX" && !v[f]);
+              const missing = REGISTRAR_FIELDS[d.registrar].filter((f) => f !== "SANDBOX" && f !== "PROXY" && !v[f]);
               if (missing.length) return json({ ok: false, message: `Missing: ${missing.join(", ")}` });
               try { return json({ ok: true, message: await testRegistrar(d.registrar, v) }); }
               catch (e) { return json({ ok: false, message: e instanceof Error ? e.message.slice(0, 200) : "Connection failed" }); }
