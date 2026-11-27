@@ -25,3 +25,4 @@
 - Builds verify merged files before saving (missing local imports, then an E2B npm install + build when configured), feeding errors back for up to 2 repair passes; container failures or timeouts never block a build.
 - Inline classic deferred project scripts at the end of the document in global scope, not inside ready callbacks, so HTML handlers and cross-file state work and nested startup listeners still run.
 - Backend setup runs via owner-only `runBackendSetup`: each step is verified, new tables default to owner-only rules, and only secret names/presence are read, so setup never opens data or exposes keys.
+- App admins are the verified project owner plus server-side EXTRA_APP_ADMINS per project; never browser-granted.

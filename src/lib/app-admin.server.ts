@@ -1,8 +1,14 @@
 // Server-verified admin for apps built in Pellux projects: the admin is the project owner,
 // signed in to the app with the same email as their Pellux AI account, and that email verified.
+// Extra owner-approved app admins per project (still require a verified app account with that email).
+export const EXTRA_APP_ADMINS: Record<string, readonly string[]> = {
+  "b982a485-6ccf-4e89-bc4b-81022e272ed4": ["kinsluvapp@gmail.com"], // YDM
+};
+
 export async function checkAppAdmin(db: any, projectId: string, accountId: string): Promise<boolean> {
   const { data: acct } = await db.from("project_accounts").select("email, email_verified").eq("id", accountId).eq("project_id", projectId).maybeSingle();
   if (!acct?.email || !acct.email_verified) return false;
+  if ((EXTRA_APP_ADMINS[projectId] ?? []).includes(String(acct.email).toLowerCase())) return true;
   const { data: project } = await db.from("projects").select("user_id").eq("id", projectId).maybeSingle();
   if (!project?.user_id) return false;
   const { data: owner } = await db.auth.admin.getUserById(project.user_id);
