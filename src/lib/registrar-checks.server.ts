@@ -1,4 +1,4 @@
-import { parseDynadotCheck, parseGodaddyCheck, parseNamecheapCheck, parsePorkbunCheck, transferEligibility, type RegistrarQuote, type TransferCheck } from "./registrar-checks";
+import { parseDynadotCheck, parseGodaddyCheck, parseNamecheapCheck, parsePorkbunCheck, transferEligibility, parseNamecheapTransfer, parseDynadotTransfer, type TransferStart, type RegistrarQuote, type TransferCheck } from "./registrar-checks";
 
 type Creds = Record<string, string>;
 
@@ -27,4 +27,18 @@ export async function checkTransfer(domain: string): Promise<TransferCheck> {
   if (res.status === 404) return transferEligibility(null, domain);
   if (!res.ok) throw new Error("The public registry did not answer. Try again.");
   return transferEligibility(await res.json(), domain);
+}
+
+/** Places a REAL inbound transfer order (charged to the registrar account). The auth code is sent once and never stored or logged. */
+export async function startTransfer(r: "namecheap" | "dynadot", v: Creds, domain: string, authCode: string): Promise<TransferStart> {
+  const signal = AbortSignal.timeout(30000);
+  if (r === "namecheap") {
+    const sandbox = v["SANDBOX"] === "true";
+    const body = new URLSearchParams({ ApiUser: v["API_USER"] ?? "", ApiKey: v["API_KEY"] ?? "", UserName: v["API_USER"] ?? "", ClientIp: v["CLIENT_IP"] ?? "", Command: "namecheap.domains.transfer.create", DomainName: domain, Years: "1", EPPCode: authCode });
+    const res = await fetch(`https://${sandbox ? "api.sandbox.namecheap.com" : "api.namecheap.com"}/xml.response`, { method: "POST", body, signal });
+    return parseNamecheapTransfer(await res.text(), domain);
+  }
+  const body = new URLSearchParams({ key: v["API_KEY"] ?? "", command: "transfer", domain, auth: authCode });
+  const res = await fetch(`https://api.dynadot.com/api3.json`, { method: "POST", body, signal });
+  return parseDynadotTransfer(await res.json().catch(() => null), domain);
 }

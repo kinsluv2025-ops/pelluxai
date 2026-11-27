@@ -64,6 +64,7 @@ const schema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("registrar_clear"), registrar: z.enum(REGISTRARS) }),
   z.object({ action: z.literal("registrar_test"), registrar: z.enum(REGISTRARS) }),
   z.object({ action: z.literal("registrar_check"), registrar: z.enum(REGISTRARS), kind: z.enum(["availability", "booking", "transfer"]), domain: z.string().trim().max(253) }),
+  z.object({ action: z.literal("registrar_transfer"), registrar: z.enum(REGISTRARS), domain: z.string().trim().max(253), authCode: z.string().trim().min(4).max(64), confirm: z.literal(true) }),
   z.object({ action: z.literal("transfer_settings") }),
   z.object({ action: z.literal("transfer_settings_save"), settings: transferSettingsSchema }),
   z.object({ action: z.literal("transfer_request"), request: transferRequestSchema }),
@@ -104,7 +105,7 @@ export const Route = createFileRoute("/api/public/domains/$projectId")({
       if (!token) return json({ error: "Sign in to GetDomains with your Pellux AI email first" }, 401);
       const d = parsed.data;
       try {
-        if (d.action === "admin" || d.action === "save" || d.action === "delete" || d.action === "cancel_renewal" || d.action === "registrar_status" || d.action === "registrar_save" || d.action === "registrar_clear" || d.action === "registrar_test" || d.action === "registrar_check" || d.action === "transfer_run" || d.action === "transfer_update" || d.action === "transfer_settings" || d.action === "transfer_settings_save" || d.action === "transfer_requests_admin" || d.action === "transfer_request_review") {
+        if (d.action === "admin" || d.action === "save" || d.action === "delete" || d.action === "cancel_renewal" || d.action === "registrar_status" || d.action === "registrar_save" || d.action === "registrar_clear" || d.action === "registrar_test" || d.action === "registrar_check" || d.action === "registrar_transfer" || d.action === "transfer_run" || d.action === "transfer_update" || d.action === "transfer_settings" || d.action === "transfer_settings_save" || d.action === "transfer_requests_admin" || d.action === "transfer_request_review") {
           const client = publicClient();
           const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
           const { data: identity } = await client.auth.getUser(token).catch(() => ({ data: { user: null } }));
@@ -145,7 +146,7 @@ export const Route = createFileRoute("/api/public/domains/$projectId")({
             if (error) throw new Error("Could not load receiving registrar");
             return json({ settings: readTransferSettings(row?.value), executionAvailable: false });
           }
-          if (d.action === "registrar_status" || d.action === "registrar_save" || d.action === "registrar_clear" || d.action === "registrar_test" || d.action === "registrar_check") {
+          if (d.action === "registrar_status" || d.action === "registrar_save" || d.action === "registrar_clear" || d.action === "registrar_test" || d.action === "registrar_check" || d.action === "registrar_transfer") {
             // Registrar keys are stored service-role-only and only masked previews are returned.
             const sdb = db as any;
             const load = async (r: Registrar) => {
@@ -182,6 +183,22 @@ export const Route = createFileRoute("/api/public/domains/$projectId")({
                 if (d.kind === "transfer") return json({ ok: true, kind: d.kind, transfer: await checkTransfer(domain), quote: await checkAvailability(d.registrar, v, domain).catch(() => null) });
                 return json({ ok: true, kind: d.kind, quote: await checkAvailability(d.registrar, v, domain) });
               } catch (e) { return json({ ok: false, message: e instanceof Error ? e.message.slice(0, 200) : "Check failed" }); }
+            }
+            if (d.action === "registrar_transfer") {
+              const { cleanDomain, cleanAuthCode, TRANSFER_CAPABLE } = await import("@/lib/registrar-checks");
+              const domain = cleanDomain(d.domain); const code = cleanAuthCode(d.authCode);
+              if (!domain) return json({ ok: false, message: "Enter a valid domain, such as example.com." });
+              if (!code) return json({ ok: false, message: "Enter the authorization (EPP) code exactly as the current registrar gave it." });
+              if (!(TRANSFER_CAPABLE as readonly string[]).includes(d.registrar)) return json({ ok: false, message: "Live transfers are available with Namecheap or Dynadot keys. This registrar's API needs extra contact and consent details that are not supported yet." });
+              const v = await load(d.registrar);
+              const missing = REGISTRAR_FIELDS[d.registrar].filter((f) => f !== "SANDBOX" && !v[f]);
+              if (missing.length) return json({ ok: false, message: `Save the registrar keys first (missing: ${missing.join(", ")}).` });
+              const { checkTransfer, startTransfer } = await import("@/lib/registrar-checks.server");
+              try {
+                const elig = await checkTransfer(domain);
+                if (!elig.eligible) return json({ ok: false, message: "Not eligible yet: " + elig.reasons.join(" ") });
+                return json(await startTransfer(d.registrar as "namecheap" | "dynadot", v, domain, code));
+              } catch { return json({ ok: false, message: "The registrar did not answer. Check its account before retrying so the transfer is not ordered twice." }); }
             }
             const status: Record<string, Record<string, string>> = {};
             for (const r of REGISTRARS) { const v = await load(r); status[r] = Object.fromEntries(Object.entries(v).map(([k, val]) => [k, k === "SANDBOX" || k === "CLIENT_IP" ? val : "Saved"])); }

@@ -1,3 +1,4 @@
 - Load the YDM repair runtime after the saved core scripts; the shared static-asset inliner must preserve their global scope and startup order so inline handlers remain callable.
 - Registrar-dependent actions must report unavailable until a real service confirms them; browser DNS edits are account-scoped drafts, never published records or completed registrations.
-- Refresh the active account screen from the auth-UI update path as well as SDK change events, because restored sessions may resolve before startup listeners are registered.- Registrar admin tests (availability, booking quote, transfer eligibility) are read-only server checks; never place orders or charge from them, and return only presence for saved keys, never fragments.
+- Refresh the active account screen from the auth-UI update path as well as SDK change events, because restored sessions may resolve before startup listeners are registered.
+- Registrar admin tests are read-only; only the explicit owner-confirmed `registrar_transfer` action places a real order, after re-checking RDAP eligibility, and never stores or logs the EPP code; saved keys return presence only.

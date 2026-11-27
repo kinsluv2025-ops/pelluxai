@@ -28,6 +28,23 @@
     const result = el('div', { id: 'ydm-reg-result', className: 'ydm-reg-result' }); result.setAttribute('role', 'status');
     const tester = el('div', { id: 'ydm-reg-tester', className: 'ydm-reg-tester' }, [el('h4', { textContent: 'Test domain services' }), el('label', { htmlFor: 'ydm-reg-domain', textContent: 'Domain to test' }), domain, el('div', { className: 'ydm-reg-actions' }, checkButtons), result,
       el('p', { className: 'help-text', textContent: 'These tests ask your registrar and the public registry. They never buy, charge or move a domain.' })]);
+    const epp = el('input', { id: 'ydm-reg-epp', className: 'text-input', type: 'password', placeholder: 'Authorization (EPP) code', autocomplete: 'off', maxLength: 64 });
+    const startBtn = el('button', { type: 'button', className: 'btn btn-primary', textContent: 'Start real transfer' });
+    const tresult = el('div', { className: 'ydm-reg-result' }); tresult.setAttribute('role', 'status');
+    const live = el('div', { id: 'ydm-reg-live', className: 'ydm-reg-tester' }, [el('h4', { textContent: 'Start a real transfer' }),
+      el('p', { className: 'help-text', textContent: 'Uses the domain above. Get the authorization (EPP) code from the current owner and make sure the domain is unlocked. This places a real, paid order with your registrar (Namecheap or Dynadot). The code is sent once and never saved.' }),
+      el('label', { htmlFor: 'ydm-reg-epp', textContent: 'Authorization (EPP) code' }), epp, el('div', { className: 'ydm-reg-actions' }, [startBtn]), tresult]);
+    tester.append(live);
+    startBtn.addEventListener('click', () => guard(async () => {
+      if (!select.value) { tresult.textContent = 'Choose and save a registrar first.'; return; }
+      const dn = domain.value.trim(), code = epp.value.trim();
+      if (!dn || !code) { tresult.textContent = 'Enter the domain and its authorization (EPP) code.'; return; }
+      if (!confirm('Start a real transfer of ' + dn + '? Your registrar will charge your account for it.')) return;
+      tresult.textContent = 'Checking eligibility and sending the transfer…';
+      const r = await call({ action: 'registrar_transfer', registrar: select.value, domain: dn, authCode: code, confirm: true });
+      epp.value = '';
+      tresult.textContent = (r.ok ? '✓ ' : '✗ ') + r.message + (r.orderId ? ' Order ID: ' + r.orderId : '') + (r.ok ? ' The current owner may need to approve an email from their registrar; transfers usually finish within 5–7 days.' : '');
+    }));
     const section = el('section', { id: 'gd-transfer-settings', className: 'ydm-reg-card' }, [el('h3', { textContent: 'Registrar connection' }),
       el('p', { className: 'text-muted', textContent: 'Saved keys stay private on the server. After saving, they are never shown again — enter them again to change them.' }), form, tester]);
     if (existing) existing.append(tester); else admin.prepend(section);

@@ -20,3 +20,20 @@ describe("registrar checks", () => {
     expect(transferEligibility({ status: ["active"], events: [{ eventAction: "registration", eventDate: "2020-01-01" }] }, "x.com", now).eligible).toBe(true);
   });
 });
+
+import { cleanAuthCode, parseNamecheapTransfer, parseDynadotTransfer } from './registrar-checks';
+describe('live transfer helpers', () => {
+  it('rejects empty or unsafe authorization codes', () => {
+    expect(cleanAuthCode('')).toBeNull();
+    expect(cleanAuthCode('a b c d')).toBeNull();
+    expect(cleanAuthCode('Xy7#kP2!')).toBe('Xy7#kP2!');
+  });
+  it('reports Namecheap success only when Transfer="true"', () => {
+    expect(parseNamecheapTransfer('<DomainTransferCreateResult DomainName="a.com" Transfer="true" TransferID="15" />', 'a.com')).toMatchObject({ ok: true, orderId: '15' });
+    expect(parseNamecheapTransfer('<Errors><Error Number="1">Invalid EPP code</Error></Errors>', 'a.com')).toMatchObject({ ok: false, message: 'Invalid EPP code' });
+  });
+  it('reports Dynadot failure messages', () => {
+    expect(parseDynadotTransfer({ TransferResponse: { Status: 'success', OrderId: 9 } }, 'a.com').ok).toBe(true);
+    expect(parseDynadotTransfer({ TransferResponse: { Status: 'error', Error: 'bad auth' } }, 'a.com')).toMatchObject({ ok: false, message: 'bad auth' });
+  });
+});

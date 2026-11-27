@@ -46,3 +46,25 @@ export function transferEligibility(rdap: any, domain: string, now = Date.now())
   if (status.some((s) => s.includes("pending"))) reasons.push("The domain has a pending registry operation.");
   return { domain, eligible: reasons.length === 0, reasons };
 }
+
+export type TransferStart = { ok: boolean; domain: string; message: string; orderId?: string };
+/** Registrars whose public API can start an inbound transfer with only the EPP code (account default contacts). */
+export const TRANSFER_CAPABLE = ["namecheap", "dynadot"] as const;
+export function cleanAuthCode(code: unknown): string | null {
+  const c = typeof code === "string" ? code.trim() : "";
+  return c.length >= 4 && c.length <= 64 && !/[\s<>"'&]/.test(c) ? c : null;
+}
+export function parseNamecheapTransfer(xml: string, domain: string): TransferStart {
+  const err = xml.match(/<Error[^>]*>([^<]+)<\/Error>/i);
+  if (err) return { ok: false, domain, message: err[1]!.trim().slice(0, 200) };
+  const m = xml.match(/<DomainTransferCreateResult[^>]*Transfer="(true|false)"[^>]*>/i);
+  const id = xml.match(/TransferID="(\d+)"/i)?.[1];
+  if (m?.[1]?.toLowerCase() === "true") return { ok: true, domain, message: "Transfer started at Namecheap.", ...(id ? { orderId: id } : {}) };
+  return { ok: false, domain, message: "Namecheap did not accept the transfer." };
+}
+export function parseDynadotTransfer(json: any, domain: string): TransferStart {
+  const r = json?.TransferResponse ?? json?.transferResponse;
+  const status = String(r?.Status ?? r?.status ?? "").toLowerCase();
+  if (status === "success" || r?.ResponseCode === 0 || r?.ResponseCode === "0") return { ok: true, domain, message: "Transfer started at Dynadot.", ...(r?.OrderId ? { orderId: String(r.OrderId) } : {}) };
+  return { ok: false, domain, message: String(r?.Error ?? r?.error ?? "Dynadot did not accept the transfer.").slice(0, 200) };
+}
