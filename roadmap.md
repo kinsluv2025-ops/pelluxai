@@ -1,5 +1,10 @@
 # Pellux AI roadmap
 
+## YDM repairs and VibeSave account
+- [ ] Check YDM pages, forms and account actions; repair confirmed failures and verify on phone and desktop.
+- [ ] Save VibeSave.com to the matching project owned by kinsluv2025@gmail.com and confirm DNS status.
+- [ ] Confirm kinsluv2025@gmail.com has admin access without weakening account checks.
+
 ## LuxMail builder feature test
 - [x] Finish DNS drafts, mailbox filters and compose drafts; verified in the builder with a real temporary project account (save, copy, filters, draft kept after close and reload). E2B Node 22 tests and build pass.
 - [ ] Connect Resend and confirm a real test send: blocked because the Resend connection card was declined.
