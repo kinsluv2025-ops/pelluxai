@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { inlineLocalAssets } from "./inline-assets";
+import vm from "node:vm";
 
 const files = [
   { path: "index.html", content: "" },
@@ -26,7 +27,22 @@ describe("inlineLocalAssets", () => {
     expect(inlineLocalAssets(html, files)).toBe(html);
   });
   it("waits for the page when a script was deferred", () => {
-    const out = inlineLocalAssets('<script defer src="app.js"></script>', files);
-    expect(out).toContain('DOMContentLoaded');
+    const out = inlineLocalAssets('<head><script defer src="app.js"></script></head><body><main>Page</main></body>', files);
+    expect(out.indexOf('window.loaded=1')).toBeGreaterThan(out.indexOf('</main>'));
+    expect(out.indexOf('window.loaded=1')).toBeLessThan(out.indexOf('</body>'));
+  });
+  it("keeps deferred handlers globally callable, shared state ordered and startup listeners active", () => {
+    const source = [
+      { path: "state.js", content: 'let shared=7; function signIn(){return shared;} document.addEventListener("DOMContentLoaded",()=>{window.initialized=shared;});' },
+      { path: "app.js", content: 'shared+=2; window.answer=signIn();' },
+    ];
+    const out = inlineLocalAssets('<head><script defer src="state.js"></script><script defer src="app.js"></script></head><body><main></main></body>', source);
+    const listeners = [];
+    const context = vm.createContext({ window: {}, document: { addEventListener: (event, fn) => { if (event === "DOMContentLoaded") listeners.push(fn); } } });
+    for (const match of out.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)) vm.runInContext(match[1], context);
+    expect(vm.runInContext('signIn()', context)).toBe(9);
+    expect(context.window.answer).toBe(9);
+    listeners.forEach(fn => fn());
+    expect(context.window.initialized).toBe(9);
   });
 });

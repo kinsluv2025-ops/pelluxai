@@ -1,0 +1,2 @@
+- Load the YDM repair runtime after the saved core scripts; the shared static-asset inliner must preserve their global scope and startup order so inline handlers remain callable.
+- Registrar-dependent actions must report unavailable until a real service confirms them; browser DNS edits are account-scoped drafts, never published records or completed registrations.

@@ -27,7 +27,7 @@ export function inlineLocalAssets(html: string, files: ProjectFile[]): string {
   const byPath = new Map(files.map((f) => [f.path.replace(/^\.?\//, ""), f.content]));
   const lookup = (ref: string | null) => {
     const p = ref ? resolveRef(ref) : null;
-    return p && byPath.has(p) ? byPath.get(p)! : null;
+    return p ? byPath.get(p) ?? null : null;
   };
 
   let out = html.replace(/<link\b[^>]*>/gi, (tag) => {
@@ -38,19 +38,26 @@ export function inlineLocalAssets(html: string, files: ProjectFile[]): string {
     return `<style${media ? ` media="${media}"` : ""}>\n${css.replace(/<\/style/gi, "<\\/style")}\n</style>`;
   });
 
+  const deferredScripts: string[] = [];
   out = out.replace(/<script\b([^>]*)>\s*<\/script>/gi, (tag, attrs: string) => {
     const src = attr(tag, "src");
     if (!src || /\.(tsx|ts|jsx)$/i.test((src.split(/[?#]/)[0] ?? ""))) return tag;
     const js = lookup(src);
     if (js === null) return tag;
     const rest = attrs.replace(/\s(?:src|defer|async|integrity|crossorigin)(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?/gi, "");
-    // Deferred scripts expect the page to be parsed; inline code runs in place, so wait for it.
+    // Preserve classic-script global scope and ordering; a callback would hide
+    // handlers from HTML and make nested DOMContentLoaded listeners miss startup.
     const deferred = /\s(defer|async)\b/i.test(attrs) && !/type\s*=\s*["']?module/i.test(attrs);
     const body = js.replace(/<\/script/gi, "<\\/script");
-    return deferred
-      ? `<script${rest}>document.addEventListener("DOMContentLoaded",function(){\n${body}\n});</script>`
-      : `<script${rest}>\n${body}\n</script>`;
+    const script = `<script${rest}>\n${body}\n</script>`;
+    if (deferred) { deferredScripts.push(script); return ""; }
+    return script;
   });
+
+  if (deferredScripts.length) {
+    const scripts = deferredScripts.join("\n");
+    out = /<\/body>/i.test(out) ? out.replace(/<\/body>/i, () => `${scripts}\n</body>`) : `${out}\n${scripts}`;
+  }
 
   out = out.replace(/<img\b[^>]*>/gi, (tag) => {
     const src = attr(tag, "src");
