@@ -365,6 +365,13 @@
       "when": 1795728467217,
       "tag": "0051_limit_user_api_keys",
       "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "7",
+      "when": 1795795159003,
+      "tag": "0052_block_suspended_admin_reads",
+      "breakpoints": true
     }
   ]
 }

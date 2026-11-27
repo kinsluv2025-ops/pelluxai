@@ -1,0 +1,12 @@
+DROP POLICY IF EXISTS "suspended admins blocked" ON public.error_logs;
+CREATE POLICY "suspended admins blocked" ON public.error_logs AS RESTRICTIVE FOR SELECT TO authenticated USING (NOT extensions.is_suspended(auth.uid()));
+DROP POLICY IF EXISTS "suspended admins blocked" ON public.admin_audit_logs;
+CREATE POLICY "suspended admins blocked" ON public.admin_audit_logs AS RESTRICTIVE FOR SELECT TO authenticated USING (NOT extensions.is_suspended(auth.uid()));
+DROP POLICY IF EXISTS "suspended admins blocked" ON public.provider_settings;
+CREATE POLICY "suspended admins blocked" ON public.provider_settings AS RESTRICTIVE FOR SELECT TO authenticated USING (NOT extensions.is_suspended(auth.uid()));
+DROP POLICY IF EXISTS "suspended admins blocked" ON public.profiles;
+CREATE POLICY "suspended admins blocked" ON public.profiles AS RESTRICTIVE FOR SELECT TO authenticated USING (id = auth.uid() OR NOT extensions.is_suspended(auth.uid()));
+DROP POLICY IF EXISTS "suspended admins blocked" ON public.user_roles;
+CREATE POLICY "suspended admins blocked" ON public.user_roles AS RESTRICTIVE FOR SELECT TO authenticated USING (NOT extensions.is_suspended(auth.uid()));
+DROP POLICY IF EXISTS "suspended admins blocked" ON public.credit_purchases;
+CREATE POLICY "suspended admins blocked" ON public.credit_purchases AS RESTRICTIVE FOR SELECT TO authenticated USING (user_id = auth.uid() OR NOT extensions.is_suspended(auth.uid()));
