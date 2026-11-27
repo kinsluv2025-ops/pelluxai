@@ -65,14 +65,36 @@ function maskSecrets(text: string) {
 
 export type SecurityIssue = { path: string; line: number; label: string; severity: "high" | "medium" | "low"; explain: string; excerpt: string };
 
+/** True when an innerHTML assignment provably inserts only fixed or sanitized markup. */
+export function isSafeHtmlAssignment(lines: string[], i: number): boolean {
+  const m = /\.innerHTML\s*=\s*(.*)$/.exec(lines[i] ?? "");
+  if (!m) return false;
+  const v = (m[1] ?? "").trim();
+  if (/^(sanitizeHTML|DOMPurify\.sanitize)\(/.test(v)) return true;
+  const q = v[0];
+  if (q === "'" || q === '"') {
+    const end = v.indexOf(q, 1);
+    // A whole single-line literal with nothing joined onto it.
+    return end > 0 && /^;?\s*(\/\/.*)?$/.test(v.slice(end + 1)) && !v.slice(1, end).includes("\\");
+  }
+  if (q === "`") {
+    let body = v.slice(1);
+    for (let j = i + 1; !body.includes("`") && j < Math.min(lines.length, i + 300); j++) body += "\n" + lines[j];
+    const end = body.indexOf("`");
+    return end >= 0 && !body.slice(0, end).includes("${");
+  }
+  return false;
+}
+
 export function securityScan(files: HealthFile[], deep = false): SecurityIssue[] {
   const rules = deep ? SECRET_RULES : SECRET_RULES.filter((r) => r.severity === "high");
   const issues: SecurityIssue[] = [];
   for (const f of files) {
     if (f.path.endsWith(".lock") || f.path.includes("node_modules/")) continue;
-    f.content.split("\n").forEach((text, i) => {
+    const lines = f.content.split("\n");
+    lines.forEach((text, i) => {
       for (const r of rules)
-        if (r.re.test(text))
+        if (r.re.test(text) && !(r.id === "html" && isSafeHtmlAssignment(lines, i)))
           issues.push({ path: f.path, line: i + 1, label: r.label, severity: r.severity, explain: r.explain, excerpt: maskSecrets(text.trim()).slice(0, 160) });
     });
   }
