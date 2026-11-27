@@ -1,9 +1,14 @@
 # Pellux AI roadmap
 
 ## YDM repairs and VibeSave account
-- [ ] Check YDM pages, forms and account actions; repair confirmed failures and verify on phone and desktop.
-- [ ] Save VibeSave.com to the matching project owned by kinsluv2025@gmail.com and confirm DNS status.
-- [ ] Confirm kinsluv2025@gmail.com has admin access without weakening account checks.
+- [x] Repair YDM script startup, authentication, account restoration, menus and truthful registrar controls; verify real sign-up, password sign-in, session reload and DNS drafts with a temporary account.
+- [x] Confirm VibeSave.com is already saved to the matching project owned by kinsluv2025@gmail.com; public DNS still points to NameBright parking.
+- [x] Confirm kinsluv2025@gmail.com has Pellux SUPER_ADMIN and verified owner accounts in YDM and VibeSave; customer admin access still requires server confirmation.
+- [x] Correct YDM's saved domain from ymd.com to the owner-confirmed ydm.com; owner-session UI confirms the address and all four project DNS records, and verification remains off.
+- [ ] Activate ydm.com: requires the owner to replace its existing AWS-hosted DNS records with Pellux project records and complete HTTPS hosting connection.
+- [ ] Activate VibeSave.com: requires the owner to replace NameBright parking DNS with Pellux project records.
+- [ ] Enable live YDM registration and registrar DNS changes: requires a real receiving registrar service; no simulated success or orders.
+- [ ] Publish Pellux AI's shared static-script repair to the live host; saved YDM project files are updated.
 
 ## LuxMail builder feature test
 - [x] Finish DNS drafts, mailbox filters and compose drafts; verified in the builder with a real temporary project account (save, copy, filters, draft kept after close and reload). E2B Node 22 tests and build pass.

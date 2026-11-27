@@ -104,6 +104,15 @@
     }).catch(() => {});
   };
   const originalSwitch = window.switchView;
+  const originalAuthUI = window.updateAuthUI;
+  window.updateAuthUI = function (user) {
+    originalAuthUI(user);
+    if (user) {
+      const draft = readDrafts();
+      if (draft.zones) { dnsZones = draft.zones; renderDNSZoneSelector(); }
+      if ($('view-profile').classList.contains('active')) void renderProfile();
+    }
+  };
   window.switchView = function (name) {
     if (!$('view-' + name)) name = 'home';
     if (name === 'admin' && !owner) { showToast('Sign in with the verified marketplace owner account to open Admin.', 'info'); if (!currentUser) showLoginModal(); return; }
@@ -139,6 +148,7 @@
   };
   window.clearSearchResults = function () { $('search-results-section').style.display = 'none'; $('search-view-input').value = ''; $('domain-search-input').value = ''; showSearchSuggestions(false); };
   window.processCheckout = () => showToast('Domain registration is unavailable until a live registrar and payment service are connected. No payment was taken.', 'info');
+  window.editTldPrice = window.openAddTldModal = () => showToast('These are example TLD prices. Live registrar pricing is not connected; no checkout price was changed.', 'info');
   window.openCartModal = window.processCheckout;
   window.openNameserverModal = () => showToast('Change nameservers at your current registrar. YDM cannot update them until its registrar service is connected.', 'info');
   window.saveNameservers = window.openNameserverModal;
@@ -245,10 +255,11 @@
     for (const id of ['gd-market-search', 'gd-market-tld', 'gd-market-category']) $(id).addEventListener(id === 'gd-market-search' ? 'input' : 'change', loadMarketplace);
     $('gd-market-retry').addEventListener('click', loadMarketplace);
     $('dnssec-state').textContent = 'Not verified';
+    document.querySelector('.admin-tld-card h3').textContent = 'Example TLD Pricing';
     $('api-provider-name').textContent = 'Registrar not connected';
     document.querySelector('.api-status-text').textContent = '• DNS drafts only';
     $('stripe-element-container').innerHTML = '<label for="ydm-stripe-public">Stripe publishable key</label><input id="ydm-stripe-public" class="text-input" type="text" placeholder="pk_…" autocomplete="off">';
-    PelluxAuth.onChange(user => { if (user) { const draft = readDrafts(); if (draft.zones) { dnsZones = draft.zones; renderDNSZoneSelector(); } } else if ($('view-admin').classList.contains('active')) switchView('home'); });
+    PelluxAuth.onChange(user => { if (user) { const draft = readDrafts(); if (draft.zones) { dnsZones = draft.zones; renderDNSZoneSelector(); } if ($('view-profile').classList.contains('active')) void renderProfile(); } else if ($('view-admin').classList.contains('active')) switchView('home'); });
     const name = location.hash.slice(1); if (name && name !== 'admin') switchView(name);
   });
 })();

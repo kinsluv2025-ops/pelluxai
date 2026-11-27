@@ -1,2 +1,3 @@
 - Load the YDM repair runtime after the saved core scripts; the shared static-asset inliner must preserve their global scope and startup order so inline handlers remain callable.
 - Registrar-dependent actions must report unavailable until a real service confirms them; browser DNS edits are account-scoped drafts, never published records or completed registrations.
+- Refresh the active account screen from the auth-UI update path as well as SDK change events, because restored sessions may resolve before startup listeners are registered.
