@@ -24,3 +24,4 @@
 - Custom-domain records are derived per project (A apex/www + _pelluxai TXT = pellux_verify=<projectId>) by pelluxDnsRecords; verification requires both, so no stored hosting records are needed and unowned domains can't be claimed.
 - Builds verify merged files before saving (missing local imports, then an E2B npm install + build when configured), feeding errors back for up to 2 repair passes; container failures or timeouts never block a build.
 - Inline classic deferred project scripts at the end of the document in global scope, not inside ready callbacks, so HTML handlers and cross-file state work and nested startup listeners still run.
+- Backend setup runs via owner-only `runBackendSetup`: each step is verified, new tables default to owner-only rules, and only secret names/presence are read, so setup never opens data or exposes keys.
