@@ -7,6 +7,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { BrandLogo } from "@/components/brand-logo";
+import { useServerFn } from "@tanstack/react-start";
+import { InputOTP, InputOTPGroup, InputOTPSeparator, InputOTPSlot } from "@/components/ui/input-otp";
+import { startSignup } from "@/lib/signup-code.functions";
 
 // mode stays optional so a bare /auth renders directly instead of redirecting first.
 type AuthSearch = { mode?: "signin" | "signup" | undefined; next?: string | undefined };
@@ -52,6 +55,53 @@ function AuthPage() {
   const [agreed, setAgreed] = useState(false);
 
   const isSignup = mode === "signup";
+  const sendSignupCode = useServerFn(startSignup);
+  const [pendingEmail, setPendingEmail] = useState<string | null>(null);
+  const [otp, setOtp] = useState("");
+  const [cooldown, setCooldown] = useState(0);
+
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const t = setTimeout(() => setCooldown((c) => c - 1), 1000);
+    return () => clearTimeout(t);
+  }, [cooldown]);
+
+  async function requestCode() {
+    const r = await sendSignupCode({ data: { email, password, redirectTo: `${window.location.origin}/auth` } });
+    if (!r.ok) throw new Error(r.error);
+    setPendingEmail(email.trim().toLowerCase());
+    setOtp("");
+    setCooldown(60);
+  }
+
+  async function verifyCode(value: string) {
+    if (!pendingEmail || value.length !== 6) return;
+    setBusy(true);
+    try {
+      const { error } = await supabase.auth.verifyOtp({ email: pendingEmail, token: value, type: "signup" });
+      if (error) throw new Error("That code is wrong or has expired.");
+      toast.success("Email confirmed. Welcome to Pellux AI!");
+      if (next) window.location.assign(next);
+      else void navigate({ to: "/chat", search: { c: undefined }, replace: true });
+    } catch (err) {
+      setOtp("");
+      toast.error(err instanceof Error ? err.message : "Verification failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function onResend() {
+    setBusy(true);
+    try {
+      await requestCode();
+      toast.success("We sent you a new code.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not resend the code.");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   useEffect(() => {
     const go = () => {
@@ -121,13 +171,8 @@ function AuthPage() {
     setBusy(true);
     try {
       if (isSignup) {
-        const { error } = await supabase.auth.signUp({
-          email,
-          password,
-          options: { emailRedirectTo: `${window.location.origin}${next ?? "/"}` },
-        });
-        if (error) throw error;
-        toast.success("Account created. Check your email if confirmation is required.");
+        await requestCode();
+        toast.success("Check your email for a 6-digit code.");
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
@@ -140,6 +185,67 @@ function AuthPage() {
     } finally {
       setBusy(false);
     }
+  }
+
+  if (pendingEmail) {
+    return (
+      <main className="grid min-h-screen place-items-center bg-background px-5 py-12">
+        <div className="w-full max-w-sm rounded-xl border border-border bg-card p-6 text-center">
+          <Link to="/" aria-label="Pellux AI home" className="mb-6 flex justify-center">
+            <BrandLogo imageClassName="h-20 max-w-56" />
+          </Link>
+          <h1 className="text-2xl font-semibold">Check your email</h1>
+          <p className="mt-2 text-sm text-muted-foreground">
+            We sent a 6-digit code to <span className="font-medium text-foreground">{pendingEmail}</span>
+          </p>
+          <div className="mt-6 flex justify-center">
+            <InputOTP
+              maxLength={6}
+              value={otp}
+              autoFocus
+              disabled={busy}
+              aria-label="Verification code"
+              onChange={(v) => {
+                const d = v.replace(/\D/g, "");
+                setOtp(d);
+                if (d.length === 6) void verifyCode(d);
+              }}
+            >
+              <InputOTPGroup>
+                <InputOTPSlot index={0} />
+                <InputOTPSlot index={1} />
+                <InputOTPSlot index={2} />
+              </InputOTPGroup>
+              <InputOTPSeparator />
+              <InputOTPGroup>
+                <InputOTPSlot index={3} />
+                <InputOTPSlot index={4} />
+                <InputOTPSlot index={5} />
+              </InputOTPGroup>
+            </InputOTP>
+          </div>
+          <Button className="mt-6 w-full" disabled={busy || otp.length !== 6} onClick={() => void verifyCode(otp)}>
+            {busy ? "Please wait…" : "Verify email"}
+          </Button>
+          <p className="mt-4 text-sm text-muted-foreground">
+            {cooldown > 0 ? (
+              `Resend code in 0:${String(cooldown).padStart(2, "0")}`
+            ) : (
+              <button type="button" className="text-primary hover:underline" disabled={busy} onClick={() => void onResend()}>
+                Resend code
+              </button>
+            )}
+          </p>
+          <button
+            type="button"
+            className="mt-2 text-sm text-muted-foreground hover:text-foreground"
+            onClick={() => { setPendingEmail(null); setOtp(""); }}
+          >
+            Use a different email
+          </button>
+        </div>
+      </main>
+    );
   }
 
   return (
