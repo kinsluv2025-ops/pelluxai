@@ -51,6 +51,7 @@ import { Route as AuthenticatedBuildIdRouteImport } from './routes/_authenticate
 import { Route as AuthenticatedDomainsAdminProjectIdRouteImport } from './routes/_authenticated/domains-admin.$projectId'
 import { Route as ApiPublicBotCronRouteImport } from './routes/api/public/bot-cron'
 import { Route as ApiPublicProjectAuthRouteImport } from './routes/api/public/project-auth'
+import { Route as ApiPublicResendInboundRouteImport } from './routes/api/public/resend-inbound'
 import { Route as ApiPublicStripeWebhookRouteImport } from './routes/api/public/stripe-webhook'
 import { Route as PSlugManifestDotwebmanifestRouteImport } from './routes/p.$slug.manifest[.]webmanifest'
 import { Route as ApiGenerationsIdMediaRouteImport } from './routes/api/generations/$id/media'
@@ -283,6 +284,11 @@ const ApiPublicProjectAuthRoute = ApiPublicProjectAuthRouteImport.update({
   path: '/api/public/project-auth',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicResendInboundRoute = ApiPublicResendInboundRouteImport.update({
+  id: '/api/public/resend-inbound',
+  path: '/api/public/resend-inbound',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicStripeWebhookRoute = ApiPublicStripeWebhookRouteImport.update({
   id: '/api/public/stripe-webhook',
   path: '/api/public/stripe-webhook',
@@ -436,6 +442,7 @@ export interface FileRoutesByFullPath {
   '/domains-admin/$projectId': typeof AuthenticatedDomainsAdminProjectIdRoute
   '/api/public/bot-cron': typeof ApiPublicBotCronRoute
   '/api/public/project-auth': typeof ApiPublicProjectAuthRouteWithChildren
+  '/api/public/resend-inbound': typeof ApiPublicResendInboundRoute
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
   '/p/$slug/manifest.webmanifest': typeof PSlugManifestDotwebmanifestRoute
   '/build/': typeof AuthenticatedBuildIndexRoute
@@ -499,6 +506,7 @@ export interface FileRoutesByTo {
   '/domains-admin/$projectId': typeof AuthenticatedDomainsAdminProjectIdRoute
   '/api/public/bot-cron': typeof ApiPublicBotCronRoute
   '/api/public/project-auth': typeof ApiPublicProjectAuthRouteWithChildren
+  '/api/public/resend-inbound': typeof ApiPublicResendInboundRoute
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
   '/p/$slug/manifest.webmanifest': typeof PSlugManifestDotwebmanifestRoute
   '/build': typeof AuthenticatedBuildIndexRoute
@@ -564,6 +572,7 @@ export interface FileRoutesById {
   '/_authenticated/domains-admin/$projectId': typeof AuthenticatedDomainsAdminProjectIdRoute
   '/api/public/bot-cron': typeof ApiPublicBotCronRoute
   '/api/public/project-auth': typeof ApiPublicProjectAuthRouteWithChildren
+  '/api/public/resend-inbound': typeof ApiPublicResendInboundRoute
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
   '/p/$slug/manifest.webmanifest': typeof PSlugManifestDotwebmanifestRoute
   '/_authenticated/build/': typeof AuthenticatedBuildIndexRoute
@@ -629,6 +638,7 @@ export interface FileRouteTypes {
     | '/domains-admin/$projectId'
     | '/api/public/bot-cron'
     | '/api/public/project-auth'
+    | '/api/public/resend-inbound'
     | '/api/public/stripe-webhook'
     | '/p/$slug/manifest.webmanifest'
     | '/build/'
@@ -692,6 +702,7 @@ export interface FileRouteTypes {
     | '/domains-admin/$projectId'
     | '/api/public/bot-cron'
     | '/api/public/project-auth'
+    | '/api/public/resend-inbound'
     | '/api/public/stripe-webhook'
     | '/p/$slug/manifest.webmanifest'
     | '/build'
@@ -756,6 +767,7 @@ export interface FileRouteTypes {
     | '/_authenticated/domains-admin/$projectId'
     | '/api/public/bot-cron'
     | '/api/public/project-auth'
+    | '/api/public/resend-inbound'
     | '/api/public/stripe-webhook'
     | '/p/$slug/manifest.webmanifest'
     | '/_authenticated/build/'
@@ -808,6 +820,7 @@ export interface RootRouteChildren {
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
   ApiPublicBotCronRoute: typeof ApiPublicBotCronRoute
   ApiPublicProjectAuthRoute: typeof ApiPublicProjectAuthRouteWithChildren
+  ApiPublicResendInboundRoute: typeof ApiPublicResendInboundRoute
   ApiPublicStripeWebhookRoute: typeof ApiPublicStripeWebhookRoute
   ApiGenerationsIdMediaRoute: typeof ApiGenerationsIdMediaRoute
   ApiPublicDomainsProjectIdRoute: typeof ApiPublicDomainsProjectIdRoute
@@ -1121,6 +1134,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicProjectAuthRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/resend-inbound': {
+      id: '/api/public/resend-inbound'
+      path: '/api/public/resend-inbound'
+      fullPath: '/api/public/resend-inbound'
+      preLoaderRoute: typeof ApiPublicResendInboundRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/stripe-webhook': {
       id: '/api/public/stripe-webhook'
       path: '/api/public/stripe-webhook'
@@ -1361,6 +1381,7 @@ const rootRouteChildren: RootRouteChildren = {
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
   ApiPublicBotCronRoute: ApiPublicBotCronRoute,
   ApiPublicProjectAuthRoute: ApiPublicProjectAuthRouteWithChildren,
+  ApiPublicResendInboundRoute: ApiPublicResendInboundRoute,
   ApiPublicStripeWebhookRoute: ApiPublicStripeWebhookRoute,
   ApiGenerationsIdMediaRoute: ApiGenerationsIdMediaRoute,
   ApiPublicDomainsProjectIdRoute: ApiPublicDomainsProjectIdRoute,

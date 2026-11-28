@@ -183,7 +183,12 @@ export const Route = createFileRoute("/api/public/project-fn/$projectId/$name")(
             let box: any[] = [];
             try { box = row?.config_value ? JSON.parse(row.config_value) : []; } catch {}
             if (!Array.isArray(box)) box = [];
-            if (input.action === "mail-list") return json({ messages: box });
+            if (input.action === "mail-list") {
+              const { data: inRow } = await (db as any).from("project_fn_config").select("config_value").match({ ...boxKey, config_key: "mail_inbox" }).maybeSingle();
+              let received: any[] = [];
+              try { received = inRow?.config_value ? JSON.parse(inRow.config_value) : []; } catch {}
+              return json({ messages: box, received: Array.isArray(received) ? received : [] });
+            }
             const i: any = input;
             const to = String(i.to ?? "").trim(), subject = String(i.subject ?? "").trim().slice(0, 200), text = String(i.text ?? "").slice(0, 20000);
             const local = String(i.fromLocal ?? "noreply").trim().toLowerCase();
