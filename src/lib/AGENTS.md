@@ -28,3 +28,4 @@
 - App admins are the verified project owner plus server-side EXTRA_APP_ADMINS per project; never browser-granted.
 - Template emails (incl. project sign-in codes) send via Resend from noreply@pelluxai.com when RESEND_API_KEY is set, else managed email; the managed sender domain is not configured.
 - Pellux AI email sign-up creates the account via admin generateLink (no Supabase mailer) and sends the 6-digit code through sendTemplateEmail/Resend; /auth verifies with verifyOtp type signup, so codes arrive without a managed sender domain.
+- LuxMail mailboxes live in service-role-only `app_mailboxes`/`app_mailbox_messages` via `mailboxes.server.ts`: hashed passwords, hashed 7-day mailbox sessions, admin-only create/delete, inbound filed by address, so mailbox logins never reuse project accounts.

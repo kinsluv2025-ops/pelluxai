@@ -372,6 +372,13 @@
       "when": 1795795159003,
       "tag": "0052_block_suspended_admin_reads",
       "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1795908446851,
+      "tag": "0053_luxmail_mailboxes",
+      "breakpoints": true
     }
   ]
 }

@@ -209,6 +209,86 @@ export type Database = {
         }
         Relationships: []
       }
+      app_mailbox_messages: {
+        Row: {
+          body: string
+          created_at: string
+          direction: string
+          external_id: string | null
+          from_addr: string
+          id: string
+          mailbox_id: string
+          subject: string
+          to_addr: string
+        }
+        Insert: {
+          body?: string
+          created_at?: string
+          direction: string
+          external_id?: string | null
+          from_addr: string
+          id?: string
+          mailbox_id: string
+          subject?: string
+          to_addr: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          direction?: string
+          external_id?: string | null
+          from_addr?: string
+          id?: string
+          mailbox_id?: string
+          subject?: string
+          to_addr?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "app_mailbox_messages_mailbox_id_fkey"
+            columns: ["mailbox_id"]
+            isOneToOne: false
+            referencedRelation: "app_mailboxes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      app_mailboxes: {
+        Row: {
+          address: string
+          created_at: string
+          id: string
+          password_hash: string
+          project_id: string
+          quota_gb: number
+          session_expires_at: string | null
+          session_hash: string | null
+          status: string
+        }
+        Insert: {
+          address: string
+          created_at?: string
+          id?: string
+          password_hash: string
+          project_id: string
+          quota_gb?: number
+          session_expires_at?: string | null
+          session_hash?: string | null
+          status?: string
+        }
+        Update: {
+          address?: string
+          created_at?: string
+          id?: string
+          password_hash?: string
+          project_id?: string
+          quota_gb?: number
+          session_expires_at?: string | null
+          session_hash?: string | null
+          status?: string
+        }
+        Relationships: []
+      }
       bot_cron_key: {
         Row: {
           id: number

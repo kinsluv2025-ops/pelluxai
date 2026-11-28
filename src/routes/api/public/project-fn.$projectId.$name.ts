@@ -10,11 +10,11 @@ const CORS = {
 };
 const json = (b: unknown, status = 200) => Response.json(b, { status, headers: CORS });
 
-const NAMES = ["bot-control", "bot-tick", "lbank-balance", "mail-store", "app-admin", "app-data", "send-email", "app-db", "vibesave-video"] as const;
+const NAMES = ["bot-control", "bot-tick", "lbank-balance", "mail-store", "app-admin", "app-data", "send-email", "app-db", "vibesave-video", "mailbox"] as const;
 const SECRET_KEYS = new Set(["lbank_api_key", "lbank_secret_key", "api_key", "secret_key", "supabase_key", "vps_api_key"]);
 const body = z
   .object({
-    action: z.enum(["status", "start", "stop", "balance", "get-config", "set-config", "get-stats", "test-keys", "volume-hourly", "get-state", "set-state", "whoami", "list-users", "get-payments", "set-payments", "set-password", "query", "get-plan", "resend-status", "resend-save", "resend-clear", "resend-test", "resend-verify", "mail-send", "mail-list"]).optional(),
+    action: z.enum(["status", "start", "stop", "balance", "get-config", "set-config", "get-stats", "test-keys", "volume-hourly", "get-state", "set-state", "whoami", "list-users", "get-payments", "set-payments", "set-password", "query", "get-plan", "resend-status", "resend-save", "resend-clear", "resend-test", "resend-verify", "mail-send", "mail-list", "mbx-create", "mbx-list", "mbx-delete", "mbx-password", "mbx-login", "mbx-logout", "mbx-messages", "mbx-send"]).optional(),
     state: z.string().max(1_500_000).optional(),
     hours: z.number().int().min(1).max(720).optional(),
     filled: z.boolean().optional(),
@@ -49,6 +49,30 @@ export const Route = createFileRoute("/api/public/project-fn/$projectId/$name")(
 
         const bodySession = projectId === "4cbbd551-5c10-459f-816c-90bfaa1ef40a" && ["app-data", "app-admin", "vibesave-video"].includes(name) ? input.sessionToken ?? "" : "";
         const token = (request.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "") || bodySession;
+        if (name === "mailbox") {
+          // Mailbox owners sign in with the mailbox address + password (not a project account).
+          const { supabaseAdmin: mdb } = await import("@/integrations/supabase/client.server");
+          const mb = await import("@/lib/mailboxes.server");
+          const i: any = input;
+          const ip = request.headers.get("cf-connecting-ip") ?? "anon";
+          if (input.action === "mbx-login") {
+            if (limited(`${projectId}:${ip}:mbx-login`, 10)) return json({ error: "Too many tries. Wait a minute." }, 429);
+            const r = await mb.mailboxLogin(mdb, projectId, String(i.address ?? ""), String(i.password ?? ""));
+            return json(r, r.error ? 401 : 200);
+          }
+          const box = await mb.mailboxFromToken(mdb, projectId, token);
+          if (!box) return json({ error: "unauthorized" }, 401);
+          if (input.action === "mbx-logout") { await mb.mailboxLogout(mdb, box.id); return json({ ok: true }); }
+          if (input.action === "mbx-messages") return json({ address: box.address, messages: await mb.mailboxMessages(mdb, box.id) });
+          if (input.action === "mbx-send") {
+            if (limited(`${projectId}:${box.id}:mbx-send`, 10)) return json({ error: "Too many emails at once. Wait a minute." }, 429);
+            const { APP_RESEND_SECRET } = await import("@/lib/app-admin.server");
+            const key = ((await (mdb as any).from("project_secrets").select("value").match({ project_id: projectId, name: APP_RESEND_SECRET }).maybeSingle()).data?.value as string | undefined) ?? (projectId === "33ff486c-f5db-46f1-af5f-ffee106d9497" ? process.env["RESEND_API_KEY"] || null : null);
+            const r = await mb.mailboxSend(mdb, box, key, String(i.to ?? ""), String(i.subject ?? ""), String(i.text ?? ""));
+            return json(r, r.error ? 400 : 200);
+          }
+          return json({ error: "unknown_action" }, 400);
+        }
         if (name === "app-data") {
           // Generic app rows: anonymous callers may only read public tables; access rules live in app-data.server.
           const { supabaseAdmin: adb } = await import("@/integrations/supabase/client.server");
@@ -175,6 +199,15 @@ export const Route = createFileRoute("/api/public/project-fn/$projectId/$name")(
             return json({ plan });
           }
           if (!isAdmin) return json({ error: "forbidden" }, 403);
+          if (input.action?.startsWith("mbx-")) {
+            const mb = await import("@/lib/mailboxes.server");
+            const i: any = input;
+            if (input.action === "mbx-list") return json({ mailboxes: await mb.listMailboxes(db, projectId) });
+            if (input.action === "mbx-create") { const r = await mb.createMailbox(db, projectId, String(i.address ?? ""), String(i.password ?? ""), Number(i.quota ?? 5)); return json(r, r.error ? 400 : 200); }
+            if (input.action === "mbx-delete") { await mb.deleteMailbox(db, projectId, String(i.id ?? "")); return json({ ok: true }); }
+            if (input.action === "mbx-password") { const r = await mb.setMailboxPassword(db, projectId, String(i.id ?? ""), String(i.password ?? "")); return json(r, r.error ? 400 : 200); }
+            return json({ error: "unknown_action" }, 400);
+          }
           if (input.action === "mail-send" || input.action === "mail-list") {
             // Admin-only real sending through the project's Resend key; sent copies kept project-wide (max 100).
             const { APP_RESEND_SECRET } = await import("@/lib/app-admin.server");
