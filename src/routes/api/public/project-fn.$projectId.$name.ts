@@ -200,12 +200,14 @@ export const Route = createFileRoute("/api/public/project-fn/$projectId/$name")(
             if (!key) return json({ error: "Email sending isn't set up. Save a Resend key in Admin Panel first." }, 400);
             if (limited(`${projectId}:mail-send`, 10)) return json({ error: "Too many emails at once. Wait a minute and try again." }, 429);
             const from = `${local}@pelluxai.com`;
-            const r = await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" }, body: JSON.stringify({ from, to: [to], subject, text }) }).catch(() => null);
+            // Replies land on the Resend-received inbox domain so they show up under Received.
+            const replyTo = `${local}@inbox.pelluxai.com`;
+            const r = await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" }, body: JSON.stringify({ from, to: [to], subject, text, reply_to: [replyTo] }) }).catch(() => null);
             if (!r || !r.ok) {
               const err = r && (r.status === 401 || r.status === 403) ? "Resend refused this email. Make sure pelluxai.com is verified in Resend." : "The email couldn't be sent right now. Try again shortly.";
               return json({ error: err }, 400);
             }
-            const msg = { id: crypto.randomUUID(), from, to, subject, text: text.slice(0, 2000), sentAt: new Date().toISOString(), status: "sent" };
+            const msg = { id: crypto.randomUUID(), from, replyTo, to, subject, text: text.slice(0, 2000), sentAt: new Date().toISOString(), status: "sent" };
             box = [msg, ...box].slice(0, 100);
             await (db as any).from("project_fn_config").upsert({ ...boxKey, config_value: JSON.stringify(box), updated_at: new Date().toISOString() }, { onConflict: "project_id,account_id,config_key" });
             return json({ ok: true, message: msg });
