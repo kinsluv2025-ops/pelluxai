@@ -179,7 +179,7 @@ export const Route = createFileRoute("/api/public/project-fn/$projectId/$name")(
             const { APP_RESEND_SECRET, checkResendKey, maskKey } = await import("@/lib/app-admin.server");
             const sk = { project_id: projectId, name: APP_RESEND_SECRET };
             // LuxMail (owner's own project) falls back to the platform RESEND_API_KEY; other projects must save their own.
-            const load = async () => ((await (db as any).from("project_secrets").select("value").match(sk).maybeSingle()).data?.value as string | undefined) ?? (projectId === "33ff486c-f5db-46f1-af5f-ffee106d9497" ? process.env.RESEND_API_KEY || null : null);
+            const load = async () => ((await (db as any).from("project_secrets").select("value").match(sk).maybeSingle()).data?.value as string | undefined) ?? (projectId === "33ff486c-f5db-46f1-af5f-ffee106d9497" ? process.env["RESEND_API_KEY"] || null : null);
             if (input.action === "resend-save") {
               const key = String((input as any).apiKey ?? "").trim();
               const bad = checkResendKey(key);
