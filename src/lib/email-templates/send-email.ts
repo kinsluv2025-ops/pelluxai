@@ -13,6 +13,8 @@ const SENDER_DOMAIN = "noreply.pelluxai.com"
 // FROM_DOMAIN is the domain shown in the From: header (e.g., "example.com").
 // Can be the root domain when display_from_root is enabled — this is cosmetic only.
 const FROM_DOMAIN = "noreply.pelluxai.com"
+// Verified Resend sender used when RESEND_API_KEY is set.
+const RESEND_FROM = "noreply@pelluxai.com"
 
 export type SendTemplateEmailResult =
   | { sent: true }
@@ -37,11 +39,6 @@ export async function sendTemplateEmail(
   to: string,
   options: SendTemplateEmailOptions = {}
 ): Promise<SendTemplateEmailResult> {
-  const apiKey = process.env['LOVABLE_API_KEY']
-  if (!apiKey) {
-    throw new Error('LOVABLE_API_KEY is not configured')
-  }
-
   const template = TEMPLATES[templateName]
   if (!template) {
     throw new Error(
@@ -64,6 +61,37 @@ export async function sendTemplateEmail(
     typeof template.subject === 'function'
       ? template.subject(templateData)
       : template.subject
+
+  // Prefer the owner's verified Resend sender (pelluxai.com) when configured.
+  const resendKey = process.env['RESEND_API_KEY']?.trim()
+  if (resendKey) {
+    const res = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${resendKey}`,
+        'Content-Type': 'application/json',
+        'Idempotency-Key': (options.idempotencyKey || crypto.randomUUID()).slice(0, 256),
+      },
+      body: JSON.stringify({
+        from: `${SITE_NAME} <${RESEND_FROM}>`,
+        to: [recipient],
+        subject,
+        html,
+        text,
+        ...(options.replyTo ? { reply_to: options.replyTo } : {}),
+      }),
+    })
+    if (!res.ok) {
+      console.error('Resend send failed', res.status)
+      throw Object.assign(new Error('Email send failed'), { code: 'send_failed', status: res.status === 429 ? 429 : undefined })
+    }
+    return { sent: true }
+  }
+
+  const apiKey = process.env['LOVABLE_API_KEY']
+  if (!apiKey) {
+    throw new Error('LOVABLE_API_KEY is not configured')
+  }
 
   try {
     await sendLovableEmail(
