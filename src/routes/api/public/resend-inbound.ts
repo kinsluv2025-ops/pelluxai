@@ -23,7 +23,7 @@ export const Route = createFileRoute("/api/public/resend-inbound")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const secret = process.env["RESEND_WEBHOOK_SECRET"];
+        const secret = (process.env["WEBHOOK_SIGNING_SECRET"] || process.env["RESEND_WEBHOOK_SECRET"])?.trim();
         if (!secret) return new Response("Not configured", { status: 503 });
         const body = await request.text();
         if (body.length > 200_000) return new Response("Too large", { status: 413 });
