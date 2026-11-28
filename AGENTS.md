@@ -52,4 +52,3 @@
 
 - Builder text tries own OpenAI/Gemini/Grok keys before gateway (not when Claude chosen) to avoid gateway stalls.
 
-- Inbound mail: Resend `email.received` webhook at /api/public/resend-inbound (Svix-verified with RESEND_WEBHOOK_SECRET) stores LuxMail received mail in project_fn_config `mail_inbox` (cap 200); body fetched from Resend by id, never trusted from the payload.

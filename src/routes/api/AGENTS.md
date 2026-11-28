@@ -3,3 +3,4 @@
 - Signed video delivery checks a completed saved generation by generation ID (or legacy gateway job ID) on every request and streams provider or gateway bytes uncached without exposing provider links, so deletion revokes future playback.
 - Studio, status replies and connected-tool listings issue generation-ID signed video links, never provider output URLs, so deletion revokes all newly shared links.
 - Video provider addresses live in service-only private_video_sources; a generations write trigger replaces public-row addresses and cascaded deletion removes their sources, so live updates and direct client reads cannot expose upstream links.
+- Resend inbound (`public/resend-inbound.ts`) is Svix-verified with RESEND_WEBHOOK_SECRET, fetches bodies from Resend by id, stores LuxMail mail in project_fn_config `mail_inbox` (cap 200).
