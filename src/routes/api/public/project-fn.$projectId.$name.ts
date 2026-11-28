@@ -14,7 +14,7 @@ const NAMES = ["bot-control", "bot-tick", "lbank-balance", "mail-store", "app-ad
 const SECRET_KEYS = new Set(["lbank_api_key", "lbank_secret_key", "api_key", "secret_key", "supabase_key", "vps_api_key"]);
 const body = z
   .object({
-    action: z.enum(["status", "start", "stop", "balance", "get-config", "set-config", "get-stats", "test-keys", "volume-hourly", "get-state", "set-state", "whoami", "list-users", "get-payments", "set-payments", "set-password", "query", "get-plan", "resend-status", "resend-save", "resend-clear", "resend-test", "resend-verify"]).optional(),
+    action: z.enum(["status", "start", "stop", "balance", "get-config", "set-config", "get-stats", "test-keys", "volume-hourly", "get-state", "set-state", "whoami", "list-users", "get-payments", "set-payments", "set-password", "query", "get-plan", "resend-status", "resend-save", "resend-clear", "resend-test", "resend-verify", "mail-send", "mail-list"]).optional(),
     state: z.string().max(1_500_000).optional(),
     hours: z.number().int().min(1).max(720).optional(),
     filled: z.boolean().optional(),
@@ -175,6 +175,36 @@ export const Route = createFileRoute("/api/public/project-fn/$projectId/$name")(
             return json({ plan });
           }
           if (!isAdmin) return json({ error: "forbidden" }, 403);
+          if (input.action === "mail-send" || input.action === "mail-list") {
+            // Admin-only real sending through the project's Resend key; sent copies kept project-wide (max 100).
+            const { APP_RESEND_SECRET } = await import("@/lib/app-admin.server");
+            const boxKey = { project_id: projectId, account_id: projectId, config_key: "mail_outbox" };
+            const { data: row } = await (db as any).from("project_fn_config").select("config_value").match(boxKey).maybeSingle();
+            let box: any[] = [];
+            try { box = row?.config_value ? JSON.parse(row.config_value) : []; } catch {}
+            if (!Array.isArray(box)) box = [];
+            if (input.action === "mail-list") return json({ messages: box });
+            const i: any = input;
+            const to = String(i.to ?? "").trim(), subject = String(i.subject ?? "").trim().slice(0, 200), text = String(i.text ?? "").slice(0, 20000);
+            const local = String(i.fromLocal ?? "noreply").trim().toLowerCase();
+            if (!/^[^\s@<>,]+@[^\s@<>,]+\.[^\s@<>,]+$/.test(to) || to.length > 254) return json({ error: "Enter a valid recipient address." }, 400);
+            if (!/^[a-z0-9._-]{1,64}$/.test(local)) return json({ error: "Enter a valid sender name, like noreply." }, 400);
+            if (!subject || !text.trim()) return json({ error: "Add a subject and a message." }, 400);
+            const sk = { project_id: projectId, name: APP_RESEND_SECRET };
+            const key = ((await (db as any).from("project_secrets").select("value").match(sk).maybeSingle()).data?.value as string | undefined) ?? (projectId === "33ff486c-f5db-46f1-af5f-ffee106d9497" ? process.env["RESEND_API_KEY"] || null : null);
+            if (!key) return json({ error: "Email sending isn't set up. Save a Resend key in Admin Panel first." }, 400);
+            if (limited(`${projectId}:mail-send`, 10)) return json({ error: "Too many emails at once. Wait a minute and try again." }, 429);
+            const from = `${local}@pelluxai.com`;
+            const r = await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" }, body: JSON.stringify({ from, to: [to], subject, text }) }).catch(() => null);
+            if (!r || !r.ok) {
+              const err = r && (r.status === 401 || r.status === 403) ? "Resend refused this email. Make sure pelluxai.com is verified in Resend." : "The email couldn't be sent right now. Try again shortly.";
+              return json({ error: err }, 400);
+            }
+            const msg = { id: crypto.randomUUID(), from, to, subject, text: text.slice(0, 2000), sentAt: new Date().toISOString(), status: "sent" };
+            box = [msg, ...box].slice(0, 100);
+            await (db as any).from("project_fn_config").upsert({ ...boxKey, config_value: JSON.stringify(box), updated_at: new Date().toISOString() }, { onConflict: "project_id,account_id,config_key" });
+            return json({ ok: true, message: msg });
+          }
           if (input.action?.startsWith("resend-")) {
             const { APP_RESEND_SECRET, checkResendKey, maskKey } = await import("@/lib/app-admin.server");
             const sk = { project_id: projectId, name: APP_RESEND_SECRET };
