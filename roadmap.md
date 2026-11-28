@@ -1,5 +1,9 @@
 # Pellux AI roadmap
 
+## YDM Admin and Menu visibility
+- [x] Show an always-visible Admin & Plans menu entry with access-check recovery; phone Menu and sign-in navigation verified, 15 safeguard tests pass; preserve server-verified permissions and the project owner's access.
+- [ ] Verify kinsluvapp@gmail.com Admin sign-in: blocked by unverified YDM email and missing sending domain; never bypass inbox verification.
+
 ## YDM repairs and VibeSave account
 - [x] Repair YDM script startup, authentication, account restoration, menus and truthful registrar controls; verify real sign-up, password sign-in, session reload and DNS drafts with a temporary account.
 - [x] Confirm VibeSave.com is already saved to the matching project owned by kinsluv2025@gmail.com; public DNS still points to NameBright parking.

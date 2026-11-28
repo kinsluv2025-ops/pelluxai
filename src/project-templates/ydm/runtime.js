@@ -3,6 +3,7 @@
   const $ = id => document.getElementById(id);
   let busy = false;
   let owner = false;
+  let adminStatus = 'signed-out';
   let generation = 0;
   let verificationEmail = '';
   const draftKey = () => 'ydm_drafts_' + (currentUser?.id || 'visitor');
@@ -93,15 +94,35 @@
     }
     account.hidden = !user;
     owner = false;
+    adminStatus = user ? 'checking' : 'signed-out';
     document.querySelectorAll('[data-view=admin],#profile-admin-zone').forEach(el => el.hidden = true);
     const version = ++generation;
-    if (user && window.PelluxAuth) void PelluxAuth.invoke('app-admin', { action: 'whoami' }).then(result => {
+    if (user && window.PelluxAuth) return PelluxAuth.invoke('app-admin', { action: 'whoami' }).then(result => {
       if (version !== generation) return;
       owner = YdmRules.admin(result);
+      adminStatus = owner ? 'admin' : 'denied';
       document.querySelectorAll('[data-view=admin]').forEach(el => el.hidden = !owner);
       $('profile-admin-zone').hidden = !owner;
       $('profile-admin-zone').style.display = owner ? 'block' : 'none';
-    }).catch(() => {});
+    }).catch(() => { if (version === generation) adminStatus = 'error'; });
+  };
+  window.openYdmAdmin = function () {
+    if (owner) { switchView('admin'); return; }
+    if (!currentUser) { showLoginModal(); return; }
+    const content = $('generic-modal-content'); content.replaceChildren();
+    const title = document.createElement('h2'); title.textContent = 'Admin & Plans';
+    const status = document.createElement('p');
+    status.textContent = adminStatus === 'error' ? 'Could not check Admin access. Try again.' : adminStatus === 'checking' ? 'Checking your Admin access…' : 'Admin access requires an authorized account with a verified email. Sign in and enter your email verification code.';
+    const retry = document.createElement('button'); retry.className = 'btn btn-outline'; retry.textContent = 'Retry access check';
+    retry.addEventListener('click', async () => {
+      retry.disabled = true; status.textContent = 'Checking your Admin access…';
+      await restoreGetDomainHeader(currentUser);
+      if (owner) { closeModal('generic-modal'); switchView('admin'); return; }
+      openYdmAdmin();
+    });
+    const signin = document.createElement('button'); signin.className = 'btn btn-primary'; signin.textContent = 'Sign in / Verify email';
+    signin.addEventListener('click', () => { closeModal('generic-modal'); showLoginModal(); $('auth-email').value = currentUser?.email || ''; });
+    content.append(title, status, retry, signin); openModal('generic-modal');
   };
   const originalSwitch = window.switchView;
   const originalAuthUI = window.updateAuthUI;
@@ -247,9 +268,12 @@
     $('ydm-reset-form').addEventListener('submit', event => { event.preventDefault(); return authenticate(() => PelluxAuth.resetPassword(verificationEmail, $('ydm-reset-code').value, $('ydm-reset-password').value), verificationEmail); });
     document.addEventListener('keydown', event => { if (event.key === 'Escape') document.querySelectorAll('.modal-backdrop.open').forEach(el => closeModal(el.id)); });
     for (const header of [document.querySelector('.gd-top-inner'), document.querySelector('.header-container')]) {
+      if (!header) continue;
       const menu = document.createElement('details'); menu.className = 'ydm-menu';
       const summary = document.createElement('summary'); summary.className = 'btn btn-outline'; summary.textContent = 'Menu'; menu.appendChild(summary);
-      for (const [name, label] of [['home', 'Home'], ['search', 'Search domains'], ['marketplace', 'Marketplace'], ['portfolio', 'My Domains'], ['dns', 'DNS Manager'], ['transfers', 'Transfers'], ['whois', 'WHOIS'], ['profile', 'My Account'], ['admin', 'Admin']]) { const button = document.createElement('button'); button.className = 'btn btn-outline'; button.textContent = label; if (name === 'admin') { button.dataset.view = 'admin'; button.hidden = true; } button.addEventListener('click', () => switchView(name)); menu.appendChild(button); }
+      const access = document.createElement('button'); access.className = 'btn btn-outline'; access.textContent = 'Admin & Plans';
+      access.addEventListener('click', openYdmAdmin); menu.appendChild(access);
+      for (const [name, label] of [['home', 'Home'], ['search', 'Search domains'], ['marketplace', 'Marketplace'], ['portfolio', 'My Domains'], ['dns', 'DNS Manager'], ['transfers', 'Transfers'], ['whois', 'WHOIS'], ['profile', 'My Account']]) { const button = document.createElement('button'); button.className = 'btn btn-outline'; button.textContent = label; button.addEventListener('click', () => switchView(name)); menu.appendChild(button); }
       header.appendChild(menu);
     }
     for (const id of ['gd-market-search', 'gd-market-tld', 'gd-market-category']) $(id).addEventListener(id === 'gd-market-search' ? 'input' : 'change', loadMarketplace);
@@ -260,6 +284,7 @@
     document.querySelector('.api-status-text').textContent = '• DNS drafts only';
     $('stripe-element-container').innerHTML = '<label for="ydm-stripe-public">Stripe publishable key</label><input id="ydm-stripe-public" class="text-input" type="text" placeholder="pk_…" autocomplete="off">';
     PelluxAuth.onChange(user => { if (user) { const draft = readDrafts(); if (draft.zones) { dnsZones = draft.zones; renderDNSZoneSelector(); } if ($('view-profile').classList.contains('active')) void renderProfile(); } else if ($('view-admin').classList.contains('active')) switchView('home'); });
+    restoreGetDomainHeader(currentUser);
     const name = location.hash.slice(1); if (name && name !== 'admin') switchView(name);
   });
 })();

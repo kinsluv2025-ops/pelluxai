@@ -21,6 +21,20 @@ describe("owner set password", () => {
   });
 });
 import { checkResendKey } from "./app-admin.server";
+import { checkAppAdmin } from "./app-admin.server";
+describe('YDM administrator verification', () => {
+  const projectId = 'b982a485-6ccf-4e89-bc4b-81022e272ed4';
+  function database(email, email_verified) {
+    const query = { select() { return this; }, eq() { return this; }, maybeSingle: async () => ({ data: { email, email_verified } }) };
+    return { from: () => query };
+  }
+  it('permits the verified kinsluvapp@gmail.com YDM account', async () => {
+    expect(await checkAppAdmin(database('kinsluvapp@gmail.com', true), projectId, 'account')).toBe(true);
+  });
+  it('does not grant an unverified kinsluvapp@gmail.com account Admin access', async () => {
+    expect(await checkAppAdmin(database('kinsluvapp@gmail.com', false), projectId, 'account')).toBe(false);
+  });
+});
 describe("app Resend key and monthly plan", () => {
   it("rejects keys not starting with re_", () => {
     expect(checkResendKey("sk_live_1234567890abc")).not.toBeNull();
