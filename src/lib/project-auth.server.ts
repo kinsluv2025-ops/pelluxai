@@ -72,7 +72,7 @@ export async function createSession(projectId: string, accountId: string) {
 export async function findAccount(projectId: string, by: { email?: string | undefined; phone?: string | undefined }) {
   const db = await admin();
   let q = db.from("project_accounts").select("*").eq("project_id", projectId);
-  q = by.email ? q.ilike("email", by.email) : q.eq("phone", by.phone);
+  q = by.email ? q.ilike("email", by.email.replace(/[\\%_]/g, (c) => `\\${c}`)) : q.eq("phone", by.phone);
   const { data } = await q.maybeSingle();
   return data as any | null;
 }
