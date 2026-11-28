@@ -76,23 +76,27 @@ export const Route = createFileRoute("/api/chat")({
         }
 
         try {
-          // SECURITY: assistant turns are only trusted when they match a reply the
-          // server stored for this user's conversation; anything else is user text.
-          const stored = new Set<string>();
+          // SECURITY: history comes from the server's saved messages, never client roles.
+          // The client supplies only its newest user turn; any other client text is user text.
+          const last = data.messages[data.messages.length - 1]!;
+          let trusted: { role: "user" | "assistant"; content: string }[];
           if (data.conversationId) {
             const { data: rows } = await auth.supabase
               .from("messages")
-              .select("content")
+              .select("role, content")
               .eq("conversation_id", data.conversationId)
               .eq("user_id", auth.userId)
-              .eq("role", "assistant");
-            for (const r of rows ?? []) stored.add(r.content);
+              .in("role", ["user", "assistant"])
+              .order("created_at", { ascending: true })
+              .limit(60);
+            const history = (rows ?? []).map((r) => ({ role: r.role === "assistant" ? ("assistant" as const) : ("user" as const), content: r.content }));
+            const tail = history[history.length - 1];
+            trusted = tail && tail.role === "user" && tail.content === last.content
+              ? history
+              : [...history, { role: "user" as const, content: last.content }];
+          } else {
+            trusted = data.messages.map((m) => ({ role: "user" as const, content: m.content }));
           }
-          const trusted = data.messages.map((m) =>
-            m.role === "assistant" && !stored.has(m.content)
-              ? { role: "user" as const, content: m.content }
-              : m,
-          );
           const conversation = withAttachments(trusted, data.attachments);
           const abort = new AbortController();
           const signal = AbortSignal.any([request.signal, abort.signal]);

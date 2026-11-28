@@ -199,6 +199,9 @@ export const Route = createFileRoute("/api/public/project-fn/$projectId/$name")(
             const key = ((await (db as any).from("project_secrets").select("value").match(sk).maybeSingle()).data?.value as string | undefined) ?? (projectId === "33ff486c-f5db-46f1-af5f-ffee106d9497" ? process.env["RESEND_API_KEY"] || null : null);
             if (!key) return json({ error: "Email sending isn't set up. Save a Resend key in Admin Panel first." }, 400);
             if (limited(`${projectId}:mail-send`, 10)) return json({ error: "Too many emails at once. Wait a minute and try again." }, 429);
+            // Persistent daily cap per project (counted from saved sent copies) so the sender can't be used for bulk mail.
+            const dayAgo = Date.now() - 86_400_000;
+            if (box.filter((m: any) => Date.parse(m?.sentAt ?? "") > dayAgo).length >= 50) return json({ error: "Daily sending limit reached (50 emails). Try again tomorrow." }, 429);
             const from = `${local}@pelluxai.com`;
             // Replies land on the Resend-received inbox domain so they show up under Received.
             const replyTo = `${local}@inbox.pelluxai.com`;
