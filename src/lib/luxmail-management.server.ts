@@ -1,0 +1,114 @@
+import { z } from "zod";
+
+const domainSchema = z.string().trim().toLowerCase().max(253).regex(/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/);
+const aliasSchema = z.object({ address: z.string().trim().toLowerCase().max(254).regex(/^[a-z0-9._-]{1,64}@[a-z0-9.-]+$/), mailboxId: z.string().uuid() });
+const scope = (projectId: string) => ({ project_id: projectId, account_id: projectId });
+
+export async function aliases(db: any, projectId: string) {
+  const { data, error } = await db.from("project_fn_config").select("config_key,config_value").match(scope(projectId)).like("config_key", "mail_alias:%");
+  if (error) throw error;
+  return (data ?? []).flatMap((r: any) => { try { return [JSON.parse(r.config_value)]; } catch { return []; } });
+}
+
+export async function saveAlias(db: any, projectId: string, input: unknown) {
+  const parsed = aliasSchema.safeParse(input);
+  if (!parsed.success) return { error: "Enter a valid alias and choose a mailbox." };
+  const { address, mailboxId } = parsed.data;
+  // Only addresses on the configured inbound domain can receive through this webhook.
+  if (!address.endsWith("@inbox.pelluxai.com")) return { error: "Receiving aliases currently use @inbox.pelluxai.com." };
+  const { data: box } = await db.from("app_mailboxes").select("id,address,status").eq("project_id", projectId).eq("id", mailboxId).maybeSingle();
+  if (!box || box.status !== "active") return { error: "Choose an active mailbox in this project." };
+  const local = address.split("@")[0];
+  const { data: collision } = await db.from("app_mailboxes").select("id").eq("project_id", projectId).in("address", [address, `${local}@pelluxai.com`]).maybeSingle();
+  if (collision) return { error: "That address already belongs to a mailbox." };
+  const record = { address, mailboxId, destination: box.address, createdAt: new Date().toISOString() };
+  const { error } = await db.from("project_fn_config").upsert({ ...scope(projectId), config_key: `mail_alias:${address}`, config_value: JSON.stringify(record), updated_at: new Date().toISOString() }, { onConflict: "project_id,account_id,config_key" });
+  if (error) throw error;
+  return { alias: record };
+}
+
+export async function deleteAlias(db: any, projectId: string, address: unknown) {
+  const parsed = aliasSchema.shape.address.safeParse(address);
+  if (!parsed.success) return { error: "Invalid alias." };
+  const { error } = await db.from("project_fn_config").delete().match({ ...scope(projectId), config_key: `mail_alias:${parsed.data}` });
+  if (error) throw error;
+  return { ok: true };
+}
+
+export async function mailLogs(db: any, projectId: string) {
+  const { data: boxes, error } = await db.from("app_mailboxes").select("id,address").eq("project_id", projectId);
+  if (error) throw error;
+  const ids = (boxes ?? []).map((b: any) => b.id);
+  const { data: messages, error: readError } = ids.length ? await db.from("app_mailbox_messages").select("id,mailbox_id,direction,from_addr,to_addr,subject,created_at").in("mailbox_id", ids).order("created_at", { ascending: false }).limit(200) : { data: [], error: null };
+  if (readError) throw readError;
+  const { data: legacy } = await db.from("project_fn_config").select("config_key,config_value").match(scope(projectId)).in("config_key", ["mail_outbox", "mail_inbox"]);
+  const logs = (messages ?? []).map((m: any) => ({ id: m.id, at: m.created_at, from: m.from_addr, to: m.to_addr, subject: m.subject, status: m.direction === "in" ? "received" : "accepted" }));
+  for (const r of legacy ?? []) {
+    let list: any[] = []; try { list = JSON.parse(r.config_value); } catch {}
+    if (!Array.isArray(list)) continue;
+    for (const m of list) logs.push({ id: m.id, at: m.receivedAt ?? m.sentAt, from: m.from, to: m.to, subject: m.subject, status: r.config_key === "mail_inbox" ? "received" : "accepted" });
+  }
+  return [...new Map(logs.map((m: any) => [`${m.at}:${m.from}:${m.to}:${m.subject}`, m])).values()].sort((a: any, b: any) => Date.parse(b.at) - Date.parse(a.at)).slice(0, 200);
+}
+
+async function resolveDns(name: string, type: string) {
+  const r = await fetch(`https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(name)}&type=${type}`, { headers: { Accept: "application/dns-json" }, signal: AbortSignal.timeout(8000) });
+  if (!r.ok) throw new Error("DNS unavailable");
+  const data: any = await r.json();
+  if (![0, 3].includes(data.Status)) throw new Error("DNS unavailable");
+  return (data.Answer ?? []).filter((a: any) => a.type === (type === "MX" ? 15 : 16)).map((a: any) => String(a.data));
+}
+
+export function dnsMatches(type: string, expected: string, values: string[], priority?: number) {
+  const clean = (v: string) => v.replace(/"\s*"/g, "").replace(/^"|"$/g, "").replace(/\.$/, "").trim();
+  return values.some((v) => type === "MX" ? clean(v).toLowerCase() === `${priority ?? 10} ${clean(expected).toLowerCase()}` : clean(v) === clean(expected));
+}
+
+export async function domainRecords(domainInput: unknown, key: string | null) {
+  const p = domainSchema.safeParse(domainInput);
+  if (!p.success) return { error: "Enter a valid domain name." };
+  if (!key) return { error: "Connect Resend in Admin first." };
+  const domain = p.data;
+  const headers = { Authorization: `Bearer ${key}` };
+  const response = await fetch("https://api.resend.com/domains", { headers, signal: AbortSignal.timeout(8000) });
+  if (!response.ok) return { error: "Cannot read sender domains. Use a Resend key with domain access." };
+  const list: any = await response.json();
+  const found = (list.data ?? []).find((d: any) => d.name === domain);
+  if (!found) return { domain, providerStatus: "not-connected", checkedAt: new Date().toISOString(), records: [], message: "Add this domain in Resend to get its unique DNS records." };
+  const r = await fetch(`https://api.resend.com/domains/${encodeURIComponent(found.id)}`, { headers, signal: AbortSignal.timeout(8000) });
+  if (!r.ok) return { error: "Could not read this domain’s DNS records." };
+  const detail: any = await r.json();
+  const records = await Promise.all((detail.records ?? []).filter((v: any) => ["MX", "TXT"].includes(v.type)).slice(0, 12).map(async (v: any) => {
+    const host = String(v.name ?? "@");
+    const fqdn = host === "@" ? domain : host === domain || host.endsWith(`.${domain}`) ? host : `${host}.${domain}`;
+    try { const actual = await resolveDns(fqdn, v.type); return { type: v.type, host, value: String(v.value), priority: v.priority ?? null, status: dnsMatches(v.type, String(v.value), actual, v.priority) ? "verified" : "missing", actual }; }
+    catch { return { type: v.type, host, value: String(v.value), priority: v.priority ?? null, status: "unavailable", actual: [] }; }
+  }));
+  return { domain, providerStatus: String(detail.status ?? "unknown"), checkedAt: new Date().toISOString(), records };
+}
+
+export async function manageMail(db: any, projectId: string, action: string, input: any, key: string | null) {
+  if (action === "mail-alias-list") return { aliases: await aliases(db, projectId) };
+  if (action === "mail-alias-save") return saveAlias(db, projectId, input);
+  if (action === "mail-alias-delete") return deleteAlias(db, projectId, input.address);
+  if (action === "mail-logs") return { logs: await mailLogs(db, projectId) };
+  if (action === "mail-domain-check") return domainRecords(input.domain, key);
+  if (action === "mail-domain-save") {
+    const p = domainSchema.safeParse(input.domain);
+    if (!p.success) return { error: "Enter a valid domain name." };
+    // One row per domain avoids lost updates between concurrent admin tabs.
+    const { error } = await db.from("project_fn_config").upsert({ ...scope(projectId), config_key: `mail_domain:${p.data}`, config_value: p.data, updated_at: new Date().toISOString() }, { onConflict: "project_id,account_id,config_key" });
+    if (error) throw error;
+    return { ok: true };
+  }
+  const { data, error } = await db.from("project_fn_config").select("config_value").match(scope(projectId)).like("config_key", "mail_domain:%");
+  if (error) throw error;
+  const names = new Set<string>((data ?? []).map((d: any) => d.config_value));
+  const { data: boxes } = await db.from("app_mailboxes").select("address").eq("project_id", projectId);
+  for (const b of boxes ?? []) names.add(String(b.address).split("@")[1] ?? "");
+  if (key) {
+    const r = await fetch("https://api.resend.com/domains", { headers: { Authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(8000) }).catch(() => null);
+    if (r?.ok) { const d: any = await r.json(); for (const item of d.data ?? []) names.add(String(item.name)); }
+  }
+  return { domains: [...names].filter(Boolean).sort() };
+}

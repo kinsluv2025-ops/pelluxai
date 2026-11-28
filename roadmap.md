@@ -251,3 +251,8 @@
 - [x] Save the owner's Resend key as the project secret and let LuxMail's Admin Panel pick it up automatically, so no key is pasted twice; the key is never returned to the browser.
 - [x] Add pelluxai.com to Resend and publish its DKIM, SPF and MX records at name.com; public DNS confirms all three values, and the owner's test from noreply@pelluxai.com arrived.
 - [ ] Verify pelluxai.com in Resend so customer addresses receive mail; the domain still shows not_started, which limits delivery to the account owner.
+
+## LuxMail dashboard controls
+- [ ] Connect Domains and DKIM/SPF to read-only live DNS checks; never display simulated verification.
+- [ ] Add persistent aliases routed to project mailboxes and a real message activity log.
+- [ ] Consolidate repeated navigation/actions and verify phone/desktop screens.

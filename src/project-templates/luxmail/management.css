@@ -1,0 +1,19 @@
+.mail-management, .mail-navigation { --mail-surface: #18181b; --mail-line: #3f3f46; --mail-text: #e4e4e7; --mail-muted: #a1a1aa; --mail-good: #34d399; --mail-warn: #fbbf24; --mail-bad: #f87171; color: var(--mail-text); }
+.mail-navigation { display:flex; gap:8px; flex-wrap:wrap; padding:16px; border-bottom:1px solid var(--mail-line); }
+.mail-management { padding:24px; max-width:1100px; margin:auto; }
+.mail-management h2 { font-size:24px; margin-bottom:20px; }
+.mail-management .mail-toolbar { display:flex; gap:12px; flex-wrap:wrap; align-items:center; margin-bottom:20px; }
+.mail-management input, .mail-management select { min-height:44px; background:var(--mail-surface); color:var(--mail-text); border:1px solid var(--mail-line); border-radius:8px; padding:10px 12px; max-width:100%; min-width:0; }
+.mail-management .mail-toolbar input { flex:1; }
+.mail-management .mail-row { padding:18px 0; border-bottom:1px solid var(--mail-line); display:flex; gap:16px; justify-content:space-between; align-items:center; }
+.mail-management .mail-row > div { min-width:0; }
+.mail-management .mail-address { overflow-wrap:anywhere; }
+.mail-management .mail-muted { color:var(--mail-muted); font-size:13px; }
+.mail-management .mail-error { color:var(--mail-bad); padding:12px 0; }
+.mail-management .mail-verified { color:var(--mail-good); }
+.mail-management .mail-missing, .mail-management .mail-unavailable { color:var(--mail-warn); }
+.mail-management .mail-record { padding:16px 0; border-bottom:1px solid var(--mail-line); }
+.mail-management code { display:block; overflow-wrap:anywhere; white-space:pre-wrap; margin:10px 0; font-size:13px; }
+.mail-management .mail-record-head { display:flex; justify-content:space-between; align-items:center; gap:12px; }
+.mail-management .mail-empty { padding:28px 0; color:var(--mail-muted); }
+@media(max-width:640px) { .mail-management { padding:16px; } .mail-navigation { gap:6px; } .mail-navigation button { min-height:44px; flex:1 0 28%; } .mail-management .mail-toolbar { flex-direction:column; align-items:stretch; } .mail-management .mail-toolbar > * { width:100%; } .mail-management .mail-row { align-items:flex-start; } }

@@ -1,0 +1,1402 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { Mail, Users, Shield, FileText, Activity, Plus, Edit2, Trash2, LogOut, CheckCircle, AlertCircle, Settings, Copy, ExternalLink, Globe } from 'lucide-react';
+import { Button } from './components/ui/Button';
+import { Card } from './components/ui/Card';
+import { Input } from './components/ui/Input';
+import { Badge } from './components/ui/Badge';
+import { Dialog } from './components/ui/Dialog';
+import { HomePage } from './components/HomePage';
+import { DashboardManagement } from './components/DashboardManagement';
+import { supabase, isAdminUser, getPelluxAuth } from './lib/supabase';
+import { draftError } from './lib/draft-validation';
+import { 
+  filterMailboxes, 
+  initialDnsRecords, 
+  type Mailbox, 
+  type DnsRecord, 
+  type TestEmailActivity
+} from './lib/mailLogic';
+
+type Domain = {
+  name: string;
+  mailboxes: number;
+  storage: string;
+  dkimStatus: 'verified' | 'pending';
+};
+
+type User = {
+  id: string;
+  email: string;
+  name?: string;
+  error?: string;
+};
+
+type ProjectUser = {
+  id: string;
+  email: string;
+  name?: string;
+  error?: string;
+};
+
+const mockMailboxes: Mailbox[] = [
+  {
+    id: '1',
+    address: 'hello@luxmail.com',
+    quota: '5 GB',
+    status: 'active',
+    createdAt: '2024-01-15',
+  },
+  {
+    id: '2',
+    address: 'support@luxmail.com',
+    quota: '2 GB',
+    status: 'active',
+    createdAt: '2024-02-03',
+  },
+  {
+    id: '3',
+    address: 'team@luxmail.com',
+    quota: '10 GB',
+    status: 'suspended',
+    createdAt: '2024-03-20',
+  },
+];
+
+function AuthScreen({ onAuthSuccess, startLogin = true, onBack }: { onAuthSuccess: () => void; startLogin?: boolean; onBack?: () => void }) {
+  const [isLogin, setIsLogin] = useState(startLogin);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [name, setName] = useState('');
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const [verificationCode, setVerificationCode] = useState('');
+  const [showVerification, setShowVerification] = useState(false);
+  const [pendingEmail, setPendingEmail] = useState('');
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setLoading(true);
+
+    try {
+      if (isLogin) {
+        const { error } = await supabase.auth.signInWithPassword({ email, password });
+        if (error) {
+          if (error.message.includes('Verification')) {
+            setPendingEmail(email);
+            setShowVerification(true);
+            setError('Verification required. Enter code sent to your email.');
+          } else {
+            throw error;
+          }
+        } else {
+          onAuthSuccess();
+        }
+      } else {
+        if (!acceptedTerms) {
+          throw new Error("You must accept the Terms and Privacy Policy");
+        }
+        const { error } = await supabase.auth.signUp({ 
+          email, 
+          password, 
+          options: { data: { name: name || undefined } } 
+        });
+        if (error) {
+          if (error.message.includes('Verification')) {
+            setPendingEmail(email);
+            setShowVerification(true);
+            setError('Check your email for verification code.');
+          } else {
+            throw error;
+          }
+        } else {
+          onAuthSuccess();
+        }
+      }
+    } catch (err: any) {
+      setError(err.message || 'Authentication failed');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleVerify = async () => {
+    if (!verificationCode.trim() || !pendingEmail) return;
+    setLoading(true);
+    setError('');
+    try {
+      const sdk = await (await import('./lib/supabase')).getPelluxAuth();
+      if (!sdk?.verifyEmail) throw new Error('Verification service unavailable');
+      const res = await sdk.verifyEmail(pendingEmail, verificationCode.trim());
+      if ((res as any)?.error) throw (res as any).error;
+      setShowVerification(false);
+      setVerificationCode('');
+      onAuthSuccess();
+    } catch (err: any) {
+      setError(err.message || 'Verification failed');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleGoogleSignIn = async () => {
+    setError('');
+    setLoading(true);
+    try {
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: { redirectTo: window.location.origin }
+      });
+      if (error) throw error;
+      onAuthSuccess();
+    } catch (err: any) {
+      setError(err.message || 'Google sign in failed');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (showVerification) {
+    return (
+      <div className="min-h-screen bg-zinc-950 flex items-center justify-center p-6">
+        <div className="w-full max-w-md">
+          <div className="flex justify-center mb-8">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 bg-indigo-600 rounded-xl flex items-center justify-center">
+                <Mail className="w-6 h-6 text-white" />
+              </div>
+              <h1 className="text-4xl font-bold text-white tracking-tighter">LuxMail</h1>
+            </div>
+          </div>
+          <Card className="p-8 shadow-2xl border-zinc-800">
+            <div className="text-center mb-6">
+              <h2 className="text-2xl font-semibold text-white">Verify your email</h2>
+              <p className="text-zinc-400 mt-2 text-sm">Enter the code sent to {pendingEmail}</p>
+            </div>
+            <div className="space-y-5">
+              <Input
+                type="text"
+                placeholder="Verification code"
+                value={verificationCode}
+                onChange={(e) => setVerificationCode(e.target.value)}
+                className="text-center text-lg tracking-widest font-mono"
+                maxLength={6}
+              />
+              {error && (
+                <div className="flex items-center gap-2 text-red-400 text-sm bg-red-950/50 border border-red-900 p-3 rounded-lg">
+                  <AlertCircle className="w-4 h-4 flex-shrink-0" />
+                  <span>{error}</span>
+                </div>
+              )}
+              <Button onClick={handleVerify} className="w-full" disabled={loading || !verificationCode.trim()}>
+                {loading ? 'Verifying...' : 'Verify Email'}
+              </Button>
+              <Button 
+                variant="ghost" 
+                className="w-full"
+                onClick={() => { setShowVerification(false); setVerificationCode(''); setError(''); }}
+              >
+                Back
+              </Button>
+            </div>
+          </Card>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-zinc-950 flex items-center justify-center p-6">
+      <div className="w-full max-w-md">
+        {onBack && (
+          <button onClick={onBack} className="mb-4 min-h-[44px] px-3 rounded-lg text-sm text-zinc-400 hover:text-white hover:bg-zinc-900">← Back to home</button>
+        )}
+        <div className="flex justify-center mb-8">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 bg-indigo-600 rounded-xl flex items-center justify-center">
+              <Mail className="w-6 h-6 text-white" />
+            </div>
+            <h1 className="text-4xl font-bold text-white tracking-tighter">LuxMail</h1>
+          </div>
+        </div>
+
+        <Card className="p-8 shadow-2xl border-zinc-800">
+          <div className="text-center mb-8">
+            <h2 className="text-2xl font-semibold text-white">
+              {isLogin ? 'Welcome back to LuxMail' : 'Create your account'}
+            </h2>
+            <p className="text-zinc-400 mt-2 text-sm">
+              {isLogin 
+                ? 'Sign in to manage luxmail.com email' 
+                : 'Get started with secure email hosting'}
+            </p>
+          </div>
+
+          <form onSubmit={handleSubmit} className="space-y-5">
+            {!isLogin && (
+              <Input
+                type="text"
+                placeholder="Full name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                required={!isLogin}
+              />
+            )}
+
+            <Input
+              type="email"
+              placeholder="you@company.com"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+            />
+
+            <Input
+              type="password"
+              placeholder="Password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+            />
+
+            {error && (
+              <div className="flex items-center gap-2 text-red-400 text-sm bg-red-950/50 border border-red-900 p-3 rounded-lg">
+                <AlertCircle className="w-4 h-4 flex-shrink-0" />
+                <span>{error}</span>
+              </div>
+            )}
+
+            {!isLogin && (
+              <label className="flex items-start gap-2 text-xs text-zinc-400 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={acceptedTerms}
+                  onChange={(e) => setAcceptedTerms(e.target.checked)}
+                  className="mt-0.5 accent-indigo-600"
+                />
+                <span>
+                  I agree to the{' '}
+                  <a href="#" className="text-indigo-400 hover:underline">Terms of Service</a>
+                  {' '}and{' '}
+                  <a href="#" className="text-indigo-400 hover:underline">Privacy Policy</a>
+                </span>
+              </label>
+            )}
+
+            <Button type="submit" className="w-full" disabled={loading}>
+              {loading ? 'Please wait...' : (isLogin ? 'Sign In' : 'Create Account')}
+            </Button>
+          </form>
+
+          <div className="relative my-6">
+            <div className="absolute inset-0 flex items-center">
+              <div className="w-full border-t border-zinc-800"></div>
+            </div>
+            <div className="relative flex justify-center text-xs uppercase">
+              <span className="bg-zinc-900 px-4 text-zinc-500">or</span>
+            </div>
+          </div>
+
+          <Button
+            variant="outline"
+            onClick={handleGoogleSignIn}
+            disabled={loading}
+            className="w-full flex items-center justify-center gap-2 border-zinc-700 hover:bg-zinc-900"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" className="w-5 h-5">
+              <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.51h5.83c-.51 2.12-2.01 3.83-4.15 4.82v3.15h6.71c3.92-3.61 6.17-8.92 6.17-14.23z"/>
+              <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+              <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22z"/>
+              <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+            </svg>
+            Continue with Google
+          </Button>
+
+          <div className="text-center mt-8">
+            <button
+              onClick={() => {
+                setIsLogin(!isLogin);
+                setError('');
+                setName('');
+                setAcceptedTerms(false);
+                setShowVerification(false);
+              }}
+              className="text-zinc-400 hover:text-white text-sm transition-colors"
+            >
+              {isLogin 
+                ? "Don't have an account? Sign up" 
+                : 'Already have an account? Sign in'}
+            </button>
+          </div>
+        </Card>
+
+        <div className="text-center text-[10px] text-zinc-500 mt-8">
+          Secure email for luxmail.com • Powered by Mailcow
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Dashboard({ user, onSignOut, isAdmin, setView }: { 
+  user: User; 
+  onSignOut: () => void; 
+  isAdmin: boolean;
+  setView: (view: 'dashboard' | 'admin') => void;
+}) {
+  const [mailboxes, setMailboxes] = useState<Mailbox[]>([]);
+  const [section, setSection] = useState<'dashboard' | 'domains' | 'aliases' | 'dns' | 'logs'>('dashboard');
+  const toMailbox = (m: any): Mailbox => ({ id: m.id, address: m.address, quota: `${m.quota_gb} GB`, status: m.status === 'active' ? 'active' : 'suspended', createdAt: String(m.created_at).split('T')[0] });
+  useEffect(() => {
+    if (!isAdmin) return;
+    (async () => { try { const sdk = await getPelluxAuth(); const r: any = await sdk.invoke('app-admin', { action: 'mbx-list' }); if (Array.isArray(r?.mailboxes)) setMailboxes(r.mailboxes.map(toMailbox)); } catch {} })();
+  }, [isAdmin]);
+  const [domainName, setDomainName] = useState('luxmail.com');
+  const [showDomainModal, setShowDomainModal] = useState(false);
+  const [domainDraft, setDomainDraft] = useState('');
+  const [domainError, setDomainError] = useState('');
+  const [savedDomains, setSavedDomains] = useState<string[]>(['pelluxai.com', 'luxmail.com']);
+  const [mailboxDomain, setMailboxDomain] = useState('pelluxai.com');
+  useEffect(() => {
+    try {
+      const d = localStorage.getItem(`mail_domain_${user.id}`); if (d) setDomainName(d);
+      const list = JSON.parse(localStorage.getItem(`mail_domains_${user.id}`) || '[]');
+      if (Array.isArray(list)) setSavedDomains((prev) => Array.from(new Set([...prev, ...list.filter((x) => typeof x === 'string'), ...(d ? [d] : [])])));
+    } catch {}
+  }, [user.id]);
+  const saveDomain = async () => {
+    const d = domainDraft.trim().toLowerCase();
+    if (!/^(?!-)[a-z0-9-]{1,63}(\.[a-z0-9-]{1,63})+$/.test(d)) { setDomainError('Enter a domain like yourcompany.com'); return; }
+    try { await mailCall({ action: 'mail-domain-save', domain: d }); }
+    catch (e: any) { setDomainError(e.message || 'Could not save domain.'); return; }
+    setDomainName(d);
+    setMailboxDomain(d);
+    const next = Array.from(new Set([...savedDomains, d]));
+    setSavedDomains(next);
+    try { localStorage.setItem(`mail_domain_${user.id}`, d); localStorage.setItem(`mail_domains_${user.id}`, JSON.stringify(next)); } catch {}
+    setShowDomainModal(false);
+    setSection('dns');
+  };
+  const domain: Domain = {
+    name: domainName,
+    mailboxes: mailboxes.length,
+    storage: 'Not measured',
+    dkimStatus: 'pending',
+  };
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [newMailbox, setNewMailbox] = useState({ local: '', quota: '5', password: '', confirm: '' });
+  const [mailboxError, setMailboxError] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'suspended'>('all');
+  const [showDnsModal, setShowDnsModal] = useState(false);
+  const [dnsRecords, setDnsRecords] = useState<DnsRecord[]>(initialDnsRecords);
+  const [dnsCopiedIndex, setDnsCopiedIndex] = useState<number | null>(null);
+  const [dnsSaveFeedback, setDnsSaveFeedback] = useState('');
+  const [showTestEmailModal, setShowTestEmailModal] = useState(false);
+  const [testEmail, setTestEmail] = useState({
+    recipient: user.email,
+    subject: '',
+    body: '',
+  });
+  const [testError, setTestError] = useState('');
+  const [testSuccess, setTestSuccess] = useState('');
+  const [activities, setActivities] = useState<TestEmailActivity[]>([]);
+  const [doubleClickGuard, setDoubleClickGuard] = useState(false);
+  const savingDraft = useRef(false);
+  const [showInbox, setShowInbox] = useState(false);
+  const [sentMail, setSentMail] = useState<any[]>([]);
+  const [receivedMail, setReceivedMail] = useState<any[]>([]);
+  const [inboxNote, setInboxNote] = useState('');
+  const [sending, setSending] = useState(false);
+  const [fromLocal, setFromLocal] = useState('noreply');
+  const mailCall = async (body: Record<string, unknown>) => {
+    const sdk = await getPelluxAuth();
+    const res: any = await sdk.invoke('app-admin', body);
+    if (res?.error) throw new Error(res.error === 'forbidden' ? 'Only LuxMail admins can send email.' : String(res.error));
+    return res;
+  };
+  const openInbox = async () => {
+    setShowInbox(true); setInboxNote('Loading...');
+    try { const r = await mailCall({ action: 'mail-list' }); setSentMail(r.messages || []); setReceivedMail(r.received || []); setInboxNote(''); }
+    catch (e: any) { setInboxNote(e.message || 'Could not load messages.'); }
+  };
+  const sendEmail = async () => {
+    if (sending) return;
+    setTestError(''); setTestSuccess(''); setSending(true);
+    try {
+      const r = await mailCall({ action: 'mail-send', to: testEmail.recipient.trim(), subject: testEmail.subject, text: testEmail.body, fromLocal });
+      setSentMail((m) => [r.message, ...m]);
+      setTestSuccess(`Sent to ${r.message.to} from ${r.message.from}`);
+      setTestEmail({ recipient: '', subject: '', body: '' });
+    } catch (e: any) { setTestError(e.message || 'Could not send.'); }
+    finally { setSending(false); }
+  };
+  const [copyError, setCopyError] = useState('');
+  const [showAdminModal, setShowAdminModal] = useState(false);
+  const [showAdminVerifyModal, setShowAdminVerifyModal] = useState(false);
+  const [adminVerifyLoading, setAdminVerifyLoading] = useState(false);
+  const [adminStatus, setAdminStatus] = useState<{verified: boolean; message: string; isAdmin: boolean} | null>(null);
+  const [showAdminPanel, setShowAdminPanel] = useState(false);
+  const filteredMailboxes = filterMailboxes(mailboxes, searchTerm, statusFilter);
+  const activeCount = mailboxes.filter(m => m.status === 'active').length;
+  const suspendedCount = mailboxes.filter(m => m.status === 'suspended').length;
+
+  useEffect(() => {
+    const key = `dns_drafts_${user.id}`;
+    try {
+      const saved = localStorage.getItem(key);
+      if (saved) {
+        setDnsRecords(JSON.parse(saved));
+      }
+    } catch (e) {
+      console.warn('Could not load DNS drafts');
+    }
+  }, [user.id]);
+
+  const saveDnsDrafts = () => {
+    const key = `dns_drafts_${user.id}`;
+    try {
+      localStorage.setItem(key, JSON.stringify(dnsRecords));
+      setDnsSaveFeedback('Drafts saved successfully');
+      setTimeout(() => setDnsSaveFeedback(''), 2000);
+    } catch (e) {
+      setDnsSaveFeedback('Failed to save (storage unavailable)');
+    }
+  };
+
+  const addMailbox = async () => {
+    if (!newMailbox.local.trim()) return;
+    if (newMailbox.password.length < 8) { setMailboxError('Password must be at least 8 characters.'); return; }
+    if (newMailbox.password !== newMailbox.confirm) { setMailboxError('Passwords do not match.'); return; }
+    setMailboxError('');
+    setLoading(true);
+    const fullAddress = `${newMailbox.local.trim()}@${mailboxDomain}`;
+
+    let created: any;
+    try {
+      const sdk = await getPelluxAuth();
+      created = await sdk.invoke('app-admin', { action: 'mbx-create', address: fullAddress, password: newMailbox.password, quota: Number(newMailbox.quota) || 5 });
+    } catch { created = { error: 'Could not reach the server. Try again.' }; }
+    if (!created?.mailbox) {
+      setMailboxError(created?.error === 'forbidden' ? 'Only LuxMail admins can create mailboxes.' : String(created?.error || 'Could not create the mailbox.'));
+      setLoading(false);
+      return;
+    }
+    setMailboxes([...mailboxes, toMailbox(created.mailbox)]);
+    setNewMailbox({ local: '', quota: '5', password: '', confirm: '' });
+    setShowAddModal(false);
+    setLoading(false);
+    const d = mailboxDomain;
+    setDnsRecords([
+      { type: 'MX', host: '@', value: 'receive.forge.rmta.net', status: 'pending', ttl: 3600, priority: 10 },
+      { type: 'TXT', host: '@', value: 'v=spf1 include:amazonses.com ~all', status: 'pending', ttl: 3600 },
+      { type: 'TXT', host: 'resend._domainkey', value: '', status: 'not-configured', ttl: 3600 },
+      { type: 'TXT', host: '_dmarc', value: 'v=DMARC1; p=none;', status: 'pending', ttl: 3600 },
+    ]);
+    setDnsSaveFeedback(fullAddress + ' created. Add these records at the company where you bought ' + d + '. Paste the DKIM value from your email provider.');
+    setShowDnsModal(true);
+  };
+
+  const deleteMailbox = async (id: string) => {
+    if (!window.confirm('Delete this mailbox and all its emails?')) return;
+    try { const sdk = await getPelluxAuth(); await sdk.invoke('app-admin', { action: 'mbx-delete', id }); } catch {}
+    setMailboxes(mailboxes.filter(m => m.id !== id));
+  };
+
+  const copyToClipboard = async (text: string, index: number) => {
+    if (!text) return;
+    setCopyError('');
+    try {
+      await navigator.clipboard.writeText(text);
+      setDnsCopiedIndex(index);
+      setTimeout(() => setDnsCopiedIndex(null), 1500);
+    } catch (err) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        const copied = document.execCommand('copy');
+        document.body.removeChild(ta);
+        if (!copied) throw new Error('Clipboard unavailable');
+        setDnsCopiedIndex(index);
+        setTimeout(() => setDnsCopiedIndex(null), 1500);
+      } catch (fallbackErr) {
+        setCopyError('Copy unavailable. Select and copy the value from its field.');
+      }
+    }
+  };
+
+  const updateDnsRecord = (index: number, field: 'value' | 'host' | 'priority', value: string | number) => {
+    const updated = [...dnsRecords];
+    if (field === 'value') {
+      updated[index].value = value as string;
+      if ((value as string).trim()) {
+        updated[index].status = 'pending';
+      } else {
+        updated[index].status = 'not-configured';
+      }
+    } else if (field === 'host') {
+      updated[index].host = value as string;
+    } else if (field === 'priority' && updated[index].type === 'MX') {
+      updated[index].priority = value as number;
+    }
+    setDnsRecords(updated);
+  };
+
+  const saveDraft = async () => {
+    if (savingDraft.current) return;
+    savingDraft.current = true;
+    setDoubleClickGuard(true);
+
+    const invalid = draftError(testEmail, user.email);
+    if (invalid) {
+      setTestError(invalid);
+      savingDraft.current = false;
+      setDoubleClickGuard(false);
+      return;
+    }
+    const activity: TestEmailActivity = {
+      id: Date.now().toString(),
+      timestamp: new Date().toISOString(),
+      recipient: testEmail.recipient.trim(),
+      subject: testEmail.subject.trim(),
+      status: 'draft',
+      message: 'Draft saved locally (Resend not connected)',
+    };
+
+    try {
+      localStorage.setItem(`test_draft_${user.id}`, JSON.stringify({ ...testEmail, activities: [activity, ...activities] }));
+    } catch {
+      setTestError('Storage unavailable. Your draft remains open but cannot survive a reload.');
+      savingDraft.current = false;
+      setDoubleClickGuard(false);
+      return;
+    }
+    setActivities([activity, ...activities]);
+    setTestError('');
+    setTestSuccess('Draft saved');
+    
+    setTimeout(() => {
+      setTestSuccess('');
+      savingDraft.current = false;
+      setDoubleClickGuard(false);
+    }, 1800);
+  };
+
+  useEffect(() => {
+    const key = `test_draft_${user.id}`;
+    try {
+      const saved = localStorage.getItem(key);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        setTestEmail(parsed);
+        setActivities(parsed.activities || []);
+      } else {
+        setTestEmail(prev => ({ ...prev, recipient: user.email }));
+      }
+    } catch (e) {}
+  }, [user.id]);
+
+  useEffect(() => {
+    if (testEmail.subject || testEmail.body || activities.length > 0) {
+      const key = `test_draft_${user.id}`;
+      try {
+        localStorage.setItem(key, JSON.stringify({ ...testEmail, activities }));
+      } catch (e) {}
+    }
+  }, [testEmail, activities, user.id]);
+
+  const verifyAdminStatus = async () => {
+    setAdminVerifyLoading(true);
+    setAdminStatus(null);
+    
+    try {
+      const adminResult = await isAdminUser();
+      setAdminStatus({
+        verified: true,
+        isAdmin: adminResult,
+        message: adminResult 
+          ? 'You have full administrator privileges.' 
+          : 'You are authenticated but do not have admin rights on this project.'
+      });
+    } catch (err: any) {
+      setAdminStatus({
+        verified: false,
+        isAdmin: false,
+        message: err.message || 'Could not reach admin verification endpoint.'
+      });
+    } finally {
+      setAdminVerifyLoading(false);
+    }
+  };
+
+  const openAdminVerify = () => {
+    setShowAdminVerifyModal(true);
+    setAdminStatus(null);
+    verifyAdminStatus();
+  };
+
+  return (
+    <div className="dashboard-container flex h-screen bg-zinc-950 text-zinc-200 overflow-hidden">
+      <div className="main-content flex-1 overflow-auto">
+        <header className="dashboard-header h-16 border-b border-zinc-800 bg-zinc-900 px-4 md:px-8 flex items-center justify-between sticky top-0 z-10">
+          <div className="flex items-center gap-4">
+            <div className="font-semibold text-xl truncate max-w-[40vw] sm:max-w-none domain-name">{domain.name}</div>
+          </div>
+
+          <div className="header-actions flex items-center gap-2">
+            <Button variant="outline" onClick={openInbox} size="sm">Inbox</Button>
+            <Button onClick={() => setShowTestEmailModal(true)} size="sm">Compose</Button>
+            <Button variant="ghost" onClick={onSignOut} size="sm" aria-label="Sign out"><LogOut size={18} /></Button>
+          </div>
+        </header>
+
+        <nav className="mail-navigation" aria-label="LuxMail menu">
+          {([['dashboard', 'Mailboxes'], ['domains', 'Domains'], ['aliases', 'Aliases'], ['dns', 'DKIM / SPF'], ['logs', 'Logs']] as const).map(([key, label]) => <Button key={key} variant={section === key ? 'default' : 'outline'} aria-pressed={section === key} onClick={() => setSection(key)}>{label}</Button>)}
+          {isAdmin && <Button variant="outline" onClick={() => setShowAdminPanel(true)}>Admin Panel</Button>}
+        </nav>
+        {section !== 'dashboard' ? <DashboardManagement key={section} section={section} isAdmin={isAdmin} /> : <div className="p-4 md:p-8 max-w-6xl mx-auto">
+          <div className="mb-6"><Button onClick={() => setShowAddModal(true)} disabled={!isAdmin}><Plus size={18} /> Create mailbox</Button></div>
+
+          <Card>
+            <div className="px-4 md:px-6 py-5 border-b border-zinc-800 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 flex-wrap">
+              <div className="font-semibold">Mailboxes ({filteredMailboxes.length})</div>
+              <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 w-full sm:w-auto">
+                <div className="text-xs px-3 py-1 bg-zinc-800 rounded-full text-zinc-400 font-mono whitespace-nowrap">mail.{domain.name}</div>
+                
+                <div className="flex border border-zinc-700 rounded-2xl overflow-hidden text-xs w-full sm:w-auto" role="group">
+                  <button
+                    onClick={() => setStatusFilter('all')}
+                    className={`px-2 sm:px-4 py-2 sm:py-1.5 whitespace-nowrap transition-colors flex-1 sm:flex-none ${statusFilter === 'all' ? 'bg-zinc-800 text-white' : 'hover:bg-zinc-900'}`}
+                    aria-pressed={statusFilter === 'all'}
+                  >
+                    All
+                  </button>
+                  <button
+                    onClick={() => setStatusFilter('active')}
+                    className={`px-2 sm:px-4 py-2 sm:py-1.5 whitespace-nowrap transition-colors border-l border-zinc-700 flex-1 sm:flex-none ${statusFilter === 'active' ? 'bg-zinc-800 text-emerald-400' : 'hover:bg-zinc-900'}`}
+                    aria-pressed={statusFilter === 'active'}
+                  >
+                    Active ({activeCount})
+                  </button>
+                  <button
+                    onClick={() => setStatusFilter('suspended')}
+                    className={`px-2 sm:px-4 py-2 sm:py-1.5 whitespace-nowrap transition-colors border-l border-zinc-700 flex-1 sm:flex-none ${statusFilter === 'suspended' ? 'bg-zinc-800 text-amber-400' : 'hover:bg-zinc-900'}`}
+                    aria-pressed={statusFilter === 'suspended'}
+                  >
+                    Suspended ({suspendedCount})
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div className="p-4 border-b border-zinc-800">
+              <Input
+                placeholder="Search mailboxes by address..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="w-full sm:max-w-xs"
+                aria-label="Search mailboxes"
+              />
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[640px] mailbox-table">
+                <thead>
+                  <tr className="border-b border-zinc-800 text-xs text-zinc-400">
+                    <th className="text-left pl-8 py-5 font-normal">EMAIL ADDRESS</th>
+                    <th className="text-left py-5 font-normal">QUOTA</th>
+                    <th className="text-left py-5 font-normal">STATUS</th>
+                    <th className="text-left py-5 font-normal">CREATED</th>
+                    <th className="w-20"></th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-zinc-800 text-sm">
+                  {filteredMailboxes.map((mailbox) => (
+                    <tr key={mailbox.id} className="hover:bg-zinc-900/50 group">
+                      <td className="pl-8 py-6 font-medium text-white table-cell">{mailbox.address}</td>
+                      <td className="py-6 text-zinc-400 table-cell">{mailbox.quota}</td>
+                      <td className="py-6 table-cell">
+                        <Badge 
+                          variant={mailbox.status === 'active' ? 'success' : 'default'}
+                        >
+                          {mailbox.status === 'active' ? 'Active' : 'Suspended'}
+                        </Badge>
+                      </td>
+                      <td className="py-6 text-xs text-zinc-500 font-mono table-cell">{mailbox.createdAt}</td>
+                      <td className="pr-6 table-cell">
+                        <div className="flex items-center gap-1 sm:opacity-0 sm:group-hover:opacity-100 transition-all">
+                          <button 
+                            onClick={() => deleteMailbox(mailbox.id)}
+                            className="p-2 hover:bg-zinc-800 rounded-lg text-red-400"
+                            aria-label="Delete mailbox"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {filteredMailboxes.length === 0 && (
+              <div className="py-20 text-center text-zinc-500">
+                No mailboxes match your filters.
+                <div className="mt-4">
+                  <Button 
+                    variant="outline" 
+                    size="sm"
+                    onClick={() => { setSearchTerm(''); setStatusFilter('all'); }}
+                  >
+                    Clear filters
+                  </Button>
+                </div>
+              </div>
+            )}
+          </Card>
+
+        </div>}
+      </div>
+
+      <Dialog open={showAddModal} onClose={() => setShowAddModal(false)} title="Create new mailbox">
+        <div className="space-y-6">
+          <p className="text-sm text-zinc-400">A new email address will be created on {mailboxDomain}</p>
+
+          <div>
+            <div className="text-xs text-zinc-400 mb-2">DOMAIN</div>
+            <div className="flex flex-col sm:flex-row gap-2">
+              <select
+                value={mailboxDomain}
+                onChange={(e) => setMailboxDomain(e.target.value)}
+                aria-label="Mailbox domain"
+                className="flex-1 min-h-[44px] rounded-xl bg-zinc-900 border border-zinc-700 px-4 text-base sm:text-sm text-white"
+              >
+                {savedDomains.map((d) => <option key={d} value={d}>{d}</option>)}
+              </select>
+              <Button variant="outline" className="min-h-[44px]" onClick={() => { setShowAddModal(false); setDomainDraft(''); setDomainError(''); setShowDomainModal(true); }}>
+                + Add domain
+              </Button>
+            </div>
+          </div>
+
+          <div>
+            <div className="text-xs text-zinc-400 mb-2">LOCAL PART</div>
+            <div className="flex">
+              <Input
+                value={newMailbox.local}
+                onChange={(e) => setNewMailbox({ ...newMailbox, local: e.target.value })}
+                placeholder="marketing"
+                className="rounded-r-none"
+                aria-label="Local part of email address"
+              />
+              <div className="bg-zinc-900 border border-l-0 border-zinc-700 px-4 flex items-center text-sm text-zinc-400 rounded-r-2xl">
+                @{mailboxDomain}
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <div className="text-xs text-zinc-400 mb-2">PASSWORD</div>
+            <Input type="password" autoComplete="new-password" value={newMailbox.password} onChange={(e) => { setNewMailbox({ ...newMailbox, password: e.target.value }); setMailboxError(''); }} placeholder="At least 8 characters" aria-label="Mailbox password" />
+          </div>
+          <div>
+            <div className="text-xs text-zinc-400 mb-2">CONFIRM PASSWORD</div>
+            <Input type="password" autoComplete="new-password" value={newMailbox.confirm} onChange={(e) => { setNewMailbox({ ...newMailbox, confirm: e.target.value }); setMailboxError(''); }} aria-label="Confirm mailbox password" />
+          </div>
+          {mailboxError && <p role="alert" className="text-sm text-red-400">{mailboxError}</p>}
+
+          <div>
+            <div className="text-xs text-zinc-400 mb-2">STORAGE QUOTA (GB)</div>
+            <Input
+              type="number"
+              value={newMailbox.quota}
+              onChange={(e) => setNewMailbox({ ...newMailbox, quota: e.target.value })}
+              min="1"
+              max="50"
+              aria-label="Storage quota in GB"
+            />
+          </div>
+
+          <div className="flex gap-3 pt-4">
+            <Button 
+              variant="outline" 
+              className="flex-1"
+              onClick={() => setShowAddModal(false)}
+            >
+              Cancel
+            </Button>
+            <Button 
+              className="flex-1" 
+              onClick={addMailbox}
+              disabled={loading || !newMailbox.local.trim() || !newMailbox.password}
+            >
+              {loading ? 'Creating...' : 'Create Mailbox'}
+            </Button>
+          </div>
+        </div>
+      </Dialog>
+
+      <Dialog open={showDomainModal} onClose={() => setShowDomainModal(false)} title="Add your email domain">
+        <div className="space-y-4">
+          <p className="text-sm text-zinc-400">Use a domain you own to create addresses like hello@yourcompany.com.</p>
+          <ol className="text-sm text-zinc-300 space-y-1 list-decimal pl-5">
+            <li>Enter your domain below and save.</li>
+            <li>Add the MX, SPF and DKIM records from your email provider (e.g. Resend) at your domain registrar.</li>
+            <li>Create mailboxes for your domain.</li>
+          </ol>
+          <input value={domainDraft} onChange={(e) => { setDomainDraft(e.target.value); setDomainError(''); }} placeholder="yourcompany.com" aria-label="Domain name" autoCapitalize="none" inputMode="url"
+            className="w-full min-h-[44px] rounded-xl bg-zinc-900 border border-zinc-700 px-4 py-3 text-base sm:text-sm" />
+          {domainError && <p role="alert" className="text-sm text-red-400">{domainError}</p>}
+          <div className="flex flex-col sm:flex-row gap-2">
+            <Button className="w-full sm:w-auto min-h-[44px]" onClick={saveDomain}>Save domain & set up DNS</Button>
+            <Button variant="ghost" className="w-full sm:w-auto min-h-[44px]" onClick={() => setShowDomainModal(false)}>Cancel</Button>
+          </div>
+        </div>
+      </Dialog>
+
+      <Dialog 
+        open={showDnsModal} 
+        onClose={() => setShowDnsModal(false)} 
+        title="Configure DNS & DKIM"
+      >
+        <div className="space-y-8">
+          <div className="text-sm text-zinc-400">
+            These are your local DNS record drafts. Values are not published or verified against public DNS. Enter provider-issued values only. Status remains Not checked until real verification is connected.
+          </div>
+
+          {dnsSaveFeedback && (<div className="text-sm text-emerald-400 bg-emerald-950/40 border border-emerald-900 rounded-xl p-3">{dnsSaveFeedback}</div>)}
+          {copyError && (
+            <div className="text-sm text-red-400 bg-red-950/50 border border-red-900 rounded-xl p-3">
+              {copyError}
+            </div>
+          )}
+
+          <div className="space-y-4">
+            {dnsRecords.map((record, index) => (
+              <div key={`${record.type}-${index}`} className="border border-zinc-800 rounded-2xl p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="font-semibold text-white">{record.type}</div>
+                  <Badge variant={record.status === 'verified' ? 'success' : 'default'}>
+                    {record.status === 'verified' ? 'Verified' : record.status === 'pending' ? 'Pending' : 'Not configured'}
+                  </Badge>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <div className="text-xs text-zinc-500 mb-1">HOST</div>
+                    <Input
+                      value={record.host}
+                      onChange={(e) => updateDnsRecord(index, 'host', e.target.value)}
+                      aria-label={`${record.type} host`}
+                    />
+                  </div>
+                  {record.type === 'MX' && (
+                    <div>
+                      <div className="text-xs text-zinc-500 mb-1">PRIORITY</div>
+                      <Input
+                        type="number"
+                        value={record.priority ?? 10}
+                        onChange={(e) => updateDnsRecord(index, 'priority', Number(e.target.value))}
+                        aria-label="MX priority"
+                      />
+                    </div>
+                  )}
+                  <div className={record.type === 'MX' ? 'sm:col-span-1' : 'sm:col-span-2'}>
+                    <div className="text-xs text-zinc-500 mb-1">VALUE</div>
+                    <div className="flex gap-2">
+                      <Input
+                        value={record.value}
+                        onChange={(e) => updateDnsRecord(index, 'value', e.target.value)}
+                        aria-label={`${record.type} value`}
+                      />
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => copyToClipboard(record.value, index)}
+                        aria-label={`Copy ${record.type} value`}
+                      >
+                        {dnsCopiedIndex === index ? <CheckCircle className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+
+
+          <div className="flex flex-col sm:flex-row gap-3">
+            <Button onClick={saveDnsDrafts} className="w-full sm:w-auto">Save DNS drafts</Button>
+            <Button variant="outline" onClick={() => setShowDnsModal(false)} className="w-full sm:w-auto">Close</Button>
+          </div>
+        </div>
+      </Dialog>
+
+      <Dialog open={showTestEmailModal} onClose={() => setShowTestEmailModal(false)} title="Compose email">
+        <div className="space-y-5">
+          <div>
+            <div className="text-xs text-zinc-400 mb-2">FROM</div>
+            <div className="flex">
+              <Input value={fromLocal} onChange={(e) => setFromLocal(e.target.value)} className="rounded-r-none" aria-label="Sender name" />
+              <div className="bg-zinc-900 border border-l-0 border-zinc-700 px-4 flex items-center text-sm text-zinc-400 rounded-r-2xl">@pelluxai.com</div>
+            </div>
+          </div>
+          <Input
+            type="email"
+            placeholder="Recipient"
+            value={testEmail.recipient}
+            onChange={(e) => setTestEmail({ ...testEmail, recipient: e.target.value })}
+            aria-label="Recipient"
+          />
+          <Input
+            placeholder="Subject"
+            value={testEmail.subject}
+            onChange={(e) => setTestEmail({ ...testEmail, subject: e.target.value })}
+            aria-label="Subject"
+          />
+          <textarea
+            placeholder="Message body"
+            value={testEmail.body}
+            onChange={(e) => setTestEmail({ ...testEmail, body: e.target.value })}
+            className="w-full min-h-32 rounded-2xl bg-zinc-900 border border-zinc-700 px-4 py-3 text-sm text-white outline-none focus:border-indigo-500"
+            aria-label="Message body"
+          />
+          <div className="text-xs text-zinc-500">Replies come back to your Inbox under Received.</div>
+          {testError && (
+            <div className="text-sm text-red-400 bg-red-950/50 border border-red-900 rounded-xl p-3">{testError}</div>
+          )}
+          {testSuccess && (
+            <div className="text-sm text-emerald-400 bg-emerald-900/30 border border-emerald-800 rounded-xl p-3">{testSuccess}</div>
+          )}
+          <div className="flex flex-col sm:flex-row gap-3">
+            <Button onClick={sendEmail} disabled={sending} className="w-full sm:w-auto min-h-[44px]">
+              {sending ? 'Sending...' : 'Send'}
+            </Button>
+            <Button variant="outline" onClick={saveDraft} disabled={doubleClickGuard} className="w-full sm:w-auto min-h-[44px]">
+              {doubleClickGuard ? 'Saving...' : 'Save draft'}
+            </Button>
+            <Button variant="outline" onClick={() => setShowTestEmailModal(false)} className="w-full sm:w-auto">
+              Close
+            </Button>
+          </div>
+          {activities.length > 0 && (
+            <div className="space-y-2">
+              <div className="text-xs text-zinc-500 font-mono tracking-widest">ACTIVITY</div>
+              {activities.map((activity) => (
+                <div key={activity.id} className="text-xs text-zinc-400 border border-zinc-800 rounded-xl p-3">
+                  <div className="text-white">{activity.subject || '(No subject)'}</div>
+                  <div>{activity.recipient}</div>
+                  <div>{activity.message}</div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </Dialog>
+
+      <Dialog open={showInbox} onClose={() => setShowInbox(false)} title="Inbox">
+        <div className="space-y-4">
+          <Button onClick={() => { setShowInbox(false); setShowTestEmailModal(true); }} className="w-full min-h-[44px]">Compose new email</Button>
+          <div className="text-xs text-zinc-500 bg-zinc-900 border border-zinc-800 rounded-xl p-3">
+            Emails sent to your LuxMail addresses appear under Received. Open Inbox again to refresh.
+          </div>
+          {inboxNote && <div className="text-sm text-zinc-400">{inboxNote}</div>}
+          <div className="text-xs text-zinc-500 font-mono tracking-widest">RECEIVED ({receivedMail.length})</div>
+          {!inboxNote && receivedMail.length === 0 && <div className="text-sm text-zinc-500">No emails received yet.</div>}
+          <div className="space-y-2 max-h-[40vh] overflow-y-auto">
+            {receivedMail.map((m) => (
+              <div key={m.id} className="border border-zinc-800 rounded-xl p-3 text-sm">
+                <div className="flex justify-between gap-2"><span className="text-white font-medium truncate min-w-0">{m.subject}</span><span className="text-sky-400 text-xs shrink-0">Received</span></div>
+                <div className="text-xs text-zinc-400 break-all">From {m.from} · To {m.to}</div>
+                <div className="text-xs text-zinc-500">{new Date(m.receivedAt).toLocaleString()}</div>
+                <div className="text-zinc-300 mt-2 whitespace-pre-wrap break-words">{m.text}</div>
+              </div>
+            ))}
+          </div>
+          <div className="text-xs text-zinc-500 font-mono tracking-widest">SENT ({sentMail.length})</div>
+          {!inboxNote && sentMail.length === 0 && <div className="text-sm text-zinc-500">No emails sent yet.</div>}
+          <div className="space-y-2 max-h-[50vh] overflow-y-auto">
+            {sentMail.map((m) => (
+              <div key={m.id} className="border border-zinc-800 rounded-xl p-3 text-sm">
+                <div className="flex justify-between gap-2"><span className="text-white font-medium truncate min-w-0">{m.subject}</span><span className="text-emerald-400 text-xs shrink-0">Sent</span></div>
+                <div className="text-xs text-zinc-400 break-all">To {m.to} · From {m.from}</div>
+                <div className="text-xs text-zinc-500">{new Date(m.sentAt).toLocaleString()}</div>
+                <div className="text-zinc-300 mt-2 whitespace-pre-wrap break-words">{m.text}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </Dialog>
+
+      <Dialog open={showAdminVerifyModal} onClose={() => setShowAdminVerifyModal(false)} title="Admin verification">
+        <div className="space-y-4">
+          {adminVerifyLoading && <div className="text-sm text-zinc-400">Checking admin privileges...</div>}
+          {adminStatus && (
+            <div className={`text-sm rounded-xl p-4 border ${adminStatus.isAdmin ? 'text-emerald-400 border-emerald-800 bg-emerald-900/30' : 'text-amber-400 border-zinc-800 bg-zinc-900'}`}>
+              {adminStatus.message}
+            </div>
+          )}
+          <Button variant="outline" onClick={() => setShowAdminVerifyModal(false)}>Close</Button>
+        </div>
+      </Dialog>
+
+      <Dialog open={showAdminModal} onClose={() => setShowAdminModal(false)} title="Admin panel">
+        <div className="space-y-4">
+          <p className="text-sm text-zinc-400">Administrative controls are available for verified project administrators.</p>
+          <Button variant="outline" onClick={() => setShowAdminModal(false)}>Close</Button>
+        </div>
+      </Dialog>
+
+      <Dialog open={showAdminPanel} onClose={() => setShowAdminPanel(false)} title="Admin Panel">
+        <ResendSettings />
+      </Dialog>
+    </div>
+  );
+}
+
+function ResendSettings() {
+  const [status, setStatus] = useState<{ connected: boolean; preview: string | null } | null>(null);
+  const [apiKey, setApiKey] = useState('');
+  const [from, setFrom] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
+  const call = async (body: Record<string, unknown>) => {
+    const sdk = await getPelluxAuth();
+    const res: any = await sdk.invoke('app-admin', body);
+    if (res?.error) throw new Error(res.error === 'forbidden' ? 'Only LuxMail admins can change this.' : String(res.error));
+    return res;
+  };
+  const refresh = async () => {
+    try { const r = await call({ action: 'resend-status' }); setStatus({ connected: !!r.connected, preview: r.preview ?? null }); }
+    catch (e: any) { setNote({ ok: false, text: e.message || 'Could not load the Resend status.' }); }
+  };
+  useEffect(() => { refresh(); }, []);
+  const run = async (fn: () => Promise<void>) => { setBusy(true); setNote(null); try { await fn(); } catch (e: any) { setNote({ ok: false, text: e.message || 'Something went wrong.' }); } finally { setBusy(false); } };
+  const save = () => run(async () => {
+    const key = apiKey.trim();
+    if (!/^re_[A-Za-z0-9_\-]{10,}$/.test(key)) throw new Error('Enter a valid Resend API key (it starts with re_).');
+    const r = await call({ action: 'resend-save', apiKey: key });
+    setStatus({ connected: true, preview: r.preview ?? null }); setApiKey(''); setNote({ ok: true, text: 'Resend key saved privately.' });
+  });
+  const clear = () => run(async () => { await call({ action: 'resend-clear' }); setStatus({ connected: false, preview: null }); setNote({ ok: true, text: 'Resend disconnected.' }); });
+  const [check, setCheck] = useState<any>(null);
+  const verify = () => run(async () => { setCheck(null); setCheck(await call({ action: 'resend-verify' })); });
+  const test = () => run(async () => { const r = await call({ action: 'resend-test', from: from.trim() || undefined }); setNote({ ok: true, text: `Test email sent to ${r.to}.` }); });
+  return (
+    <div className="space-y-5">
+      <div className="text-sm text-zinc-400">Connect your Resend account so LuxMail can send real emails. Your key is stored privately and is never shown again after saving.</div>
+      <div className="bg-zinc-950 border border-zinc-800 rounded-2xl p-5 space-y-4">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
+          <div className="min-w-0">
+            <div className="font-medium">Resend API key</div>
+            <div className="text-xs text-zinc-500 truncate">{status === null ? 'Checking…' : status.connected ? `Saved: ${status.preview ?? 're_••••'}` : 'Not connected'}</div>
+          </div>
+          <Badge variant={status?.connected ? 'success' : 'warning'}>{status?.connected ? 'Connected' : 'Not connected'}</Badge>
+        </div>
+        <Input type="password" autoComplete="off" placeholder="re_xxxxxxxxxxxx" value={apiKey} onChange={(e) => setApiKey(e.target.value)} aria-label="Resend API key" className="w-full min-h-[44px]" />
+        <div className="flex flex-col sm:flex-row gap-3">
+          <Button onClick={save} disabled={busy || !apiKey.trim()} className="w-full sm:w-auto min-h-[44px]">Save key</Button>
+          {status?.connected && <Button variant="outline" onClick={clear} disabled={busy} className="w-full sm:w-auto min-h-[44px]">Disconnect</Button>}
+        </div>
+      </div>
+      {status?.connected && (
+        <div className="bg-zinc-950 border border-zinc-800 rounded-2xl p-5 space-y-3">
+          <div className="font-medium">Check email delivery</div>
+          <div className="text-xs text-zinc-500">Safely checks your saved key and sender domains. No email is sent.</div>
+          <Button variant="outline" onClick={verify} disabled={busy} className="w-full sm:w-auto min-h-[44px]">{busy ? 'Checking…' : 'Verify Resend setup'}</Button>
+          {check && (
+            <div className={`text-sm rounded-xl p-3 border space-y-2 ${check.configured ? 'text-emerald-400 border-emerald-800 bg-emerald-900/30' : 'text-amber-400 border-zinc-800 bg-zinc-900'}`}>
+              <div className="font-semibold">{check.configured ? 'Email delivery: configured' : check.configured === null ? 'Email delivery: key valid, domain not checked' : 'Email delivery: not configured'}</div>
+              <div>API key: {check.keyValid ? 'valid' : check.keyValid === false ? 'rejected' : 'could not check'}</div>
+              <div>{check.message}</div>
+              {check.domains?.length > 0 && <ul className="text-xs space-y-1">{check.domains.map((d: any) => <li key={d.name} className="break-all">{d.name} — {d.status}</li>)}</ul>}
+            </div>
+          )}
+        </div>
+      )}
+      {status?.connected && (
+        <div className="bg-zinc-950 border border-zinc-800 rounded-2xl p-5 space-y-3">
+          <div className="font-medium">Send a test email</div>
+          <div className="text-xs text-zinc-500">Sends one email to your own admin address. Use a sender on a domain you verified in Resend, or leave empty to use onboarding@resend.dev.</div>
+          <Input type="email" placeholder="noreply@yourdomain.com" value={from} onChange={(e) => setFrom(e.target.value)} aria-label="Sender address" className="w-full min-h-[44px]" />
+          <Button variant="outline" onClick={test} disabled={busy} className="w-full sm:w-auto min-h-[44px]">Send test email to me</Button>
+        </div>
+      )}
+      {note && <div className={`text-sm rounded-xl p-3 border ${note.ok ? 'text-emerald-400 border-emerald-800 bg-emerald-900/30' : 'text-amber-400 border-zinc-800 bg-zinc-900'}`}>{note.text}</div>}
+      <div className="text-xs text-zinc-500">Get a key at resend.com → API Keys.</div>
+    </div>
+  );
+}
+
+function SubscribeButton() {
+  return (
+    <div className="mt-8 px-3">
+      <Button variant="outline" size="sm" className="w-full text-xs">
+        Subscribe
+      </Button>
+    </div>
+  );
+}
+
+function AdminView({ user, onSignOut, setView }: { user: ProjectUser; onSignOut: () => void; setView: (view: 'dashboard' | 'admin') => void }) {
+  return (
+    <div className="min-h-screen bg-zinc-950 text-zinc-200 p-6">
+      <div className="max-w-4xl mx-auto space-y-6">
+        <div className="flex items-center justify-between gap-4">
+          <div>
+            <h1 className="text-3xl font-bold text-white tracking-tighter">Admin</h1>
+            <p className="text-sm text-zinc-400">{user.email}</p>
+          </div>
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={() => setView('dashboard')}>Dashboard</Button>
+            <Button variant="ghost" onClick={onSignOut}>
+              <LogOut className="w-4 h-4 mr-2" />
+              Sign out
+            </Button>
+          </div>
+        </div>
+        <Card className="p-6">
+          <ResendSettings />
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+const MAIL_API = 'https://pelluxai.com/api/public/project-fn/33ff486c-f5db-46f1-af5f-ffee106d9497/mailbox';
+async function mbx(body: Record<string, unknown>, token?: string) {
+  const r = await fetch(MAIL_API, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) }, body: JSON.stringify(body) });
+  const j: any = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(r.status === 401 && token ? 'session' : String(j.error || 'Something went wrong.'));
+  return j;
+}
+const readTok = () => { try { return sessionStorage.getItem('luxmail_mbx') || ''; } catch { return ''; } };
+const writeTok = (t: string) => { try { t ? sessionStorage.setItem('luxmail_mbx', t) : sessionStorage.removeItem('luxmail_mbx'); } catch {} };
+
+function Webmail({ onBack }: { onBack: () => void }) {
+  const [token, setToken] = useState(readTok());
+  const [address, setAddress] = useState('');
+  const [password, setPassword] = useState('');
+  const [me, setMe] = useState('');
+  const [messages, setMessages] = useState<any[]>([]);
+  const [tab, setTab] = useState<'in' | 'out'>('in');
+  const [open, setOpen] = useState<any | null>(null);
+  const [compose, setCompose] = useState<{ to: string; subject: string; text: string } | null>(null);
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const signOut = async () => { try { await mbx({ action: 'mbx-logout' }, token); } catch {} writeTok(''); setToken(''); setMe(''); setMessages([]); };
+  const load = async (t = token) => {
+    try { const r = await mbx({ action: 'mbx-messages' }, t); setMe(r.address); setMessages(r.messages || []); setErr(''); }
+    catch (e: any) { if (e.message === 'session') { writeTok(''); setToken(''); } else setErr(e.message); }
+  };
+  useEffect(() => { if (token) load(token); }, [token]);
+  const login = async (e: React.FormEvent) => {
+    e.preventDefault(); setBusy(true); setErr('');
+    try { const r = await mbx({ action: 'mbx-login', address, password }); writeTok(r.token); setToken(r.token); setPassword(''); }
+    catch (e: any) { setErr(e.message); }
+    setBusy(false);
+  };
+  const send = async () => {
+    if (!compose) return; setBusy(true); setErr('');
+    try { await mbx({ action: 'mbx-send', ...compose }, token); setCompose(null); setTab('out'); await load(); }
+    catch (e: any) { setErr(e.message === 'session' ? 'Please sign in again.' : e.message); }
+    setBusy(false);
+  };
+  const field = 'w-full min-h-[44px] rounded-xl bg-zinc-900 border border-zinc-700 px-4 py-3 text-base sm:text-sm text-white';
+  if (!token) return (
+    <div className="min-h-screen bg-zinc-950 text-white flex items-center justify-center p-4">
+      <form onSubmit={login} className="w-full max-w-sm space-y-4 border border-zinc-800 rounded-2xl p-6">
+        <h1 className="text-2xl font-semibold">Mailbox sign in</h1>
+        <p className="text-sm text-zinc-400">Use the mailbox address and password your admin created.</p>
+        <input className={field} type="email" autoCapitalize="none" placeholder="marketing@pelluxai.com" aria-label="Mailbox address" value={address} onChange={e => setAddress(e.target.value)} required />
+        <input className={field} type="password" autoComplete="current-password" placeholder="Password" aria-label="Mailbox password" value={password} onChange={e => setPassword(e.target.value)} required />
+        {err && <p role="alert" className="text-sm text-red-400">{err}</p>}
+        <Button className="w-full min-h-[44px]" disabled={busy}>{busy ? 'Signing in...' : 'Open mailbox'}</Button>
+        <Button type="button" variant="ghost" className="w-full min-h-[44px]" onClick={onBack}>Back to home</Button>
+      </form>
+    </div>
+  );
+  const list = messages.filter(m => m.direction === tab);
+  return (
+    <div className="min-h-screen bg-zinc-950 text-white">
+      <header className="border-b border-zinc-800 px-4 py-3 grid grid-cols-[minmax(0,1fr)_auto] gap-2 items-center">
+        <div className="min-w-0"><div className="font-semibold">LuxMail</div><div className="text-xs text-zinc-400 truncate">{me}</div></div>
+        <div className="flex gap-2 shrink-0">
+          <Button className="min-h-[44px]" onClick={() => setCompose({ to: '', subject: '', text: '' })}>Compose</Button>
+          <Button variant="outline" className="min-h-[44px]" onClick={signOut}>Sign out</Button>
+        </div>
+      </header>
+      <div className="max-w-3xl mx-auto p-4 space-y-4">
+        <div className="flex gap-2">
+          <Button variant={tab === 'in' ? 'default' : 'outline'} className="min-h-[44px]" onClick={() => setTab('in')}>Inbox</Button>
+          <Button variant={tab === 'out' ? 'default' : 'outline'} className="min-h-[44px]" onClick={() => setTab('out')}>Sent</Button>
+          <Button variant="ghost" className="min-h-[44px] ml-auto" onClick={() => load()}>Refresh</Button>
+        </div>
+        {err && <p role="alert" className="text-sm text-red-400">{err}</p>}
+        {list.length === 0 && <p className="text-sm text-zinc-500">No emails here yet.</p>}
+        {list.map(m => (
+          <button key={m.id} onClick={() => setOpen(m)} className="w-full text-left border border-zinc-800 rounded-xl p-3 hover:bg-zinc-900">
+            <div className="text-xs text-zinc-400 truncate">{tab === 'in' ? m.from_addr : 'To: ' + m.to_addr} · {new Date(m.created_at).toLocaleString()}</div>
+            <div className="font-medium truncate">{m.subject || '(No subject)'}</div>
+          </button>
+        ))}
+      </div>
+      <Dialog open={!!open} onClose={() => setOpen(null)} title={open?.subject || '(No subject)'}>
+        {open && <div className="space-y-4">
+          <div className="text-xs text-zinc-400 break-all">From: {open.from_addr}<br />To: {open.to_addr}</div>
+          <div className="text-sm whitespace-pre-wrap break-words">{open.body}</div>
+          {open.direction === 'in' && <Button className="w-full sm:w-auto min-h-[44px]" onClick={() => { const from = (String(open.from_addr).match(/<([^>]+)>/)?.[1] || open.from_addr).trim(); setCompose({ to: from, subject: String(open.subject).startsWith('Re:') ? open.subject : 'Re: ' + open.subject, text: '\n\n--- ' + open.from_addr + ' wrote:\n' + open.body }); setOpen(null); }}>Reply</Button>}
+        </div>}
+      </Dialog>
+      <Dialog open={!!compose} onClose={() => setCompose(null)} title="New email">
+        {compose && <div className="space-y-3">
+          <div className="text-xs text-zinc-400">From: {me}</div>
+          <input className={field} placeholder="To" aria-label="To" value={compose.to} onChange={e => setCompose({ ...compose, to: e.target.value })} />
+          <input className={field} placeholder="Subject" aria-label="Subject" value={compose.subject} onChange={e => setCompose({ ...compose, subject: e.target.value })} />
+          <textarea className={field + ' min-h-[160px]'} placeholder="Message" aria-label="Message" value={compose.text} onChange={e => setCompose({ ...compose, text: e.target.value })} />
+          {err && <p role="alert" className="text-sm text-red-400">{err}</p>}
+          <Button className="w-full min-h-[44px]" disabled={busy} onClick={send}>{busy ? 'Sending...' : 'Send'}</Button>
+        </div>}
+      </Dialog>
+    </div>
+  );
+}
+
+export default function App() {
+  const [user, setUser] = useState<User | null>(null);
+  const [view, setView] = useState<'home' | 'auth' | 'dashboard' | 'admin'>('home');
+  const [webmail, setWebmail] = useState(() => { try { return location.hash === '#webmail' || !!sessionStorage.getItem('luxmail_mbx'); } catch { return false; } });
+  const [authStartLogin, setAuthStartLogin] = useState(true);
+  const [checkingSession, setCheckingSession] = useState(true);
+  const [admin, setAdmin] = useState(false);
+
+  useEffect(() => {
+    let mounted = true;
+
+    const loadSession = async () => {
+      try {
+        const { data } = await supabase.auth.getSession();
+        const sessionUser = data.session?.user;
+        if (mounted && sessionUser?.email) {
+          setUser({
+            id: sessionUser.id,
+            email: sessionUser.email,
+            name: sessionUser.user_metadata?.name,
+          });
+          setView('dashboard');
+          try {
+            setAdmin(await isAdminUser());
+          } catch {
+            setAdmin(false);
+          }
+        } else if (mounted) {
+          setView('home');
+        }
+      } finally {
+        if (mounted) setCheckingSession(false);
+      }
+    };
+
+    loadSession();
+
+    const { data: listener } = supabase.auth.onAuthStateChange(async (_event, session) => {
+      const sessionUser = session?.user;
+      if (sessionUser?.email) {
+        setUser({
+          id: sessionUser.id,
+          email: sessionUser.email,
+          name: sessionUser.user_metadata?.name,
+        });
+        setView('dashboard');
+        try {
+          setAdmin(await isAdminUser());
+        } catch {
+          setAdmin(false);
+        }
+      } else {
+        setUser(null);
+        setAdmin(false);
+        setView('home');
+      }
+    });
+
+    return () => {
+      listener.subscription.unsubscribe();
+    };
+  }, []);
+
+  const handleAuthSuccess = () => {
+    setView('dashboard');
+  };
+
+  const handleSignOut = async () => {
+    await supabase.auth.signOut();
+    setUser(null);
+    setAdmin(false);
+    setView('home');
+  };
+
+  const handleShowAuth = (startWithLogin: boolean = true) => {
+    setAuthStartLogin(startWithLogin);
+    setView('auth');
+  };
+
+  if (checkingSession) {
+    return (
+      <div className="min-h-screen bg-zinc-950 flex items-center justify-center">
+        <div className="text-zinc-400">Loading LuxMail...</div>
+      </div>
+    );
+  }
+
+  if (webmail) return <Webmail onBack={() => setWebmail(false)} />;
+
+  if (view === 'home') {
+    return (
+      <>
+        <HomePage 
+          onSignIn={() => handleShowAuth(true)}
+          onSignUp={() => handleShowAuth(false)}
+        />
+        <button onClick={() => setWebmail(true)} className="fixed bottom-4 right-4 z-50 min-h-[44px] rounded-full bg-blue-600 px-5 text-sm font-medium text-white shadow-lg">Open my mailbox</button>
+      </>
+    );
+  }
+
+  if (view === 'auth') {
+    return (
+      <AuthScreen 
+        onAuthSuccess={handleAuthSuccess} 
+        startLogin={authStartLogin}
+        onBack={() => setView('home')}
+      />
+    );
+  }
+
+  if (view === 'admin' && user) {
+    return <AdminView user={user as ProjectUser} onSignOut={handleSignOut} setView={setView as any} />;
+  }
+
+  if (!user) {
+    return <HomePage onSignIn={() => handleShowAuth(true)} onSignUp={() => handleShowAuth(false)} />;
+  }
+
+  return (
+    <Dashboard 
+      user={user} 
+      onSignOut={handleSignOut} 
+      isAdmin={admin} 
+      setView={setView as (v: 'dashboard' | 'admin') => void} 
+    />
+  );
+}
+
+
+

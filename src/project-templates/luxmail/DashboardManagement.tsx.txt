@@ -1,0 +1,81 @@
+import { useEffect, useState } from 'react';
+import { Copy, RefreshCw, Trash2, Plus } from 'lucide-react';
+import { Button } from './ui/Button';
+import { getPelluxAuth } from '../lib/supabase';
+import './management.css';
+
+type Section = 'domains' | 'aliases' | 'dns' | 'logs';
+type Alias = { address: string; mailboxId: string; destination: string };
+type RecordRow = { type: string; host: string; value: string; priority: number | null; status: string };
+type Check = { domain: string; providerStatus: string; checkedAt: string; records: RecordRow[]; message?: string };
+type Log = { id: string; at: string; from: string; to: string; subject: string; status: string };
+async function call(action: string, values: Record<string, unknown> = {}) {
+  const sdk = await getPelluxAuth();
+  const r: any = await sdk.invoke('app-admin', { action, ...values });
+  if (r?.error) throw new Error(r.error === 'forbidden' ? 'Sign in with a verified LuxMail admin account.' : String(r.error));
+  return r;
+}
+
+export function DashboardManagement({ section, isAdmin }: { section: Section; isAdmin: boolean }) {
+  const [domains, setDomains] = useState<string[]>([]);
+  const [aliases, setAliases] = useState<Alias[]>([]);
+  const [boxes, setBoxes] = useState<{ id: string; address: string }[]>([]);
+  const [logs, setLogs] = useState<Log[]>([]);
+  const [domain, setDomain] = useState('pelluxai.com');
+  const [alias, setAlias] = useState('');
+  const [destination, setDestination] = useState('');
+  const [check, setCheck] = useState<Check | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState('all');
+  const [copied, setCopied] = useState('');
+  const run = async (fn: () => Promise<void>) => {
+    if (busy) return;
+    setBusy(true); setError('');
+    try { await fn(); } catch (e: any) { setError(e.message || 'Could not complete this action.'); } finally { setBusy(false); }
+  };
+  const load = async () => {
+    if (section === 'aliases') { const [a,b] = await Promise.all([call('mail-alias-list'), call('mbx-list')]); setAliases(a.aliases); setBoxes(b.mailboxes.filter((m: any) => m.status === 'active')); }
+    else if (section === 'logs') { const r = await call('mail-logs'); setLogs(r.logs); }
+    else { const r = await call('mail-domain-list'); setDomains(r.domains); }
+  };
+  useEffect(() => { setCheck(null); setError(''); if (isAdmin) void run(load); }, [section, isAdmin]);
+  const verify = (name: string) => run(async () => { setCheck(null); setDomain(name); setCheck(await call('mail-domain-check', { domain: name })); });
+  const copy = async (value: string) => {
+    try { await navigator.clipboard.writeText(value); setCopied(value); } catch { setError('Copy is unavailable. Select and copy the record value.'); }
+  };
+  const titles = { domains: 'Domains', dns: 'DKIM / SPF', aliases: 'Aliases', logs: 'Mail activity logs' };
+  const visible = logs.filter((m) => (filter === 'all' || m.status === filter) && `${m.from} ${m.to} ${m.subject}`.toLowerCase().includes(search.toLowerCase()));
+  return <section className="mail-management" aria-label={titles[section]}>
+    <div className="mail-toolbar"><h2>{titles[section]}</h2><Button variant="outline" disabled={busy || !isAdmin} onClick={() => void run(load)} aria-label="Refresh section"><RefreshCw size={18} /></Button></div>
+    {!isAdmin ? <p className="mail-error">Sign in with a verified LuxMail admin account to manage mail.</p> : <>
+      {error && <p role="alert" className="mail-error">{error}</p>}
+      {busy && <p role="status" className="mail-muted">Checking…</p>}
+      {(section === 'domains' || section === 'dns') && <>
+        <form className="mail-toolbar" onSubmit={(e) => { e.preventDefault(); section === 'domains' ? void run(async () => { await call('mail-domain-save', { domain }); await load(); }) : void verify(domain); }}>
+          <input aria-label="Domain name" value={domain} onChange={(e) => setDomain(e.target.value)} required placeholder="yourdomain.com" />
+          <Button disabled={busy}>{section === 'domains' ? <><Plus size={16} /> Add domain</> : 'Check DNS'}</Button>
+        </form>
+        {domains.map((d) => <div className="mail-row" key={d}><div className="mail-address">{d}</div><Button variant="outline" disabled={busy} onClick={() => void verify(d)}>Check records</Button></div>)}
+        {check && <div aria-live="polite"><h2 className="mail-address">{check.domain}</h2><p className="mail-muted">Resend: {check.providerStatus} · Checked {new Date(check.checkedAt).toLocaleString()}</p>{check.message && <p>{check.message}</p>}
+          {check.records.map((r, i) => <div className="mail-record" key={`${r.host}:${i}`}><div className="mail-record-head"><strong className="mail-address">{r.type} · {r.host}</strong><span className={`mail-${r.status}`}>{r.status === 'verified' ? 'Published' : r.status === 'missing' ? 'Missing or different' : 'Check unavailable'}</span></div>{r.priority !== null && <p className="mail-muted">Priority: {r.priority}</p>}<code>{r.value}</code><Button variant="outline" onClick={() => void copy(r.value)}><Copy size={16} /> {copied === r.value ? 'Copied' : 'Copy value'}</Button></div>)}
+        </div>}
+      </>}
+      {section === 'aliases' && <>
+        <form className="mail-toolbar" onSubmit={(e) => { e.preventDefault(); void run(async () => { await call('mail-alias-save', { address: `${alias}@inbox.pelluxai.com`, mailboxId: destination }); setAlias(''); await load(); }); }}>
+          <input aria-label="Alias name" value={alias} onChange={(e) => setAlias(e.target.value)} placeholder="support" pattern="[a-z0-9._-]{1,64}" required /><span className="mail-muted">@inbox.pelluxai.com</span>
+          <select aria-label="Destination mailbox" value={destination} onChange={(e) => setDestination(e.target.value)} required><option value="">Choose mailbox</option>{boxes.map((b) => <option value={b.id} key={b.id}>{b.address}</option>)}</select>
+          <Button disabled={busy || !boxes.length}><Plus size={16} /> Add alias</Button>
+        </form>
+        {!aliases.length && !busy && <p className="mail-empty">No aliases yet.</p>}
+        {aliases.map((a) => <div className="mail-row" key={a.address}><div><div className="mail-address">{a.address}</div><div className="mail-muted mail-address">→ {a.destination}</div></div><Button variant="ghost" disabled={busy} aria-label={`Delete ${a.address}`} onClick={() => { if (window.confirm(`Delete ${a.address}?`)) void run(async () => { await call('mail-alias-delete', { address: a.address }); await load(); }); }}><Trash2 size={18} /></Button></div>)}
+      </>}
+      {section === 'logs' && <>
+        <div className="mail-toolbar"><input aria-label="Search mail logs" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search address or subject" /><select aria-label="Mail log status" value={filter} onChange={(e) => setFilter(e.target.value)}><option value="all">All activity</option><option value="received">Received</option><option value="accepted">Accepted for sending</option></select></div>
+        {visible.map((m) => <div className="mail-row" key={m.id}><div><strong className="mail-address">{m.subject || '(No subject)'}</strong><div className="mail-muted mail-address">{m.from} → {m.to}</div><div className="mail-muted">{new Date(m.at).toLocaleString()}</div></div><span className="mail-muted">{m.status === 'received' ? 'Received' : 'Accepted for sending'}</span></div>)}
+        {!visible.length && !busy && <p className="mail-empty">No matching mail activity.</p>}
+      </>}
+    </>}
+  </section>;
+}

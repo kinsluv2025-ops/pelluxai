@@ -1,2 +1,4 @@
 - Reuse the tested project-SDK adapter in hosted LuxMail; its positional calls and user-only events preserve real identities and required verification.
 - Keep setup and compose drafts account-scoped and distinguish drafts from delivered messages; storage failures must not imply persistence or delivery.
+- LuxMail management uses admin-verified project functions for live DNS reads, per-alias configuration rows and metadata-only mail logs; never treat UI toggles as verification or provider acceptance as delivery.
+- Hosted LuxMail’s dashboard management source is kept as a template text file and copied into saved app files, keeping app-only imports out of the workspace’s TypeScript graph.

@@ -89,12 +89,17 @@ export async function mailboxSend(db: any, box: { id: string; address: string },
 
 /** Files an inbound email into every project mailbox whose address (or inbox alias) it was sent to. */
 export async function fileInbound(db: any, projectId: string, msg: { id: string; from: string; to: string; subject: string; text: string; receivedAt: string }) {
-  const rcpts = (msg.to.toLowerCase().match(/[a-z0-9._+-]+@[a-z0-9.-]+/g) ?? []);
+  const rcpts: string[] = msg.to.toLowerCase().match(/[a-z0-9._+-]+@[a-z0-9.-]+/g) ?? [];
   const wanted = new Set<string>();
   for (const a of rcpts) { const [l, d] = a.split("@"); wanted.add(d === INBOX_DOMAIN ? `${l}@${SEND_DOMAIN}` : a); }
   if (!wanted.size) return;
   const { data: boxes } = await db.from("app_mailboxes").select("id").eq("project_id", projectId).in("address", [...wanted]);
-  for (const b of boxes ?? []) {
-    await db.from("app_mailbox_messages").upsert({ mailbox_id: b.id, direction: "in", external_id: msg.id, from_addr: msg.from, to_addr: msg.to, subject: msg.subject, body: msg.text, created_at: msg.receivedAt }, { onConflict: "mailbox_id,external_id", ignoreDuplicates: true });
+  const { aliases } = await import("@/lib/luxmail-management.server");
+  const matches = (await aliases(db, projectId)).filter((a: any) => rcpts.includes(a.address)).map((a: any) => a.mailboxId);
+  const { data: targets } = matches.length ? await db.from("app_mailboxes").select("id").eq("project_id", projectId).eq("status", "active").in("id", matches) : { data: [] };
+  const ids = new Set<string>([...(boxes ?? []), ...(targets ?? [])].map((b: any) => b.id));
+  for (const id of ids) {
+    const { error } = await db.from("app_mailbox_messages").upsert({ mailbox_id: id, direction: "in", external_id: msg.id, from_addr: msg.from, to_addr: msg.to, subject: msg.subject, body: msg.text, created_at: msg.receivedAt }, { onConflict: "mailbox_id,external_id", ignoreDuplicates: true });
+    if (error) throw error;
   }
 }

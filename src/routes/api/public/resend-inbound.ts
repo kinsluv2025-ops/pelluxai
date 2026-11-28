@@ -56,7 +56,8 @@ export const Route = createFileRoute("/api/public/resend-inbound")({
           receivedAt: String(e?.created_at ?? evt.created_at ?? new Date().toISOString()),
           status: "received",
         };
-        await (await import("@/lib/mailboxes.server")).fileInbound(db, LUXMAIL_ID, msg).catch(() => {});
+        try { await (await import("@/lib/mailboxes.server")).fileInbound(db, LUXMAIL_ID, msg); }
+        catch { return new Response("Mailbox storage unavailable", { status: 503 }); }
         box = [msg, ...box].slice(0, MAX_INBOX);
         await (db as any).from("project_fn_config").upsert({ ...boxKey, config_value: JSON.stringify(box), updated_at: new Date().toISOString() }, { onConflict: "project_id,account_id,config_key" });
         return new Response("ok");
