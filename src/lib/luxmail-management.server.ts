@@ -51,8 +51,8 @@ export async function mailLogs(db: any, projectId: string) {
   return [...new Map(logs.map((m: any) => [`${m.at}:${m.from}:${m.to}:${m.subject}`, m])).values()].sort((a: any, b: any) => Date.parse(b.at) - Date.parse(a.at)).slice(0, 200);
 }
 
-async function resolveDns(name: string, type: string) {
-  const r = await fetch(`https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(name)}&type=${type}`, { headers: { Accept: "application/dns-json" }, signal: AbortSignal.timeout(8000) });
+async function resolveDns(name: string, type: string): Promise<string[]> {
+  const r = await fetch(`https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(name)}&type=${type}`, { headers: { Accept: "application/dns-json" }, cache: "no-store", signal: AbortSignal.timeout(8000) });
   if (!r.ok) throw new Error("DNS unavailable");
   const data: any = await r.json();
   if (![0, 3].includes(data.Status)) throw new Error("DNS unavailable");
@@ -64,17 +64,36 @@ export function dnsMatches(type: string, expected: string, values: string[], pri
   return values.some((v) => type === "MX" ? clean(v).toLowerCase() === `${priority ?? 10} ${clean(expected).toLowerCase()}` : clean(v) === clean(expected));
 }
 
+export function dnsSummary(records: { type: string; host: string; value: string; status: string }[]) {
+  const summarize = (rows: typeof records) => !rows.length ? "not-configured" : rows.some(r => r.status === "unavailable") ? "unavailable" : rows.every(r => r.status === "verified") ? "verified" : "missing";
+  return {
+    mx: summarize(records.filter(r => r.type === "MX")),
+    spf: summarize(records.filter(r => r.type === "TXT" && r.value.replace(/^"/, "").startsWith("v=spf1"))),
+    dkim: summarize(records.filter(r => r.host.includes("._domainkey"))),
+  };
+}
+
 export async function domainRecords(domainInput: unknown, key: string | null) {
   const p = domainSchema.safeParse(domainInput);
   if (!p.success) return { error: "Enter a valid domain name." };
-  if (!key) return { error: "Connect Resend in Admin first." };
   const domain = p.data;
+  const inspectPublicDns = async () => {
+    const records = await Promise.all(["MX", "TXT"].map(async type => {
+      try {
+        const answers = await resolveDns(domain, type);
+        const actual = type === "TXT" ? answers.filter(v => /^"?v=spf1\s/i.test(v)) : answers;
+        return { type, host: "@", value: actual.join("\n"), priority: null, status: actual.length ? "verified" : "missing", actual };
+      } catch { return { type, host: "@", value: "", priority: null, status: "unavailable", actual: [] }; }
+    }));
+    return { domain, providerStatus: "not-connected", checkedAt: new Date().toISOString(), records, summary: { mx: records[0]?.status ?? "unavailable", spf: records[1]?.status ?? "unavailable", dkim: "not-configured" }, message: "Public MX and SPF records checked. Connect this domain in Resend to verify the required records and its unique DKIM selector. Existing records alone do not enable LuxMail delivery." };
+  };
+  if (!key) return inspectPublicDns();
   const headers = { Authorization: `Bearer ${key}` };
   const response = await fetch("https://api.resend.com/domains", { headers, signal: AbortSignal.timeout(8000) });
   if (!response.ok) return { error: "Cannot read sender domains. Use a Resend key with domain access." };
   const list: any = await response.json();
   const found = (list.data ?? []).find((d: any) => d.name === domain);
-  if (!found) return { domain, providerStatus: "not-connected", checkedAt: new Date().toISOString(), records: [], message: "Add this domain in Resend to get its unique DNS records." };
+  if (!found) return inspectPublicDns();
   const r = await fetch(`https://api.resend.com/domains/${encodeURIComponent(found.id)}`, { headers, signal: AbortSignal.timeout(8000) });
   if (!r.ok) return { error: "Could not read this domain’s DNS records." };
   const detail: any = await r.json();
@@ -84,7 +103,7 @@ export async function domainRecords(domainInput: unknown, key: string | null) {
     try { const actual = await resolveDns(fqdn, v.type); return { type: v.type, host, value: String(v.value), priority: v.priority ?? null, status: dnsMatches(v.type, String(v.value), actual, v.priority) ? "verified" : "missing", actual }; }
     catch { return { type: v.type, host, value: String(v.value), priority: v.priority ?? null, status: "unavailable", actual: [] }; }
   }));
-  return { domain, providerStatus: String(detail.status ?? "unknown"), checkedAt: new Date().toISOString(), records };
+  return { domain, providerStatus: String(detail.status ?? "unknown"), checkedAt: new Date().toISOString(), records, summary: dnsSummary(records) };
 }
 
 export async function manageMail(db: any, projectId: string, action: string, input: any, key: string | null) {

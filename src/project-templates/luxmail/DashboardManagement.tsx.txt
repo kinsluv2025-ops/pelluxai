@@ -7,7 +7,7 @@ import './management.css';
 type Section = 'domains' | 'aliases' | 'dns' | 'logs';
 type Alias = { address: string; mailboxId: string; destination: string };
 type RecordRow = { type: string; host: string; value: string; priority: number | null; status: string };
-type Check = { domain: string; providerStatus: string; checkedAt: string; records: RecordRow[]; message?: string };
+type Check = { domain: string; providerStatus: string; checkedAt: string; records: RecordRow[]; summary: { mx: string; spf: string; dkim: string }; message?: string };
 type Log = { id: string; at: string; from: string; to: string; subject: string; status: string };
 async function call(action: string, values: Record<string, unknown> = {}) {
   const sdk = await getPelluxAuth();
@@ -25,6 +25,7 @@ export function DashboardManagement({ section, isAdmin, initialDomain = 'pelluxa
   const [alias, setAlias] = useState('');
   const [destination, setDestination] = useState('');
   const [check, setCheck] = useState<Check | null>(null);
+  const [checks, setChecks] = useState<Record<string, Check>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
@@ -41,7 +42,8 @@ export function DashboardManagement({ section, isAdmin, initialDomain = 'pelluxa
     else { const r = await call('mail-domain-list'); setDomains(r.domains); }
   };
   useEffect(() => { setCheck(null); setError(''); if (isAdmin) void run(load); }, [section, isAdmin]);
-  const verify = (name: string) => run(async () => { setCheck(null); setDomain(name); setCheck(await call('mail-domain-check', { domain: name })); });
+  const verify = (name: string) => run(async () => { setCheck(null); setDomain(name); const result: Check = await call('mail-domain-check', { domain: name }); setCheck(result); setChecks(previous => ({ ...previous, [result.domain]: result })); });
+  const statusLabel = (status: string) => status === 'verified' ? 'Published' : status === 'missing' ? 'Missing or different' : status === 'not-configured' ? 'Not configured' : 'Check unavailable';
   const copy = async (value: string) => {
     try { await navigator.clipboard.writeText(value); setCopied(value); } catch { setError('Copy is unavailable. Select and copy the record value.'); }
   };
@@ -58,8 +60,9 @@ export function DashboardManagement({ section, isAdmin, initialDomain = 'pelluxa
           <datalist id="mail-domain-options">{domains.map((d) => <option value={d} key={d} />)}</datalist>
           <Button disabled={busy}>{section === 'domains' ? <><Plus size={16} /> Add domain</> : 'Check DNS'}</Button>
         </form>
-        {section === 'domains' && domains.map((d) => <div className="mail-row" key={d}><div className="mail-address">{d}</div><Button variant="outline" disabled={busy} onClick={() => void verify(d)}>Check records</Button></div>)}
+        {section === 'domains' && domains.map((d) => <div className="mail-row" key={d}><div><div className="mail-address">{d}</div><div className="mail-muted" aria-live="polite">{(['mx', 'spf', 'dkim'] as const).map(kind => <span key={kind}>{kind.toUpperCase()}: {checks[d] ? statusLabel(checks[d].summary[kind]) : 'Not checked'} · </span>)}</div>{checks[d] && <div className="mail-muted">Checked {new Date(checks[d].checkedAt).toLocaleString()}</div>}</div><Button variant="outline" disabled={busy} onClick={() => void verify(d)}>Verify Domain</Button></div>)}
         {check && <div aria-live="polite"><h2 className="mail-address">{check.domain}</h2><p className="mail-muted">Resend: {check.providerStatus} · Checked {new Date(check.checkedAt).toLocaleString()}</p>{check.message && <p>{check.message}</p>}
+          <p className="mail-muted">MX: {statusLabel(check.summary.mx)} · SPF: {statusLabel(check.summary.spf)} · DKIM: {statusLabel(check.summary.dkim)}</p>
           {check.records.map((r, i) => <div className="mail-record" key={`${r.host}:${i}`}><div className="mail-record-head"><strong className="mail-address">{r.type} · {r.host}</strong><span className={`mail-${r.status}`}>{r.status === 'verified' ? 'Published' : r.status === 'missing' ? 'Missing or different' : 'Check unavailable'}</span></div>{r.priority !== null && <p className="mail-muted">Priority: {r.priority}</p>}<code>{r.value}</code><Button variant="outline" onClick={() => void copy(r.value)}><Copy size={16} /> {copied === r.value ? 'Copied' : 'Copy value'}</Button></div>)}
         </div>}
       </>}
