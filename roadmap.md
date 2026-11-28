@@ -25,7 +25,8 @@
 - [x] Wire new transfer-request emails to the server-resolved marketplace owner with domain, registrar and account contact details; request-ID deduplication, no duplicate sends, suppression respected, and saved requests survive delivery failure. Real temporary customer submission/reload and owner Admin inbox verified; fixture removed. Actual email delivery awaits sender reconnection.
 - [x] Replace all 101 deprecated server-function validators without changing their schemas; replace the deprecated paths plugin with native Vite resolution while retaining hosting plugins. All 298 tests pass; current build OK. Real owner /auth and /build and customer GetDomain flow load without page errors; no new validator warnings after reload.
 - [x] Request publication of the latest repairs after basic security checks reported no issues; deployment is scheduled for pelluxai.com, not confirmed complete. Preview customer/owner flows are verified; getdomain.com still lacks required external DNS records.
-- [ ] Reconnect a verified email sender (current managed sender was removed); required for real notification delivery.
+- [x] Reconnect a verified email sender: Resend key saved, pelluxai.com added, and its DKIM/SPF/MX records published and confirmed in public DNS.
+- [ ] Press Verify on pelluxai.com in Resend (still reports not_started); until then sends only reach the account owner's own address, not customers.
 - [ ] Finish external GetDomain DNS/HTTPS; retain mandatory hosting ownership proof, since A/CNAME routing cannot safely replace it.
 
 ## Pellux DNS branding and current error repairs
@@ -130,7 +131,7 @@
 
 ## Luxmail code email delivery
 - [x] Confirm configured sender, reject blocked code sends, retain cleanup, and browser-check phone sign-up acknowledgement and sign-in sending-error display; eight regression tests pass.
-- [ ] Confirm delivery to a real inbox after publishing; preview acknowledgement and delivery logs do not establish inbox receipt.
+- [x] Confirm delivery to a real inbox: the owner confirmed the test message from noreply@pelluxai.com arrived (2026-11-28).
 
 ## Luxmail HTML safety
 - [x] Fix both reported HTML insertion warnings; browser-verified inert malicious HTML, safe sender options, working compose controls and mobile/desktop mail screens; saved Luxmail version 23.
@@ -244,3 +245,9 @@
 ## Reload message false alarm on LuxMail
 - [x] Show the "Pellux AI was just updated. Reload to continue." bar only on real evidence: an actual module/chunk load failure, or a screen that stays empty across three checks. A page that merely stops reporting "ready" no longer triggers it.
 - [x] Verified with a signed-in LuxMail builder page (no bar over 20s with "ready" forced false) and a broken /chat load (bar still appears); build OK.
+
+## LuxMail Resend email delivery
+- [x] Add a safe setup check that reports key validity and each sender domain's state without sending mail; the button appears only once a key is saved.
+- [x] Save the owner's Resend key as the project secret and let LuxMail's Admin Panel pick it up automatically, so no key is pasted twice; the key is never returned to the browser.
+- [x] Add pelluxai.com to Resend and publish its DKIM, SPF and MX records at name.com; public DNS confirms all three values, and the owner's test from noreply@pelluxai.com arrived.
+- [ ] Verify pelluxai.com in Resend so customer addresses receive mail; the domain still shows not_started, which limits delivery to the account owner.
