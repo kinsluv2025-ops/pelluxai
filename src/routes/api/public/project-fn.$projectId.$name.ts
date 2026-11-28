@@ -14,7 +14,7 @@ const NAMES = ["bot-control", "bot-tick", "lbank-balance", "mail-store", "app-ad
 const SECRET_KEYS = new Set(["lbank_api_key", "lbank_secret_key", "api_key", "secret_key", "supabase_key", "vps_api_key"]);
 const body = z
   .object({
-    action: z.enum(["status", "start", "stop", "balance", "get-config", "set-config", "get-stats", "test-keys", "volume-hourly", "get-state", "set-state", "whoami", "list-users", "get-payments", "set-payments", "set-password", "query", "get-plan", "resend-status", "resend-save", "resend-clear", "resend-test"]).optional(),
+    action: z.enum(["status", "start", "stop", "balance", "get-config", "set-config", "get-stats", "test-keys", "volume-hourly", "get-state", "set-state", "whoami", "list-users", "get-payments", "set-payments", "set-password", "query", "get-plan", "resend-status", "resend-save", "resend-clear", "resend-test", "resend-verify"]).optional(),
     state: z.string().max(1_500_000).optional(),
     hours: z.number().int().min(1).max(720).optional(),
     filled: z.boolean().optional(),
@@ -193,6 +193,23 @@ export const Route = createFileRoute("/api/public/project-fn/$projectId/$name")(
             }
             const key = await load();
             if (input.action === "resend-status") return json({ connected: Boolean(key), preview: key ? maskKey(key) : null });
+            if (input.action === "resend-verify") {
+              // Read-only check: lists the account's domains, sends nothing.
+              if (!key) return json({ configured: false, keyValid: false, domains: [], message: "No Resend API key is saved." });
+              if (limited(`${projectId}:resend-verify`, 10)) return json({ error: "rate_limited" }, 429);
+              const r = await fetch("https://api.resend.com/domains", { headers: { Authorization: `Bearer ${key}` } }).catch(() => null);
+              if (!r) return json({ configured: false, keyValid: null, domains: [], message: "Couldn't reach Resend right now. Try again shortly." });
+              if (r.status === 401 || r.status === 403) {
+                const body: any = await r.json().catch(() => ({}));
+                if (r.status === 401 || !/restricted|sending/i.test(String(body?.message ?? ""))) return json({ configured: false, keyValid: false, domains: [], message: "Resend rejected this key. Save a new key from resend.com → API Keys." });
+                return json({ configured: null, keyValid: true, sendingOnly: true, domains: [], message: "Key is valid but limited to sending, so domains can't be listed. Use 'Send test email to me' to confirm delivery." });
+              }
+              if (!r.ok) return json({ configured: false, keyValid: null, domains: [], message: "Resend couldn't be checked right now." });
+              const body: any = await r.json().catch(() => ({}));
+              const domains = (Array.isArray(body?.data) ? body.data : []).slice(0, 50).map((d: any) => ({ name: String(d?.name ?? ""), status: String(d?.status ?? "unknown") }));
+              const verified = domains.filter((d: any) => d.status === "verified");
+              return json({ configured: verified.length > 0, keyValid: true, domains, message: verified.length ? `Email delivery is configured. Verified sender domain: ${verified.map((d: any) => d.name).join(", ")}.` : domains.length ? "Key works, but no sender domain is verified yet. Finish the DNS records in Resend." : "Key works, but no sender domain is added in Resend. You can only send test emails from onboarding@resend.dev to your own Resend address." });
+            }
             // resend-test: one email to the admin's own verified address only.
             if (!key) return json({ error: "Save a Resend API key first." }, 400);
             if (limited(`${projectId}:resend-test`, 5)) return json({ error: "rate_limited" }, 429);
