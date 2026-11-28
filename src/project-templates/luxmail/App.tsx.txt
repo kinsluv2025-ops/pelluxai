@@ -488,15 +488,8 @@ function Dashboard({ user, onSignOut, isAdmin, setView }: {
     setNewMailbox({ local: '', quota: '5', password: '', confirm: '' });
     setShowAddModal(false);
     setLoading(false);
-    const d = mailboxDomain;
-    setDnsRecords([
-      { type: 'MX', host: '@', value: 'receive.forge.rmta.net', status: 'pending', ttl: 3600, priority: 10 },
-      { type: 'TXT', host: '@', value: 'v=spf1 include:amazonses.com ~all', status: 'pending', ttl: 3600 },
-      { type: 'TXT', host: 'resend._domainkey', value: '', status: 'not-configured', ttl: 3600 },
-      { type: 'TXT', host: '_dmarc', value: 'v=DMARC1; p=none;', status: 'pending', ttl: 3600 },
-    ]);
-    setDnsSaveFeedback(fullAddress + ' created. Add these records at the company where you bought ' + d + '. Paste the DKIM value from your email provider.');
-    setShowDnsModal(true);
+    setDomainName(mailboxDomain);
+    setSection('dns');
   };
 
   const deleteMailbox = async (id: string) => {
@@ -660,7 +653,7 @@ function Dashboard({ user, onSignOut, isAdmin, setView }: {
           {([['dashboard', 'Mailboxes'], ['domains', 'Domains'], ['aliases', 'Aliases'], ['dns', 'DKIM / SPF'], ['logs', 'Logs']] as const).map(([key, label]) => <Button key={key} variant={section === key ? 'default' : 'outline'} aria-pressed={section === key} onClick={() => setSection(key)}>{label}</Button>)}
           {isAdmin && <Button variant="outline" onClick={() => setShowAdminPanel(true)}>Admin Panel</Button>}
         </nav>
-        {section !== 'dashboard' ? <DashboardManagement key={section} section={section} isAdmin={isAdmin} /> : <div className="p-4 md:p-8 max-w-6xl mx-auto">
+        {section !== 'dashboard' ? <DashboardManagement key={section} section={section} isAdmin={isAdmin} initialDomain={domainName} /> : <div className="p-4 md:p-8 max-w-6xl mx-auto">
           <div className="mb-6"><Button onClick={() => setShowAddModal(true)} disabled={!isAdmin}><Plus size={18} /> Create mailbox</Button></div>
 
           <Card>

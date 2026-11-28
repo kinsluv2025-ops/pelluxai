@@ -253,6 +253,6 @@
 - [ ] Verify pelluxai.com in Resend so customer addresses receive mail; the domain still shows not_started, which limits delivery to the account owner.
 
 ## LuxMail dashboard controls
-- [ ] Connect Domains and DKIM/SPF to read-only live DNS checks; never display simulated verification.
-- [ ] Add persistent aliases routed to project mailboxes and a real message activity log.
-- [ ] Consolidate repeated navigation/actions and verify phone/desktop screens.
+- [x] Connect Domains and DKIM/SPF to read-only live DNS checks; actual Pellux MX/SPF/DKIM values confirmed, provider status kept separate.
+- [x] Persistent alias creation/reload/deletion tested with an isolated admin; inbound alias mail read back through filtered Logs. Logs distinguish received from provider acceptance.
+- [x] Consolidated menu and removed repeated actions/mock verification. Phone/desktop checked without overflow or page errors; 18 tests passed, container check returned no errors. Test data removed; Pellux AI publication needed for new server actions.

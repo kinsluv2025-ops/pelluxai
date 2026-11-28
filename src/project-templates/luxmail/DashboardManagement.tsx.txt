@@ -16,12 +16,12 @@ async function call(action: string, values: Record<string, unknown> = {}) {
   return r;
 }
 
-export function DashboardManagement({ section, isAdmin }: { section: Section; isAdmin: boolean }) {
+export function DashboardManagement({ section, isAdmin, initialDomain = 'pelluxai.com' }: { section: Section; isAdmin: boolean; initialDomain?: string }) {
   const [domains, setDomains] = useState<string[]>([]);
   const [aliases, setAliases] = useState<Alias[]>([]);
   const [boxes, setBoxes] = useState<{ id: string; address: string }[]>([]);
   const [logs, setLogs] = useState<Log[]>([]);
-  const [domain, setDomain] = useState('pelluxai.com');
+  const [domain, setDomain] = useState(initialDomain);
   const [alias, setAlias] = useState('');
   const [destination, setDestination] = useState('');
   const [check, setCheck] = useState<Check | null>(null);
@@ -54,10 +54,11 @@ export function DashboardManagement({ section, isAdmin }: { section: Section; is
       {busy && <p role="status" className="mail-muted">Checking…</p>}
       {(section === 'domains' || section === 'dns') && <>
         <form className="mail-toolbar" onSubmit={(e) => { e.preventDefault(); section === 'domains' ? void run(async () => { await call('mail-domain-save', { domain }); await load(); }) : void verify(domain); }}>
-          <input aria-label="Domain name" value={domain} onChange={(e) => setDomain(e.target.value)} required placeholder="yourdomain.com" />
+          <input aria-label="Domain name" value={domain} onChange={(e) => setDomain(e.target.value)} list="mail-domain-options" required placeholder="yourdomain.com" />
+          <datalist id="mail-domain-options">{domains.map((d) => <option value={d} key={d} />)}</datalist>
           <Button disabled={busy}>{section === 'domains' ? <><Plus size={16} /> Add domain</> : 'Check DNS'}</Button>
         </form>
-        {domains.map((d) => <div className="mail-row" key={d}><div className="mail-address">{d}</div><Button variant="outline" disabled={busy} onClick={() => void verify(d)}>Check records</Button></div>)}
+        {section === 'domains' && domains.map((d) => <div className="mail-row" key={d}><div className="mail-address">{d}</div><Button variant="outline" disabled={busy} onClick={() => void verify(d)}>Check records</Button></div>)}
         {check && <div aria-live="polite"><h2 className="mail-address">{check.domain}</h2><p className="mail-muted">Resend: {check.providerStatus} · Checked {new Date(check.checkedAt).toLocaleString()}</p>{check.message && <p>{check.message}</p>}
           {check.records.map((r, i) => <div className="mail-record" key={`${r.host}:${i}`}><div className="mail-record-head"><strong className="mail-address">{r.type} · {r.host}</strong><span className={`mail-${r.status}`}>{r.status === 'verified' ? 'Published' : r.status === 'missing' ? 'Missing or different' : 'Check unavailable'}</span></div>{r.priority !== null && <p className="mail-muted">Priority: {r.priority}</p>}<code>{r.value}</code><Button variant="outline" onClick={() => void copy(r.value)}><Copy size={16} /> {copied === r.value ? 'Copied' : 'Copy value'}</Button></div>)}
         </div>}
