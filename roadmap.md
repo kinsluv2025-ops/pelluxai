@@ -253,6 +253,7 @@
 - [ ] Verify pelluxai.com in Resend so customer addresses receive mail; the domain still shows not_started, which limits delivery to the account owner.
 
 ## LuxMail dashboard controls
+- [x] Compose: full-address sender and project-user recipient selectors saved to LuxMail; 16 tests pass, phone/desktop controls and exact send payload checked with an isolated adapter. Live delivery not retested; existing sender restrictions and draft policy preserved. Publish LuxMail to update its live page.
 - [x] Refresh per-custom-domain MX/SPF/DKIM badges from real DNS on Verify Domain; unknown DKIM stays unconfigured without provider selector. Real public DNS and isolated phone/desktop button flow checked; owner-authenticated dashboard check unavailable. Publish needed for live service changes.
 - [x] Connect Domains and DKIM/SPF to read-only live DNS checks; actual Pellux MX/SPF/DKIM values confirmed, provider status kept separate.
 - [x] Persistent alias creation/reload/deletion tested with an isolated admin; inbound alias mail read back through filtered Logs. Logs distinguish received from provider acceptance.

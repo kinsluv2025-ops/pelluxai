@@ -1,0 +1,11 @@
+export function senderLocal(address: string): string | null {
+  const normalized = address.trim().toLowerCase();
+  const match = /^([a-z0-9._-]{1,64})@pelluxai\.com$/.exec(normalized);
+  return match?.[1] ?? null;
+}
+
+export function recipientAddresses(addresses: string[]): string[] {
+  return Array.from(new Set(addresses.map(address => address.trim().toLowerCase())
+    .filter(address => /^[^\s@<>,]+@[^\s@<>,]+\.[^\s@<>,]+$/.test(address))))
+    .sort((a, b) => a.localeCompare(b));
+}
