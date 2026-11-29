@@ -268,3 +268,9 @@
 - [ ] Activate monthly charges: requires valid existing Stripe credentials and webhook signing setup; no real charge or webhook delivery performed.
 - [ ] Confirm recovery-email inbox delivery: requires access to a separate real recovery inbox and verified sender; suppression/replay/expiry safeguards tested without sending customer mail.
 - [ ] Publish Pellux AI and LuxMail to activate the new shared account actions and saved screens on the live site.
+
+## LuxMail live signing, billing and delivery
+- [ ] Gate real mailbox sending on verified provider domains and published SPF/DKIM; enable custom-domain sender setup.
+- [ ] Record real provider message IDs and live delivery statuses in the existing Logs screen.
+- [ ] Configure existing Stripe credentials/webhook and confirm $1 per-user monthly checkout and billing page.
+- [ ] Publish Pellux AI and LuxMail; send one mailbox test to the owner's chosen inbox and confirm delivery/placement without claiming provider acceptance is inbox placement.

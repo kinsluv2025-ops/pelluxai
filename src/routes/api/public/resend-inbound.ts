@@ -31,7 +31,14 @@ export const Route = createFileRoute("/api/public/resend-inbound")({
         if (!ok) return new Response("Invalid signature", { status: 401 });
         let evt: any;
         try { evt = JSON.parse(body); } catch { return new Response("Bad JSON", { status: 400 }); }
-        if (evt?.type !== "email.received") return new Response("ignored");
+        if(evt?.type!=="email.received"){
+          const {deliveryStatuses,updateDelivery}=await import("@/lib/luxmail-delivery.server");
+          const status=deliveryStatuses[String(evt?.type??"")];if(!status)return new Response("ignored");
+          const id=String(evt?.data?.email_id??"");const at=String(evt?.created_at??"");
+          if(!/^[A-Za-z0-9-]{8,80}$/.test(id)||!Number.isFinite(Date.parse(at)))return new Response("Bad event",{status:400});
+          const {supabaseAdmin:db}=await import("@/integrations/supabase/client.server");
+          try { await updateDelivery(db,LUXMAIL_ID,id,status,at);return new Response("ok"); }catch{return new Response("Email logs need retry",{status:503});}
+        }
         const emailId = String(evt?.data?.email_id ?? "");
         if (!/^[A-Za-z0-9-]{8,80}$/.test(emailId)) return new Response("Bad id", { status: 400 });
         const key = process.env["RESEND_API_KEY"];

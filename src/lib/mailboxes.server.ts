@@ -73,7 +73,7 @@ export async function mailboxMessages(db: any, id: string) {
 /** Sends from a mailbox through Resend; replies come back to <local>@inbox.pelluxai.com. */
 export async function mailboxSend(db: any, box: { id: string; address: string }, key: string | null, to: string, subject: string, text: string) {
   const [local, domain] = box.address.split("@");
-  if (domain !== SEND_DOMAIN) return { error: `Sending is only set up for @${SEND_DOMAIN} addresses so far.` };
+  if (!domain || !local) return {error:"Invalid mailbox sender address."};
   if (!key) return { error: "Email sending isn't set up yet." };
   to = to.trim();
   if (!/^[^\s@<>,]+@[^\s@<>,]+\.[^\s@<>,]+$/.test(to) || to.length > 254) return { error: "Enter a valid recipient address." };
@@ -82,9 +82,20 @@ export async function mailboxSend(db: any, box: { id: string; address: string },
   const since = new Date(Date.now() - 86400_000).toISOString();
   const { count } = await db.from("app_mailbox_messages").select("id", { count: "exact", head: true }).eq("mailbox_id", box.id).eq("direction", "out").gte("created_at", since);
   if ((count ?? 0) >= 50) return { error: "Daily sending limit reached (50 emails)." };
-  const r = await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" }, body: JSON.stringify({ from: box.address, to: [to], subject, text, reply_to: [`${local}@${INBOX_DOMAIN}`] }) }).catch(() => null);
+  const { domainRecords } = await import("@/lib/luxmail-management.server");
+  const { signingReady, saveDelivery } = await import("@/lib/luxmail-delivery.server");
+  const signing = await domainRecords(domain,key);
+  if (!signingReady(signing)) return {error:"Sender signing is not ready. Verify the provider domain and publish every SPF/DKIM record in Domains before sending."};
+  const r = await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" }, body: JSON.stringify({ from: box.address, to: [to], subject, text, reply_to: [domain === SEND_DOMAIN ? `${local}@${INBOX_DOMAIN}` : box.address] }) }).catch(() => null);
   if (!r || !r.ok) return { error: "The email couldn't be sent right now. Try again shortly." };
-  const { data } = await db.from("app_mailbox_messages").insert({ mailbox_id: box.id, direction: "out", from_addr: box.address, to_addr: to, subject, body: text }).select("id, direction, from_addr, to_addr, subject, body, created_at").single();
+  const accepted:any=await r.json();
+  const providerId=String(accepted.id??"");
+  const {data:owner,error:ownerError}=await db.from("app_mailboxes").select("project_id").eq("id",box.id).maybeSingle();
+  if(ownerError||!owner)return {error:"Email was accepted but its log could not be saved. Do not resend."};
+  const at=new Date().toISOString();
+  await saveDelivery(db,owner.project_id,providerId,{from:box.address,to,subject,at,status:"accepted",mailboxId:box.id});
+  const { data, error: saveError } = await db.from("app_mailbox_messages").insert({ mailbox_id: box.id, external_id:providerId, direction: "out", from_addr: box.address, to_addr: to, subject, body: text }).select("id, direction, from_addr, to_addr, subject, body, created_at").single();
+  if(saveError)return {error:"Email was accepted but the sent copy could not be saved. Do not resend."};
   return { message: data };
 }
 
