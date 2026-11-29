@@ -258,3 +258,13 @@
 - [x] Connect Domains and DKIM/SPF to read-only live DNS checks; actual Pellux MX/SPF/DKIM values confirmed, provider status kept separate.
 - [x] Persistent alias creation/reload/deletion tested with an isolated admin; inbound alias mail read back through filtered Logs. Logs distinguish received from provider acceptance.
 - [x] Consolidated menu and removed repeated actions/mock verification. Phone/desktop checked without overflow or page errors; 18 tests passed, container check returned no errors. Test data removed; Pellux AI publication needed for new server actions.
+
+## LuxMail replies, billing and accounts
+- [x] Add received-message reply/forward and saved signatures in dashboard and webmail.
+- [x] Add Admin-editable $1 USD/month starting price, monthly checkout, billing portal and signed webhook synchronization; prices and account links are server-validated, unpaid/mismatched events rejected.
+- [x] Add saved profiles, privacy controls and content-free browser notifications while mail is open.
+- [x] Add current-password changes, Admin mailbox reset, mailbox recovery-email verification and single-use reset codes, plus existing app-account recovery controls; password updates revoke mailbox sessions.
+- [x] Save four LuxMail source files with ownership/unchanged-draft/readback checks; real mailbox sign-in, persisted preferences, reply/forward and password/session revocation checked on phone/desktop. Admin billing, inbox privacy/signatures and notifications checked through an isolated adapter; 38 regression tests pass and generated-app container check returned no errors. Disposable mailbox removed.
+- [ ] Activate monthly charges: requires valid existing Stripe credentials and webhook signing setup; no real charge or webhook delivery performed.
+- [ ] Confirm recovery-email inbox delivery: requires access to a separate real recovery inbox and verified sender; suppression/replay/expiry safeguards tested without sending customer mail.
+- [ ] Publish Pellux AI and LuxMail to activate the new shared account actions and saved screens on the live site.

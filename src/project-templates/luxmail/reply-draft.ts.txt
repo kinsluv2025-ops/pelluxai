@@ -1,0 +1,4 @@
+export function replyDraft(message: { from: string; to: string; subject: string; text: string }, mode: 'reply' | 'forward', signature = '') {
+  const sender = (message.from.match(/<([^>]+)>/)?.[1] || message.from).trim();
+  return { to: mode === 'reply' ? sender : '', subject: /^(re|fwd):/i.test(message.subject) ? message.subject : `${mode === 'reply' ? 'Re' : 'Fwd'}: ${message.subject}`, text: `${signature ? '\n\n' + signature : ''}\n\n--- ${message.from} wrote:\n${message.text}` };
+}

@@ -29,3 +29,6 @@
 - Template emails (incl. project sign-in codes) send via Resend from noreply@pelluxai.com when RESEND_API_KEY is set, else managed email; the managed sender domain is not configured.
 - Pellux AI email sign-up creates the account via admin generateLink (no Supabase mailer) and sends the 6-digit code through sendTemplateEmail/Resend; /auth verifies with verifyOtp type signup, so codes arrive without a managed sender domain.
 - LuxMail mailboxes live in service-role-only `app_mailboxes`/`app_mailbox_messages` via `mailboxes.server.ts`: hashed passwords, hashed 7-day mailbox sessions, admin-only create/delete, inbound filed by address, so mailbox logins never reuse project accounts.
+
+- LuxMail account preferences and verified recovery codes use account-scoped service-only project configuration; code consumption is conditional and resets revoke mailbox sessions, preventing cross-account access and replay.
+- LuxMail monthly checkout reads owner-set prices and the existing Stripe credential service; signed events re-fetch current subscriptions and match saved checkout amounts before linking billing, preventing client-granted or stale payment state.

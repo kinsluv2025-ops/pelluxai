@@ -30,6 +30,13 @@ export const Route = createFileRoute("/api/public/stripe-webhook")({
         }
 
         const obj = event.data?.object ?? {};
+        if (["checkout.session.completed", "checkout.session.async_payment_succeeded", "customer.subscription.updated", "customer.subscription.deleted", "invoice.paid", "invoice.payment_failed"].includes(event.type ?? "")) {
+          try {
+            const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+            const { applyMailBillingEvent } = await import("@/lib/luxmail-billing.server");
+            if (await applyMailBillingEvent(supabaseAdmin,event.type ?? "",obj)) return new Response("ok");
+          } catch { return new Response("Mail billing needs retry", { status: 503 }); }
+        }
 
         // Domain purchases are fulfilled only from this signed Stripe event.
         if (event.type === "checkout.session.completed" || event.type === "checkout.session.async_payment_succeeded") {

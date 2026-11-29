@@ -14,7 +14,7 @@ const NAMES = ["bot-control", "bot-tick", "lbank-balance", "mail-store", "app-ad
 const SECRET_KEYS = new Set(["lbank_api_key", "lbank_secret_key", "api_key", "secret_key", "supabase_key", "vps_api_key"]);
 const body = z
   .object({
-    action: z.enum(["status", "start", "stop", "balance", "get-config", "set-config", "get-stats", "test-keys", "volume-hourly", "get-state", "set-state", "whoami", "list-users", "get-payments", "set-payments", "set-password", "query", "get-plan", "resend-status", "resend-save", "resend-clear", "resend-test", "resend-verify", "mail-send", "mail-list", "mbx-create", "mbx-list", "mbx-delete", "mbx-password", "mbx-login", "mbx-logout", "mbx-messages", "mbx-send", "mail-alias-list", "mail-alias-save", "mail-alias-delete", "mail-logs", "mail-domain-list", "mail-domain-save", "mail-domain-check"]).optional(),
+    action: z.enum(["status", "start", "stop", "balance", "get-config", "set-config", "get-stats", "test-keys", "volume-hourly", "get-state", "set-state", "whoami", "list-users", "get-payments", "set-payments", "set-password", "query", "get-plan", "resend-status", "resend-save", "resend-clear", "resend-test", "resend-verify", "mail-send", "mail-list", "mbx-create", "mbx-list", "mbx-delete", "mbx-password", "mbx-login", "mbx-logout", "mbx-messages", "mbx-send", "mail-alias-list", "mail-alias-save", "mail-alias-delete", "mail-logs", "mail-domain-list", "mail-domain-save", "mail-domain-check", "account-settings", "account-save", "mail-billing", "mail-checkout", "mail-portal", "mbx-settings", "mbx-settings-save", "mbx-recovery", "mbx-forgot", "mbx-reset", "mbx-change-password"]).optional(),
     state: z.string().max(1_500_000).optional(),
     hours: z.number().int().min(1).max(720).optional(),
     filled: z.boolean().optional(),
@@ -60,8 +60,22 @@ export const Route = createFileRoute("/api/public/project-fn/$projectId/$name")(
             const r = await mb.mailboxLogin(mdb, projectId, String(i.address ?? ""), String(i.password ?? ""));
             return json(r, r.error ? 401 : 200);
           }
+          if (input.action === "mbx-forgot" || input.action === "mbx-reset") {
+            if (limited(`${projectId}:${ip}:mbx-recovery`, 5)) return json({ error: "Too many tries. Wait a minute." }, 429);
+            const recovery = await import("@/lib/luxmail-account.server");
+            try { const r = input.action === "mbx-forgot" ? await recovery.forgotMailbox(mdb, projectId, String(i.address ?? "")) : await recovery.resetMailbox(mdb, projectId, String(i.address ?? ""), String(i.code ?? ""), String(i.password ?? "")); return json(r, "error" in r ? 400 : 200); }
+            catch { return json({ error: "Recovery email could not be sent. Try again later." }, 503); }
+          }
           const box = await mb.mailboxFromToken(mdb, projectId, token);
           if (!box) return json({ error: "unauthorized" }, 401);
+          if (["mbx-settings", "mbx-settings-save", "mbx-recovery", "mbx-change-password"].includes(input.action ?? "")) {
+            if (input.action !== "mbx-settings" && limited(`${projectId}:${box.id}:settings`, 10)) return json({ error: "Wait a minute before trying again." }, 429);
+            const a = await import("@/lib/luxmail-account.server");
+            try {
+              const r = input.action === "mbx-recovery" ? await a.configureRecovery(mdb,projectId,box,i) : input.action === "mbx-change-password" ? await a.changeMailboxPassword(mdb,projectId,box,String(i.currentPassword ?? ""),String(i.password ?? "")) : await a.mailSettings(mdb,projectId,box.id,input.action === "mbx-settings-save" ? i.settings : undefined);
+              return json(r,"error" in r ? 400 : 200);
+            } catch { return json({ error: "Could not complete account update." },503); }
+          }
           if (input.action === "mbx-logout") { await mb.mailboxLogout(mdb, box.id); return json({ ok: true }); }
           if (input.action === "mbx-messages") return json({ address: box.address, messages: await mb.mailboxMessages(mdb, box.id) });
           if (input.action === "mbx-send") {
@@ -186,6 +200,18 @@ export const Route = createFileRoute("/api/public/project-fn/$projectId/$name")(
           const { checkAppAdmin, PUBLIC_PAYMENT_FIELDS, cleanPaymentSettings, checkNewPassword } = await import("@/lib/app-admin.server");
           const isAdmin = await checkAppAdmin(db, projectId, user.id as string);
           if (input.action === "whoami") return json({ isAdmin });
+          if (["account-settings", "account-save"].includes(input.action ?? "")) {
+            const { mailSettings } = await import("@/lib/luxmail-account.server");
+            try { return json(await mailSettings(db,projectId,user.id,input.action === "account-save" ? input["settings"] : undefined)); } catch { return json({ error: "Could not save account settings." },503); }
+          }
+          if (["mail-billing", "mail-checkout", "mail-portal"].includes(input.action ?? "")) {
+            const billing = await import("@/lib/luxmail-billing.server");
+            if (projectId !== billing.LUXMAIL_PROJECT) return json({ error: "not_found" },404);
+            try {
+              const r = input.action === "mail-checkout" ? await billing.checkoutMail(db,{ id:user.id,email:String(user.email) }) : input.action === "mail-portal" ? await billing.billingPortal(db,user.id) : await billing.billingStatus(db,user.id);
+              return json(r,"error" in r ? 400 : 200);
+            } catch { return json({ error: "Stripe is unavailable or not configured." },503); }
+          }
           // Project-wide settings are stored under the project id as the account key.
           const payKey = { project_id: projectId, account_id: projectId, config_key: "payment_settings" };
           if (input.action === "get-plan") {

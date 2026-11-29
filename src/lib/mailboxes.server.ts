@@ -39,7 +39,8 @@ export async function deleteMailbox(db: any, projectId: string, id: string) {
 
 export async function setMailboxPassword(db: any, projectId: string, id: string, password: string) {
   if (password.length < 8 || password.length > 128) return { error: "Password must be 8–128 characters." };
-  await db.from("app_mailboxes").update({ password_hash: await hashPassword(password), session_hash: null }).eq("project_id", projectId).eq("id", id);
+  const { data, error } = await db.from("app_mailboxes").update({ password_hash: await hashPassword(password), session_hash: null, session_expires_at: null }).eq("project_id", projectId).eq("id", id).select("id");
+  if (error || !data?.length) return { error: "Could not update mailbox password." };
   return { ok: true };
 }
 
