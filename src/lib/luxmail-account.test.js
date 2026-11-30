@@ -44,7 +44,7 @@ describe('LuxMail account safeguards',()=>{
  test('expired recovery codes never change a password',async()=>{const {db,writes}=dbMock({box:{table:'app_mailboxes',project_id:'p',id:'box',address:'marketing@pelluxai.com',status:'active'},code:{table:'project_fn_config',project_id:'p',account_id:'box',config_key:'mail_recovery_code',config_value:JSON.stringify({purpose:'reset',expires:1,hash:'bad'})}});expect((await account.resetMailbox(db,'p','marketing@pelluxai.com','123456','new-password')).error).toBeDefined();expect(writes.length).toBe(0);});
 });
 describe('LuxMail monthly pricing',()=>{
- test('Zoho-style starting price is $1 USD and Admin edits change the charged amount',()=>{expect(billing.DEFAULT_MAIL_PLAN.monthlyPrice).toBe('1.00');expect(billing.DEFAULT_MAIL_PLAN.monthlyCurrency).toBe('usd');expect(billing.monthlyAmount(billing.DEFAULT_MAIL_PLAN)).toBe(100);expect(billing.monthlyAmount({...billing.DEFAULT_MAIL_PLAN,monthlyPrice:'4.25'})).toBe(425);});
+ test('Owner-set monthly price is $0.99 USD and Admin edits change the charged amount',()=>{expect(billing.DEFAULT_MAIL_PLAN.monthlyPrice).toBe('0.99');expect(billing.DEFAULT_MAIL_PLAN.monthlyCurrency).toBe('usd');expect(billing.monthlyAmount(billing.DEFAULT_MAIL_PLAN)).toBe(99);expect(billing.monthlyAmount({...billing.DEFAULT_MAIL_PLAN,monthlyPrice:'4.25'})).toBe(425);});
  test('empty zero invalid or unsupported monthly prices cannot be charged',()=>{for(const monthlyPrice of ['', '0','-1','1.001'])expect(billing.monthlyAmount({monthlyPrice,monthlyCurrency:'usd'})).toBeNull();expect(billing.monthlyAmount({monthlyPrice:'1',monthlyCurrency:'invalid'})).toBeNull();});
 });
 const reply=load(readFileSync(new URL('../project-templates/luxmail/reply-draft.ts.txt',import.meta.url),'utf8'),{});
@@ -63,7 +63,7 @@ function paymentTest(saved={status:'pending',checkoutId:'cs_test',amount:100,cur
 }
 describe('LuxMail Stripe synchronization',()=>{
  const paid={id:'cs_test',mode:'subscription',payment_status:'paid',amount_total:100,currency:'usd',subscription:'sub_test',metadata:{purpose:'luxmail_monthly'}};
- test('monthly checkout uses the server-set price and interval',async()=>{const {module,db,writes,calls}=paymentTest({});await module.checkoutMail(db,{id:'buyer',email:'buyer@example.com'});expect(calls[0]?.params['line_items[0][price_data][unit_amount]']).toBe('100');expect(calls[0]?.params['line_items[0][price_data][recurring][interval]']).toBe('month');expect(JSON.parse(writes[0]?.config_value).status).toBe('pending');});
+ test('monthly checkout uses the server-set price and interval',async()=>{const {module,db,writes,calls}=paymentTest({});await module.checkoutMail(db,{id:'buyer',email:'buyer@example.com'});expect(calls[0]?.params['line_items[0][price_data][unit_amount]']).toBe('99');expect(calls[0]?.params['line_items[0][price_data][recurring][interval]']).toBe('month');expect(JSON.parse(writes[0]?.config_value).status).toBe('pending');});
  test('only matching settled checkout activates the saved subscription',async()=>{const {module,db,writes}=paymentTest();expect(await module.applyMailBillingEvent(db,'checkout.session.completed',paid)).toBe(true);expect(JSON.parse(writes[0]?.config_value).status).toBe('active');expect(JSON.parse(writes[0]?.config_value).subscriptionId).toBe('sub_test');});
  test('unpaid wrong-amount wrong-currency or mismatched checkout never activates billing',async()=>{for(const change of [{payment_status:'unpaid'},{amount_total:99},{currency:'eur'},{id:'cs_other'}]){const {module,db,writes}=paymentTest();await module.applyMailBillingEvent(db,'checkout.session.completed',{...paid,...change});expect(writes.length).toBe(0);}});
  test('events for other projects cannot change LuxMail billing',async()=>{const {module,db,writes}=paymentTest(undefined,{metadata:{project_id:'another-project',purpose:'luxmail_monthly',account_id:'buyer'}});expect(await module.applyMailBillingEvent(db,'checkout.session.completed',paid)).toBe(false);expect(writes.length).toBe(0);});
@@ -80,3 +80,5 @@ describe('LuxMail recovery delivery',()=>{
   expect([...rows.values()].filter(r=>r.config_key==='mail_recovery_code').length).toBe(0);
  });
 });
+
+describe('LuxMail supplied Stripe button',()=>{test('keeps the supplied live monthly button and its dedicated publishable slot',()=>{expect(billing.DEFAULT_MAIL_BUTTON.stripeBuyButtonId).toBe('buy_btn_1UhV9XFpgmZLKYJP18wLt3u1');expect(adminImports.cleanPaymentSettings(billing.DEFAULT_MAIL_BUTTON).settings).toEqual(billing.DEFAULT_MAIL_BUTTON);expect(adminImports.cleanPaymentSettings({stripeBuyButtonKey:'sk_live_not_public'}).rejected).toEqual(['stripeBuyButtonKey']);});});

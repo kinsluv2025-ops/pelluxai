@@ -46,7 +46,7 @@ export async function mailLogs(db: any, projectId: string, key: string | null = 
   const { data: legacy } = await db.from("project_fn_config").select("config_key,config_value").match(scope(projectId)).in("config_key", ["mail_outbox", "mail_inbox"]);
   await refreshDelivery(db,projectId,key);
   const deliveries = await readDeliveries(db,projectId);
-  const statuses = new Map(deliveries.map((d: any)=>[d.id,d]));
+  const statuses = new Map<string, any>(deliveries.map((d: any): [string, any]=>[d.id,d]));
   const logs = (messages ?? []).map((m: any) => ({ id: m.id, at: m.created_at, from: m.from_addr, to: m.to_addr, subject: m.subject, status: m.direction === "in" ? "received" : statuses.get(m.external_id)?.status || "accepted" }));
   for (const r of legacy ?? []) {
     let list: any[] = []; try { list = JSON.parse(r.config_value); } catch {}

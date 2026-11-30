@@ -1,6 +1,7 @@
 import { cleanPaymentSettings } from './app-admin.server';
 import { stripeRequest, stripeSecretKey, stripeWebhookSecret } from './stripe.server';
-export const DEFAULT_MAIL_PLAN = { monthlyPlanName: 'LuxMail Lite', monthlyPrice: '1.00', monthlyCurrency: 'usd' };
+export const DEFAULT_MAIL_PLAN = { monthlyPlanName: 'LuxMail Lite', monthlyPrice: '0.99', monthlyCurrency: 'usd' };
+export const DEFAULT_MAIL_BUTTON = { stripeBuyButtonId: 'buy_btn_1UhV9XFpgmZLKYJP18wLt3u1', stripeBuyButtonKey: 'pk_live_51U69PEFpgmZLKYJP7sWZECaZ9mtUyfSwDdI3sNjxO9zkEz28oIGLvah1fg14IzmOWYH9w1UD98vHLpe06i8DtPht0070PuDtVM' };
 export const LUXMAIL_PROJECT = '33ff486c-f5db-46f1-af5f-ffee106d9497';
 const key = (accountId: string, config_key: string) => ({ project_id: LUXMAIL_PROJECT, account_id: accountId, config_key });
 async function read(db: any, accountId: string, configKey: string) {
@@ -23,8 +24,8 @@ export function stripePaymentUrl(value: unknown) {
   try { const url = new URL(value); return url.protocol === 'https:' && ['checkout.stripe.com','billing.stripe.com'].includes(url.hostname) && !url.username && !url.password ? value : null; } catch { return null; }
 }
 export async function billingStatus(db: any, userId: string) {
-  const settings = { ...DEFAULT_MAIL_PLAN, ...cleanPaymentSettings(await read(db,LUXMAIL_PROJECT,'payment_settings')).settings };
-  return { settings, subscription: await read(db,userId,'luxmail_subscription'), ready: Boolean(await stripeSecretKey()) && Boolean(await stripeWebhookSecret()) && monthlyAmount(settings) !== null, webhookUrl: 'https://pelluxai.com/api/public/stripe-webhook', events: ['checkout.session.completed','checkout.session.async_payment_succeeded','customer.subscription.updated','customer.subscription.deleted','invoice.paid','invoice.payment_failed'] };
+  const settings = { ...DEFAULT_MAIL_PLAN, ...DEFAULT_MAIL_BUTTON, ...cleanPaymentSettings(await read(db,LUXMAIL_PROJECT,'payment_settings')).settings };
+  return { settings, accountId:userId, subscription: await read(db,userId,'luxmail_subscription'), ready: Boolean(await stripeSecretKey()) && Boolean(await stripeWebhookSecret()) && monthlyAmount(settings) !== null, webhookUrl: 'https://pelluxai.com/api/public/stripe-webhook', events: ['checkout.session.completed','checkout.session.async_payment_succeeded','customer.subscription.updated','customer.subscription.deleted','invoice.paid','invoice.payment_failed'] };
 }
 export async function checkoutMail(db: any, user: { id: string; email: string }) {
   const state = await billingStatus(db,user.id);

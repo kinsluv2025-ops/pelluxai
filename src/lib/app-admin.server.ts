@@ -20,7 +20,7 @@ export async function checkAppAdmin(db: any, projectId: string, accountId: strin
 export const PUBLIC_PAYMENT_FIELDS = [
   "activeGateway", "stripePublishableKey", "paypalClientId", "paystackPublicKey",
   "bankName", "bankAccountName", "bankAccountNumber",
-  "monthlyPlanName", "monthlyPrice", "monthlyCurrency", "stripeMonthlyLink",
+  "monthlyPlanName", "monthlyPrice", "monthlyCurrency", "stripeMonthlyLink", "stripeBuyButtonId", "stripeBuyButtonKey",
 ] as const;
 
 /** Monthly plan fields any signed-in app visitor may read so they can subscribe. */
@@ -57,6 +57,8 @@ export function cleanPaymentSettings(input: unknown): { settings: Record<string,
     const val = String(v ?? "").trim().slice(0, 200);
     if (SECRET_LOOKING.test(val)) { rejected.push(k); continue; }
     if (k === "stripeMonthlyLink" && val && !/^https:\/\/(buy\.stripe\.com|checkout\.stripe\.com)\//.test(val)) { rejected.push(k); continue; }
+    if (k === "stripeBuyButtonId" && val && !/^buy_btn_[A-Za-z0-9]{8,80}$/.test(val)) { rejected.push(k); continue; }
+    if (k === "stripeBuyButtonKey" && val && !/^pk_(live|test)_[A-Za-z0-9]{8,190}$/.test(val)) { rejected.push(k); continue; }
     if (k === "monthlyPrice" && val && !/^\d{1,6}(\.\d{1,2})?$/.test(val)) { rejected.push(k); continue; }
     settings[k] = val;
   }

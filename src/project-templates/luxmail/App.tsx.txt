@@ -352,7 +352,7 @@ function Dashboard({ user, onSignOut, isAdmin, setView }: {
   setView: (view: 'dashboard' | 'admin') => void;
 }) {
   const [mailboxes, setMailboxes] = useState<Mailbox[]>([]);
-  const [section, setSection] = useState<'dashboard' | 'domains' | 'aliases' | 'dns' | 'logs'>('dashboard');
+  const [section, setSection] = useState<'dashboard' | 'domains' | 'aliases' | 'dns' | 'logs' | 'billing'>('dashboard');
   const toMailbox = (m: any): Mailbox => ({ id: m.id, address: m.address, quota: `${m.quota_gb} GB`, status: m.status === 'active' ? 'active' : 'suspended', createdAt: String(m.created_at).split('T')[0] });
   useEffect(() => {
     if (!isAdmin) return;
@@ -691,11 +691,11 @@ function Dashboard({ user, onSignOut, isAdmin, setView }: {
         </header>
 
         <nav className="mail-navigation" aria-label="LuxMail menu">
-          {([['dashboard', 'Mailboxes'], ['domains', 'Domains'], ['aliases', 'Aliases'], ['dns', 'DKIM / SPF'], ['logs', 'Logs']] as const).map(([key, label]) => <Button key={key} variant={section === key ? 'default' : 'outline'} aria-pressed={section === key} onClick={() => setSection(key)}>{label}</Button>)}
+          {([['dashboard', 'Mailboxes'], ['domains', 'Domains'], ['aliases', 'Aliases'], ['dns', 'DKIM / SPF'], ['logs', 'Logs'], ['billing','Billing']] as const).map(([key, label]) => <Button key={key} variant={section === key ? 'default' : 'outline'} aria-pressed={section === key} onClick={() => setSection(key)}>{label}</Button>)}
           <Button variant="outline" onClick={()=>setShowAccount(true)}><Settings size={16}/> Settings & profile</Button>
           {isAdmin && <Button variant="outline" onClick={() => setShowAdminPanel(true)}>Admin Panel</Button>}
         </nav>
-        {section !== 'dashboard' ? <DashboardManagement key={section} section={section} isAdmin={isAdmin} initialDomain={domainName} /> : <div className="p-4 md:p-8 max-w-6xl mx-auto">
+        {section === 'billing' ? <section className="mail-management"><MonthlyBilling /></section> : section !== 'dashboard' ? <DashboardManagement key={section} section={section} isAdmin={isAdmin} initialDomain={domainName} /> : <div className="p-4 md:p-8 max-w-6xl mx-auto">
           <div className="mb-6"><Button onClick={() => setShowAddModal(true)} disabled={!isAdmin}><Plus size={18} /> Create mailbox</Button></div>
 
           <Card>

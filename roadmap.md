@@ -272,5 +272,5 @@
 ## LuxMail live signing, billing and delivery
 - [ ] Gate real mailbox sending on verified provider domains and published SPF/DKIM; enable custom-domain sender setup.
 - [ ] Record real provider message IDs and live delivery statuses in the existing Logs screen.
-- [ ] Configure existing Stripe credentials/webhook and confirm $1 per-user monthly checkout and billing page.
+- [ ] Integrate the supplied Stripe Buy Button for $0.99 per-user monthly billing, preserving signed payment verification; a button alone does not configure recurring prices or grant subscriptions.
 - [ ] Publish Pellux AI and LuxMail; send one mailbox test to the owner's chosen inbox and confirm delivery/placement without claiming provider acceptance is inbox placement.

@@ -7,7 +7,7 @@ import './management.css';
 type Section = 'domains' | 'aliases' | 'dns' | 'logs';
 type Alias = { address: string; mailboxId: string; destination: string };
 type RecordRow = { type: string; host: string; value: string; priority: number | null; status: string };
-type Check = { domain: string; providerStatus: string; checkedAt: string; records: RecordRow[]; summary: { mx: string; spf: string; dkim: string }; message?: string };
+type Check = { domain: string; providerStatus: string; checkedAt: string; records: RecordRow[]; summary: { mx: string; spf: string; dkim: string }; message?: string; signingReady?: boolean };
 type Log = { id: string; at: string; from: string; to: string; subject: string; status: string };
 async function call(action: string, values: Record<string, unknown> = {}) {
   const sdk = await getPelluxAuth();
@@ -62,7 +62,7 @@ export function DashboardManagement({ section, isAdmin, initialDomain = 'pelluxa
         </form>
         {section === 'domains' && domains.map((d) => <div className="mail-row" key={d}><div><div className="mail-address">{d}</div><div className="mail-muted" aria-live="polite">{(['mx', 'spf', 'dkim'] as const).map(kind => <span key={kind}>{kind.toUpperCase()}: {checks[d] ? statusLabel(checks[d].summary[kind]) : 'Not checked'} · </span>)}</div>{checks[d] && <div className="mail-muted">Checked {new Date(checks[d].checkedAt).toLocaleString()}</div>}</div><Button variant="outline" disabled={busy} onClick={() => void verify(d)}>Verify Domain</Button></div>)}
         {check && <div aria-live="polite"><h2 className="mail-address">{check.domain}</h2><p className="mail-muted">Resend: {check.providerStatus} · Checked {new Date(check.checkedAt).toLocaleString()}</p>{check.message && <p>{check.message}</p>}
-          <p className="mail-muted">MX: {statusLabel(check.summary.mx)} · SPF: {statusLabel(check.summary.spf)} · DKIM: {statusLabel(check.summary.dkim)}</p>
+          <p className={check.signingReady?'mail-verified':'mail-missing'}>{check.signingReady?'Email signing ready':'Email signing not ready'}</p><p className="mail-muted">MX: {statusLabel(check.summary.mx)} · SPF: {statusLabel(check.summary.spf)} · DKIM: {statusLabel(check.summary.dkim)}</p>
           {check.records.map((r, i) => <div className="mail-record" key={`${r.host}:${i}`}><div className="mail-record-head"><strong className="mail-address">{r.type} · {r.host}</strong><span className={`mail-${r.status}`}>{r.status === 'verified' ? 'Published' : r.status === 'missing' ? 'Missing or different' : 'Check unavailable'}</span></div>{r.priority !== null && <p className="mail-muted">Priority: {r.priority}</p>}<code>{r.value}</code><Button variant="outline" onClick={() => void copy(r.value)}><Copy size={16} /> {copied === r.value ? 'Copied' : 'Copy value'}</Button></div>)}
         </div>}
       </>}
@@ -76,8 +76,8 @@ export function DashboardManagement({ section, isAdmin, initialDomain = 'pelluxa
         {aliases.map((a) => <div className="mail-row" key={a.address}><div><div className="mail-address">{a.address}</div><div className="mail-muted mail-address">→ {a.destination}</div></div><Button variant="ghost" disabled={busy} aria-label={`Delete ${a.address}`} onClick={() => { if (window.confirm(`Delete ${a.address}?`)) void run(async () => { await call('mail-alias-delete', { address: a.address }); await load(); }); }}><Trash2 size={18} /></Button></div>)}
       </>}
       {section === 'logs' && <>
-        <div className="mail-toolbar"><input aria-label="Search mail logs" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search address or subject" /><select aria-label="Mail log status" value={filter} onChange={(e) => setFilter(e.target.value)}><option value="all">All activity</option><option value="received">Received</option><option value="accepted">Accepted for sending</option></select></div>
-        {visible.map((m) => <div className="mail-row" key={m.id}><div><strong className="mail-address">{m.subject || '(No subject)'}</strong><div className="mail-muted mail-address">{m.from} → {m.to}</div><div className="mail-muted">{new Date(m.at).toLocaleString()}</div></div><span className="mail-muted">{m.status === 'received' ? 'Received' : 'Accepted for sending'}</span></div>)}
+        <div className="mail-toolbar"><input aria-label="Search mail logs" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search address or subject" /><select aria-label="Mail log status" value={filter} onChange={(e) => setFilter(e.target.value)}><option value="all">All activity</option><option value="received">Received</option><option value="accepted">Accepted for sending</option>{['delivered','delayed','bounced','complained','failed','suppressed'].map(status=><option key={status} value={status}>{status.charAt(0).toUpperCase()+status.slice(1)}</option>)}</select></div>
+        {visible.map((m) => <div className="mail-row" key={m.id}><div><strong className="mail-address">{m.subject || '(No subject)'}</strong><div className="mail-muted mail-address">{m.from} → {m.to}</div><div className="mail-muted">{new Date(m.at).toLocaleString()}</div></div><span className="mail-muted">{m.status === 'accepted' ? 'Accepted for sending' : m.status.charAt(0).toUpperCase()+m.status.slice(1)}</span></div>)}
         {!visible.length && !busy && <p className="mail-empty">No matching mail activity.</p>}
       </>}
     </>}

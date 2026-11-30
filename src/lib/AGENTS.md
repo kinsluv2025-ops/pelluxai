@@ -32,3 +32,5 @@
 
 - LuxMail account preferences and verified recovery codes use account-scoped service-only project configuration; code consumption is conditional and resets revoke mailbox sessions, preventing cross-account access and replay.
 - LuxMail monthly checkout reads owner-set prices and the existing Stripe credential service; signed events re-fetch current subscriptions and match saved checkout amounts before linking billing, preventing client-granted or stale payment state.
+- LuxMail sends use provider-managed DKIM keys and fresh SPF/DKIM checks; delivery logs retain real provider IDs and signed event statuses, never interpreting acceptance as inbox placement.
+- LuxMail embedded Stripe buttons carry a project-prefixed account reference; displayed prices never rewrite Stripe products and buttons never grant paid access without server-verified fulfillment.
