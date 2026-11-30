@@ -2,3 +2,4 @@
 - Registrar-dependent actions must report unavailable until a real service confirms them; browser DNS edits are account-scoped drafts, never published records or completed registrations.
 - Refresh the active account screen from the auth-UI update path as well as SDK change events, because restored sessions may resolve before startup listeners are registered.
 - Registrar admin tests are read-only; only the explicit owner-confirmed `registrar_transfer` action places a real order, after re-checking RDAP eligibility, and never stores or logs the EPP code; saved keys return presence only.
+- YDM Admin email records use the owner-only `email_records` domain action with fresh DNS reads; it never publishes records or claims sending is ready.

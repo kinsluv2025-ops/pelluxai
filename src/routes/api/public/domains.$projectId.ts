@@ -61,6 +61,7 @@ const schema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("save"), listing }),
   z.object({ action: z.literal("delete"), id: z.string().uuid() }),
   z.object({ action: z.literal("registrar_status") }),
+  z.object({ action: z.literal("email_records"), domain: z.string().trim().max(253) }),
   z.object({ action: z.literal("registrar_save"), registrar: z.enum(REGISTRARS), fields: z.record(z.string(), z.string().trim().max(500)) }),
   z.object({ action: z.literal("registrar_clear"), registrar: z.enum(REGISTRARS) }),
   z.object({ action: z.literal("registrar_test"), registrar: z.enum(REGISTRARS) }),
@@ -106,7 +107,7 @@ export const Route = createFileRoute("/api/public/domains/$projectId")({
       if (!token) return json({ error: "Sign in to GetDomains with your Pellux AI email first" }, 401);
       const d = parsed.data;
       try {
-        if (d.action === "admin" || d.action === "save" || d.action === "delete" || d.action === "cancel_renewal" || d.action === "registrar_status" || d.action === "registrar_save" || d.action === "registrar_clear" || d.action === "registrar_test" || d.action === "registrar_check" || d.action === "registrar_transfer" || d.action === "transfer_run" || d.action === "transfer_update" || d.action === "transfer_settings" || d.action === "transfer_settings_save" || d.action === "transfer_requests_admin" || d.action === "transfer_request_review") {
+        if (d.action === "email_records" || d.action === "admin" || d.action === "save" || d.action === "delete" || d.action === "cancel_renewal" || d.action === "registrar_status" || d.action === "registrar_save" || d.action === "registrar_clear" || d.action === "registrar_test" || d.action === "registrar_check" || d.action === "registrar_transfer" || d.action === "transfer_run" || d.action === "transfer_update" || d.action === "transfer_settings" || d.action === "transfer_settings_save" || d.action === "transfer_requests_admin" || d.action === "transfer_request_review") {
           const client = publicClient();
           const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
           const { data: identity } = await client.auth.getUser(token).catch(() => ({ data: { user: null } }));
@@ -125,6 +126,11 @@ export const Route = createFileRoute("/api/public/domains/$projectId")({
             const member = await getSessionUser(params.projectId, token);
             if (!member) return json({ error: "Sign in to GetDomains with your Pellux AI email to manage domains" }, 401);
             if (!(await checkAppAdmin(db, params.projectId, member.id))) return json({ error: "Only the marketplace owner can manage domains" }, 403);
+          }
+          if (d.action === "email_records") {
+            // Owner-only: fresh public DNS reads plus the email service's required records when the domain is connected there.
+            const { domainRecords } = await import("@/lib/luxmail-management.server");
+            return json(await domainRecords(d.domain, process.env["RESEND_API_KEY"] ?? null, false));
           }
           if (d.action === "transfer_requests_admin") {
             const { listTransferRequests } = await import("@/lib/domain-transfer-requests.server");
