@@ -143,15 +143,17 @@ export const setProjectDomain = createServerFn({ method: "POST" })
     z.object({ projectId: z.string().uuid(), domain: domainSchema.nullable() }).parse(input),
   )
   .handler(async ({ data, context }) => {
-    const { error } = await (context.supabase as any)
+    const { data: saved, error } = await (context.supabase as any)
       .from("projects")
       .update({ custom_domain: data.domain, custom_domain_verified: false })
       .eq("id", data.projectId)
-      .eq("user_id", context.userId);
+      .eq("user_id", context.userId)
+      .select("id");
     if (error) {
       if (String(error.code) === "23505") throw new Error("That domain is already used by another project.");
       throw new Error("Could not save the domain.");
     }
+    if (!saved?.length) throw new Error("Only the project owner can change its domain.");
     return { ok: true };
   });
 

@@ -89,6 +89,8 @@ export function ProjectSettingsDialog({
   const state = useQuery({
     queryKey: ["publish-state", projectId],
     queryFn: () => getPublishState({ data: { projectId } }),
+    staleTime: 0,
+    refetchOnMount: "always",
   });
   const [domain, setDomain] = useState("");
   useEffect(() => {
