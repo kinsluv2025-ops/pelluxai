@@ -1,7 +1,7 @@
 /* YDM Admin: owner-only registrar keys and read-only availability, booking and transfer checks. Server re-verifies the owner on every call. */
 (function () {
   const providers = {
-    namecheap: { label: 'Namecheap', fields: [['API_USER', 'API user'], ['API_KEY', 'API key'], ['CLIENT_IP', 'Allowed IP address (your Webshare proxy IP)'], ['PROXY', 'Webshare proxy (host:port:user:pass, optional)']] },
+    namecheap: { label: 'Namecheap', fields: [['API_USER', 'Namecheap username'], ['API_KEY', 'Namecheap API key'], ['CLIENT_IP', 'Whitelisted IPv4 address'], ['PROXY', 'Static proxy (host:port:user:pass, optional)']] },
     godaddy: { label: 'GoDaddy', fields: [['API_KEY', 'API key'], ['API_SECRET', 'API secret']] },
     dynadot: { label: 'Dynadot', fields: [['API_KEY', 'API key']] },
     porkbun: { label: 'Porkbun', fields: [['API_KEY', 'API key'], ['SECRET_KEY', 'Secret API key']] }
@@ -21,7 +21,8 @@
     const save = el('button', { type: 'submit', className: 'btn btn-primary', textContent: 'Save registrar keys' });
     const test = el('button', { type: 'button', className: 'btn btn-outline', textContent: 'Test connection' });
     const clear = el('button', { type: 'button', className: 'btn btn-outline', textContent: 'Remove saved keys' });
-    const form = el('form', { id: 'ydm-reg-form', className: 'ydm-reg-form' }, [el('label', { htmlFor: 'ydm-reg-provider', textContent: 'Registrar' }), select, fields, el('div', { className: 'ydm-reg-actions' }, [save, test, clear]), status]);
+    const help = el('p', { className: 'help-text' });
+    const form = el('form', { id: 'ydm-reg-form', className: 'ydm-reg-form' }, [el('label', { htmlFor: select.id, textContent: 'Registrar' }), select, help, fields, el('div', { className: 'ydm-reg-actions' }, [save, test, clear]), status]);
     const domain = el('input', { id: 'ydm-reg-domain', className: 'text-input', placeholder: 'example.com', autocomplete: 'off', maxLength: 253 });
     const kinds = [['availability', 'Check availability'], ['booking', 'Test booking quote'], ['transfer', 'Test transfer eligibility']];
     const checkButtons = kinds.map(([k, label]) => { const b = el('button', { type: 'button', className: 'btn btn-outline', textContent: label }); b.dataset.kind = k; return b; });
@@ -45,12 +46,14 @@
       epp.value = '';
       tresult.textContent = (r.ok ? '✓ ' : '✗ ') + r.message + (r.orderId ? ' Order ID: ' + r.orderId : '') + (r.ok ? ' The current owner may need to approve an email from their registrar; transfers usually finish within 5–7 days.' : '');
     }));
-    const section = el('section', { id: 'gd-transfer-settings', className: 'ydm-reg-card' }, [el('h3', { textContent: 'Registrar connection' }),
+    const section = el('section', { id: 'gd-transfer-settings', className: 'ydm-reg-card' }, [el('h3', { textContent: 'Namecheap & registrar settings' }),
       el('p', { className: 'text-muted', textContent: 'Saved keys stay private on the server. After saving, they are never shown again — enter them again to change them.' }), form, tester]);
     if (existing) existing.append(tester); else admin.prepend(section);
 
     function renderFields() {
       const r = select.value; const have = saved[r] || {}; fields.replaceChildren();
+      if (!providers[r]) { help.textContent = ''; status.textContent = 'Choose a registrar.'; return; }
+      help.textContent = r === 'namecheap' ? 'Get your API key in Namecheap → Profile → Tools → API Access. Whitelist the IPv4 address used by your connection; if using a static proxy, whitelist its outgoing IP. Sandbox requires separate Namecheap sandbox credentials.' : '';
       for (const [key, label] of providers[r].fields) {
         const id = 'ydm-reg-' + key.toLowerCase();
         const input = el('input', { id, className: 'text-input', type: key === 'CLIENT_IP' || key === 'API_USER' ? 'text' : 'password', autocomplete: 'off', maxLength: 500, placeholder: have[key] === 'Saved' ? 'Saved — leave blank to keep' : (have[key] || '') });
@@ -58,10 +61,11 @@
         fields.append(el('label', { htmlFor: id, textContent: label }), input);
       }
       if (sandboxable[r]) { const box = el('input', { id: 'ydm-reg-sandbox', type: 'checkbox', checked: have.SANDBOX === 'true' }); box.dataset.key = 'SANDBOX'; fields.append(el('label', { className: 'ydm-reg-check' }, [box, ' Use the registrar\'s test (sandbox) account'])); }
+      save.textContent = Object.keys(have).length ? 'Update ' + providers[r].label + ' settings' : 'Save ' + providers[r].label + ' settings';
       status.textContent = Object.keys(have).length ? providers[r].label + ' keys are saved.' : 'No ' + providers[r].label + ' keys saved yet.';
     }
-    async function refresh() { try { saved = (await call({ action: 'registrar_status' })).registrars || {}; } catch (e) { status.textContent = e.message; } renderFields(); }
-    async function guard(fn) { if (busy) return; busy = true; section.querySelectorAll('button').forEach(b => b.disabled = true); try { await fn(); } catch (e) { (existing ? result : status).textContent = e.message || 'Request failed.'; } finally { busy = false; section.querySelectorAll('button').forEach(b => b.disabled = false); } }
+    async function refresh() { try { saved = (await call({ action: 'registrar_status' })).registrars || {}; renderFields(); } catch (e) { status.textContent = e.message || 'Could not load saved settings.'; } }
+    async function guard(fn) { if (busy) return; busy = true; section.querySelectorAll('button,input,select').forEach(b => b.disabled = true); try { await fn(); } catch (e) { (existing ? result : status).textContent = e.message || 'Request failed.'; } finally { busy = false; section.querySelectorAll('button,input,select').forEach(b => b.disabled = false); } }
     if (!existing) select.addEventListener('change', renderFields);
     form.addEventListener('submit', ev => { ev.preventDefault(); guard(async () => {
       const values = {}; fields.querySelectorAll('[data-key]').forEach(i => { values[i.dataset.key] = i.type === 'checkbox' ? String(i.checked) : i.value.trim(); });
@@ -85,10 +89,12 @@
     const style = el('style', { textContent: '.ydm-reg-card{border:1px solid var(--border,#2a3340);border-radius:14px;padding:20px;margin-bottom:24px;display:grid;gap:14px}.ydm-reg-form,.ydm-reg-tester,#ydm-reg-fields{display:grid;gap:8px}.ydm-reg-actions{display:flex;flex-wrap:wrap;gap:8px}.ydm-reg-actions .btn{min-height:44px}.ydm-reg-check{display:flex;gap:8px;align-items:center}.ydm-reg-result p{margin:4px 0;overflow-wrap:anywhere}@media(max-width:600px){.ydm-reg-actions .btn{width:100%}}' });
     document.head.append(style);
     section.dataset.refresh = '1'; section.refresh = refresh;
+    if (!existing) renderFields();
   }
   document.addEventListener('DOMContentLoaded', () => {
     build();
     const load = () => { const s = document.getElementById('gd-transfer-settings'); if (s && s.refresh && document.getElementById('view-admin')?.classList.contains('active') && window.PelluxAuth?.getUser) s.refresh(); };
     new MutationObserver(load).observe(document.getElementById('view-admin') || document.body, { attributes: true, attributeFilter: ['class'] });
+    load();
   });
 })();

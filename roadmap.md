@@ -1,5 +1,8 @@
 # Pellux AI roadmap
 
+## Namecheap settings in YDM Admin
+- [ ] Save clearer Namecheap username, private API key, whitelisted IP, optional proxy and sandbox controls to YDM Admin; verify save/update/test behavior without placing orders.
+
 ## YDM Admin and Menu visibility
 - [x] Show an always-visible Admin & Plans menu entry with access-check recovery; phone Menu and sign-in navigation verified, 15 safeguard tests pass; preserve server-verified permissions and the project owner's access.
 - [ ] Verify kinsluvapp@gmail.com Admin sign-in: blocked by unverified YDM email and missing sending domain; never bypass inbox verification.
