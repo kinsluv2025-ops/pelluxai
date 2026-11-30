@@ -67,7 +67,10 @@ export type CredentialKind =
   | "elevenlabs"
   | "daytona"
   | "fly_token"
-  | "fly_app";
+  | "fly_app"
+  | "namecheap_api_user"
+  | "namecheap_api_key"
+  | "namecheap_client_ip";
 
 interface StoredCredential {
   api_key: string;
@@ -671,6 +674,9 @@ const EXTRA_KINDS = {
   storage_secret_key: { provider: "s3-storage", envVar: "STORAGE_SECRET_ACCESS_KEY" },
   cloud_mgmt_token: { provider: "supabase", envVar: "PELLUX_CLOUD_MGMT_TOKEN" },
   cloud_org_slug: { provider: "supabase", envVar: "PELLUX_CLOUD_ORG_SLUG" },
+  namecheap_api_user: { provider: "namecheap", envVar: "NAMECHEAP_API_USER" },
+  namecheap_api_key: { provider: "namecheap", envVar: "NAMECHEAP_API_KEY" },
+  namecheap_client_ip: { provider: "namecheap", envVar: "NAMECHEAP_CLIENT_IP" },
 } as const;
 
 export type StoredCredentialKind = "text" | "image" | "video" | keyof typeof EXTRA_KINDS;
@@ -716,6 +722,9 @@ export async function providerStatusDetailed() {
     "storage_secret_key",
     "cloud_mgmt_token",
     "cloud_org_slug",
+    "namecheap_api_user",
+    "namecheap_api_key",
+    "namecheap_client_ip",
   ] as const;
   const stored = await Promise.all(kinds.map((k) => storedCredential(k as CredentialKind)));
   return kinds.map((kind, i) => {

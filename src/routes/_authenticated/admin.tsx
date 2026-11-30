@@ -32,6 +32,7 @@ import { SITE_URL } from "@/lib/site";
 import { AdminPricingPanel } from "@/components/admin-pricing-panel";
 import { AdminConnectorsPanel } from "@/components/admin-connectors-panel";
 import { AdminProjectKeysPanel } from "@/components/admin-project-keys-panel";
+import { AdminOtherKeysPanel } from "@/components/admin-other-keys-panel";
 
 const ROLES: AdminRole[] = ["SUPER_ADMIN", "ADMIN", "SUPPORT", "MODERATOR", "ANALYST"];
 type RoleOption = AdminRole | "NONE";
@@ -394,6 +395,7 @@ function AdminPage() {
           </section>
           <ResendPanel />
           <ApiKeysPanel />
+          <AdminOtherKeysPanel />
           <AdminConnectorsPanel />
         </div>
       )}
@@ -1074,6 +1076,9 @@ const KEY_LABELS: Record<string, { title: string; hint: string; withBase?: boole
   storage_bucket: { title: "File storage bucket name", hint: "Where uploaded photos and videos are kept." },
   storage_access_key: { title: "File storage access key ID", hint: "From your S3 / R2 dashboard." },
   storage_secret_key: { title: "File storage secret access key", hint: "Stays on the server." },
+  namecheap_api_user: { title: "Namecheap API user", hint: "Your Namecheap username." },
+  namecheap_api_key: { title: "Namecheap API key", hint: "Namecheap → Profile → Tools → API Access." },
+  namecheap_client_ip: { title: "Namecheap whitelisted client IP", hint: "The IPv4 address you whitelisted in Namecheap API Access." },
 };
 
 const KEY_ORDER = [
@@ -1099,6 +1104,9 @@ const KEY_ORDER = [
   "elevenlabs",
   "cloud_mgmt_token",
   "cloud_org_slug",
+  "namecheap_api_user",
+  "namecheap_api_key",
+  "namecheap_client_ip",
 ] as const;
 
 /** Write-only key management: values are stored server-side and never read back. */
@@ -1213,7 +1221,7 @@ function KeyForm({
         )}
       </div>
       <div className="flex gap-2">
-        <Button type="submit" size="sm" disabled={value.trim().length < 8 || saving}>
+        <Button type="submit" size="sm" disabled={value.trim().length < 3 || saving}>
           Save key
         </Button>
         {status?.source === "admin" && (

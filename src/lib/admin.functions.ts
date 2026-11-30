@@ -453,8 +453,11 @@ export const adminSetProviderKey = createServerFn({ method: "POST" })
           "storage_secret_key",
           "cloud_mgmt_token",
           "cloud_org_slug",
+          "namecheap_api_user",
+          "namecheap_api_key",
+          "namecheap_client_ip",
         ]),
-        apiKey: z.string().min(8).max(400).optional(),
+        apiKey: z.string().min(3).max(400).optional(),
         baseUrl: z.string().url().max(300).optional().or(z.literal("")),
         clear: z.boolean().default(false),
       })
@@ -490,6 +493,62 @@ export const adminSetProviderKey = createServerFn({ method: "POST" })
       base_url: data.baseUrl || null,
     });
     return { ok: true, configured: true };
+  });
+
+/** Any other admin API key, stored as provider_credentials kind `apikey:<name>`. Values are never returned. */
+export const adminListOtherKeys = createServerFn({ method: "GET" })
+  .middleware([requireActiveUser])
+  .handler(async ({ context }) => {
+    await requireAdmin(context as never);
+    const db = await admin();
+    const { data, error } = await db
+      .from("provider_credentials")
+      .select("kind, api_key, base_url, updated_at")
+      .like("kind", "apikey:%")
+      .order("kind");
+    if (error) throw new Error(error.message);
+    return (data ?? []).map((r) => ({
+      name: r.kind.slice("apikey:".length),
+      note: r.base_url ?? "",
+      preview: r.api_key.length > 12 ? `${r.api_key.slice(0, 4)}••••${r.api_key.slice(-4)}` : "••••••••",
+      updatedAt: r.updated_at,
+    }));
+  });
+
+export const adminSetOtherKey = createServerFn({ method: "POST" })
+  .middleware([requireActiveUser])
+  .validator((input: { name: string; apiKey?: string; note?: string; clear?: boolean }) =>
+    z
+      .object({
+        name: z.string().trim().toUpperCase().regex(/^[A-Z][A-Z0-9_]{1,48}$/, "Name: letters, numbers and _ only (e.g. MY_SERVICE_KEY)."),
+        apiKey: z.string().trim().min(3).max(2000).optional(),
+        note: z.string().trim().max(200).optional(),
+        clear: z.boolean().default(false),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    await requireAdmin(context as never, ["SUPER_ADMIN"]);
+    const db = await admin();
+    const kind = `apikey:${data.name}`;
+    if (data.clear) {
+      const { error } = await db.from("provider_credentials").delete().eq("kind", kind);
+      if (error) throw new Error(error.message);
+      await audit(context.userId, "PROVIDER_KEY_CLEARED", "provider", kind, {});
+      return { ok: true };
+    }
+    if (!data.apiKey) throw new Error("Enter the key value.");
+    const { error } = await db.from("provider_credentials").upsert({
+      kind,
+      api_key: data.apiKey,
+      base_url: data.note || null,
+      last_four: null,
+      updated_at: new Date().toISOString(),
+      updated_by: context.userId,
+    });
+    if (error) throw new Error(error.message);
+    await audit(context.userId, "PROVIDER_KEY_UPDATED", "provider", kind, {});
+    return { ok: true };
   });
 
 /** Custom AI providers / gateways for project building. Keys are never returned, only a masked hint. */
