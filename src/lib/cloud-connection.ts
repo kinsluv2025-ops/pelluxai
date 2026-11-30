@@ -13,4 +13,8 @@ export const cloudConnectionSchema = z.object({
       return decoded.role === "anon";
     } catch { return false; }
   }, "Use a publishable public key, never a private or service key."),
-}).transform((value) => ({ ...value, url: value.url.replace(/\/$/, "") }));
+}).refine((v) => {
+  // Legacy keys name their own project: the address must be that same project, so the check can't be aimed elsewhere.
+  if (v.key.startsWith("sb_publishable_")) return true;
+  try { const p = JSON.parse(atob(v.key.split(".")[1]!.replace(/-/g, "+").replace(/_/g, "/"))); return typeof p.ref === "string" && v.url.startsWith(`https://${p.ref}.supabase.co`); } catch { return false; }
+}, { message: "This public key belongs to a different cloud project.", path: ["key"] }).transform((value) => ({ ...value, url: value.url.replace(/\/$/, "") }));

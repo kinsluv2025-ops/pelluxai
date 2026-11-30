@@ -99,6 +99,13 @@ export const connectCloudBackend = createServerFn({ method: "POST" })
     const { db } = await ownerAdmin(context, data.projectId);
     const existing = await readSecrets(db, data.projectId);
     if (existing.ref) throw new Error("This project already has a cloud connection.");
+    // Cap connection checks per project so the check can't be used to probe many cloud projects.
+    const { data: tries } = await db.from("project_secrets").select("value").eq("project_id", data.projectId).eq("name", "CLOUD_CONNECT_ATTEMPTS").maybeSingle();
+    const hour = Math.floor(Date.now() / 3_600_000);
+    const [h, n] = String(tries?.value ?? "").split(":").map(Number);
+    const count = h === hour ? (n ?? 0) : 0;
+    if (count >= 5) throw new Error("Too many connection attempts. Try again in an hour.");
+    await saveSecret(db, data.projectId, "CLOUD_CONNECT_ATTEMPTS", `${hour}:${count + 1}`);
     let response: Response;
     try {
       response = await fetch(`${data.url}/auth/v1/settings`, {

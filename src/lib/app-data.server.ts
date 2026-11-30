@@ -187,7 +187,8 @@ export async function runAppQuery(db: any, projectId: string, a: Actor, q: AppQu
   if (!a.accountId) return { error: "Sign in first.", status: 401 };
   const list = (Array.isArray(q.values) ? q.values : [q.values]).filter((v) => v && typeof v === "object" && !Array.isArray(v)).map((v) => cleanValues(v as Record<string, any>));
   if (list.some((v) => v === null)) return { error: "Too many or too large fields.", status: 400 };
-  if (!a.isAdmin && q.op !== "delete") {
+  // Admins also write only fields the app's own code defines, so saved records keep the expected shape.
+  if (q.op !== "delete") {
     const fields = await approvedFields(db, projectId);
     if (!fields) return { error: "internal_error", status: 500 };
     for (let i = 0; i < list.length; i++) list[i] = allowOnly(list[i] as Record<string, any>, fields);
