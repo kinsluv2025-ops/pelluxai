@@ -18,7 +18,24 @@ const pelluxConfig = defineConfig({
   plugins: [mcpPlugin()],
   // Pre-bundle lazily discovered deps so the dev optimizer never swaps chunks mid-load.
   vite: {
-    optimizeDeps: { include: ["jszip", "livekit-client", "@monaco-editor/react", "@radix-ui/react-switch", "@radix-ui/react-tabs", "sucrase"] },
+    optimizeDeps: {
+      include: [
+        "jszip", "livekit-client", "@monaco-editor/react", "sucrase",
+        "@radix-ui/react-switch", "@radix-ui/react-tabs",
+        "@radix-ui/react-collapsible", "@radix-ui/react-dialog",
+        "@radix-ui/react-popover", "@radix-ui/react-select",
+        "react-markdown", "remark-gfm", "rehype-highlight", "recharts", "shiki",
+        "@radix-ui/react-accordion", "@radix-ui/react-dropdown-menu",
+        "@radix-ui/react-label", "@radix-ui/react-slot",
+        "@lovable.dev/cloud-auth-js", "@lovable.dev/email-js",
+        "@lovable.dev/mcp-js/stacks/tanstack", "@react-email/components", "@react-email/render",
+        "@supabase/supabase-js", "@tanstack/history", "@tanstack/react-query",
+        "@tanstack/router-core", "@tanstack/router-core/isServer",
+        "@tanstack/router-core/ssr/client", "@tanstack/router-core/ssr/server",
+        "class-variance-authority", "clsx", "h3-v2", "input-otp",
+        "lucide-react", "seroval", "sonner", "tailwind-merge", "zod",
+      ],
+    },
     resolve: {
       tsconfigPaths: true,
       alias: {
