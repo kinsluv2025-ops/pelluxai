@@ -44,7 +44,7 @@ export async function startTransfer(r: "namecheap" | "dynadot", v: Creds, domain
 }
 
 export type NamecheapContact = { firstName: string; lastName: string; address1: string; city: string; state: string; postalCode: string; country: string; phone: string; email: string };
-export type RegistrarOrder = { ok: boolean; message: string; orderId?: string; charged?: string };
+export type RegistrarOrder = { ok: boolean; message: string; orderId?: string | undefined; charged?: string | undefined };
 
 function ncBase(v: Creds) {
   return { host: `https://${v["SANDBOX"] === "true" ? "api.sandbox.namecheap.com" : "api.namecheap.com"}/xml.response`, auth: { ApiUser: v["API_USER"] ?? "", ApiKey: v["API_KEY"] ?? "", UserName: v["API_USER"] ?? "", ClientIp: v["CLIENT_IP"] ?? "" } };
