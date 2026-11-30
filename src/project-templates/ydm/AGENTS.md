@@ -6,3 +6,4 @@
 - Registrar settings reuse project-scoped owner-only domain actions without global credential fallback, preventing cross-project registrar access.
 - Namecheap register/renew are owner-only actions that place real paid orders only with explicit confirm, re-check availability before registering, and report success only when Namecheap confirms; contact details are never stored.
 - YDM Admin cards must render independently of any older card already on the page: the registrar-settings card always builds its own fields and keeps a unique element id, so an existing transfer-settings card can neither suppress the API-key form nor duplicate an id.
+- YDM customer 'Buy a domain' card only links out to registrars and shows publishing steps; it never takes payment or claims a registration, since visitor registrations need a real registrar order.
