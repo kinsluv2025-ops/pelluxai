@@ -87,9 +87,9 @@ export const Route = createFileRoute("/api/chat")({
               .eq("conversation_id", data.conversationId)
               .eq("user_id", auth.userId)
               .in("role", ["user", "assistant"])
-              .order("created_at", { ascending: true })
+              .order("created_at", { ascending: false })
               .limit(60);
-            const history = (rows ?? []).map((r) => ({ role: r.role === "assistant" ? ("assistant" as const) : ("user" as const), content: r.content }));
+            const history = (rows ?? []).reverse().map((r) => ({ role: r.role === "assistant" ? ("assistant" as const) : ("user" as const), content: r.content }));
             const tail = history[history.length - 1];
             trusted = tail && tail.role === "user" && tail.content === last.content
               ? history

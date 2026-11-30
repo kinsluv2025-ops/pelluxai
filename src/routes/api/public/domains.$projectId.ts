@@ -185,7 +185,7 @@ export const Route = createFileRoute("/api/public/domains/$projectId")({
               const domain = cleanDomain(d.domain);
               if (!domain) return json({ ok: false, message: "Enter a valid domain, such as example.com." });
               const v = await load(d.registrar);
-              const missing = REGISTRAR_FIELDS[d.registrar].filter((f) => f !== "SANDBOX" && !v[f]);
+              const missing = REGISTRAR_FIELDS[d.registrar].filter((f) => f !== "SANDBOX" && f !== "PROXY" && !v[f]);
               if (missing.length) return json({ ok: false, message: `Save the registrar keys first (missing: ${missing.join(", ")}).` });
               const { checkAvailability, checkTransfer } = await import("@/lib/registrar-checks.server");
               try {
@@ -217,7 +217,7 @@ export const Route = createFileRoute("/api/public/domains/$projectId")({
               if (!code) return json({ ok: false, message: "Enter the authorization (EPP) code exactly as the current registrar gave it." });
               if (!(TRANSFER_CAPABLE as readonly string[]).includes(d.registrar)) return json({ ok: false, message: "Live transfers are available with Namecheap or Dynadot keys. This registrar's API needs extra contact and consent details that are not supported yet." });
               const v = await load(d.registrar);
-              const missing = REGISTRAR_FIELDS[d.registrar].filter((f) => f !== "SANDBOX" && !v[f]);
+              const missing = REGISTRAR_FIELDS[d.registrar].filter((f) => f !== "SANDBOX" && f !== "PROXY" && !v[f]);
               if (missing.length) return json({ ok: false, message: `Save the registrar keys first (missing: ${missing.join(", ")}).` });
               const { checkTransfer, startTransfer } = await import("@/lib/registrar-checks.server");
               try {
