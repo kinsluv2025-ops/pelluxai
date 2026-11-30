@@ -14,8 +14,7 @@
   function build() {
     const admin = document.getElementById('view-admin');
     if (!admin || document.getElementById('ydm-reg-tester')) return;
-    const existing = document.getElementById('gd-transfer-settings');
-    const select = (existing && document.getElementById('gd-receiving-registrar')) || el('select', { id: 'ydm-reg-provider', className: 'select-input' }, Object.entries(providers).map(([v, p]) => el('option', { value: v, textContent: p.label })));
+    const select = el('select', { id: 'ydm-reg-provider', className: 'select-input' }, Object.entries(providers).map(([v, p]) => el('option', { value: v, textContent: p.label })));
     const fields = el('div', { id: 'ydm-reg-fields' });
     const status = el('p', { id: 'ydm-reg-status', className: 'help-text' }); status.setAttribute('role', 'status');
     const save = el('button', { type: 'submit', className: 'btn btn-primary', textContent: 'Save registrar keys' });
@@ -73,9 +72,9 @@
       epp.value = '';
       tresult.textContent = (r.ok ? '✓ ' : '✗ ') + r.message + (r.orderId ? ' Order ID: ' + r.orderId : '') + (r.ok ? ' The current owner may need to approve an email from their registrar; transfers usually finish within 5–7 days.' : '');
     }));
-    const section = el('section', { id: 'gd-transfer-settings', className: 'ydm-reg-card' }, [el('h3', { textContent: 'Namecheap & registrar settings' }),
+    const section = el('section', { id: 'ydm-reg-card', className: 'ydm-reg-card' }, [el('h3', { textContent: 'Namecheap & registrar settings' }),
       el('p', { className: 'text-muted', textContent: 'Saved keys stay private on the server. After saving, they are never shown again — enter them again to change them.' }), form, tester]);
-    if (existing) existing.append(tester); else admin.prepend(section);
+    admin.prepend(section);
 
     function renderFields() {
       const r = select.value; const have = saved[r] || {}; fields.replaceChildren();
@@ -92,8 +91,8 @@
       status.textContent = Object.keys(have).length ? providers[r].label + ' keys are saved.' : 'No ' + providers[r].label + ' keys saved yet.';
     }
     async function refresh() { try { saved = (await call({ action: 'registrar_status' })).registrars || {}; renderFields(); } catch (e) { status.textContent = e.message || 'Could not load saved settings.'; } }
-    async function guard(fn) { if (busy) return; busy = true; section.querySelectorAll('button,input,select').forEach(b => b.disabled = true); try { await fn(); } catch (e) { (existing ? result : status).textContent = e.message || 'Request failed.'; } finally { busy = false; section.querySelectorAll('button,input,select').forEach(b => b.disabled = false); } }
-    if (!existing) select.addEventListener('change', renderFields);
+    async function guard(fn) { if (busy) return; busy = true; section.querySelectorAll('button,input,select').forEach(b => b.disabled = true); try { await fn(); } catch (e) { status.textContent = e.message || 'Request failed.'; } finally { busy = false; section.querySelectorAll('button,input,select').forEach(b => b.disabled = false); } }
+    select.addEventListener('change', renderFields);
     form.addEventListener('submit', ev => { ev.preventDefault(); guard(async () => {
       const values = {}; fields.querySelectorAll('[data-key]').forEach(i => { values[i.dataset.key] = i.type === 'checkbox' ? String(i.checked) : i.value.trim(); });
       await call({ action: 'registrar_save', registrar: select.value, fields: values }); await refresh(); status.textContent = 'Saved. Use Test connection to confirm the keys work.';
@@ -116,11 +115,11 @@
     const style = el('style', { textContent: '.ydm-reg-card{border:1px solid var(--border,#2a3340);border-radius:14px;padding:20px;margin-bottom:24px;display:grid;gap:14px}.ydm-reg-form,.ydm-reg-tester,#ydm-reg-fields{display:grid;gap:8px}.ydm-reg-actions{display:flex;flex-wrap:wrap;gap:8px}.ydm-reg-actions .btn{min-height:44px}.ydm-reg-check{display:flex;gap:8px;align-items:center}.ydm-reg-result p{margin:4px 0;overflow-wrap:anywhere}@media(max-width:600px){.ydm-reg-actions .btn{width:100%}}' });
     document.head.append(style);
     section.dataset.refresh = '1'; section.refresh = refresh;
-    if (!existing) renderFields();
+    renderFields();
   }
   document.addEventListener('DOMContentLoaded', () => {
     build();
-    const load = () => { const s = document.getElementById('gd-transfer-settings'); if (s && s.refresh && document.getElementById('view-admin')?.classList.contains('active') && window.PelluxAuth?.getUser) s.refresh(); };
+    const load = () => { const s = document.getElementById('ydm-reg-card'); if (s && s.refresh && document.getElementById('view-admin')?.classList.contains('active') && window.PelluxAuth?.getUser) s.refresh(); };
     new MutationObserver(load).observe(document.getElementById('view-admin') || document.body, { attributes: true, attributeFilter: ['class'] });
     load();
   });

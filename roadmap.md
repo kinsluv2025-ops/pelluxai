@@ -2,6 +2,7 @@
 
 ## Namecheap settings in YDM Admin
 - [x] Saved Namecheap username, private API key, whitelisted IP, optional proxy and sandbox controls to YDM Admin with guarded read-back. Phone/desktop save/update/test checked with isolated responses; six existing safety tests pass. Real Namecheap connection awaits owner-entered credentials; publication not requested.
+- [x] Fix the registrar-settings card never appearing when the older transfer-settings card is already on the page: it now always builds its own fields with a unique id. Live-page reproduction confirmed the API key box was absent before and is visible on phone/desktop after; saved back to the YDM project files and re-verified from the stored copy.
 
 ## YDM Admin and Menu visibility
 - [x] Show an always-visible Admin & Plans menu entry with access-check recovery; phone Menu and sign-in navigation verified, 15 safeguard tests pass; preserve server-verified permissions and the project owner's access.
