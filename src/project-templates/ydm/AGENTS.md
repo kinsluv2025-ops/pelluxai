@@ -3,3 +3,4 @@
 - Refresh the active account screen from the auth-UI update path as well as SDK change events, because restored sessions may resolve before startup listeners are registered.
 - Registrar admin tests are read-only; only the explicit owner-confirmed `registrar_transfer` action places a real order, after re-checking RDAP eligibility, and never stores or logs the EPP code; saved keys return presence only.
 - YDM Admin email records use the owner-only `email_records` domain action with fresh DNS reads; it never publishes records or claims sending is ready.
+- Registrar settings reuse project-scoped owner-only domain actions without global credential fallback, preventing cross-project registrar access.
