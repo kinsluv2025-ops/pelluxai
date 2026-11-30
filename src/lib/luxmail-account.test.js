@@ -82,3 +82,14 @@ describe('LuxMail recovery delivery',()=>{
 });
 
 describe('LuxMail supplied Stripe button',()=>{test('keeps the supplied live monthly button and its dedicated publishable slot',()=>{expect(billing.DEFAULT_MAIL_BUTTON.stripeBuyButtonId).toBe('buy_btn_1UhV9XFpgmZLKYJP18wLt3u1');expect(adminImports.cleanPaymentSettings(billing.DEFAULT_MAIL_BUTTON).settings).toEqual(billing.DEFAULT_MAIL_BUTTON);expect(adminImports.cleanPaymentSettings({stripeBuyButtonKey:'sk_live_not_public'}).rejected).toEqual(['stripeBuyButtonKey']);});});
+
+test('buy-button checkout activates only after Stripe confirms the paid Admin price',async()=>{
+ const acct='11111111-2222-3333-4444-555555555555';const project=billing.LUXMAIL_PROJECT;
+ const ok={id:'cs_b',mode:'subscription',payment_status:'paid',amount_total:99,currency:'usd',subscription:'sub_b',client_reference_id:'luxmail_'+acct};
+ const run=async(session)=>{const {db,writes}=dbMock({account:{table:'project_accounts',project_id:project,id:acct}});
+  const stub={stripeSecretKey:async()=>true,stripeWebhookSecret:async()=>true,stripeRequest:async(path)=>path.startsWith('/checkout/')?session:{id:'sub_b',status:'active',customer:'cus_b'}};
+  const m=load(readFileSync(new URL('./luxmail-billing.server.ts',import.meta.url),'utf8'),{'./app-admin.server':adminImports,'./stripe.server':stub});
+  await m.applyMailBillingEvent(db,'checkout.session.completed',{id:'cs_b',client_reference_id:'luxmail_'+acct});return writes;};
+ expect(JSON.parse((await run(ok))[0].config_value).status).toBe('active');
+ for(const bad of [{payment_status:'unpaid'},{amount_total:50},{currency:'eur'},{client_reference_id:'luxmail_x'}]) expect((await run({...ok,...bad})).length).toBe(0);
+});

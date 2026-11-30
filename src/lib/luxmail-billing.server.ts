@@ -53,6 +53,7 @@ export async function billingPortal(db: any, userId: string) {
   const url = stripePaymentUrl(portal.url); return url ? {url} : {error:'Stripe did not return a billing page.'};
 }
 export async function applyMailBillingEvent(db: any, type: string, obj: any) {
+  if (type.startsWith('checkout.session.') && typeof obj.client_reference_id === 'string' && obj.client_reference_id.startsWith('luxmail_') && obj.metadata?.purpose !== 'luxmail_monthly') return linkButtonCheckout(db, obj.id);
   let subscriptionId = typeof obj.subscription === 'string' ? obj.subscription : obj.subscription?.id;
   if (type.startsWith('customer.subscription.')) subscriptionId = obj.id;
   if (!subscriptionId) subscriptionId = obj.parent?.subscription_details?.subscription;
@@ -72,5 +73,24 @@ export async function applyMailBillingEvent(db: any, type: string, obj: any) {
     if (saved.checkoutId !== obj.id || obj.mode !== 'subscription' || obj.payment_status !== 'paid' || obj.amount_total !== saved.amount || obj.currency !== saved.currency) return true;
   } else if (saved.subscriptionId !== subscriptionId) return true;
   await write(db,id,{ ...saved, status: sub.status, subscriptionId, customerId: typeof sub.customer === 'string' ? sub.customer : sub.customer?.id, periodEnd: sub.items?.data?.[0]?.current_period_end ?? sub.current_period_end, cancelAtPeriodEnd: sub.cancel_at_period_end === true });
+  return true;
+}
+
+/** Buy-button checkouts carry no metadata, so they are re-read from Stripe and matched to the Admin price before linking. */
+export async function linkButtonCheckout(db: any, sessionId: unknown) {
+  if (typeof sessionId !== 'string' || !/^cs_[A-Za-z0-9_]+$/.test(sessionId)) return false;
+  const session = await stripeRequest<any>(`/checkout/sessions/${encodeURIComponent(sessionId)}`,{}, { method:'GET' });
+  const ref = typeof session.client_reference_id === 'string' ? session.client_reference_id : '';
+  const accountId = ref.startsWith('luxmail_') ? ref.slice(8) : '';
+  if (!/^[0-9a-f-]{36}$/i.test(accountId)) return false;
+  const settings = { ...DEFAULT_MAIL_PLAN, ...DEFAULT_MAIL_BUTTON, ...cleanPaymentSettings(await read(db,LUXMAIL_PROJECT,'payment_settings')).settings };
+  const cents = monthlyAmount(settings);
+  const currency = (settings['monthlyCurrency'] || 'usd').toLowerCase();
+  const subscriptionId = typeof session.subscription === 'string' ? session.subscription : session.subscription?.id;
+  if (session.mode !== 'subscription' || session.payment_status !== 'paid' || cents === null || session.amount_total !== cents || session.currency !== currency || !/^sub_[A-Za-z0-9]+$/.test(subscriptionId || '')) return true;
+  const { data: acct } = await db.from('project_accounts').select('id').eq('project_id',LUXMAIL_PROJECT).eq('id',accountId).maybeSingle();
+  if (!acct) return true;
+  const sub = await stripeRequest<any>(`/subscriptions/${encodeURIComponent(subscriptionId)}`,{ 'metadata[project_id]': LUXMAIL_PROJECT, 'metadata[account_id]': accountId, 'metadata[purpose]': 'luxmail_monthly' });
+  await write(db,accountId,{ status: sub.status, checkoutId: session.id, amount: cents, currency, subscriptionId, customerId: typeof sub.customer === 'string' ? sub.customer : sub.customer?.id, periodEnd: sub.items?.data?.[0]?.current_period_end ?? sub.current_period_end, cancelAtPeriodEnd: sub.cancel_at_period_end === true, source: 'buy_button' });
   return true;
 }
