@@ -270,7 +270,9 @@
 - [ ] Publish Pellux AI and LuxMail to activate the new shared account actions and saved screens on the live site.
 
 ## LuxMail live signing, billing and delivery
-- [ ] Gate real mailbox sending on verified provider domains and published SPF/DKIM; enable custom-domain sender setup.
-- [ ] Record real provider message IDs and live delivery statuses in the existing Logs screen.
-- [ ] Integrate the supplied Stripe Buy Button for $0.99 per-user monthly billing, preserving signed payment verification; a button alone does not configure recurring prices or grant subscriptions.
-- [ ] Publish Pellux AI and LuxMail; send one mailbox test to the owner's chosen inbox and confirm delivery/placement without claiming provider acceptance is inbox placement.
+- [x] Gate mailbox and Admin sending on fresh provider-managed SPF/DKIM readiness; custom sender domains added through the provider, with CNAME records included in DNS results.
+- [x] Store real provider IDs, refresh pending status from the provider and consume signed delivery events; Logs shows sender, recipient, timestamp and received/accepted/delivered/delayed/bounced/failed/complained/suppressed statuses.
+- [x] Saved the supplied Stripe button and $0.99 monthly price in Admin; dedicated Billing screen renders real Stripe $0.99/month subscription UI and a LuxMail-prefixed account reference. Phone/desktop checked; 44 regression tests pass. Stripe product currently named Ydm, unchanged.
+- [ ] Confirm automatic paid-account fulfillment for the supplied button: existing custom checkout handler requires Stripe private credentials and a verified payment-link mapping; button alone does not activate an account, and no real payment was submitted.
+- [x] Saved and republished LuxMail at its existing slug; requested Pellux AI publication for the shared email changes.
+- [ ] Send and verify a mailbox test: blocked by missing CNAME rsend.pelluxai.com → send.forge.rmta.net and awaiting the recipient address; inbox placement requires recipient confirmation or authorized inbox access.
