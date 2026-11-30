@@ -9,6 +9,8 @@
   const sandboxable = { namecheap: true, godaddy: true };
   let saved = {};
   let busy = false;
+  let dirty = false;
+  let refreshVersion = 0;
   const el = (tag, props = {}, kids = []) => { const n = document.createElement(tag); Object.assign(n, props); for (const k of kids) n.append(k); return n; };
   const call = body => window.PelluxAuth.domainMarketplace(body);
   function build() {
@@ -82,7 +84,7 @@
       help.textContent = r === 'namecheap' ? 'Get your API key in Namecheap → Profile → Tools → API Access. Whitelist the IPv4 address used by your connection; if using a static proxy, whitelist its outgoing IP. Sandbox requires separate Namecheap sandbox credentials.' : '';
       for (const [key, label] of providers[r].fields) {
         const id = 'ydm-reg-' + key.toLowerCase();
-        const input = el('input', { id, className: 'text-input', type: key === 'CLIENT_IP' || key === 'API_USER' ? 'text' : 'password', autocomplete: 'off', maxLength: 500, placeholder: have[key] === 'Saved' ? 'Saved — leave blank to keep' : (have[key] || '') });
+        const input = el('input', { id, className: 'text-input', type: key === 'CLIENT_IP' || key === 'API_USER' ? 'text' : 'password', autocomplete: 'off', autocapitalize: 'none', spellcheck: false, maxLength: 500, placeholder: have[key] === 'Saved' ? 'Saved — leave blank to keep' : (have[key] || '') });
         input.dataset.key = key; if (key === 'CLIENT_IP' || key === 'API_USER') input.value = key === 'CLIENT_IP' ? (have[key] || '') : '';
         fields.append(el('label', { htmlFor: id, textContent: label }), input);
       }
@@ -90,15 +92,26 @@
       save.textContent = Object.keys(have).length ? 'Update ' + providers[r].label + ' settings' : 'Save ' + providers[r].label + ' settings';
       status.textContent = Object.keys(have).length ? providers[r].label + ' keys are saved.' : 'No ' + providers[r].label + ' keys saved yet.';
     }
-    async function refresh() { try { saved = (await call({ action: 'registrar_status' })).registrars || {}; renderFields(); } catch (e) { status.textContent = e.message || 'Could not load saved settings.'; } }
+    async function refresh(force = false) {
+      const version = ++refreshVersion;
+      try {
+        const response = await call({ action: 'registrar_status' });
+        if (version !== refreshVersion) return;
+        saved = response.registrars || {};
+        if (!force && (dirty || form.contains(document.activeElement))) return;
+        renderFields();
+      } catch (e) { status.textContent = e.message || 'Could not load saved settings.'; }
+    }
     async function guard(fn) { if (busy) return; busy = true; section.querySelectorAll('button,input,select').forEach(b => b.disabled = true); try { await fn(); } catch (e) { status.textContent = e.message || 'Request failed.'; } finally { busy = false; section.querySelectorAll('button,input,select').forEach(b => b.disabled = false); } }
-    select.addEventListener('change', renderFields);
+    fields.addEventListener('input', () => { dirty = true; });
+    fields.addEventListener('change', () => { dirty = true; });
+    select.addEventListener('change', () => { dirty = false; renderFields(); });
     form.addEventListener('submit', ev => { ev.preventDefault(); guard(async () => {
       const values = {}; fields.querySelectorAll('[data-key]').forEach(i => { values[i.dataset.key] = i.type === 'checkbox' ? String(i.checked) : i.value.trim(); });
-      await call({ action: 'registrar_save', registrar: select.value, fields: values }); await refresh(); status.textContent = 'Saved. Use Test connection to confirm the keys work.';
+      await call({ action: 'registrar_save', registrar: select.value, fields: values }); dirty = false; await refresh(true); status.textContent = 'Saved. Use Test connection to confirm the keys work.';
     }); });
     test.addEventListener('click', () => guard(async () => { const r = await call({ action: 'registrar_test', registrar: select.value }); status.textContent = (r.ok ? '✓ ' : '✗ ') + r.message; }));
-    clear.addEventListener('click', () => { if (!confirm('Remove the saved ' + providers[select.value].label + ' keys?')) return; guard(async () => { await call({ action: 'registrar_clear', registrar: select.value }); await refresh(); status.textContent = 'Keys removed.'; }); });
+    clear.addEventListener('click', () => { if (!confirm('Remove the saved ' + providers[select.value].label + ' keys?')) return; guard(async () => { await call({ action: 'registrar_clear', registrar: select.value }); dirty = false; await refresh(true); status.textContent = 'Keys removed.'; }); });
     for (const b of checkButtons) b.addEventListener('click', () => guard(async () => {
       if (!select.value) { result.textContent = 'Choose and save a registrar first.'; return; }
       result.replaceChildren(el('p', { textContent: 'Checking…' }));
@@ -114,6 +127,7 @@
     }));
     const style = el('style', { textContent: '.ydm-reg-card{border:1px solid var(--border,#2a3340);border-radius:14px;padding:20px;margin-bottom:24px;display:grid;gap:14px}.ydm-reg-form,.ydm-reg-tester,#ydm-reg-fields{display:grid;gap:8px}.ydm-reg-actions{display:flex;flex-wrap:wrap;gap:8px}.ydm-reg-actions .btn{min-height:44px}.ydm-reg-check{display:flex;gap:8px;align-items:center}.ydm-reg-result p{margin:4px 0;overflow-wrap:anywhere}@media(max-width:600px){.ydm-reg-actions .btn{width:100%}}' });
     document.head.append(style);
+    style.textContent += '#ydm-reg-card input{-webkit-user-select:text;user-select:text}';
     section.dataset.refresh = '1'; section.refresh = refresh;
     renderFields();
   }
