@@ -42,3 +42,40 @@ export async function startTransfer(r: "namecheap" | "dynadot", v: Creds, domain
   const res = await fetch(`https://api.dynadot.com/api3.json`, { method: "POST", body, signal });
   return parseDynadotTransfer(await res.json().catch(() => null), domain);
 }
+
+export type NamecheapContact = { firstName: string; lastName: string; address1: string; city: string; state: string; postalCode: string; country: string; phone: string; email: string };
+export type RegistrarOrder = { ok: boolean; message: string; orderId?: string; charged?: string };
+
+function ncBase(v: Creds) {
+  return { host: `https://${v["SANDBOX"] === "true" ? "api.sandbox.namecheap.com" : "api.namecheap.com"}/xml.response`, auth: { ApiUser: v["API_USER"] ?? "", ApiKey: v["API_KEY"] ?? "", UserName: v["API_USER"] ?? "", ClientIp: v["CLIENT_IP"] ?? "" } };
+}
+
+/** Reads a Namecheap order reply without guessing: OK only when the API says the action succeeded. */
+export function parseNamecheapOrder(xml: string, domain: string, verb: "registered" | "renewed"): RegistrarOrder {
+  const err = xml.match(/<Error[^>]*>([^<]+)<\/Error>/)?.[1];
+  if (!/Status="OK"/i.test(xml) || err) return { ok: false, message: err ? `Namecheap: ${err}` : "Namecheap did not confirm the order." };
+  const done = verb === "registered" ? /Registered="true"/i.test(xml) : /Renew="true"/i.test(xml);
+  if (!done) return { ok: false, message: `Namecheap did not confirm that ${domain} was ${verb}. Check your Namecheap account before retrying.` };
+  const orderId = xml.match(/OrderID="(\d+)"/i)?.[1];
+  const charged = xml.match(/ChargedAmount="([\d.]+)"/i)?.[1];
+  return { ok: true, message: `${domain} was ${verb} with Namecheap.`, orderId, charged };
+}
+
+/** Places a REAL paid registration with Namecheap. Contact details are sent once and not stored. */
+export async function registerNamecheap(v: Creds, domain: string, years: number, c: NamecheapContact): Promise<RegistrarOrder> {
+  const { host, auth } = ncBase(v);
+  const body = new URLSearchParams({ ...auth, Command: "namecheap.domains.create", DomainName: domain, Years: String(years), AddFreeWhoisguard: "yes", WGEnabled: "yes" });
+  for (const role of ["Registrant", "Tech", "Admin", "AuxBilling"]) {
+    body.set(`${role}FirstName`, c.firstName); body.set(`${role}LastName`, c.lastName); body.set(`${role}Address1`, c.address1);
+    body.set(`${role}City`, c.city); body.set(`${role}StateProvince`, c.state); body.set(`${role}PostalCode`, c.postalCode);
+    body.set(`${role}Country`, c.country); body.set(`${role}Phone`, c.phone); body.set(`${role}EmailAddress`, c.email);
+  }
+  return parseNamecheapOrder(await namecheapFetch(v, host, { method: "POST", body: body.toString() }, 30000), domain, "registered");
+}
+
+/** Places a REAL paid renewal of a domain already in the Namecheap account. */
+export async function renewNamecheap(v: Creds, domain: string, years: number): Promise<RegistrarOrder> {
+  const { host, auth } = ncBase(v);
+  const body = new URLSearchParams({ ...auth, Command: "namecheap.domains.renew", DomainName: domain, Years: String(years) });
+  return parseNamecheapOrder(await namecheapFetch(v, host, { method: "POST", body: body.toString() }, 30000), domain, "renewed");
+}

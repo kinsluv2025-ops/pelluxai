@@ -36,6 +36,33 @@
       el('p', { className: 'help-text', textContent: 'Uses the domain above. Get the authorization (EPP) code from the current owner and make sure the domain is unlocked. This places a real, paid order with your registrar (Namecheap or Dynadot). The code is sent once and never saved.' }),
       el('label', { htmlFor: 'ydm-reg-epp', textContent: 'Authorization (EPP) code' }), epp, el('div', { className: 'ydm-reg-actions' }, [startBtn]), tresult]);
     tester.append(live);
+    const years = el('select', { id: 'ydm-reg-years', className: 'text-input' }, [1, 2, 3, 5, 10].map(n => el('option', { value: String(n), textContent: n + (n === 1 ? ' year' : ' years') })));
+    const cf = [['firstName', 'First name'], ['lastName', 'Last name'], ['email', 'Email'], ['phone', 'Phone (+1.5555551234)'], ['address1', 'Street address'], ['city', 'City'], ['state', 'State / region'], ['postalCode', 'Postal code'], ['country', 'Country code (US, GB, NG…)']];
+    const contactInputs = cf.map(([k, label]) => { const i = el('input', { id: 'ydm-nc-' + k, className: 'text-input', autocomplete: 'off', maxLength: 120 }); i.dataset.key = k; return [el('label', { htmlFor: i.id, textContent: label }), i]; });
+    const regBtn = el('button', { type: 'button', className: 'btn btn-primary', textContent: 'Register domain' });
+    const renewBtn = el('button', { type: 'button', className: 'btn btn-outline', textContent: 'Renew domain' });
+    const oresult = el('div', { className: 'ydm-reg-result' }); oresult.setAttribute('role', 'status');
+    const orders = el('div', { id: 'ydm-reg-orders', className: 'ydm-reg-tester' }, [el('h4', { textContent: 'Register or renew with Namecheap' }),
+      el('p', { className: 'help-text', textContent: 'Uses the domain above and your saved Namecheap keys. These place real, paid orders charged to your Namecheap balance. Contact details are only sent to Namecheap and never saved here.' }),
+      el('label', { htmlFor: 'ydm-reg-years', textContent: 'Years' }), years, ...contactInputs.flat(), el('div', { className: 'ydm-reg-actions' }, [regBtn, renewBtn]), oresult]);
+    tester.append(orders);
+    const show = r => { oresult.textContent = (r.ok ? '✓ ' : '✗ ') + r.message + (r.orderId ? ' Order ID: ' + r.orderId : '') + (r.charged ? ' Charged: $' + r.charged : ''); };
+    regBtn.addEventListener('click', () => guard(async () => {
+      if (select.value !== 'namecheap') { oresult.textContent = 'Choose Namecheap above and save its keys first.'; return; }
+      const dn = domain.value.trim(); if (!dn) { oresult.textContent = 'Enter the domain to register.'; return; }
+      const contact = {}; for (const [, i] of contactInputs) contact[i.dataset.key] = i.value.trim();
+      if (Object.values(contact).some(v => !v)) { oresult.textContent = 'Fill in every contact field; Namecheap requires them.'; return; }
+      if (!confirm('Register ' + dn + ' for ' + years.value + ' year(s)? Namecheap will charge your account.')) return;
+      oresult.textContent = 'Checking availability and placing the order…';
+      show(await call({ action: 'registrar_register', registrar: 'namecheap', domain: dn, years: Number(years.value), contact, confirm: true }));
+    }));
+    renewBtn.addEventListener('click', () => guard(async () => {
+      if (select.value !== 'namecheap') { oresult.textContent = 'Choose Namecheap above and save its keys first.'; return; }
+      const dn = domain.value.trim(); if (!dn) { oresult.textContent = 'Enter the domain to renew.'; return; }
+      if (!confirm('Renew ' + dn + ' for ' + years.value + ' year(s)? Namecheap will charge your account.')) return;
+      oresult.textContent = 'Placing the renewal…';
+      show(await call({ action: 'registrar_renew', registrar: 'namecheap', domain: dn, years: Number(years.value), confirm: true }));
+    }));
     startBtn.addEventListener('click', () => guard(async () => {
       if (!select.value) { tresult.textContent = 'Choose and save a registrar first.'; return; }
       const dn = domain.value.trim(), code = epp.value.trim();
