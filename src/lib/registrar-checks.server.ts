@@ -79,3 +79,13 @@ export async function renewNamecheap(v: Creds, domain: string, years: number): P
   const body = new URLSearchParams({ ...auth, Command: "namecheap.domains.renew", DomainName: domain, Years: String(years) });
   return parseNamecheapOrder(await namecheapFetch(v, host, { method: "POST", body: body.toString() }, 30000), domain, "renewed");
 }
+
+/** Places a REAL paid registration with Porkbun. Porkbun requires the exact current price in pennies and uses the account's default contact details. */
+export async function registerPorkbun(v: Creds, domain: string, costUsd: number): Promise<RegistrarOrder> {
+  const res = await fetch(`https://api.porkbun.com/api/json/v3/domain/create/${encodeURIComponent(domain)}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ apikey: v["API_KEY"], secretapikey: v["SECRET_KEY"], cost: Math.round(costUsd * 100), agreeToTerms: "yes" }), signal: AbortSignal.timeout(30000) });
+  const j: any = await res.json().catch(() => null);
+  if (!j) return { ok: false, message: "Porkbun did not confirm the order." };
+  if (j.status !== "SUCCESS") return { ok: false, message: `Porkbun: ${String(j.message ?? "the order was refused").slice(0, 200)}` };
+  const orderId = j.orderId ?? j.response?.orderId;
+  return { ok: true, message: `${domain} was registered with Porkbun.`, orderId: orderId ? String(orderId) : undefined };
+}

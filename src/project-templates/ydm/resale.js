@@ -1,4 +1,4 @@
-/* YDM: buy a new domain here (paid through the owner's Stripe, registered by the owner's Namecheap after payment) and owner price settings. The server re-checks availability, price and payment; this page only asks. */
+/* YDM: buy a new domain here (paid through the owner's Stripe, registered by the owner's chosen registrar after payment) and owner price settings. The server re-checks availability, price and payment; this page only asks. */
 (function () {
   const el = (tag, props = {}, kids = []) => { const n = document.createElement(tag); Object.assign(n, props); for (const k of kids) n.append(k); return n; };
   const call = body => window.PelluxAuth.domainMarketplace(body);
@@ -52,17 +52,19 @@
     const [l1, fixed] = field('ydm-resale-fixed', 'Your profit per domain (USD)', { type: 'number', min: '0', step: '0.01' });
     const [l2, pct] = field('ydm-resale-pct', 'Extra profit (%)', { type: 'number', min: '0', step: '1' });
     const [l3, max] = field('ydm-resale-max', 'Highest price to sell (USD)', { type: 'number', min: '1', step: '1' });
+    const prov = el('select', { id: 'ydm-resale-provider', className: 'select-input' }, [['porkbun', 'Porkbun only'], ['namecheap', 'Namecheap only'], ['porkbun_then_namecheap', 'Porkbun first, Namecheap as backup']].map(([v, t]) => el('option', { value: v, textContent: t })));
+    const lp = el('label', { htmlFor: prov.id, textContent: 'Register domains with' });
     const save = el('button', { type: 'button', className: 'btn btn-primary', textContent: 'Save selling settings' });
     const status = el('p', { className: 'help-text' }); status.setAttribute('role', 'status');
     const list = el('div', { style: 'display:grid;gap:6px' });
     const card = el('section', { id: 'ydm-resale-admin', className: 'ydm-reg-card', style: 'margin:16px 0' }, [el('h3', { textContent: 'Sell new domains' }),
-      el('p', { className: 'help-text', textContent: 'Customers pay you through Stripe (the key in Pellux AI Admin → Payments). After payment, your Namecheap account registers the name in the customer’s details and Namecheap takes its cost from your Namecheap balance. Keep that balance topped up. If registration clearly fails, the customer is refunded automatically.' }),
-      el('label', { htmlFor: on.id, style: 'display:flex;gap:8px;align-items:center' }, [on, el('span', { textContent: 'Let customers buy domains here' })]), l1, fixed, l2, pct, l3, max, el('div', { className: 'ydm-reg-actions' }, [save]), status, el('h4', { textContent: 'Orders' }), list]);
+      el('p', { className: 'help-text', textContent: 'Customers pay you through Stripe (the key in Pellux AI Admin → Payments). After payment, the registrar you pick below registers the name and takes its cost from your balance there. Keep that balance topped up. Porkbun registers names with the contact details saved in your Porkbun account; Namecheap uses the customer’s details. If registration clearly fails, the customer is refunded automatically.' }),
+      el('label', { htmlFor: on.id, style: 'display:flex;gap:8px;align-items:center' }, [on, el('span', { textContent: 'Let customers buy domains here' })]), lp, prov, l1, fixed, l2, pct, l3, max, el('div', { className: 'ydm-reg-actions' }, [save]), status, el('h4', { textContent: 'Orders' }), list]);
     view.prepend(card);
-    const load = async () => { try { const r = await call({ action: 'resale_settings' }); const s = r.settings; on.checked = s.enabled; fixed.value = (s.markupCents / 100).toFixed(2); pct.value = s.markupPercent; max.value = Math.round(s.maxPriceCents / 100);
-      const o = await call({ action: 'resale_orders_admin' }); list.replaceChildren(...(o.orders || []).map(x => el('div', { textContent: x.domain + ' — ' + money(x.priceCents) + ' (cost $' + Number(x.costUsd || 0).toFixed(2) + ') — ' + x.status + (x.message ? ' — ' + x.message : '') })));
+    const load = async () => { try { const r = await call({ action: 'resale_settings' }); const s = r.settings; on.checked = s.enabled; fixed.value = (s.markupCents / 100).toFixed(2); pct.value = s.markupPercent; max.value = Math.round(s.maxPriceCents / 100); prov.value = s.provider || 'namecheap';
+      const o = await call({ action: 'resale_orders_admin' }); list.replaceChildren(...(o.orders || []).map(x => el('div', { textContent: x.domain + ' — ' + money(x.priceCents) + ' (cost $' + Number(x.costUsd || 0).toFixed(2) + ') — ' + (x.registrar ? x.registrar + ' — ' : '') + x.status + (x.message ? ' — ' + x.message : '') })));
       if (!o.orders?.length) list.textContent = 'No orders yet.'; } catch (e) { status.textContent = e.message; } };
-    save.onclick = async () => { save.disabled = true; try { await call({ action: 'resale_settings_save', settings: { enabled: on.checked, markupCents: Math.round(Number(fixed.value || 0) * 100), markupPercent: Number(pct.value || 0), maxPriceCents: Math.max(100, Math.round(Number(max.value || 100) * 100)) } }); status.textContent = 'Saved.'; } catch (e) { status.textContent = e.message; } finally { save.disabled = false; } };
+    save.onclick = async () => { save.disabled = true; try { await call({ action: 'resale_settings_save', settings: { enabled: on.checked, markupCents: Math.round(Number(fixed.value || 0) * 100), markupPercent: Number(pct.value || 0), maxPriceCents: Math.max(100, Math.round(Number(max.value || 100) * 100)), provider: prov.value } }); status.textContent = 'Saved.'; } catch (e) { status.textContent = e.message; } finally { save.disabled = false; } };
     let loaded = false; const obs = () => { if (!loaded && view.offsetParent !== null) { loaded = true; load(); } }; setInterval(obs, 1500); obs();
   }
   const start = () => { buyer(); admin(); };

@@ -6,9 +6,10 @@ export const resaleSettingsSchema = z.object({
   markupCents: z.number().int().min(0).max(100000),
   markupPercent: z.number().min(0).max(500),
   maxPriceCents: z.number().int().min(100).max(1000000),
+  provider: z.enum(["namecheap", "porkbun", "porkbun_then_namecheap"]).default("namecheap"),
 });
 export type ResaleSettings = z.infer<typeof resaleSettingsSchema>;
-export const DEFAULT_RESALE: ResaleSettings = { enabled: false, markupCents: 500, markupPercent: 0, maxPriceCents: 10000 };
+export const DEFAULT_RESALE: ResaleSettings = { enabled: false, markupCents: 500, markupPercent: 0, maxPriceCents: 10000, provider: "namecheap" };
 export const RESALE_SETTINGS_KEY = "DOMAIN_RESALE_SETTINGS";
 export const RESALE_ORDER_PREFIX = "DOMAIN_RESALE_ORDER_";
 
@@ -35,3 +36,11 @@ export function parseNamecheapPricing(xml: string): number | null {
 }
 
 export const contactSchema = z.object({ firstName: z.string().trim().min(1).max(60), lastName: z.string().trim().min(1).max(60), address1: z.string().trim().min(1).max(120), city: z.string().trim().min(1).max(60), state: z.string().trim().min(1).max(60), postalCode: z.string().trim().min(1).max(20), country: z.string().trim().regex(/^[A-Za-z]{2}$/, "Country must be a 2-letter code such as US").transform((x) => x.toUpperCase()), phone: z.string().trim().regex(/^\+\d{1,3}\.\d{4,14}$/, "Phone must look like +1.5555551234"), email: z.string().trim().email().max(200) });
+
+export type ResaleRegistrar = "namecheap" | "porkbun";
+/** Registrars to try, in order, for the owner's chosen selling provider. */
+export function registrarOrder(provider: ResaleSettings["provider"] | undefined): ResaleRegistrar[] {
+  if (provider === "porkbun") return ["porkbun"];
+  if (provider === "porkbun_then_namecheap") return ["porkbun", "namecheap"];
+  return ["namecheap"];
+}

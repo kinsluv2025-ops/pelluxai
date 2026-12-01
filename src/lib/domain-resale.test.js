@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseNamecheapPricing, readResaleSettings, resalePriceCents } from "./domain-resale";
+import { parseNamecheapPricing, readResaleSettings, registrarOrder, resalePriceCents } from "./domain-resale";
 
 describe("domain resale pricing", () => {
   it("adds the fixed markup to the registrar cost", () => {
@@ -19,5 +19,13 @@ describe("domain resale pricing", () => {
   it("keeps selling switched off when settings are missing or broken", () => {
     expect(readResaleSettings("not json").enabled).toBe(false);
     expect(readResaleSettings(undefined).enabled).toBe(false);
+  });
+  it("tries registrars in the order the owner chose", () => {
+    expect(registrarOrder("porkbun")).toEqual(["porkbun"]);
+    expect(registrarOrder("namecheap")).toEqual(["namecheap"]);
+    expect(registrarOrder("porkbun_then_namecheap")).toEqual(["porkbun", "namecheap"]);
+  });
+  it("keeps older saved settings on Namecheap", () => {
+    expect(readResaleSettings({ enabled: true, markupCents: 0, markupPercent: 0, maxPriceCents: 5000 }).provider).toBe("namecheap");
   });
 });
