@@ -7,3 +7,4 @@
 - Namecheap register/renew are owner-only actions that place real paid orders only with explicit confirm, re-check availability before registering, and report success only when Namecheap confirms; contact details are never stored.
 - YDM Admin cards must render independently of any older card already on the page: the registrar-settings card always builds its own fields and keeps a unique element id, so an existing transfer-settings card can neither suppress the API-key form nor duplicate an id.
 - YDM customer 'Buy a domain' card only links out to registrars and shows publishing steps; it never takes payment or claims a registration, since visitor registrations need a real registrar order.
+- YDM subdomain plans and the Admin Users list live in `subdomains.js` (saved as ydm-subdomains.js); the page only asks, limits and activation are decided server-side.
