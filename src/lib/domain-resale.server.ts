@@ -72,6 +72,30 @@ export async function quoteDomain(db: Db, projectId: string, domain: string): Pr
   return last ?? { ok: false, message: "Domain buying is not connected yet. Please try again later." };
 }
 
+export type ResaleTestStep = { registrar: ResaleRegistrar; connected: boolean; result: "would_sell" | "not_available" | "error" | "not_connected" | "skipped"; costUsd?: number | undefined; priceCents?: number | undefined; message: string };
+
+/** Owner-only dry run: walks the chosen registrar order with read-only availability and price checks. Never creates an order, a payment or a registration. */
+export async function testResale(db: Db, projectId: string, domain: string, provider?: ResaleSettings["provider"]) {
+  const s = await getResaleSettings(db, projectId);
+  const chosen = provider ?? s.provider;
+  const steps: ResaleTestStep[] = [];
+  let winner: ResaleRegistrar | null = null;
+  for (const r of registrarOrder(chosen)) {
+    const name = r === "porkbun" ? "Porkbun" : "Namecheap";
+    if (winner) { steps.push({ registrar: r, connected: true, result: "skipped", message: `Not needed — ${winner === "porkbun" ? "Porkbun" : "Namecheap"} would handle this sale.` }); continue; }
+    const v = await credsFor(db, projectId, r);
+    if (!v) { steps.push({ registrar: r, connected: false, result: "not_connected", message: `${name} keys are not saved, so it would be skipped.` }); continue; }
+    try {
+      const q = await quoteWith(r, v, domain, s);
+      if (q.ok && q.available) { winner = r; steps.push({ registrar: r, connected: true, result: "would_sell", costUsd: q.costUsd, priceCents: q.priceCents, message: `${name} would register it: cost $${q.costUsd?.toFixed(2)}, customer pays $${((q.priceCents ?? 0) / 100).toFixed(2)}.` }); }
+      else steps.push({ registrar: r, connected: true, result: "not_available", message: `${name}: ${q.ok ? q.reason ?? "can't sell this name." : q.message}` });
+    } catch { steps.push({ registrar: r, connected: true, result: "error", message: `${name} did not answer or rejected the keys, so the next choice would be tried.` }); }
+  }
+  const { stripeSecretKey, stripeWebhookSecret } = await import("./stripe.server");
+  const payments = !!(await stripeSecretKey()) && !!(await stripeWebhookSecret());
+  return { test: true, purchased: false, domain, provider: chosen, sellingOn: s.enabled, paymentsReady: payments, winner, steps };
+}
+
 const key = (id: string) => RESALE_ORDER_PREFIX + id;
 async function readOrder(db: Db, projectId: string, id: string): Promise<{ raw: string; order: Order } | null> {
   const { data } = await db.from("project_secrets").select("value").eq("project_id", projectId).eq("name", key(id)).maybeSingle();

@@ -75,6 +75,7 @@ const schema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("resale_settings") }),
   z.object({ action: z.literal("resale_settings_save"), settings: resaleSettingsSchema }),
   z.object({ action: z.literal("resale_orders_admin") }),
+  z.object({ action: z.literal("resale_test"), domain: z.string().trim().max(253), provider: resaleSettingsSchema.shape.provider.optional() }),
   z.object({ action: z.literal("resale_quote"), domain: z.string().trim().max(253) }),
   z.object({ action: z.literal("resale_checkout"), domain: z.string().trim().max(253), contact: contactSchema, agree: z.literal(true) }),
   z.object({ action: z.literal("resale_orders") }),
@@ -127,7 +128,7 @@ export const Route = createFileRoute("/api/public/domains/$projectId")({
       if (!token) return json({ error: "Sign in to GetDomains with your Pellux AI email first" }, 401);
       const d = parsed.data;
       try {
-        if (d.action === "sub_settings" || d.action === "sub_settings_save" || d.action === "sub_users_admin" || d.action === "sub_release_admin" || d.action === "sub_cancel_admin" || d.action === "resale_settings" || d.action === "resale_settings_save" || d.action === "resale_orders_admin" || d.action === "email_records" || d.action === "admin" || d.action === "save" || d.action === "delete" || d.action === "cancel_renewal" || d.action === "registrar_status" || d.action === "registrar_save" || d.action === "registrar_clear" || d.action === "registrar_test" || d.action === "registrar_check" || d.action === "registrar_transfer" || d.action === "registrar_register" || d.action === "registrar_renew" || d.action === "transfer_run" || d.action === "transfer_update" || d.action === "transfer_settings" || d.action === "transfer_settings_save" || d.action === "transfer_requests_admin" || d.action === "transfer_request_review") {
+        if (d.action === "sub_settings" || d.action === "sub_settings_save" || d.action === "sub_users_admin" || d.action === "sub_release_admin" || d.action === "sub_cancel_admin" || d.action === "resale_settings" || d.action === "resale_settings_save" || d.action === "resale_orders_admin" || d.action === "resale_test" || d.action === "email_records" || d.action === "admin" || d.action === "save" || d.action === "delete" || d.action === "cancel_renewal" || d.action === "registrar_status" || d.action === "registrar_save" || d.action === "registrar_clear" || d.action === "registrar_test" || d.action === "registrar_check" || d.action === "registrar_transfer" || d.action === "registrar_register" || d.action === "registrar_renew" || d.action === "transfer_run" || d.action === "transfer_update" || d.action === "transfer_settings" || d.action === "transfer_settings_save" || d.action === "transfer_requests_admin" || d.action === "transfer_request_review") {
           const client = publicClient();
           const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
           const { data: identity } = await client.auth.getUser(token).catch(() => ({ data: { user: null } }));
@@ -154,6 +155,12 @@ export const Route = createFileRoute("/api/public/domains/$projectId")({
             if (d.action === "sub_cancel_admin") await sp.cancelPlan(db, params.projectId, d.accountId);
             if (d.action === "sub_settings" || d.action === "sub_settings_save") return json({ settings: await sp.getSubdomainSettings(db, params.projectId) });
             return json(await sp.adminUsers(db, params.projectId));
+          }
+          if (d.action === "resale_test") {
+            const rs = await import("@/lib/domain-resale.server");
+            const domain = d.domain.toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+            if (!/^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(domain)) return json({ error: "Enter a domain like example.com" }, 400);
+            return json(await rs.testResale(db, params.projectId, domain, d.provider));
           }
           if (d.action === "resale_settings" || d.action === "resale_settings_save" || d.action === "resale_orders_admin") {
             const rs = await import("@/lib/domain-resale.server");

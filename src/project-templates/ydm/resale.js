@@ -56,10 +56,20 @@
     const lp = el('label', { htmlFor: prov.id, textContent: 'Register domains with' });
     const save = el('button', { type: 'button', className: 'btn btn-primary', textContent: 'Save selling settings' });
     const status = el('p', { className: 'help-text' }); status.setAttribute('role', 'status');
+    const [lt, tdom] = field('ydm-resale-test-domain', 'Test a domain (nothing is bought)', { placeholder: 'e.g. mybrand.com', maxLength: 253 });
+    const tbtn = el('button', { type: 'button', className: 'btn', textContent: 'Run safe test' });
+    const tout = el('div', { style: 'display:grid;gap:4px' }); tout.setAttribute('role', 'status');
+    tbtn.onclick = async () => { tbtn.disabled = true; tout.textContent = 'Testing…';
+      try { const r = await call({ action: 'resale_test', domain: tdom.value, provider: prov.value });
+        const lines = ['Test only — no domain was bought and no payment was made.', ...r.steps.map((x, i) => (i + 1) + '. ' + x.message),
+          r.winner ? 'Result: a customer could buy ' + r.domain + '.' : 'Result: no registrar could sell ' + r.domain + ' right now.',
+          r.sellingOn ? '' : 'Note: “Let customers buy domains here” is off.', r.paymentsReady ? '' : 'Note: Stripe keys are not set up, so checkout would not open.'].filter(Boolean);
+        tout.replaceChildren(...lines.map(t => el('div', { textContent: t })));
+      } catch (e) { tout.textContent = e.message; } finally { tbtn.disabled = false; } };
     const list = el('div', { style: 'display:grid;gap:6px' });
     const card = el('section', { id: 'ydm-resale-admin', className: 'ydm-reg-card', style: 'margin:16px 0' }, [el('h3', { textContent: 'Sell new domains' }),
       el('p', { className: 'help-text', textContent: 'Customers pay you through Stripe (the key in Pellux AI Admin → Payments). After payment, the registrar you pick below registers the name and takes its cost from your balance there. Keep that balance topped up. Porkbun registers names with the contact details saved in your Porkbun account; Namecheap uses the customer’s details. If registration clearly fails, the customer is refunded automatically.' }),
-      el('label', { htmlFor: on.id, style: 'display:flex;gap:8px;align-items:center' }, [on, el('span', { textContent: 'Let customers buy domains here' })]), lp, prov, l1, fixed, l2, pct, l3, max, el('div', { className: 'ydm-reg-actions' }, [save]), status, el('h4', { textContent: 'Orders' }), list]);
+      el('label', { htmlFor: on.id, style: 'display:flex;gap:8px;align-items:center' }, [on, el('span', { textContent: 'Let customers buy domains here' })]), lp, prov, l1, fixed, l2, pct, l3, max, el('div', { className: 'ydm-reg-actions' }, [save]), status, el('h4', { textContent: 'Safe test' }), lt, tdom, el('div', { className: 'ydm-reg-actions' }, [tbtn]), tout, el('h4', { textContent: 'Orders' }), list]);
     view.prepend(card);
     const load = async () => { try { const r = await call({ action: 'resale_settings' }); const s = r.settings; on.checked = s.enabled; fixed.value = (s.markupCents / 100).toFixed(2); pct.value = s.markupPercent; max.value = Math.round(s.maxPriceCents / 100); prov.value = s.provider || 'namecheap';
       const o = await call({ action: 'resale_orders_admin' }); list.replaceChildren(...(o.orders || []).map(x => el('div', { textContent: x.domain + ' — ' + money(x.priceCents) + ' (cost $' + Number(x.costUsd || 0).toFixed(2) + ') — ' + (x.registrar ? x.registrar + ' — ' : '') + x.status + (x.message ? ' — ' + x.message : '') })));

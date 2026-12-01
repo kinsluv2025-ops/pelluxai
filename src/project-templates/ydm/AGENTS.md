@@ -9,3 +9,4 @@
 - YDM customer 'Buy a domain' card only links out to registrars and shows publishing steps; it never takes payment or claims a registration, since visitor registrations need a real registrar order.
 - YDM subdomain plans and the Admin Users list live in `subdomains.js` (saved as ydm-subdomains.js); the page only asks, limits and activation are decided server-side.
 - YDM domain resale picks Porkbun, Namecheap, or Porkbun-then-Namecheap from owner settings; a backup registrar is used only after a clear refusal, never after an unanswered order, so a name is never ordered twice.
+- YDM resale_test is an owner-only dry run using read-only registrar checks; it must never create orders, Stripe sessions or registrations.
