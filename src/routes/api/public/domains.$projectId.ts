@@ -7,6 +7,7 @@ import { domainBillingSchema, domainCheckoutPricing, domainIntroCoupon } from "@
 import { readTransferSettings, transferSettingsSchema, TRANSFER_SETTINGS_KEY } from "@/lib/domain-transfer-settings";
 import { transferRequestSchema, transferRequestStatusSchema } from "@/lib/domain-transfer-request";
 import { contactSchema, resaleSettingsSchema } from "@/lib/domain-resale";
+import { subdomainSettingsSchema } from "@/lib/subdomain-plans";
 
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Content-Type, Authorization", "Access-Control-Allow-Methods": "GET, POST, OPTIONS" };
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: cors });
@@ -77,6 +78,16 @@ const schema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("resale_quote"), domain: z.string().trim().max(253) }),
   z.object({ action: z.literal("resale_checkout"), domain: z.string().trim().max(253), contact: contactSchema, agree: z.literal(true) }),
   z.object({ action: z.literal("resale_orders") }),
+  z.object({ action: z.literal("sub_settings") }),
+  z.object({ action: z.literal("sub_settings_save"), settings: subdomainSettingsSchema }),
+  z.object({ action: z.literal("sub_users_admin") }),
+  z.object({ action: z.literal("sub_release_admin"), label: z.string().trim().max(63) }),
+  z.object({ action: z.literal("sub_cancel_admin"), accountId: z.string().uuid() }),
+  z.object({ action: z.literal("sub_state") }),
+  z.object({ action: z.literal("sub_checkout"), planId: z.enum(["starter", "plus", "unlimited"]) }),
+  z.object({ action: z.literal("sub_claim"), label: z.string().trim().max(63) }),
+  z.object({ action: z.literal("sub_release"), label: z.string().trim().max(63) }),
+  z.object({ action: z.literal("sub_cancel") }),
   z.object({ action: z.literal("transfer_settings_save"), settings: transferSettingsSchema }),
   z.object({ action: z.literal("transfer_request"), request: transferRequestSchema }),
   z.object({ action: z.literal("transfer_requests"), page: z.number().int().min(0).max(10000).default(0) }),
@@ -116,7 +127,7 @@ export const Route = createFileRoute("/api/public/domains/$projectId")({
       if (!token) return json({ error: "Sign in to GetDomains with your Pellux AI email first" }, 401);
       const d = parsed.data;
       try {
-        if (d.action === "resale_settings" || d.action === "resale_settings_save" || d.action === "resale_orders_admin" || d.action === "email_records" || d.action === "admin" || d.action === "save" || d.action === "delete" || d.action === "cancel_renewal" || d.action === "registrar_status" || d.action === "registrar_save" || d.action === "registrar_clear" || d.action === "registrar_test" || d.action === "registrar_check" || d.action === "registrar_transfer" || d.action === "registrar_register" || d.action === "registrar_renew" || d.action === "transfer_run" || d.action === "transfer_update" || d.action === "transfer_settings" || d.action === "transfer_settings_save" || d.action === "transfer_requests_admin" || d.action === "transfer_request_review") {
+        if (d.action === "sub_settings" || d.action === "sub_settings_save" || d.action === "sub_users_admin" || d.action === "sub_release_admin" || d.action === "sub_cancel_admin" || d.action === "resale_settings" || d.action === "resale_settings_save" || d.action === "resale_orders_admin" || d.action === "email_records" || d.action === "admin" || d.action === "save" || d.action === "delete" || d.action === "cancel_renewal" || d.action === "registrar_status" || d.action === "registrar_save" || d.action === "registrar_clear" || d.action === "registrar_test" || d.action === "registrar_check" || d.action === "registrar_transfer" || d.action === "registrar_register" || d.action === "registrar_renew" || d.action === "transfer_run" || d.action === "transfer_update" || d.action === "transfer_settings" || d.action === "transfer_settings_save" || d.action === "transfer_requests_admin" || d.action === "transfer_request_review") {
           const client = publicClient();
           const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
           const { data: identity } = await client.auth.getUser(token).catch(() => ({ data: { user: null } }));
@@ -135,6 +146,14 @@ export const Route = createFileRoute("/api/public/domains/$projectId")({
             const member = await getSessionUser(params.projectId, token);
             if (!member) return json({ error: "Sign in to GetDomains with your Pellux AI email to manage domains" }, 401);
             if (!(await checkAppAdmin(db, params.projectId, member.id))) return json({ error: "Only the marketplace owner can manage domains" }, 403);
+          }
+          if (d.action === "sub_settings" || d.action === "sub_settings_save" || d.action === "sub_users_admin" || d.action === "sub_release_admin" || d.action === "sub_cancel_admin") {
+            const sp = await import("@/lib/subdomain-plans.server");
+            if (d.action === "sub_settings_save") await sp.saveSubdomainSettings(db, params.projectId, d.settings);
+            if (d.action === "sub_release_admin") await sp.releaseSubdomain(db, params.projectId, d.label.toLowerCase());
+            if (d.action === "sub_cancel_admin") await sp.cancelPlan(db, params.projectId, d.accountId);
+            if (d.action === "sub_settings" || d.action === "sub_settings_save") return json({ settings: await sp.getSubdomainSettings(db, params.projectId) });
+            return json(await sp.adminUsers(db, params.projectId));
           }
           if (d.action === "resale_settings" || d.action === "resale_settings_save" || d.action === "resale_orders_admin") {
             const rs = await import("@/lib/domain-resale.server");
@@ -287,6 +306,18 @@ export const Route = createFileRoute("/api/public/domains/$projectId")({
         const user = await getSessionUser(params.projectId, token);
         if (!user) return json({ error: "Sign in to your buyer account first" }, 401);
         const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+        if (d.action === "sub_state" || d.action === "sub_checkout" || d.action === "sub_claim" || d.action === "sub_release" || d.action === "sub_cancel") {
+          const sp = await import("@/lib/subdomain-plans.server");
+          if (d.action === "sub_checkout") {
+            const { data: project } = await db.from("projects").select("published_slug").eq("id", params.projectId).maybeSingle();
+            const appUrl = `${new URL(request.url).origin}/p/${project?.published_slug ?? "ydm"}`;
+            return json(await sp.startPlanCheckout(db, params.projectId, { id: user.id, email: (user as { email?: string | null }).email ?? null }, d.planId, appUrl));
+          }
+          if (d.action === "sub_claim") await sp.claimSubdomain(db, params.projectId, user.id, d.label);
+          if (d.action === "sub_release") await sp.releaseSubdomain(db, params.projectId, d.label.toLowerCase(), user.id);
+          if (d.action === "sub_cancel") await sp.cancelPlan(db, params.projectId, user.id);
+          return json(await sp.buyerState(db, params.projectId, user.id));
+        }
         if (d.action === "resale_quote" || d.action === "resale_checkout" || d.action === "resale_orders") {
           const { cleanDomain } = await import("@/lib/registrar-checks");
           const rs = await import("@/lib/domain-resale.server");

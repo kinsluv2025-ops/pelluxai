@@ -30,6 +30,15 @@ export const Route = createFileRoute("/api/public/stripe-webhook")({
         }
 
         const obj = event.data?.object ?? {};
+        // Yearly subdomain plans: activated only from Stripe state re-read here.
+        if ((obj["metadata"] as Record<string, string> | undefined)?.["purpose"] === "subdomain_plan") {
+          try {
+            const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+            const { applySubdomainEvent } = await import("@/lib/subdomain-plans.server");
+            await applySubdomainEvent(supabaseAdmin, event.type ?? "", obj);
+            return new Response("ok");
+          } catch { return new Response("Subdomain plan needs retry", { status: 503 }); }
+        }
         if (["checkout.session.completed", "checkout.session.async_payment_succeeded", "customer.subscription.updated", "customer.subscription.deleted", "invoice.paid", "invoice.payment_failed"].includes(event.type ?? "")) {
           try {
             const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
