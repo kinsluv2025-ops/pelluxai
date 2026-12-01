@@ -33,6 +33,7 @@ import { AdminPricingPanel } from "@/components/admin-pricing-panel";
 import { AdminConnectorsPanel } from "@/components/admin-connectors-panel";
 import { AdminProjectKeysPanel } from "@/components/admin-project-keys-panel";
 import { AdminOtherKeysPanel } from "@/components/admin-other-keys-panel";
+import { AdminCloudflarePanel } from "@/components/admin-cloudflare-panel";
 
 const ROLES: AdminRole[] = ["SUPER_ADMIN", "ADMIN", "SUPPORT", "MODERATOR", "ANALYST"];
 type RoleOption = AdminRole | "NONE";
@@ -396,6 +397,7 @@ function AdminPage() {
           <ResendPanel />
           <ApiKeysPanel />
           <AdminOtherKeysPanel />
+          <AdminCloudflarePanel />
           <AdminConnectorsPanel />
         </div>
       )}

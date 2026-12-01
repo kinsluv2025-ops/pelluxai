@@ -1,0 +1,58 @@
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { adminGetCloudflare, adminSetCloudflare } from "@/lib/admin.functions";
+
+/** Cloudflare for SaaS: token is write-only; shows live zone and fallback-origin status. */
+export function AdminCloudflarePanel() {
+  const qc = useQueryClient();
+  const get = useServerFn(adminGetCloudflare);
+  const set = useServerFn(adminSetCloudflare);
+  const status = useQuery({ queryKey: ["admin", "cloudflare"], queryFn: () => get() });
+  const [token, setToken] = useState("");
+  const [zoneId, setZoneId] = useState("");
+  const save = useMutation({
+    mutationFn: (d: { token?: string; zoneId?: string; clear?: boolean }) => set({ data: d }),
+    onSuccess: async (_r, d) => {
+      toast.success(d.clear ? "Cloudflare removed" : "Cloudflare connected");
+      setToken("");
+      await qc.invalidateQueries({ queryKey: ["admin", "cloudflare"] });
+    },
+    onError: (e) => toast.error(e instanceof Error ? e.message : "Not permitted."),
+  });
+  const s = status.data;
+  const fallbackActive = s?.configured && s.fallback?.status === "active";
+
+  return (
+    <section className="space-y-3">
+      <h2 className="text-sm font-semibold">Cloudflare custom domains (Cloudflare for SaaS)</h2>
+      <div className="grid gap-2 rounded-xl border border-border bg-card p-4 text-xs">
+        {status.isLoading ? <p className="text-muted-foreground">Checking Cloudflare…</p> : s?.configured ? (
+          <>
+            <p>Token: <code>{s.tokenPreview}</code> · Zone ID: <code className="break-all">{s.zoneId}</code></p>
+            <p>Zone: {s.zone ? `${s.zone.name} (${s.zone.status})` : <span className="text-destructive">{s.zoneError}</span>}</p>
+            <p>
+              Fallback origin: {s.fallback ? `${s.fallback.origin || "not set"} — ${s.fallback.status}` : <span className="text-destructive">{s.fallbackError}</span>}
+            </p>
+            <p className={fallbackActive ? "text-emerald-600" : "text-amber-600"}>
+              {fallbackActive ? "Ready: customer domains are added to Cloudflare automatically when saved." : "Not ready: set an active fallback origin in Cloudflare → SSL/TLS → Custom Hostnames. No customer domains are created until it is active."}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" variant="outline" onClick={() => status.refetch()} disabled={status.isFetching}>Recheck</Button>
+              <Button size="sm" variant="destructive" disabled={save.isPending} onClick={() => { if (window.confirm("Remove the Cloudflare token? Existing customer domains stay on Cloudflare, but new ones won't be added.")) save.mutate({ clear: true }); }}>Remove</Button>
+            </div>
+          </>
+        ) : <p className="text-muted-foreground">Not connected. Token needs Zone → Zone → Read and Zone → SSL and Certificates → Edit for the pelluxai.com zone.</p>}
+      </div>
+      <form className="grid gap-2 rounded-xl border border-border bg-card p-4" onSubmit={(e) => { e.preventDefault(); save.mutate({ token, zoneId }); }}>
+        <p className="text-xs text-muted-foreground">Saving checks the token against the zone first. The token is never shown again.</p>
+        <Input type="password" autoComplete="off" placeholder="Cloudflare API token" value={token} onChange={(e) => setToken(e.target.value)} aria-label="Cloudflare API token" />
+        <Input placeholder="Zone ID (32 characters)" value={zoneId} onChange={(e) => setZoneId(e.target.value.trim())} aria-label="Cloudflare Zone ID" />
+        <div><Button type="submit" size="sm" disabled={token.trim().length < 20 || !/^[a-f0-9]{32}$/.test(zoneId) || save.isPending}>{s?.configured ? "Update" : "Save"}</Button></div>
+      </form>
+    </section>
+  );
+}

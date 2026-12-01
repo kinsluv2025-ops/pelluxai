@@ -379,6 +379,13 @@
       "when": 1795908446851,
       "tag": "0053_luxmail_mailboxes",
       "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1796150901787,
+      "tag": "0054_allow_cloudflare_saas_credential",
+      "breakpoints": true
     }
   ]
 }

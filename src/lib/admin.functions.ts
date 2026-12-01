@@ -1316,3 +1316,61 @@ export const adminTestResend = createServerFn({ method: "POST" })
       return { ok: false as const, error: "Could not reach Resend." };
     }
   });
+
+/** Cloudflare for SaaS settings. The token is write-only; only a masked preview and live zone/fallback status are returned. */
+export const adminGetCloudflare = createServerFn({ method: "GET" })
+  .middleware([requireActiveUser])
+  .handler(async ({ context }) => {
+    await requireAdmin(context as never);
+    const { cloudflareConfig, verifyZone, fallbackOrigin } = await import("@/lib/cloudflare-saas.server");
+    const cfg = await cloudflareConfig();
+    if (!cfg) return { configured: false as const };
+    const [zone, origin] = await Promise.all([verifyZone(cfg), fallbackOrigin(cfg)]);
+    return {
+      configured: true as const,
+      zoneId: cfg.zoneId,
+      tokenPreview: cfg.token.length > 12 ? `${cfg.token.slice(0, 4)}••••${cfg.token.slice(-4)}` : "••••••••",
+      zone: zone.ok ? { name: zone.data.name, status: zone.data.status } : null,
+      zoneError: zone.ok ? null : zone.message,
+      fallback: origin.ok ? origin.data : null,
+      fallbackError: origin.ok ? null : origin.message,
+    };
+  });
+
+export const adminSetCloudflare = createServerFn({ method: "POST" })
+  .middleware([requireActiveUser])
+  .validator((input: { token?: string; zoneId?: string; clear?: boolean }) =>
+    z
+      .object({
+        token: z.string().trim().min(20).max(400).optional(),
+        zoneId: z.string().trim().regex(/^[a-f0-9]{32}$/, "Zone ID is the 32-character ID on the zone's Overview page.").optional(),
+        clear: z.boolean().default(false),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    await requireAdmin(context as never, ["SUPER_ADMIN"]);
+    const db = await admin();
+    const { CLOUDFLARE_KIND, verifyZone } = await import("@/lib/cloudflare-saas.server");
+    if (data.clear) {
+      const { error } = await db.from("provider_credentials").delete().eq("kind", CLOUDFLARE_KIND);
+      if (error) throw new Error(error.message);
+      await audit(context.userId, "PROVIDER_KEY_CLEARED", "provider", CLOUDFLARE_KIND, {});
+      return { ok: true };
+    }
+    if (!data.token || !data.zoneId) throw new Error("Enter the API token and the Zone ID.");
+    // Verify before saving so a wrong token or zone is never stored.
+    const zone = await verifyZone({ token: data.token, zoneId: data.zoneId });
+    if (!zone.ok) throw new Error(zone.message);
+    const { error } = await db.from("provider_credentials").upsert({
+      kind: CLOUDFLARE_KIND,
+      api_key: data.token,
+      base_url: data.zoneId,
+      last_four: null,
+      updated_at: new Date().toISOString(),
+      updated_by: context.userId,
+    });
+    if (error) throw new Error(error.message);
+    await audit(context.userId, "PROVIDER_KEY_UPDATED", "provider", CLOUDFLARE_KIND, { zone: zone.data.name });
+    return { ok: true, zone: zone.data.name };
+  });

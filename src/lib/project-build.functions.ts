@@ -119,7 +119,12 @@ export const getPublishState = createServerFn({ method: "GET" })
     const domain = row?.custom_domain as string | null | undefined;
     const { pelluxDnsRecords } = await import("@/lib/project-domain-dns.server");
     const dnsRecords = owned && domain ? pelluxDnsRecords(domain, data.projectId) : [];
+    let cloudflare: import("@/lib/cloudflare-saas.server").HostnameStatus | null = null;
+    if (owned && domain) {
+      try { cloudflare = await (await import("@/lib/cloudflare-saas.server")).customHostnameStatus(domain); } catch { cloudflare = null; }
+    }
     return {
+      cloudflare,
       isPublished: Boolean(row?.is_published),
       slug: (row?.published_slug as string | null) ?? null,
       publishedAt: (row?.published_at as string | null) ?? null,
@@ -154,7 +159,15 @@ export const setProjectDomain = createServerFn({ method: "POST" })
       throw new Error("Could not save the domain.");
     }
     if (!saved?.length) throw new Error("Only the project owner can change its domain.");
-    return { ok: true };
+    // Register the hostname with Cloudflare for SaaS when configured; never blocks saving.
+    let hostingNote: string | null = null;
+    if (data.domain) {
+      try {
+        const r = await (await import("@/lib/cloudflare-saas.server")).ensureCustomHostname(data.domain);
+        if (r.configured && !r.result.ok) hostingNote = r.result.message;
+      } catch { hostingNote = "Secure hosting setup could not start yet; Check DNS will retry."; }
+    }
+    return { ok: true, hostingNote };
   });
 
 export const verifyProjectDomain = createServerFn({ method: "POST" })
@@ -174,6 +187,7 @@ export const verifyProjectDomain = createServerFn({ method: "POST" })
     const result = await verifyStoredProjectDns(supabaseAdmin, data.projectId, domain);
     if (!result.available) throw new Error(result.message);
     const verified = result.verified;
+    try { await (await import("@/lib/cloudflare-saas.server")).ensureCustomHostname(domain); } catch { /* status shown separately */ }
     const { error } = await (context.supabase as any)
       .from("projects")
       .update({ custom_domain_verified: verified })

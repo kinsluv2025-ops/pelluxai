@@ -100,8 +100,9 @@ export function ProjectSettingsDialog({
 
   const saveDomain = useMutation({
     mutationFn: (value: string | null) => setProjectDomain({ data: { projectId, domain: value } }),
-    onSuccess: async (_r, value) => {
+    onSuccess: async (r, value) => {
       toast.success(value ? "Domain saved. Add the DNS record below." : "Domain disconnected");
+      if (r.hostingNote) toast.message(r.hostingNote);
       await refresh();
     },
     onError: (e) => toast.error(e instanceof Error ? e.message : "Could not save the domain."),
@@ -265,7 +266,7 @@ export function ProjectSettingsDialog({
                   </span>
                 </div>
                 <p className="text-muted-foreground">Add these Pellux AI hosting records at your DNS provider. DNS values use an IP address or hostname, never https:// or a trailing slash.</p>
-                {visibleDnsRecords.length ? <div className="min-w-0 space-y-3">{visibleDnsRecords.map(record => <div key={`${record.type}:${record.name}`} className="min-w-0 space-y-1 border-b border-border pb-2"><span className="font-medium">{record.type}</span><CopyCell value={record.name} wrap/><CopyCell value={record.value} wrap/></div>)}<p className="text-muted-foreground">A records send visitors to Pellux AI. The _pelluxai TXT records prove this project owns the domain. Add all of them; once they resolve, click Check DNS.</p></div> : <>
+                {visibleDnsRecords.length ? <div className="min-w-0 space-y-3">{visibleDnsRecords.map(record => <div key={`${record.type}:${record.name}`} className="min-w-0 space-y-1 border-b border-border pb-2"><span className="font-medium">{record.type}</span><CopyCell value={record.name} wrap/><CopyCell value={record.value} wrap/></div>)}{state.data?.cloudflare && <div className="min-w-0 space-y-2 rounded-md border border-border p-2"><p className="font-medium">Secure connection: {state.data.cloudflare.status === "active" && state.data.cloudflare.sslStatus === "active" ? "Active" : `Pending (${state.data.cloudflare.status}, SSL ${state.data.cloudflare.sslStatus})`}</p>{state.data.cloudflare.records.map(r => <div key={`${r.type}:${r.name}`} className="min-w-0 space-y-1"><span className="font-medium">{r.type}</span><CopyCell value={r.name} wrap/><CopyCell value={r.value} wrap/></div>)}{state.data.cloudflare.errors.map(e => <p key={e} className="text-destructive">{e}</p>)}</div>}<p className="text-muted-foreground">A records send visitors to Pellux AI. The _pelluxai TXT records prove this project owns the domain. Add all of them; once they resolve, click Check DNS.</p></div> : <>
                 <div className="grid grid-cols-[auto_1fr_1fr] gap-x-3 gap-y-1 font-mono">
                   <span className="text-muted-foreground">Type</span>
                   <span className="text-muted-foreground">Name</span>
