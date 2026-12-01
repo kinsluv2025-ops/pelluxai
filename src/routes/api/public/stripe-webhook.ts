@@ -38,6 +38,16 @@ export const Route = createFileRoute("/api/public/stripe-webhook")({
           } catch { return new Response("Mail billing needs retry", { status: 503 }); }
         }
 
+        // New domain registrations sold through a project: re-read from Stripe, registered once, refunded on a clear refusal.
+        if ((event.type === "checkout.session.completed" || event.type === "checkout.session.async_payment_succeeded") && (obj["metadata"] as Record<string, string> | undefined)?.["purpose"] === "domain_resale") {
+          try {
+            const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+            const { fulfillResale } = await import("@/lib/domain-resale.server");
+            await fulfillResale(supabaseAdmin, obj["id"]);
+            return new Response("ok");
+          } catch { return new Response("Domain registration needs retry", { status: 503 }); }
+        }
+
         // Domain purchases are fulfilled only from this signed Stripe event.
         if (event.type === "checkout.session.completed" || event.type === "checkout.session.async_payment_succeeded") {
           const { paidDomainSession } = await import("@/lib/domain-payment");
