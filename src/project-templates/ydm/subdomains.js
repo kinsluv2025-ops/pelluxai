@@ -11,7 +11,7 @@
     const status = el('p', { className: 'text-muted' }); status.setAttribute('role', 'status');
     const plansBox = el('div', { style: 'display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(160px,1fr))' });
     const mine = el('div', { style: 'display:grid;gap:8px;margin-top:12px' });
-    const card = el('section', { id: 'ydm-subdomains', className: 'ydm-reg-card', style: 'margin:24px 0' }, [el('h3', { textContent: 'Get your own subdomain' }), el('p', { className: 'text-muted', textContent: 'Pick a yearly plan, then choose names like yourname.ydm.com. Sign in first.' }), plansBox, status, mine]);
+    const card = el('section', { id: 'ydm-subdomains', className: 'ydm-reg-card', style: 'margin:24px 0' }, [el('h3', { textContent: 'Get your own subdomain' }), el('p', { className: 'text-muted', textContent: 'Pick a yearly plan, then choose names like yourname.nameydm.com. Sign in first.' }), plansBox, status, mine]);
     const anchor = document.getElementById('ydm-resale') || document.getElementById('ydm-buy-publish'); anchor ? view.insertBefore(card, anchor) : view.append(card);
     function render(st) {
       card.querySelector('p').textContent = 'Pick a yearly plan, then choose names like yourname.' + st.baseDomain + '.';

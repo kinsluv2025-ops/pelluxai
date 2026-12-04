@@ -1,11 +1,11 @@
-/* YDM Admin: ydm.com email records. Owner-only server action reads fresh public DNS; nothing here publishes records or enables sending. */
+/* YDM Admin: nameydm.com email records. Owner-only server action reads fresh public DNS; nothing here publishes records or enables sending. */
 (function () {
   const el = (tag, props = {}, kids = []) => { const n = document.createElement(tag); Object.assign(n, props); for (const k of kids) n.append(k); return n; };
   const label = { verified: '✓ Found', missing: '✗ Missing', unavailable: '… Could not check', 'not-configured': '— Not set up yet' };
   function build() {
     const admin = document.getElementById('view-admin');
     if (!admin || document.getElementById('ydm-email-records')) return;
-    const input = el('input', { id: 'ydm-email-domain', className: 'text-input', value: 'ydm.com', autocomplete: 'off', maxLength: 253 });
+    const input = el('input', { id: 'ydm-email-domain', className: 'text-input', value: 'nameydm.com', autocomplete: 'off', maxLength: 253 });
     const btn = el('button', { type: 'button', className: 'btn btn-primary', textContent: 'Check email records' });
     const out = el('div', { className: 'ydm-reg-result' }); out.setAttribute('role', 'status');
     const card = el('section', { id: 'ydm-email-records', className: 'ydm-reg-card' }, [
@@ -24,7 +24,7 @@
           const value = rec.value || '(none found)';
           rows.push(el('div', { className: 'ydm-email-row' }, [el('strong', { textContent: rec.type + ' · ' + rec.host + (rec.priority != null ? ' · priority ' + rec.priority : '') + ' — ' + (label[rec.status] || rec.status) }), el('code', { textContent: value }), rec.value ? copy(rec.value) : '']));
         }
-        if (r.providerStatus === 'not-connected') rows.push(el('p', { className: 'help-text', textContent: 'This domain is not connected to the email service yet, so its sending (DKIM) record is not available. The email service plan must allow one more domain before ydm.com can send mail.' }));
+        if (r.providerStatus === 'not-connected') rows.push(el('p', { className: 'help-text', textContent: 'This domain is not connected to the email service yet, so its sending (DKIM) record is not available. The email service plan must allow one more domain before nameydm.com can send mail.' }));
         rows.push(el('p', { className: 'help-text', textContent: 'Checked ' + new Date(r.checkedAt).toLocaleString() }));
         out.replaceChildren(...rows);
       } catch (e) { out.replaceChildren(el('p', { textContent: '✗ ' + (e.message || 'Check failed.') })); }

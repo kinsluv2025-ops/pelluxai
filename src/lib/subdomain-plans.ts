@@ -9,7 +9,7 @@ export const subdomainPlanSchema = z.object({
 });
 export const subdomainSettingsSchema = z.object({
   enabled: z.boolean(),
-  baseDomain: z.string().trim().toLowerCase().regex(/^(?=.{3,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/, "Enter a domain such as ydm.com"),
+  baseDomain: z.string().trim().toLowerCase().regex(/^(?=.{3,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/, "Enter a domain such as nameydm.com"),
   plans: z.array(subdomainPlanSchema).length(3),
 });
 export type SubdomainPlan = z.infer<typeof subdomainPlanSchema>;
@@ -17,7 +17,7 @@ export type SubdomainSettings = z.infer<typeof subdomainSettingsSchema>;
 
 export const DEFAULT_SUBDOMAIN_SETTINGS: SubdomainSettings = {
   enabled: false,
-  baseDomain: "ydm.com",
+  baseDomain: "nameydm.com",
   plans: [
     { id: "starter", name: "Starter", limit: 2, priceCents: 100 },
     { id: "plus", name: "Plus", limit: 5, priceCents: 500 },

@@ -224,8 +224,8 @@
   window.gdLegal = function (name) {
     const content = $('generic-modal-content'); content.replaceChildren();
     const title = document.createElement('h2'); title.textContent = ({ terms: 'Terms', privacy: 'Privacy', support: 'Support' })[name] || 'Support';
-    const text = document.createElement('p'); text.textContent = name === 'support' ? 'For help with your account or a transfer request, email support@ydm.com.' : name === 'privacy' ? 'Account and transfer request details are used to provide your requested services. Contact support@ydm.com for privacy questions.' : 'Domain transfer requests require review and do not move a domain or take payment. Sample domains are not for sale. Contact support@ydm.com before purchasing a registrar service.';
-    const link = document.createElement('a'); link.className = 'btn btn-outline'; link.href = 'mailto:support@ydm.com'; link.textContent = 'Email support';
+    const text = document.createElement('p'); text.textContent = name === 'support' ? 'For help with your account or a transfer request, email support@nameydm.com.' : name === 'privacy' ? 'Account and transfer request details are used to provide your requested services. Contact support@nameydm.com for privacy questions.' : 'Domain transfer requests require review and do not move a domain or take payment. Sample domains are not for sale. Contact support@nameydm.com before purchasing a registrar service.';
+    const link = document.createElement('a'); link.className = 'btn btn-outline'; link.href = 'mailto:support@nameydm.com'; link.textContent = 'Email support';
     const close = document.createElement('button'); close.className = 'btn btn-primary'; close.textContent = 'Close'; close.addEventListener('click', () => closeModal('generic-modal'));
     content.append(title, text, link, close); openModal('generic-modal');
   };
