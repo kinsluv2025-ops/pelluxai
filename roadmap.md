@@ -1,7 +1,8 @@
 # Pellux AI roadmap
 
 ## Domain health email alerts
-- [ ] Add failure-only email alerts for pelluxai.com and nameydm.com with a suggested fix per failed check; verify tests and Admin flow.
+- [x] Add failure-only email alerts for pelluxai.com and nameydm.com with a suggested fix per failed check, verified-account recipients and per-hour retry deduplication. Ten tests pass; real temporary Admin checks show pelluxai.com healthy and nameydm.com failing HTTPS/routing. Alerts run on explicit health checks, not scheduled monitoring.
+- [ ] Verify email delivery to the owner's inbox: their app session was unavailable; no email was sent to the temporary test account. Existing Resend sender is reused; no new sender or DNS changes.
 
 ## Namecheap settings in YDM Admin
 - [x] Saved Namecheap username, private API key, whitelisted IP, optional proxy and sandbox controls to YDM Admin with guarded read-back. Phone/desktop save/update/test checked with isolated responses; six existing safety tests pass. Real Namecheap connection awaits owner-entered credentials; publication not requested.
