@@ -1375,10 +1375,27 @@ export const adminSetCloudflare = createServerFn({ method: "POST" })
     return { ok: true, zone: zone.data.name };
   });
 
-export const adminDomainHealth = createServerFn({ method: "GET" })
+export const adminDomainHealth = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
-  .handler(async ({ context }) => {
-    await requireAdmin(context as never);
+  .inputValidator((input: { emailAlerts: boolean }) => z.object({ emailAlerts: z.boolean() }).parse(input))
+  .handler(async ({ context, data }) => {
+    await requireAdmin(context as never, data.emailAlerts ? WRITE_ROLES : READ_ROLES);
     const { checkDomain } = await import("@/lib/domain-health.server");
-    return { checkedAt: new Date().toISOString(), results: await Promise.all(["pelluxai.com", "nameydm.com"].map(checkDomain)) };
+    const checkedAt = new Date().toISOString();
+    const results = await Promise.all(["pelluxai.com", "nameydm.com"].map(checkDomain));
+    const { emailDomainFailures } = await import("@/lib/domain-health-alerts.server");
+    let alerts: Array<{ host: string; status: import("@/lib/domain-health-alerts.server").DomainAlertStatus }> = [];
+    if (data.emailAlerts) {
+      const db = await admin();
+      const { data: account, error } = await db.auth.admin.getUserById(context.userId);
+      const recipient = account.user?.email;
+      if (error || !recipient || !account.user?.email_confirmed_at) throw new Error("A verified account email is required for domain alerts.");
+      if (!process.env['RESEND_API_KEY']?.trim()) {
+        alerts = results.filter((result) => result.checks.some((check) => check.level === "fail")).map((result) => ({ host: result.host, status: 'not_configured' }));
+      } else {
+        const { sendTemplateEmail } = await import("@/lib/email-templates/send-email");
+        alerts = await emailDomainFailures(results, recipient, checkedAt, sendTemplateEmail);
+      }
+    }
+    return { checkedAt, results, alerts };
   });

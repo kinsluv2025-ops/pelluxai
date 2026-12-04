@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
 import { adminDomainHealth, adminGetCloudflare, adminSetCloudflare } from "@/lib/admin.functions";
 
 /** Cloudflare for SaaS: token is write-only; shows live zone and fallback-origin status. */
@@ -73,15 +74,20 @@ const LEVEL = { ok: "text-emerald-600", warn: "text-amber-600", fail: "text-dest
 
 function DomainHealth() {
   const run = useServerFn(adminDomainHealth);
-  const q = useQuery({ queryKey: ["admin", "domain-health"], queryFn: () => run(), enabled: false });
+  const [emailAlerts, setEmailAlerts] = useState(true);
+  const q = useMutation({ mutationFn: () => run({ data: { emailAlerts } }) });
   return (
     <div className="grid gap-2 rounded-xl border border-border bg-card p-4 text-xs">
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
         <h3 className="min-w-0 truncate text-sm font-semibold">Domain health</h3>
-        <Button size="sm" variant="outline" className="shrink-0" onClick={() => q.refetch()} disabled={q.isFetching}>
-          {q.isFetching ? "Checking…" : "Run health check"}
+        <Button size="sm" variant="outline" className="shrink-0" onClick={() => q.mutate()} disabled={q.isPending}>
+          {q.isPending ? "Checking…" : "Run health check"}
         </Button>
       </div>
+      <label className="flex items-center gap-2">
+        <Checkbox checked={emailAlerts} onCheckedChange={(value) => setEmailAlerts(value === true)} disabled={q.isPending} />
+        Email failures to my verified account
+      </label>
       {q.error && <p className="text-destructive">{q.error instanceof Error ? q.error.message : "Check failed"}</p>}
       {q.data?.results.map((r) => (
         <div key={r.host} className="space-y-1">
@@ -92,6 +98,11 @@ function DomainHealth() {
         </div>
       ))}
       {q.data && <p className="text-muted-foreground">Checked {new Date(q.data.checkedAt).toLocaleString()}</p>}
+      {q.data?.alerts.map((alert) => (
+        <p key={alert.host} className={alert.status === "sent" ? "text-muted-foreground" : "text-destructive"}>
+          {alert.host}: {alert.status === "sent" ? "Email alert accepted for sending." : alert.status === "suppressed" ? "Email blocked by recipient suppression." : alert.status === "not_configured" ? "Email not sent: reconnect the email sender." : "Email could not be sent; health results are available above."}
+        </p>
+      ))}
     </div>
   );
 }
