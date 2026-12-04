@@ -37,9 +37,20 @@ export function AdminCloudflarePanel() {
             <p>
               Fallback origin: {s.fallback ? `${s.fallback.origin || "not set"} — ${s.fallback.status}` : <span className="text-destructive">{s.fallbackError}</span>}
             </p>
-            <p className={fallbackActive ? "text-emerald-600" : "text-amber-600"}>
-              {fallbackActive ? "Ready: customer domains are added to Cloudflare automatically when saved." : "Not ready: set an active fallback origin in Cloudflare → SSL/TLS → Custom Hostnames. No customer domains are created until it is active."}
-            </p>
+            {fallbackActive ? (
+              <p className="text-emerald-600">Ready: customer domains are added to Cloudflare automatically when saved.</p>
+            ) : (
+              <div className="space-y-1 text-amber-600">
+                <p>
+                  Not ready: in Cloudflare → SSL/TLS → Custom Hostnames, enter <code>fallback.pelluxai.com</code> as the Fallback Origin.
+                </p>
+                <p>
+                  That record must be proxied (orange cloud) and must point at a real server. Cloudflare refuses records that point at
+                  its own edge address, so a fallback origin can stay inactive until the record is fixed.
+                </p>
+                <p>No customer domains are created until it is active.</p>
+              </div>
+            )}
             <div className="flex flex-wrap gap-2">
               <Button size="sm" variant="outline" onClick={() => status.refetch()} disabled={status.isFetching}>Recheck</Button>
               <Button size="sm" variant="destructive" disabled={save.isPending} onClick={() => { if (window.confirm("Remove the Cloudflare token? Existing customer domains stay on Cloudflare, but new ones won't be added.")) save.mutate({ clear: true }); }}>Remove</Button>
