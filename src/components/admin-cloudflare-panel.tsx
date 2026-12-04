@@ -4,7 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { adminGetCloudflare, adminSetCloudflare } from "@/lib/admin.functions";
+import { adminDomainHealth, adminGetCloudflare, adminSetCloudflare } from "@/lib/admin.functions";
 
 /** Cloudflare for SaaS: token is write-only; shows live zone and fallback-origin status. */
 export function AdminCloudflarePanel() {
@@ -64,6 +64,34 @@ export function AdminCloudflarePanel() {
         <Input placeholder="Zone ID (32 characters)" value={zoneId} onChange={(e) => setZoneId(e.target.value.trim())} aria-label="Cloudflare Zone ID" />
         <div><Button type="submit" size="sm" disabled={token.trim().length < 20 || !/^[a-f0-9]{32}$/.test(zoneId) || save.isPending}>{s?.configured ? "Update" : "Save"}</Button></div>
       </form>
+      <DomainHealth />
     </section>
+  );
+}
+
+const LEVEL = { ok: "text-emerald-600", warn: "text-amber-600", fail: "text-destructive" } as const;
+
+function DomainHealth() {
+  const run = useServerFn(adminDomainHealth);
+  const q = useQuery({ queryKey: ["admin", "domain-health"], queryFn: () => run(), enabled: false });
+  return (
+    <div className="grid gap-2 rounded-xl border border-border bg-card p-4 text-xs">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
+        <h3 className="min-w-0 truncate text-sm font-semibold">Domain health</h3>
+        <Button size="sm" variant="outline" className="shrink-0" onClick={() => q.refetch()} disabled={q.isFetching}>
+          {q.isFetching ? "Checking…" : "Run health check"}
+        </Button>
+      </div>
+      {q.error && <p className="text-destructive">{q.error instanceof Error ? q.error.message : "Check failed"}</p>}
+      {q.data?.results.map((r) => (
+        <div key={r.host} className="space-y-1">
+          <p className="font-medium">{r.host}</p>
+          {r.checks.map((c) => (
+            <p key={c.name} className="break-words"><span className={LEVEL[c.level]}>{c.level === "ok" ? "✓" : c.level === "warn" ? "!" : "✕"} {c.name}</span> — {c.detail}</p>
+          ))}
+        </div>
+      ))}
+      {q.data && <p className="text-muted-foreground">Checked {new Date(q.data.checkedAt).toLocaleString()}</p>}
+    </div>
   );
 }

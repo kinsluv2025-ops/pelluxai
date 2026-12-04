@@ -1374,3 +1374,11 @@ export const adminSetCloudflare = createServerFn({ method: "POST" })
     await audit(context.userId, "PROVIDER_KEY_UPDATED", "provider", CLOUDFLARE_KIND, { zone: zone.data.name });
     return { ok: true, zone: zone.data.name };
   });
+
+export const adminDomainHealth = createServerFn({ method: "GET" })
+  .middleware([requireActiveUser])
+  .handler(async ({ context }) => {
+    await requireAdmin(context as never);
+    const { checkDomain } = await import("@/lib/domain-health.server");
+    return { checkedAt: new Date().toISOString(), results: await Promise.all(["pelluxai.com", "nameydm.com"].map(checkDomain)) };
+  });
