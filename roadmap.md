@@ -280,3 +280,5 @@
 - [ ] Confirm automatic paid-account fulfillment for the supplied button: existing custom checkout handler requires Stripe private credentials and a verified payment-link mapping; button alone does not activate an account, and no real payment was submitted.
 - [x] Saved and republished LuxMail at its existing slug; requested Pellux AI publication for the shared email changes.
 - [ ] Send and verify a mailbox test: blocked by missing CNAME rsend.pelluxai.com → send.forge.rmta.net and awaiting the recipient address; inbox placement requires recipient confirmation or authorized inbox access.
+- [x] Rename ydm.com to nameydm.com in YDM
+- [ ] Connect Cloudflare API in new workspace
