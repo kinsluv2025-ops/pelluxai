@@ -37,9 +37,16 @@ describe('LuxMail account safeguards',()=>{
   const {db,writes}=dbMock({box:{table:'app_mailboxes',project_id:'p',id:'box',address:'marketing@pelluxai.com',status:'active'},code:{table:'project_fn_config',project_id:'p',account_id:'box',config_key:'mail_recovery_code',config_value:JSON.stringify({hash,purpose:'reset',expires:Date.now()+60000})}});
   expect((await account.resetMailbox(db,'p','marketing@pelluxai.com','000000','new-password')).error).toBeDefined();
   expect(await account.resetMailbox(db,'p','marketing@pelluxai.com','123456','new-password')).toEqual({ok:true});
-  expect(writes[0]?.session_hash).toBeNull();expect(writes[0]?.session_expires_at).toBeNull();
-  expect(await verifyPassword('new-password',writes[0]?.password_hash)).toBe(true);
+  const reset=writes.find(w=>'password_hash' in (w??{}));
+  expect(reset?.session_hash).toBeNull();expect(reset?.session_expires_at).toBeNull();
+  expect(await verifyPassword('new-password',reset?.password_hash)).toBe(true);
   expect((await account.resetMailbox(db,'p','marketing@pelluxai.com','123456','new-password')).error).toBeDefined();
+ });
+ test('a reset code is destroyed after five wrong guesses',async()=>{
+  const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('123456'))),b=>b.toString(16).padStart(2,'0')).join('');
+  const {db}=dbMock({box:{table:'app_mailboxes',project_id:'p',id:'box',address:'m@pelluxai.com',status:'active'},code:{table:'project_fn_config',project_id:'p',account_id:'box',config_key:'mail_recovery_code',config_value:JSON.stringify({hash,purpose:'reset',expires:Date.now()+60000})}});
+  for(let i=0;i<5;i++) expect((await account.resetMailbox(db,'p','m@pelluxai.com',String(100000+i),'new-password')).error).toBeDefined();
+  expect((await account.resetMailbox(db,'p','m@pelluxai.com','123456','new-password')).error).toBeDefined();
  });
  test('expired recovery codes never change a password',async()=>{const {db,writes}=dbMock({box:{table:'app_mailboxes',project_id:'p',id:'box',address:'marketing@pelluxai.com',status:'active'},code:{table:'project_fn_config',project_id:'p',account_id:'box',config_key:'mail_recovery_code',config_value:JSON.stringify({purpose:'reset',expires:1,hash:'bad'})}});expect((await account.resetMailbox(db,'p','marketing@pelluxai.com','123456','new-password')).error).toBeDefined();expect(writes.length).toBe(0);});
 });
