@@ -1,6 +1,6 @@
+import { publishedSandbox } from "./published-sandbox";
 const OWN_HOSTS = /(^|\.)(lovable\.app|lovable\.dev|lovableproject\.com)$|^(www\.)?pelluxai\.(com|app)$|^localhost$|^127\./;
 const RESERVED_SUBS = new Set(["www", "api", "app", "admin", "mail", "docs"]);
-const SANDBOX = "sandbox allow-scripts allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox";
 const dnsCheckTimes = new Map<string, number>();
 
 /**
@@ -14,7 +14,7 @@ const dnsCheckTimes = new Map<string, number>();
 function pageHeaders(ownOrigin: boolean): Record<string, string> {
   return {
     "content-type": "text/html; charset=utf-8",
-    "content-security-policy": ownOrigin ? `${SANDBOX} allow-same-origin` : SANDBOX,
+    "content-security-policy": publishedSandbox(ownOrigin),
     "x-content-type-options": "nosniff",
     "referrer-policy": "strict-origin-when-cross-origin",
     "cache-control": "public, max-age=30",

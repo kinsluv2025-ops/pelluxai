@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { publishedSandbox } from "@/lib/published-sandbox";
 
 /** Public viewer for published projects. Serves index.html of published projects, compiling React source projects and inlining static assets on request. */
 export const Route = createFileRoute("/p/$slug")({
@@ -31,7 +32,7 @@ export const Route = createFileRoute("/p/$slug")({
         return new Response(html, {
           headers: {
             "content-type": "text/html; charset=utf-8",
-            "content-security-policy": "sandbox allow-scripts allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox",
+            "content-security-policy": publishedSandbox(),
             "cache-control": "public, max-age=30",
           },
         });

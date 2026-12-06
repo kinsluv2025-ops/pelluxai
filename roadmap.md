@@ -1,5 +1,9 @@
 # Pellux AI roadmap
 
+## VibeSave published downloads
+- [x] Repair production lookup options and identify requests to the provider; allow file downloads without removing published-page isolation.
+- [ ] Verify a real video download and history readback, then publish the shared repairs.
+
 ## Domain health email alerts
 - [x] Add failure-only email alerts for pelluxai.com and nameydm.com with a suggested fix per failed check, verified-account recipients and per-hour retry deduplication. Ten tests pass; real temporary Admin checks show pelluxai.com healthy and nameydm.com failing HTTPS/routing. Alerts run on explicit health checks, not scheduled monitoring.
 - [ ] Verify email delivery to the owner's inbox: their app session was unavailable; no email was sent to the temporary test account. Existing Resend sender is reused; no new sender or DNS changes.

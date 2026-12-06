@@ -28,7 +28,7 @@ export async function resolveXVideo(value: unknown, fetcher: typeof fetch = fetc
   const id = xVideoId(value);
   let response: Response;
   try {
-    response = await fetcher(`https://api.fxtwitter.com/status/${id}`, { redirect: "error", signal: AbortSignal.timeout(15_000), headers: { Accept: "application/json" } });
+    response = await fetcher(`https://api.fxtwitter.com/status/${id}`, { redirect: "manual", signal: AbortSignal.timeout(15_000), headers: { Accept: "application/json", "User-Agent": "PelluxVibeSave/1.0 (+https://pelluxai.com/p/vibesave)" } });
   } catch { throw new Error("The video lookup service is temporarily unavailable. Try again shortly."); }
   if (response.status === 404) throw new Error("This post is unavailable. Use a public post that contains a video.");
   if (!response.ok) throw new Error("The video lookup service is temporarily unavailable. Try again shortly.");

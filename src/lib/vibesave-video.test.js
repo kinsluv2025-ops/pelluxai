@@ -7,8 +7,10 @@ describe("VibeSave public X videos", () => {
   });
   it("resolves only a fixed endpoint and returns real video media", async () => {
     const called = [];
-    const result = await resolveXVideo("https://x.com/example/status/123/video/1?s=20", async (url) => {
+    const result = await resolveXVideo("https://x.com/example/status/123/video/1?s=20", async (url, options) => {
       called.push(url);
+      expect(options.redirect).toBe("manual");
+      expect(options.headers["User-Agent"]).toBe("PelluxVibeSave/1.0 (+https://pelluxai.com/p/vibesave)");
       return Response.json({ code: 200, tweet: { id: "123", text: "Actual video", author: { name: "Example", screen_name: "example" }, media: { videos: [{ url: "https://video.twimg.com/clip.mp4" }, { url: "https://localhost/private.mp4" }] } } });
     });
     expect(called).toEqual(["https://api.fxtwitter.com/status/123"]);
@@ -20,5 +22,8 @@ describe("VibeSave public X videos", () => {
   });
   it("handles provider failure without claiming a connection or successful download", async () => {
     await expect(resolveXVideo("https://x.com/example/status/123", async () => new Response("failed", { status: 502 }))).rejects.toThrow("temporarily unavailable");
+  });
+  it("refuses provider redirects instead of fetching an unapproved address", async () => {
+    await expect(resolveXVideo("https://x.com/example/status/123", async () => new Response(null, { status: 302, headers: { Location: "https://localhost/private" } }))).rejects.toThrow("temporarily unavailable");
   });
 });
