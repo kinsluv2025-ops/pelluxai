@@ -2,7 +2,8 @@
 
 ## VibeSave published downloads
 - [x] Repair production lookup options and identify requests to the provider; allow file downloads without removing published-page isolation.
-- [ ] Verify a real video download and history readback, then publish the shared repairs.
+- [x] Verify a real signed-in X lookup, 27,451,824-byte MP4 download (32.407 seconds) and history readback through the UI against the repaired service; 14 regression tests pass.
+- [ ] Publish the shared repairs to pelluxai.com: publication requires the owner's explicit request; live lookup was reproduced failing before repair.
 
 ## Domain health email alerts
 - [x] Add failure-only email alerts for pelluxai.com and nameydm.com with a suggested fix per failed check, verified-account recipients and per-hour retry deduplication. Ten tests pass; real temporary Admin checks show pelluxai.com healthy and nameydm.com failing HTTPS/routing. Alerts run on explicit health checks, not scheduled monitoring.
