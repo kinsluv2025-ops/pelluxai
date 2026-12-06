@@ -18,7 +18,7 @@ export async function isSuspended(
     .select("suspended")
     .eq("id", userId)
     .maybeSingle();
-  if (error) return false; // fail open only on transient read errors
+  if (error) return true; // fail closed: an unverifiable account is treated as suspended
   return data?.suspended === true;
 }
 

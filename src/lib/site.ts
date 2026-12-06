@@ -12,7 +12,7 @@ export function safeReturnBase(returnUrl: string | undefined): string {
     const host = u.hostname.toLowerCase();
     const ok =
       u.protocol === "https:" &&
-      (host === "pelluxai.com" || host === "www.pelluxai.com" || host.endsWith(".lovable.app"));
+      (host === "pelluxai.com" || host === "www.pelluxai.com" || host === "pelluxai.lovable.app" || host === "id-preview--ab70373c-a874-4b08-b453-633e9087857c.lovable.app");
     return ok ? u.origin : SITE_URL;
   } catch {
     return SITE_URL;

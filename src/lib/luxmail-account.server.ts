@@ -41,7 +41,14 @@ export async function configureRecovery(db: any, p: string, box: { id: string; a
 async function consumeCode(db: any, p: string, a: string, code: string, purpose: string, email?: string) {
   if (!/^\d{6}$/.test(code)) return false;
   const value = await read(db,p,a,'mail_recovery_code');
-  if (value.purpose !== purpose || !Number.isFinite(value.expires) || value.expires < Date.now() || (email && value.email !== email) || value.hash !== await digest(code)) return false;
+  if (value.purpose !== purpose || !Number.isFinite(value.expires) || value.expires < Date.now() || (email && value.email !== email)) return false;
+  if (value.hash !== await digest(code)) {
+    // Each code allows only a few wrong guesses; after that it is destroyed and a new one must be requested.
+    const attempts = (Number(value.attempts) || 0) + 1;
+    const q = db.from('project_fn_config').match(scope(p,a,'mail_recovery_code')).eq('config_value',JSON.stringify(value));
+    if (attempts >= 5) await q.delete(); else await db.from('project_fn_config').update({ config_value: JSON.stringify({ ...value, attempts }) }).match(scope(p,a,'mail_recovery_code')).eq('config_value',JSON.stringify(value));
+    return false;
+  }
   // A conditional DELETE claims a code exactly once, including concurrent requests.
   const { data, error } = await db.from('project_fn_config').delete().match(scope(p,a,'mail_recovery_code')).eq('config_value',JSON.stringify(value)).select('config_key');
   return !error && data?.length === 1;

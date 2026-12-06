@@ -82,6 +82,8 @@ export async function mailboxSend(db: any, box: { id: string; address: string },
   const since = new Date(Date.now() - 86400_000).toISOString();
   const { count } = await db.from("app_mailbox_messages").select("id", { count: "exact", head: true }).eq("mailbox_id", box.id).eq("direction", "out").gte("created_at", since);
   if ((count ?? 0) >= 50) return { error: "Daily sending limit reached (50 emails)." };
+  const { count: hourCount } = await db.from("app_mailbox_messages").select("id", { count: "exact", head: true }).eq("mailbox_id", box.id).eq("direction", "out").gte("created_at", new Date(Date.now() - 3600_000).toISOString());
+  if ((hourCount ?? 0) >= 10) return { error: "Hourly sending limit reached (10 emails). Try again later." };
   const { domainRecords } = await import("@/lib/luxmail-management.server");
   const { signingReady, saveDelivery } = await import("@/lib/luxmail-delivery.server");
   const signing = await domainRecords(domain,key);
