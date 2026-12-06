@@ -3,3 +3,8 @@
 - LuxMail management uses admin-verified project functions for live DNS reads, per-alias configuration rows and metadata-only mail logs; never treat UI toggles as verification or provider acceptance as delivery.
 - Hosted LuxMail’s dashboard management source is kept as a template text file and copied into saved app files, keeping app-only imports out of the workspace’s TypeScript graph.
 - DNS badges derive from individual fresh lookups; domains without provider setup inspect public MX/SPF but leave DKIM unconfigured because selectors cannot be guessed.
+- LuxMail account preferences and verified recovery codes use account-scoped service-only project configuration; code consumption is conditional and resets revoke mailbox sessions, preventing cross-account access and replay.
+- LuxMail monthly checkout reads owner-set prices and the existing Stripe credential service; signed events re-fetch current subscriptions and match saved checkout amounts before linking billing, preventing client-granted or stale payment state.
+- LuxMail sends use provider-managed DKIM keys and fresh SPF/DKIM checks; delivery logs retain real provider IDs and signed event statuses, never interpreting acceptance as inbox placement.
+- LuxMail embedded Stripe buttons carry a project-prefixed account reference; displayed prices never rewrite Stripe products and buttons never grant paid access without server-verified fulfillment.
+- LuxMail buy-button checkouts are re-fetched from Stripe and must match the Admin price/currency and an existing account before the subscription is tagged and linked, so client references alone never grant access.
