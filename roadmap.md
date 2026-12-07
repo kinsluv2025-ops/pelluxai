@@ -1,5 +1,9 @@
 # Pellux AI roadmap
 
+## LuxMail signup repair
+- [x] Restore the tested flat SDK adapter in saved LuxMail files, repair session readback and wire real verification-code resend without changing verification settings; preserve the previous full source version.
+- [x] Verify real live signup reaches the dashboard, password sign-in succeeds and session survives reload on phone/desktop with zero page errors; seven regression tests pass. Existing settings do not require email confirmation, so no verification email was expected; verification-required behavior and resend failure propagation covered by adapter tests. Disposable accounts removed.
+
 ## VibeSave published downloads
 - [x] Repair production lookup options and identify requests to the provider; allow file downloads without removing published-page isolation.
 - [x] Verify a real signed-in X lookup, 27,451,824-byte MP4 download (32.407 seconds) and history readback through the UI against the repaired service; 14 regression tests pass.

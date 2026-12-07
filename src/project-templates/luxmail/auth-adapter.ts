@@ -8,6 +8,7 @@ export interface ProjectAuth {
   signIn(email: string, password: string): Promise<ProjectUser | { verificationRequired: true }>;
   signUp(email: string, password: string, name?: string): Promise<ProjectUser | { verificationRequired: true }>;
   verifyEmail(email: string, code: string): Promise<ProjectUser>;
+  resendCode(email: string): Promise<unknown>;
   signInWithGoogle(): Promise<ProjectUser>;
   signOut(): Promise<unknown>;
   onChange(callback: (user: ProjectUser | null) => void): () => void;
@@ -34,6 +35,7 @@ export function createProjectAuthAdapter(load: () => Promise<ProjectAuth>) {
     signUp: ({ email, password, options }: { email: string; password: string; options?: { data?: { name?: string } } }) => authenticate(sdk => sdk.signUp(email, password, options?.data?.name)),
     signInWithOAuth: (_options: unknown) => authenticate(sdk => sdk.signInWithGoogle()),
     verifyEmail: (email: string, code: string) => authenticate(sdk => sdk.verifyEmail(email, code)),
+    resendCode: async (email: string) => { await (await load()).resendCode(email); },
     signOut: async () => { await (await load()).signOut(); return { error: null }; },
     onAuthStateChange: (callback: (event: string, session: Session) => void) => {
       let cancelled = false;

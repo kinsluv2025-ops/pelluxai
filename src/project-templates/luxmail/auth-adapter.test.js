@@ -9,6 +9,7 @@ function setup() {
     getUser: vi.fn(async () => user), signIn: vi.fn(async () => user),
     signUp: vi.fn(async () => ({ verificationRequired: true })),
     verifyEmail: vi.fn(async () => user), signInWithGoogle: vi.fn(async () => user),
+    resendCode: vi.fn(async () => ({})),
     signOut: vi.fn(async () => {}), invoke: vi.fn(async () => ({ isAdmin: false })),
     onChange: fn => { listener = fn; return unsubscribe; },
   };
@@ -32,6 +33,24 @@ describe('LuxMail real project accounts', () => {
     const { sdk, auth } = setup();
     await auth.verifyEmail('test@example.com', '123456');
     expect(sdk.verifyEmail).toHaveBeenCalledWith('test@example.com', '123456');
+  });
+  it('returns the session wrapper expected by the app', async () => {
+    const { auth } = setup();
+    expect((await auth.getSession()).data.session.user.id).toBe('actual-account');
+  });
+  it('does not claim success when signup fails', async () => {
+    const { sdk, auth } = setup();
+    sdk.signUp.mockRejectedValueOnce(new Error('Email sending unavailable'));
+    const result = await auth.signUp({ email: 'test@example.com', password: 'fixture-only' });
+    expect(result.data.user).toBeNull();
+    expect(result.error.message).toBe('Email sending unavailable');
+  });
+  it('really resends a code and propagates delivery failures', async () => {
+    const { sdk, auth } = setup();
+    await auth.resendCode('test@example.com');
+    expect(sdk.resendCode).toHaveBeenCalledWith('test@example.com');
+    sdk.resendCode.mockRejectedValueOnce(new Error('Code could not be sent'));
+    await expect(auth.resendCode('test@example.com')).rejects.toThrow('Code could not be sent');
   });
   it('subscribes to actual user events and cleans up the SDK function', async () => {
     const { auth, emit, user, unsubscribe } = setup();
