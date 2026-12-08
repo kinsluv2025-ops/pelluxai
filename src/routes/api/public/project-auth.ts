@@ -51,6 +51,7 @@ export const Route = createFileRoute("/api/public/project-auth")({
           if (!(await auth.projectExists(d.projectId))) return json({ error: "Unknown project" }, 404);
           if (d.action === "config") return json(await auth.getAuthMethods(d.projectId));
           if (d.action === "signup" || d.action === "signin") {
+            if (d.action === "signup" && (await import("@/lib/project-signup-closed")).isSignupClosed(d.projectId)) return json({ error: "New accounts are not being accepted for this app." }, 403);
             if (!d.email === !d.phone) return json({ error: "Provide an email or a phone number." }, 400);
             const m = await auth.getAuthMethods(d.projectId);
             if (d.email && !m.email) return json({ error: "Email sign-in is turned off for this app." }, 403);

@@ -85,6 +85,8 @@ export async function cloudFetch(input: string, options: RequestInit={}){
    try{await auth({action:"config"});}catch(error){const status=(error as any)?.status;if((error as any)?.code||(status && status!==429 && status<500))throw error;await auth({action:"config"});}
    return reply({status:"ok",cloud:true});
   }
+  if(path==="/api/auth/register")return reply({error:"New accounts are not being accepted."},403);
+  if(path==="/api/admin/visits"){const rights=await invoke("app-admin",{action:"whoami"});if(!rights.isAdmin)return reply({error:"Only the app owner can see visitors."},403);return reply(await invoke("app-admin",{action:"visits",days:body.days||30}));}
   if(path==="/api/auth/login"||path==="/api/auth/register"){
    let result=await auth({action:path.endsWith("register")?"signup":"signin",email:body.email,password:body.password,...(body.name?{displayName:body.name}:{})});
    if(result.verificationRequired){const code=window.prompt("Enter the verification code sent to "+result.email);if(!code)return reply({error:"Email verification is required. Sign in again to request a code."},400);result=await auth({action:"verify",email:result.email,code:code.trim()});}

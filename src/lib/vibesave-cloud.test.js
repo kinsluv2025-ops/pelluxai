@@ -98,16 +98,16 @@ describe("VibeSave real Cloud", () => {
     await reload.cloudFetch("/api/auth/logout");
     expect(reload.window.name).toBe("{}");
   });
-  it("signs up through project-auth and stores only the session locally, never credentials or profile data", async () => {
+  it("refuses new accounts without contacting Cloud, and signs in existing ones storing only the session", async () => {
     const c=client();
     const r=await c.cloudFetch("/api/auth/register",{body:JSON.stringify({email:"cloud@example.test",password:"not-stored",name:"Cloud User"})});
-    expect(r.status).toBe(200);
-    const data=await r.json();
-    expect(data.user.id).toBe("cloud-account");
-    expect(data.user.isAdmin).toBe(false);
-    expect(c.requests[0].body.action).toBe("signup");
+    expect(r.status).toBe(403);
+    expect(c.requests).toHaveLength(0);
+    const ok=await c.cloudFetch("/api/auth/login",{body:JSON.stringify({email:"cloud@example.test",password:"not-stored"})});
+    expect(ok.status).toBe(200);
+    expect((await ok.json()).user.isAdmin).toBe(false);
+    expect(c.requests[0].body.action).toBe("signin");
     expect([...c.values.values()]).toEqual(["real-session"]);
-    expect(c.saved[0].user_id).toBe("cloud-account");
   });
   it("saves and reads download history from Cloud, ignoring a forged user ID", async () => {
     const c=client();
