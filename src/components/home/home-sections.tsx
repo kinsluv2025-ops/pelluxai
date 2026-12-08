@@ -155,7 +155,7 @@ export function PricingFaq() {
             ))}
           </ul>
           <div className="mt-6 flex flex-wrap gap-3">
-            <Button asChild><Link to="/auth" search={{ mode: "signin" }}>Start free</Link></Button>
+            <Button asChild><Link to="/auth" search={{ mode: "signup" }}>Start free</Link></Button>
             <Button asChild variant="outline"><Link to="/pricing">See all prices</Link></Button>
           </div>
         </div>
@@ -170,7 +170,7 @@ export function PricingFaq() {
       </div>
       <div className="mt-16 rounded-3xl border border-border bg-[image:var(--gradient-surface)] p-8 text-center">
         <h2 className="text-3xl font-semibold">Ready to create with <span className="text-gradient-brand">Pellux AI</span>?</h2>
-        <Button asChild size="lg" className="mt-5 gap-2 shadow-[var(--glow-brand)]"><Link to="/auth" search={{ mode: "signin" }}>Start creating <ArrowRight className="size-4" aria-hidden /></Link></Button>
+        <Button asChild size="lg" className="mt-5 gap-2 shadow-[var(--glow-brand)]"><Link to="/auth" search={{ mode: "signup" }}>Start creating <ArrowRight className="size-4" aria-hidden /></Link></Button>
       </div>
     </section>
   );

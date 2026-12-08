@@ -142,7 +142,7 @@ function AuthNav() {
         </Link>
       </Button>
       <Button asChild size="sm">
-        <Link to="/auth" search={{ mode: "signin" }}>
+        <Link to="/auth" search={{ mode: "signup" }}>
           Start creating
         </Link>
       </Button>
@@ -194,7 +194,7 @@ function Landing() {
 
           <div className="mt-8 flex flex-wrap items-center gap-3">
             <Button asChild size="lg" className="gap-2 shadow-[var(--glow-brand)]">
-              <Link to="/auth" search={{ mode: "signin" }}>
+              <Link to="/auth" search={{ mode: "signup" }}>
                 Start creating <ArrowRight className="size-4" aria-hidden />
               </Link>
             </Button>

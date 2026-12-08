@@ -13,7 +13,7 @@ export function LegalPage({ title, updated, children }: { title: string; updated
         <p className="text-xs">Last updated: {updated}</p>
         {children}
         <p className="pt-8">
-          <Link to="/auth" search={{ mode: "signin" }} className="text-primary hover:underline">
+          <Link to="/auth" search={{ mode: "signup" }} className="text-primary hover:underline">
             Back to sign up
           </Link>
         </p>

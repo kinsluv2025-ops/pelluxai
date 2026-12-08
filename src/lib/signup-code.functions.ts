@@ -9,5 +9,7 @@ export const startSignup = createServerFn({ method: "POST" })
       redirectTo: z.string().url().max(500),
     }).parse(d),
   )
-  // New account creation is closed by the owner.
-  .handler(async (): Promise<{ ok: false; error: string }> => ({ ok: false, error: "New accounts are not being accepted." }));
+  .handler(async ({ data }) => {
+    const { startPelluxSignup } = await import("./signup-code.server");
+    return startPelluxSignup(data.email, data.password, data.redirectTo);
+  });

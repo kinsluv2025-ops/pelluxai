@@ -5,7 +5,7 @@ import { publishedSandbox } from "@/lib/published-sandbox";
 export const Route = createFileRoute("/p/$slug")({
   server: {
     handlers: {
-      GET: async ({ params }) => {
+      GET: async ({ params, request }) => {
         const slug = String(params.slug).toLowerCase();
         if (!/^[a-z0-9][a-z0-9-]{1,47}$/.test(slug)) return new Response("Not found", { status: 404 });
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -23,6 +23,11 @@ export const Route = createFileRoute("/p/$slug")({
           .eq("path", "index.html")
           .maybeSingle();
         if (!file) return new Response("This project has no index.html yet.", { status: 404 });
+        // Count this page view for the app owner's Admin visitor analytics (anonymous, no raw IP stored).
+        try {
+          const { recordPublishedVisit } = await import("@/lib/published-visits.server");
+          await recordPublishedVisit(supabaseAdmin, request, `/p/${slug}`);
+        } catch { /* analytics must never block the page */ }
         const { renderPublishedHtml } = await import("@/lib/published-html.server");
         let html = await renderPublishedHtml(supabaseAdmin, project.id, file.content);
         // Use this project's own app manifest so "Install app" installs this app, not Pellux AI.

@@ -31,7 +31,7 @@ function PricingPage() {
       <header className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4">
         <Link to="/"><BrandLogo /></Link>
         <Button asChild size="sm">
-          <Link to="/auth" search={{ mode: "signin" }}>Get started free</Link>
+          <Link to="/auth" search={{ mode: "signup" }}>Get started free</Link>
         </Button>
       </header>
       <main className="mx-auto max-w-6xl px-4 pb-20">
@@ -50,7 +50,7 @@ function PricingPage() {
               <p className="mt-2 text-3xl font-bold">{usd(p.amountCents)}</p>
               <p className="mt-1 text-sm">{p.credits.toLocaleString()} credits</p>
               <Button asChild className="mt-6 w-full" variant={i === 1 ? "default" : "outline"}>
-                <Link to="/auth" search={{ mode: "signin" }}>Buy {p.name}</Link>
+                <Link to="/auth" search={{ mode: "signup" }}>Buy {p.name}</Link>
               </Button>
             </div>
           ))}
@@ -72,7 +72,7 @@ function PricingPage() {
                 ))}
               </ul>
               <Button asChild className="mt-6 w-full">
-                <Link to="/auth" search={{ mode: "signin" }}>Start free trial</Link>
+                <Link to="/auth" search={{ mode: "signup" }}>Start free trial</Link>
               </Button>
             </div>
           ))}
