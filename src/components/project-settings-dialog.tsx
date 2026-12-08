@@ -22,6 +22,8 @@ import { DeleteProjectDialog } from "@/components/delete-project-dialog";
 import { useNavigate } from "@tanstack/react-router";
 import { ProjectCodeProtection } from "@/components/project-code-protection";
 import { BuildPanel, DatabasePanel, DatabaseStatus, SecurityPanel, SeoPanel, StoragePanel } from "@/components/project-health-panels";
+import { DomainRecordList } from "@/components/domain-record-list";
+import { domainReadiness } from "@/lib/domain-readiness";
 
 function CopyCell({ value, wrap = false }: { value: string; wrap?: boolean }) {
   return (
@@ -110,7 +112,7 @@ export function ProjectSettingsDialog({
   const verify = useMutation({
     mutationFn: () => verifyProjectDomain({ data: { projectId } }),
     onSuccess: async (r) => {
-      if (r.verified) toast.success("Domain connected");
+      if (r.verified) toast.success("DNS verified. SSL and hostname status are shown separately.");
       else toast.error(r.message);
       await refresh();
     },
@@ -121,6 +123,8 @@ export function ProjectSettingsDialog({
   const visibleDnsRecords = state.data?.dnsRecords ?? [];
   const verified = Boolean(state.data?.domainVerified);
   const live = Boolean(state.data?.isPublished);
+  const hosting = state.data?.cloudflare ?? null;
+  const readiness = domainReadiness(verified, live, hosting);
   const parts = saved?.split(".") ?? [];
   const host = parts.length > 2 ? parts.slice(0, -2).join(".") : "@";
   const target = SITE_URL.replace("https://", "");
@@ -257,16 +261,24 @@ export function ProjectSettingsDialog({
             {!saved && <p className="rounded-md border border-dashed border-border p-3 text-xs text-muted-foreground">No domain connected yet.</p>}
 
             {saved && (
-              <div className="space-y-3 rounded-md border border-border p-3 text-xs">
+              <div className="min-w-0 space-y-4 border-t border-border pt-3 text-xs">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="flex items-center gap-1 font-medium"><Globe className="size-3.5" />{saved}</span>
-                  <span className={`flex items-center gap-1 ${verified ? "text-primary" : "text-muted-foreground"}`}>
-                    {verified ? <CheckCircle2 className="size-3.5" /> : <Clock className="size-3.5" />}
-                    {verified ? (live ? "Active" : "Connected — publish to go live") : "Waiting for DNS"}
-                  </span>
+                  <span className="flex min-w-0 items-center gap-1 break-all font-medium"><Globe className="size-3.5 shrink-0" />{saved}</span>
                 </div>
-                <p className="text-muted-foreground">Add these Pellux AI hosting records at your DNS provider. DNS values use an IP address or hostname, never https:// or a trailing slash.</p>
-                {visibleDnsRecords.length ? <div className="min-w-0 space-y-3">{visibleDnsRecords.map(record => <div key={`${record.type}:${record.name}`} className="min-w-0 space-y-1 border-b border-border pb-2"><span className="font-medium">{record.type}</span><CopyCell value={record.name} wrap/><CopyCell value={record.value} wrap/></div>)}{state.data?.cloudflare && <div className="min-w-0 space-y-2 rounded-md border border-border p-2"><p className="font-medium">Secure connection: {state.data.cloudflare.status === "active" && state.data.cloudflare.sslStatus === "active" ? "Active" : `Pending (${state.data.cloudflare.status}, SSL ${state.data.cloudflare.sslStatus})`}</p>{state.data.cloudflare.records.map(r => <div key={`${r.type}:${r.name}`} className="min-w-0 space-y-1"><span className="font-medium">{r.type}</span><CopyCell value={r.name} wrap/><CopyCell value={r.value} wrap/></div>)}{state.data.cloudflare.errors.map(e => <p key={e} className="text-destructive">{e}</p>)}</div>}<p className="text-muted-foreground">A records send visitors to Pellux AI. The _pelluxai TXT records prove this project owns the domain. Add all of them; once they resolve, click Check DNS.</p></div> : <>
+                <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-2 border-y border-border py-3">
+                  {[
+                    { label: "DNS & ownership", good: readiness.dnsVerified, value: verified ? "Verified" : "Waiting for DNS" },
+                    { label: "SSL certificate", good: readiness.certificateActive, value: readiness.certificateActive ? "Active" : hosting ? hosting.sslStatus : "Not confirmed" },
+                    { label: "Hostname routing", good: readiness.hostnameActive, value: readiness.hostnameActive ? "Active" : hosting ? hosting.status : "Not confirmed" },
+                    { label: "Publication", good: live, value: live ? "Published" : "Not published" },
+                  ].map(item => <div key={item.label} className="contents"><dt className="text-muted-foreground">{item.label}</dt><dd className={`flex min-w-0 items-center gap-1 break-words ${item.good ? "text-primary" : "text-muted-foreground"}`}>{item.good ? <CheckCircle2 className="size-3.5 shrink-0" /> : <Clock className="size-3.5 shrink-0" />}{item.value}</dd></div>)}
+                </dl>
+                <p className="text-muted-foreground">DNS verification proves ownership and checks the address records. It does not confirm that HTTPS or the website is working.</p>
+                {state.isError && <p role="alert" className="text-destructive">Could not refresh domain status. Try Check DNS again.</p>}
+                {visibleDnsRecords.length ? <div className="min-w-0 space-y-4">
+                  <section><h3 className="font-medium">Website address records</h3><p className="text-muted-foreground">These are the current Pellux AI hosting targets for this project.</p><DomainRecordList records={visibleDnsRecords.filter(record => record.type !== "TXT")} /></section>
+                  <section><h3 className="font-medium">Project ownership records</h3><p className="text-muted-foreground">The _pelluxai TXT values link this domain to your project. Keep them after verification.</p><DomainRecordList records={visibleDnsRecords.filter(record => record.type === "TXT")} /></section>
+                </div> : <>
                 <div className="grid grid-cols-[auto_1fr_1fr] gap-x-3 gap-y-1 font-mono">
                   <span className="text-muted-foreground">Type</span>
                   <span className="text-muted-foreground">Name</span>
@@ -279,9 +291,21 @@ export function ProjectSettingsDialog({
                   <p className="text-muted-foreground">Root domains: use ALIAS/ANAME or CNAME flattening. If your provider doesn't support it, use a subdomain like app or www.</p>
                 )}
                 </>}
+                {hosting && <section className="min-w-0 space-y-2 border-t border-border pt-3"><h3 className="font-medium">SSL verification records</h3><p className="text-muted-foreground">Add any records below exactly as supplied. Certificate activation and hostname routing are separate checks.</p><DomainRecordList records={hosting.records} />{hosting.errors.map(error => <p key={error} role="alert" className="break-words text-destructive">{error}</p>)}</section>}
+                <details className="border-t border-border pt-3">
+                  <summary className="cursor-pointer font-medium">DNS provider setup & troubleshooting</summary>
+                  <div className="space-y-3 pt-3 text-muted-foreground">
+                    <p>Add or update records where your domain's current nameservers are managed. Changes in an old DNS provider will not take effect.</p>
+                    <p><span className="font-medium text-foreground">Porkbun:</span> open Domain Management → DNS. Use @ or a blank Host for the root domain and www for its www address. For TXT records, use the part before your domain, such as _pelluxai or _pelluxai.www.</p>
+                    <p><span className="font-medium text-foreground">Cloudflare DNS:</span> use the Name and Value shown above. For the direct A-record targets shown here, use DNS only. Never proxy a Cloudflare edge IP as a fallback origin: Error 1000 needs a corrected hosting setup, not more waiting.</p>
+                    <p><span className="font-medium text-foreground">Conflicting records:</span> remove outdated A, AAAA or CNAME records for the same website host only when replacing them with the displayed target. Do not delete managed fallback-origin records; those require the platform administrator.</p>
+                    <p><span className="font-medium text-foreground">Values:</span> use an IP address or hostname, without https:// or a trailing slash. Do not switch to a fallback CNAME unless your hosting administrator supplies a working target.</p>
+                    <p><span className="font-medium text-foreground">SSL pending:</span> add the supplied SSL verification records and check again. If routing errors remain, contact the Pellux AI administrator; DNS verified alone does not mean the domain is ready.</p>
+                  </div>
+                </details>
                 <p className="text-muted-foreground">Keep your email records unchanged.</p>
                 {!live && <p className="text-muted-foreground">The project must be published to show on this domain.</p>}
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <Button size="sm" variant="outline" onClick={() => verify.mutate()} disabled={verify.isPending}>
                     {verify.isPending && <Loader2 className="size-4 animate-spin" />}Check DNS
                   </Button>

@@ -1,5 +1,9 @@
 # Pellux AI roadmap
 
+## Clear project domain settings
+- [x] Categorize copyable website, project ownership and SSL records, with provider-specific guidance and independent DNS/SSL/hostname/publication states; live DNS unchanged.
+- [x] Verify signed-in desktop/phone settings and clipboard actions; 11 domain regression tests pass, preview build OK, no browser errors. YDM shows DNS verified and SSL active separately from pending hostname routing.
+
 ## LuxMail signup repair
 - [x] Restore the tested flat SDK adapter in saved LuxMail files, repair session readback and wire real verification-code resend without changing verification settings; preserve the previous full source version.
 - [x] Verify real live signup reaches the dashboard, password sign-in succeeds and session survives reload on phone/desktop with zero page errors; seven regression tests pass. Existing settings do not require email confirmation, so no verification email was expected; verification-required behavior and resend failure propagation covered by adapter tests. Disposable accounts removed.
