@@ -53,6 +53,7 @@ import { Route as ApiPublicBotCronRouteImport } from './routes/api/public/bot-cr
 import { Route as ApiPublicProjectAuthRouteImport } from './routes/api/public/project-auth'
 import { Route as ApiPublicResendInboundRouteImport } from './routes/api/public/resend-inbound'
 import { Route as ApiPublicStripeWebhookRouteImport } from './routes/api/public/stripe-webhook'
+import { Route as ApiPublicVisitRouteImport } from './routes/api/public/visit'
 import { Route as PSlugManifestDotwebmanifestRouteImport } from './routes/p.$slug.manifest[.]webmanifest'
 import { Route as ApiGenerationsIdMediaRouteImport } from './routes/api/generations/$id/media'
 import { Route as ApiPublicDomainsProjectIdRouteImport } from './routes/api/public/domains.$projectId'
@@ -294,6 +295,11 @@ const ApiPublicStripeWebhookRoute = ApiPublicStripeWebhookRouteImport.update({
   path: '/api/public/stripe-webhook',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicVisitRoute = ApiPublicVisitRouteImport.update({
+  id: '/api/public/visit',
+  path: '/api/public/visit',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PSlugManifestDotwebmanifestRoute =
   PSlugManifestDotwebmanifestRouteImport.update({
     id: '/manifest.webmanifest',
@@ -444,6 +450,7 @@ export interface FileRoutesByFullPath {
   '/api/public/project-auth': typeof ApiPublicProjectAuthRouteWithChildren
   '/api/public/resend-inbound': typeof ApiPublicResendInboundRoute
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
+  '/api/public/visit': typeof ApiPublicVisitRoute
   '/p/$slug/manifest.webmanifest': typeof PSlugManifestDotwebmanifestRoute
   '/build/': typeof AuthenticatedBuildIndexRoute
   '/api/generations/$id/media': typeof ApiGenerationsIdMediaRoute
@@ -508,6 +515,7 @@ export interface FileRoutesByTo {
   '/api/public/project-auth': typeof ApiPublicProjectAuthRouteWithChildren
   '/api/public/resend-inbound': typeof ApiPublicResendInboundRoute
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
+  '/api/public/visit': typeof ApiPublicVisitRoute
   '/p/$slug/manifest.webmanifest': typeof PSlugManifestDotwebmanifestRoute
   '/build': typeof AuthenticatedBuildIndexRoute
   '/api/generations/$id/media': typeof ApiGenerationsIdMediaRoute
@@ -574,6 +582,7 @@ export interface FileRoutesById {
   '/api/public/project-auth': typeof ApiPublicProjectAuthRouteWithChildren
   '/api/public/resend-inbound': typeof ApiPublicResendInboundRoute
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
+  '/api/public/visit': typeof ApiPublicVisitRoute
   '/p/$slug/manifest.webmanifest': typeof PSlugManifestDotwebmanifestRoute
   '/_authenticated/build/': typeof AuthenticatedBuildIndexRoute
   '/api/generations/$id/media': typeof ApiGenerationsIdMediaRoute
@@ -640,6 +649,7 @@ export interface FileRouteTypes {
     | '/api/public/project-auth'
     | '/api/public/resend-inbound'
     | '/api/public/stripe-webhook'
+    | '/api/public/visit'
     | '/p/$slug/manifest.webmanifest'
     | '/build/'
     | '/api/generations/$id/media'
@@ -704,6 +714,7 @@ export interface FileRouteTypes {
     | '/api/public/project-auth'
     | '/api/public/resend-inbound'
     | '/api/public/stripe-webhook'
+    | '/api/public/visit'
     | '/p/$slug/manifest.webmanifest'
     | '/build'
     | '/api/generations/$id/media'
@@ -769,6 +780,7 @@ export interface FileRouteTypes {
     | '/api/public/project-auth'
     | '/api/public/resend-inbound'
     | '/api/public/stripe-webhook'
+    | '/api/public/visit'
     | '/p/$slug/manifest.webmanifest'
     | '/_authenticated/build/'
     | '/api/generations/$id/media'
@@ -822,6 +834,7 @@ export interface RootRouteChildren {
   ApiPublicProjectAuthRoute: typeof ApiPublicProjectAuthRouteWithChildren
   ApiPublicResendInboundRoute: typeof ApiPublicResendInboundRoute
   ApiPublicStripeWebhookRoute: typeof ApiPublicStripeWebhookRoute
+  ApiPublicVisitRoute: typeof ApiPublicVisitRoute
   ApiGenerationsIdMediaRoute: typeof ApiGenerationsIdMediaRoute
   ApiPublicDomainsProjectIdRoute: typeof ApiPublicDomainsProjectIdRoute
   ApiPublicGithubCallbackRoute: typeof ApiPublicGithubCallbackRoute
@@ -1148,6 +1161,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicStripeWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/visit': {
+      id: '/api/public/visit'
+      path: '/api/public/visit'
+      fullPath: '/api/public/visit'
+      preLoaderRoute: typeof ApiPublicVisitRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/p/$slug/manifest.webmanifest': {
       id: '/p/$slug/manifest.webmanifest'
       path: '/manifest.webmanifest'
@@ -1383,6 +1403,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicProjectAuthRoute: ApiPublicProjectAuthRouteWithChildren,
   ApiPublicResendInboundRoute: ApiPublicResendInboundRoute,
   ApiPublicStripeWebhookRoute: ApiPublicStripeWebhookRoute,
+  ApiPublicVisitRoute: ApiPublicVisitRoute,
   ApiGenerationsIdMediaRoute: ApiGenerationsIdMediaRoute,
   ApiPublicDomainsProjectIdRoute: ApiPublicDomainsProjectIdRoute,
   ApiPublicGithubCallbackRoute: ApiPublicGithubCallbackRoute,

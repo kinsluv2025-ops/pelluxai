@@ -43,6 +43,11 @@ async function lookupRoles(userId: string): Promise<RoleLookup> {
   } catch {
     return { ok: false, roles: [], reason: "server_config" };
   }
+  // Admin is limited to the owner account; other accounts get no roles even if rows exist.
+  const { data: who, error: whoErr } = await db.auth.admin.getUserById(userId);
+  if (whoErr) return { ok: false, roles: [], reason: "lookup_failed" };
+  const { isOwnerEmail } = await import("@/lib/admin-owner");
+  if (!isOwnerEmail(who.user?.email)) return { ok: true, roles: [] };
   const { data, error } = await db.from("user_roles").select("role").eq("user_id", userId);
   if (error) return { ok: false, roles: [], reason: "lookup_failed" };
   return { ok: true, roles: ((data ?? []) as Array<{ role: AdminRole }>).map((r) => r.role) };
@@ -1398,4 +1403,23 @@ export const adminDomainHealth = createServerFn({ method: "POST" })
       }
     }
     return { checkedAt, results, alerts };
+  });
+
+
+export const adminVisitAnalytics = createServerFn({ method: "GET" })
+  .middleware([requireActiveUser])
+  .inputValidator((d: unknown) => z.object({ days: z.number().int().min(1).max(90) }).parse(d))
+  .handler(async ({ context, data }) => {
+    await requireAdmin(context as never);
+    const db = await admin();
+    const since = new Date(Date.now() - data.days * 86_400_000).toISOString();
+    const rows: Array<{ session_id: string; path: string; country: string | null; device: string | null; referrer: string | null; created_at: string }> = [];
+    for (let from = 0; from < 50_000; from += 1000) {
+      const { data: page, error } = await db.from("site_visits").select("session_id, path, country, device, referrer, created_at").gte("created_at", since).order("created_at", { ascending: false }).range(from, from + 999);
+      if (error) throw new Error("Could not load visits.");
+      rows.push(...(page ?? []));
+      if (!page || page.length < 1000) break;
+    }
+    const { summarizeVisits } = await import("@/lib/visits");
+    return summarizeVisits(rows);
   });

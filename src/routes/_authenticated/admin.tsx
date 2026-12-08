@@ -25,6 +25,7 @@ import {
   adminTestPayments,
   adminTestResend,
   adminRecentPayments,
+  adminVisitAnalytics,
   type AdminRole,
 } from "@/lib/admin.functions";
 import { IMAGE_MODELS, TEXT_MODELS, VIDEO_MODELS } from "@/lib/ai/types";
@@ -93,7 +94,7 @@ function AdminPage() {
   // A shared audit-log link opens straight on the audit tab.
   const urlTab = Route.useSearch().tab;
   const [tab, setTab] = useState<
-    "dashboard" | "users" | "plans" | "payments" | "providers" | "project-keys" | "connectors" | "usage" | (typeof TABLES)[number]["id"]
+    "dashboard" | "analytics" | "users" | "plans" | "payments" | "providers" | "project-keys" | "connectors" | "usage" | (typeof TABLES)[number]["id"]
   >(
     (urlTab as "dashboard") ?? "dashboard",
   );
@@ -208,6 +209,7 @@ function AdminPage() {
         {(
           [
             { id: "dashboard", label: "Dashboard" },
+            { id: "analytics", label: "Visitors" },
             { id: "users", label: "Users" },
             { id: "plans", label: "Plans & Pricing" },
             { id: "payments", label: "Payments" },
@@ -402,6 +404,7 @@ function AdminPage() {
         </div>
       )}
 
+      {tab === "analytics" && <VisitorsPanel />}
       {tab === "plans" && <AdminPricingPanel />}
       {tab === "payments" && <PaymentsPanel />}
       {tab === "project-keys" && <AdminProjectKeysPanel />}
@@ -1428,5 +1431,59 @@ function ResendPanel() {
         </Button>
       </form>
     </section>
+  );
+}
+
+
+function VisitorsPanel() {
+  const [days, setDays] = useState(30);
+  const q = useQuery({ queryKey: ["admin-visits", days], queryFn: () => adminVisitAnalytics({ data: { days } }) });
+  const names = typeof Intl !== "undefined" && "DisplayNames" in Intl ? new Intl.DisplayNames(["en"], { type: "region" }) : null;
+  const country = (c: string) => { try { return c.length === 2 ? names?.of(c) ?? c : c; } catch { return c; } };
+  const List = ({ title, rows, fmt }: { title: string; rows: Array<{ label: string; value: number }>; fmt?: (s: string) => string }) => {
+    const max = Math.max(1, ...rows.map((r) => r.value));
+    return (
+      <div className="rounded-xl border border-border bg-card p-4">
+        <h3 className="mb-3 text-sm font-semibold">{title}</h3>
+        {rows.length === 0 ? <p className="text-sm text-muted-foreground">No data yet.</p> : (
+          <ul className="space-y-2">
+            {rows.map((r) => (
+              <li key={r.label} className="text-sm">
+                <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2"><span className="truncate">{fmt ? fmt(r.label) : r.label}</span><span className="shrink-0 tabular-nums text-muted-foreground">{r.value}</span></div>
+                <div className="mt-1 h-1.5 rounded-full bg-muted"><div className="h-1.5 rounded-full bg-primary" style={{ width: `${(r.value / max) * 100}%` }} /></div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    );
+  };
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap gap-2">
+        {[1, 7, 30, 90].map((d) => (
+          <Button key={d} size="sm" variant={days === d ? "default" : "outline"} onClick={() => setDays(d)}>{d === 1 ? "Today" : `Last ${d} days`}</Button>
+        ))}
+      </div>
+      {q.isLoading && <p className="text-sm text-muted-foreground">Loading visitors…</p>}
+      {q.error && <ErrorState message="Could not load visitors." />}
+      {q.data && (
+        <>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <Metric label="Visits" value={q.data.visits} />
+            <Metric label="Page views" value={q.data.pageViews} />
+            <Metric label="Countries" value={q.data.countries.length} />
+          </div>
+          <List title="Visits per day" rows={q.data.daily.map((d) => ({ label: d.date, value: d.visits }))} />
+          <div className="grid gap-4 md:grid-cols-2">
+            <List title="Countries" rows={q.data.countries} fmt={country} />
+            <List title="Top pages" rows={q.data.pages} />
+            <List title="Devices" rows={q.data.devices} />
+            <List title="Where visitors came from" rows={q.data.sources} />
+          </div>
+          <p className="text-xs text-muted-foreground">A visit is one browser session. Counting started when this tab was added.</p>
+        </>
+      )}
+    </div>
   );
 }

@@ -54,7 +54,9 @@ function AuthPage() {
   const [busy, setBusy] = useState(false);
   const [agreed, setAgreed] = useState(false);
 
-  const isSignup = mode === "signup";
+  // Sign-up is closed: every visit to /auth is sign-in only.
+  const isSignup = false;
+  void mode;
   const sendSignupCode = useServerFn(startSignup);
   const [pendingEmail, setPendingEmail] = useState<string | null>(null);
   const [otp, setOtp] = useState("");
@@ -399,16 +401,7 @@ function AuthPage() {
           )}
         </form>
 
-        <p className="mt-4 text-sm text-muted-foreground">
-          {isSignup ? "Already have an account? " : "New to Pellux AI? "}
-          <Link
-            to="/auth"
-            search={{ mode: isSignup ? "signin" : "signup" }}
-            className="text-primary hover:underline"
-          >
-            {isSignup ? "Sign in" : "Create one"}
-          </Link>
-        </p>
+
         <p className="mt-2 text-sm">
           <Link to="/" className="text-muted-foreground hover:text-foreground">
             Back to home

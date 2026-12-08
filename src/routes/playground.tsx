@@ -205,7 +205,7 @@ function Playground() {
         ) : (
           <div className="mt-4 flex flex-wrap gap-3">
             <Button asChild>
-              <Link to="/auth" search={{ mode: "signup", next: "/developer" }}>Create account to get a key</Link>
+              <Link to="/auth" search={{ mode: "signin", next: "/developer" }}>Sign in to get a key</Link>
             </Button>
             <Button asChild variant="outline">
               <Link to="/auth" search={{ mode: "signin", next: "/developer" }}>Sign in</Link>

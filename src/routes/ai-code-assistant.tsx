@@ -128,7 +128,7 @@ function AiCodeAssistantPage() {
           <div className="mt-4 flex flex-wrap items-center gap-3">
             {signedIn === false ? (
               <Button asChild>
-                <Link to="/auth" search={{ mode: "signup" }}>
+                <Link to="/auth" search={{ mode: "signin" }}>
                   Sign in free to generate
                 </Link>
               </Button>

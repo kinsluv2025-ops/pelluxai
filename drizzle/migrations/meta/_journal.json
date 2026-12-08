@@ -393,6 +393,13 @@
       "when": 1796298037804,
       "tag": "0055_allow_namecheap_admin_credentials",
       "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1796751277928,
+      "tag": "0056_site_visits",
+      "breakpoints": true
     }
   ]
 }
