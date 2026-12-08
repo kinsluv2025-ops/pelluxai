@@ -76,7 +76,7 @@ export async function mailboxSend(db: any, box: { id: string; address: string },
   if (!domain || !local) return {error:"Invalid mailbox sender address."};
   if (!key) return { error: "Email sending isn't set up yet." };
   to = to.trim();
-  if (!/^[^\s@<>,]+@[^\s@<>,]+\.[^\s@<>,]+$/.test(to) || to.length > 254) return { error: "Enter a valid recipient address." };
+  if (to.length > 254 || !/^[^\s@<>,]+@[^\s@<>,.]+(?:\.[^\s@<>,.]+)+$/.test(to)) return { error: "Enter a valid recipient address." };
   subject = subject.trim().slice(0, 200); text = text.slice(0, 20000);
   if (!subject || !text.trim()) return { error: "Add a subject and a message." };
   const since = new Date(Date.now() - 86400_000).toISOString();

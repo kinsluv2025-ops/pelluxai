@@ -58,7 +58,6 @@ function AuthPage() {
   const sendSignupCode = useServerFn(startSignup);
   const [pendingEmail, setPendingEmail] = useState<string | null>(null);
   const [otp, setOtp] = useState("");
-  const [otpType, setOtpType] = useState<"signup" | "email">("signup");
   const [cooldown, setCooldown] = useState(0);
 
   useEffect(() => {
@@ -70,7 +69,6 @@ function AuthPage() {
   async function requestCode() {
     const r = await sendSignupCode({ data: { email, password, redirectTo: `${window.location.origin}/auth` } });
     if (!r.ok) throw new Error(r.error);
-    setOtpType(r.otpType);
     setPendingEmail(email.trim().toLowerCase());
     setOtp("");
     setCooldown(60);
@@ -80,7 +78,9 @@ function AuthPage() {
     if (!pendingEmail || value.length !== 6) return;
     setBusy(true);
     try {
-      const { error } = await supabase.auth.verifyOtp({ email: pendingEmail, token: value, type: otpType });
+      // The server never says whether the account already existed; try both code types.
+      let { error } = await supabase.auth.verifyOtp({ email: pendingEmail, token: value, type: "signup" });
+      if (error) ({ error } = await supabase.auth.verifyOtp({ email: pendingEmail, token: value, type: "email" }));
       if (error) throw new Error("That code is wrong or has expired.");
       toast.success("Email confirmed. Welcome to Pellux AI!");
       if (next) window.location.assign(next);

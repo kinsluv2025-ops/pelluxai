@@ -35,7 +35,7 @@ export async function startPelluxSignup(email: string, password: string, redirec
   }
   // Don't reveal whether an account already exists.
   if (!code) {
-    return { ok: true as const, otpType };
+    return { ok: true as const };
   }
   try {
     await sendTemplateEmail("project-code", key, {
@@ -46,5 +46,5 @@ export async function startPelluxSignup(email: string, password: string, redirec
     lastSent.delete(key);
     return { ok: false as const, error: "We couldn't send your code right now. Please try again." };
   }
-  return { ok: true as const, otpType };
+  return { ok: true as const };
 }

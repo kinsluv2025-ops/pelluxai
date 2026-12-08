@@ -99,17 +99,19 @@ const CONSOLE_BRIDGE = `<script>
     }
   };
   window.addEventListener("message", function (e) {
-    if (e.source === parent && e.data && e.data.__clickAiCapture) {
-      parent.postMessage({ __clickAiVideo: true, prompt: e.data.prompt, frame: frame() }, "*");
+    if (e.source === parent && e.origin === PARENT_ORIGIN && e.data && e.data.__clickAiCapture) {
+      parent.postMessage({ __clickAiVideo: true, prompt: e.data.prompt, frame: frame() }, PARENT_ORIGIN);
     }
   });
 })();
 </script>`;
 
 function withBridge(html: string) {
+  const origin = typeof window === "undefined" ? "" : window.location.origin;
+  const bridge = `<script>var PARENT_ORIGIN = ${JSON.stringify(origin).replace(/</g, "\\u003c")};</script>` + CONSOLE_BRIDGE;
   return html.includes("<head")
-    ? html.replace(/<head([^>]*)>/i, `<head$1>${CONSOLE_BRIDGE}`)
-    : CONSOLE_BRIDGE + html;
+    ? html.replace(/<head([^>]*)>/i, (_m, attrs: string) => `<head${attrs}>${bridge}`)
+    : bridge + html;
 }
 
 type ProjectFile = { path: string; content: string };
@@ -201,6 +203,8 @@ function RunPage() {
     function onMessage(event: MessageEvent) {
       // Only accept messages from our own preview frame.
       if (!previewFrame.current || event.source !== previewFrame.current.contentWindow) return;
+      // The preview runs in an opaque sandbox ("null") or, if not sandboxed, our own origin.
+      if (event.origin !== "null" && event.origin !== window.location.origin) return;
       const data = event.data as {
         __clickAiLog?: boolean;
         __clickAiVideo?: boolean;

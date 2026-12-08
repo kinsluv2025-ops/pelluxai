@@ -258,7 +258,7 @@ export const Route = createFileRoute("/api/public/project-fn/$projectId/$name")(
             const i: any = input;
             const to = String(i.to ?? "").trim(), subject = String(i.subject ?? "").trim().slice(0, 200), text = String(i.text ?? "").slice(0, 20000);
             const local = String(i.fromLocal ?? "noreply").trim().toLowerCase();
-            if (!/^[^\s@<>,]+@[^\s@<>,]+\.[^\s@<>,]+$/.test(to) || to.length > 254) return json({ error: "Enter a valid recipient address." }, 400);
+            if (to.length > 254 || !/^[^\s@<>,]+@[^\s@<>,.]+(?:\.[^\s@<>,.]+)+$/.test(to)) return json({ error: "Enter a valid recipient address." }, 400);
             if (!/^[a-z0-9._-]{1,64}$/.test(local)) return json({ error: "Enter a valid sender name, like noreply." }, 400);
             if (!subject || !text.trim()) return json({ error: "Add a subject and a message." }, 400);
             const sk = { project_id: projectId, name: APP_RESEND_SECRET };
