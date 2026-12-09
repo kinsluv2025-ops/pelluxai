@@ -33,7 +33,8 @@ export const createChatMedia = createServerFn({ method: 'POST' })
       if (!result.job) throw new Error('The video could not be saved.');
       content = encodeChatMedia({ kind: 'video', id: result.job.id, prompt: data.prompt });
     }
-    const { data: message, error: saveError } = await context.supabase.from('messages').insert({
+    const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+    const { data: message, error: saveError } = await supabaseAdmin.from('messages').insert({
       conversation_id: data.conversationId, user_id: context.userId, role: 'assistant', content,
     }).select('id, role, content, created_at').single();
     if (saveError || !message) throw new Error('Your media is saved in History, but could not be added to this chat.');

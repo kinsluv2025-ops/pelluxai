@@ -159,14 +159,8 @@ export const setProjectDomain = createServerFn({ method: "POST" })
       throw new Error("Could not save the domain.");
     }
     if (!saved?.length) throw new Error("Only the project owner can change its domain.");
-    // Register the hostname with Cloudflare for SaaS when configured; never blocks saving.
-    let hostingNote: string | null = null;
-    if (data.domain) {
-      try {
-        const r = await (await import("@/lib/cloudflare-saas.server")).ensureCustomHostname(data.domain);
-        if (r.configured && !r.result.ok) hostingNote = r.result.message;
-      } catch { hostingNote = "Secure hosting setup could not start yet; Check DNS will retry."; }
-    }
+    // Saving a domain is not proof of ownership; Check DNS starts hosting.
+    const hostingNote = data.domain ? "Check DNS to verify ownership before secure hosting starts." : null;
     return { ok: true, hostingNote };
   });
 
@@ -187,14 +181,15 @@ export const verifyProjectDomain = createServerFn({ method: "POST" })
     const result = await verifyStoredProjectDns(supabaseAdmin, data.projectId, domain);
     if (!result.available) throw new Error(result.message);
     const verified = result.verified;
-    try { await (await import("@/lib/cloudflare-saas.server")).ensureCustomHostname(domain); } catch { /* status shown separately */ }
     const { error } = await (context.supabase as any)
       .from("projects")
       .update({ custom_domain_verified: verified })
       .eq("id", data.projectId)
-      .eq("user_id", context.userId);
+      .eq("user_id", context.userId)
+      .eq("custom_domain", domain);
     if (error) throw new Error("Could not save domain verification");
     if (verified) {
+      try { await (await import("@/lib/cloudflare-saas.server")).ensureCustomHostname(domain); } catch { /* status shown separately */ }
       try { await (await import("@/lib/notify.server")).sendPendingNotificationEmails(context.userId); } catch { /* best-effort */ }
     }
     return { verified, message: result.message };

@@ -127,7 +127,9 @@ export const Route = createFileRoute("/api/chat")({
                   });
                   signal.throwIfAborted();
                   if (data.conversationId) {
-                    const { error } = await auth.supabase.from("messages").insert({
+                    const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+                    // The conversation owner was checked before generation; only server output gets this role.
+                    const { error } = await supabaseAdmin.from("messages").insert({
                       conversation_id: data.conversationId, user_id: auth.userId,
                       role: "assistant", content: result.reply,
                     });

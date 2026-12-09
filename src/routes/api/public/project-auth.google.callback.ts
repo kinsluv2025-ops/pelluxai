@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { projectGoogleOrigin } from '@/lib/project-google-origin';
 
 const page = (msg: string, ok: boolean) =>
   new Response(
@@ -12,6 +13,9 @@ export const Route = createFileRoute("/api/public/project-auth/google/callback")
     handlers: {
       GET: async ({ request }) => {
         const url = new URL(request.url);
+        let origin: string;
+        try { origin = projectGoogleOrigin(url.origin, import.meta.env.DEV); }
+        catch { return page('Invalid sign-in address.', false); }
         const code = url.searchParams.get("code");
         const state = url.searchParams.get("state");
         if (!code || !state) return page("Sign-in was cancelled.", false);
@@ -28,7 +32,7 @@ export const Route = createFileRoute("/api/public/project-auth/google/callback")
               code,
               client_id: row.google_client_id,
               client_secret: row.google_client_secret,
-              redirect_uri: `${url.origin}/api/public/project-auth/google/callback`,
+              redirect_uri: `${origin}/api/public/project-auth/google/callback`,
               grant_type: "authorization_code",
             }),
           });

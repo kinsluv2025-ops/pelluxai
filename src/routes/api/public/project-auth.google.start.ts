@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { projectGoogleOrigin } from '@/lib/project-google-origin';
 
 // Starts Google sign-in with a project owner's own Google OAuth client.
 export const Route = createFileRoute("/api/public/project-auth/google/start")({
@@ -6,6 +7,9 @@ export const Route = createFileRoute("/api/public/project-auth/google/start")({
     handlers: {
       GET: async ({ request }) => {
         const url = new URL(request.url);
+        let origin: string;
+        try { origin = projectGoogleOrigin(url.origin, import.meta.env.DEV); }
+        catch { return new Response('Invalid sign-in address.', { status: 400 }); }
         const project = url.searchParams.get("project") ?? "";
         const nonce = url.searchParams.get("nonce") ?? "";
         if (!/^[0-9a-f-]{36}$/i.test(project) || !/^[a-f0-9]{32,64}$/.test(nonce)) {
@@ -19,7 +23,7 @@ export const Route = createFileRoute("/api/public/project-auth/google/start")({
         const state = await auth.createOAuthState(project, nonce);
         const params = new URLSearchParams({
           client_id: row.google_client_id,
-          redirect_uri: `${url.origin}/api/public/project-auth/google/callback`,
+          redirect_uri: `${origin}/api/public/project-auth/google/callback`,
           response_type: "code",
           scope: "openid email profile",
           state,

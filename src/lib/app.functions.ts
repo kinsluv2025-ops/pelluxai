@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { chatMessageInput } from './chat-message-input';
 
 import { requireActiveUser } from "@/lib/active-user.server";
 import {
@@ -144,14 +145,7 @@ export const listMessages = createServerFn({ method: "GET" })
 export const saveMessage = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
   .validator((input: { conversationId: string; role: string; content: string }) =>
-    z
-      .object({
-        conversationId: z.string().uuid(),
-        // System instructions are server-owned; callers may only save user/assistant turns.
-        role: z.enum(["user", "assistant"]),
-        content: z.string().min(1).max(16_000),
-      })
-      .parse(input),
+    chatMessageInput.parse(input),
   )
   .handler(async ({ data, context }) => {
     const { data: row, error } = await context.supabase

@@ -1,5 +1,10 @@
 # Pellux AI roadmap
 
+## Selected security fixes
+- [x] Require verified DNS ownership before hosting registration, including the save/check sibling paths and hostname-scoped verification writes.
+- [x] Reject caller-supplied assistant roles, protect direct database insert/update, and preserve interrupted replies as display-only text; trusted server chat/media saves remain available.
+- [x] Restrict Google start and callback to the same approved Pellux origins; 22 regression tests pass and a temporary signed-in account confirms normal messages succeed while forged replies and role conversion fail.
+
 ## VibeSave owner-only Admin and visitors
 - [x] Restore Pellux AI registration; close only VibeSave registration server-side and remove its sign-up page.
 - [x] VibeSave Admin shows visitors, countries, devices and sources only to kinsluv2025@gmail.com; sign-up refused server-side; checked on desktop and phone.

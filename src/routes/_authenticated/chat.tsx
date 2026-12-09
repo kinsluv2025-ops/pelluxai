@@ -197,6 +197,7 @@ function ChatPage() {
   const [model, setModel] = useState<string>(DEFAULT_TEXT_MODEL);
   const [input, setInput] = useDraft(`chat:${c ?? "new"}`);
   const [streaming, setStreaming] = useState("");
+  const [localReplies, setLocalReplies] = useState<Record<string, UIMessage[]>>({});
   const [busy, setBusy] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [creationMode, setCreationMode] = useState<'chat' | 'image' | 'video'>('chat');
@@ -222,7 +223,7 @@ function ChatPage() {
     enabled: Boolean(c),
   });
 
-  const list = (messages.data ?? []) as UIMessage[];
+  const list = [...((messages.data ?? []) as UIMessage[]), ...(c ? localReplies[c] ?? [] : [])];
 
   useEffect(() => {
     const el = messagesRef.current;
@@ -326,8 +327,9 @@ function ChatPage() {
       try {
         if (full.trim() && !saved) {
           const content = controller.signal.aborted ? `${full}\n\n_Stopped._` : `${full}\n\n_Reply interrupted._`;
-          const row = await saveMessage({ data: { conversationId, role: "assistant", content } });
-          queryClient.setQueryData<UIMessage[]>(["messages", conversationId], current => [...(current ?? []), row as UIMessage]);
+          // Interrupted text is display-only; it cannot become trusted model history.
+          const row: UIMessage = { id: crypto.randomUUID(), role: "assistant", content, created_at: new Date().toISOString() };
+          setLocalReplies(current => ({ ...current, [conversationId]: [...(current[conversationId] ?? []), row] }));
         }
         await queryClient.invalidateQueries({ queryKey: ["messages", conversationId] });
         setStreaming("");
@@ -397,7 +399,8 @@ function ChatPage() {
         setInput(content);
         setAttachments(files);
         const reason = error instanceof Error ? error.message : 'Media creation could not start.';
-        await saveMessage({ data: { conversationId, role: 'assistant', content: `${intent === 'video' ? 'Video' : 'Image'} creation could not finish: ${reason}` } });
+        const row: UIMessage = { id: crypto.randomUUID(), role: 'assistant', content: `${intent === 'video' ? 'Video' : 'Image'} creation could not finish: ${reason}`, created_at: new Date().toISOString() };
+        setLocalReplies(current => ({ ...current, [conversationId]: [...(current[conversationId] ?? []), row] }));
         await queryClient.invalidateQueries({ queryKey: ['messages', conversationId] });
         throw error;
       } finally { setMediaBusy(false); setMediaStatus(''); }
