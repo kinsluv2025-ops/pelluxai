@@ -22,13 +22,15 @@ export async function recordPublishedVisit(db: any, request: Request, path: stri
 /** Summary of a published project's own page views, for that project's verified app owner only (caller checks). */
 export async function publishedVisitSummary(db: any, projectId: string, days: number) {
   const span = Math.min(90, Math.max(1, Math.floor(days)));
-  const { data: project } = await db.from("projects").select("published_slug").eq("id", projectId).maybeSingle();
+  const { data: project, error: projectError } = await db.from("projects").select("published_slug").eq("id", projectId).maybeSingle();
+  if (projectError) throw new Error("Visitor counts are temporarily unavailable.");
   if (!project?.published_slug) return { days: span, ...summarizeVisits([]) };
   const since = new Date(Date.now() - span * 86400000).toISOString();
   const rows: VisitRow[] = [];
   for (let from = 0; from < 50000; from += 1000) {
-    const { data } = await db.from("site_visits").select("session_id,path,country,device,referrer,created_at")
+    const { data, error } = await db.from("site_visits").select("session_id,path,country,device,referrer,created_at")
       .eq("path", `/p/${project.published_slug}`).gte("created_at", since).order("created_at").range(from, from + 999);
+    if (error) throw new Error("Visitor counts are temporarily unavailable.");
     rows.push(...((data ?? []) as VisitRow[]));
     if (!data || data.length < 1000) break;
   }

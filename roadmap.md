@@ -1,5 +1,9 @@
 # Pellux AI roadmap
 
+## VibeSave owner-only Admin and visitors
+- [x] Restore Pellux AI registration; close only VibeSave registration server-side and remove its sign-up page.
+- [ ] Finish VibeSave visitor/country/device/download analytics, verify owner and non-owner access, and publish the shared service updates.
+
 ## Clear project domain settings
 - [x] Categorize copyable website, project ownership and SSL records, with provider-specific guidance and independent DNS/SSL/hostname/publication states; live DNS unchanged.
 - [x] Verify signed-in desktop/phone settings and clipboard actions; 11 domain regression tests pass, preview build OK, no browser errors. YDM shows DNS verified and SSL active separately from pending hostname routing.

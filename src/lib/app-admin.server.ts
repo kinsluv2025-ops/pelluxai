@@ -8,6 +8,8 @@ export const EXTRA_APP_ADMINS: Record<string, readonly string[]> = {
 export async function checkAppAdmin(db: any, projectId: string, accountId: string): Promise<boolean> {
   const { data: acct } = await db.from("project_accounts").select("email, email_verified").eq("id", accountId).eq("project_id", projectId).maybeSingle();
   if (!acct?.email || !acct.email_verified) return false;
+  // This app's owner requested a fixed owner-only Admin identity, even if project ownership changes.
+  if (projectId === "4cbbd551-5c10-459f-816c-90bfaa1ef40a" && String(acct.email).toLowerCase() !== "kinsluv2025@gmail.com") return false;
   if ((EXTRA_APP_ADMINS[projectId] ?? []).includes(String(acct.email).toLowerCase())) return true;
   const { data: project } = await db.from("projects").select("user_id").eq("id", projectId).maybeSingle();
   if (!project?.user_id) return false;

@@ -1,8 +1,12 @@
 import { VIBESAVE_PREVIEW_PROJECT_ID } from "./vibesave-preview";
+import signInSource from "@/project-templates/vibesave/sign-in.tsx.txt?raw";
 
 type File = { path: string; content: string };
 export const VIBESAVE_CLOUD_PATH = "src/lib/pellux-cloud.ts";
 const marker = "export const PELLUX_CLOUD_CONNECTED = true;";
+export function vibeSaveSignInFile() {
+  return { path: "src/components/SignInPage.tsx", content: signInSource };
+}
 
 /** The saved adapter, not a project ID alone, decides whether preview uses real Cloud. */
 export function hasVibeSaveCloud(files: File[]) {

@@ -102,11 +102,6 @@ export const Route = createFileRoute("/api/public/project-fn/$projectId/$name")(
             if (acct?.id) await ad.ensureProfile(adb, projectId, acct);
             return json({ isAdmin, user: acct ?? null });
           }
-          if (input.action === "visits") {
-            if (!isAdmin) return json({ error: "forbidden" }, 403);
-            const { publishedVisitSummary } = await import("@/lib/published-visits.server");
-            return json(await publishedVisitSummary(adb, projectId, Number((input as any).days) || 30));
-          }
           const q = (input as any).query;
           if (!q || typeof q !== "object" || !["select", "insert", "upsert", "update", "delete"].includes(q.op) || typeof q.table !== "string") return json({ error: "invalid_body" }, 400);
           const r: any = await ad.runAppQuery(adb, projectId, { accountId: acct?.id ?? null, isAdmin }, q);
@@ -230,6 +225,10 @@ export const Route = createFileRoute("/api/public/project-fn/$projectId/$name")(
             return json({ plan });
           }
           if (!isAdmin) return json({ error: "forbidden" }, 403);
+          if (input.action === "visits") {
+            const { publishedVisitSummary } = await import("@/lib/published-visits.server");
+            return json(await publishedVisitSummary(db, projectId, Number(input["days"]) || 30));
+          }
           if (["mail-alias-list", "mail-alias-save", "mail-alias-delete", "mail-logs", "mail-domain-list", "mail-domain-save", "mail-domain-check"].includes(input.action ?? "")) {
             const { APP_RESEND_SECRET } = await import("@/lib/app-admin.server");
             const key = ((await (db as any).from("project_secrets").select("value").match({ project_id: projectId, name: APP_RESEND_SECRET }).maybeSingle()).data?.value as string | undefined) ?? (projectId === "33ff486c-f5db-46f1-af5f-ffee106d9497" ? process.env["RESEND_API_KEY"] || null : null);
