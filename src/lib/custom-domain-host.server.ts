@@ -11,14 +11,30 @@ const dnsCheckTimes = new Map<string, number>();
  * ownership was verified keeps its own origin (needed for in-app sign-in),
  * because that origin belongs solely to the project owner.
  */
-function pageHeaders(ownOrigin: boolean): Record<string, string> {
+export function pageHeaders(ownOrigin: boolean, forwarded = false): Record<string, string> {
   return {
     "content-type": "text/html; charset=utf-8",
-    "content-security-policy": publishedSandbox(ownOrigin),
+    // Forwarding headers are public input, never proof of the browser's origin.
+    "content-security-policy": publishedSandbox(ownOrigin && !forwarded),
     "x-content-type-options": "nosniff",
     "referrer-policy": "strict-origin-when-cross-origin",
-    "cache-control": "public, max-age=30",
+    "cache-control": forwarded ? "no-store" : "public, max-age=30",
+    "vary": "X-Custom-Domain, X-Forwarded-Host",
   };
+}
+
+export function customDomainTarget(request: Request): { host: string; forwarded: boolean } | null {
+  const actualHost = new URL(request.url).hostname.toLowerCase();
+  if (!OWN_HOSTS.test(actualHost)) return { host: actualHost, forwarded: false };
+  // Accept proxy targets only on the production origin, not preview or localhost.
+  if (actualHost !== "pelluxai.com" && actualHost !== "www.pelluxai.com") return null;
+  const custom = request.headers.get("x-custom-domain");
+  const forwarded = request.headers.get("x-forwarded-host");
+  const host = (custom ?? forwarded ?? "").toLowerCase();
+  if (custom !== null && forwarded !== null && custom.toLowerCase() !== forwarded.toLowerCase()) return null;
+  if (host.length > 253 || !/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(host)) return null;
+  if (OWN_HOSTS.test(host) || /\.pelluxai\.(com|app)$/.test(host)) return null;
+  return { host, forwarded: true };
 }
 
 /**
@@ -35,7 +51,9 @@ export function isAppOwnedPath(pathname: string): boolean {
 /** Serves published projects on name.pelluxai.app (or name.pelluxai.com) or on a user's custom domain. */
 export async function serveCustomDomain(request: Request): Promise<Response | null> {
   const url = new URL(request.url);
-  const host = (url.hostname || "").toLowerCase();
+  const target = customDomainTarget(request);
+  if (!target) return null;
+  const { host, forwarded } = target;
   if (!host || OWN_HOSTS.test(host)) return null;
   if (request.method !== "GET" && request.method !== "HEAD") return null;
   if (isAppOwnedPath(url.pathname)) return null;
@@ -50,9 +68,10 @@ export async function serveCustomDomain(request: Request): Promise<Response | nu
     return null;
   } else {
     query = query.in("custom_domain", [host, host.replace(/^www\./, "")]);
+    if (forwarded) query = query.eq("custom_domain_verified", true);
   }
   const { data: project } = await query.limit(1).maybeSingle();
-  if (!project) return sub ? new Response("This project is not published.", { status: 404 }) : null;
+  if (!project) return sub || forwarded ? new Response("This project is not published or its domain is not verified.", { status: 404, headers: { "cache-control": "no-store" } }) : null;
   const { data: file } = await supabaseAdmin
     .from("project_files")
     .select("content")
@@ -82,6 +101,6 @@ export async function serveCustomDomain(request: Request): Promise<Response | nu
     } catch { /* DNS outages must not enable an unverified origin. */ }
   }
   return new Response(await renderPublishedHtml(supabaseAdmin, project.id, file.content), {
-    headers: pageHeaders(ownOrigin),
+    headers: pageHeaders(ownOrigin, forwarded),
   });
 }
