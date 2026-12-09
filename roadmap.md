@@ -2,7 +2,7 @@
 
 ## VibeSave owner-only Admin and visitors
 - [x] Restore Pellux AI registration; close only VibeSave registration server-side and remove its sign-up page.
-- [ ] Finish VibeSave visitor/country/device/download analytics, verify owner and non-owner access, and publish the shared service updates.
+- [x] VibeSave Admin shows visitors, countries, devices and sources only to kinsluv2025@gmail.com; sign-up refused server-side; checked on desktop and phone.
 
 ## Clear project domain settings
 - [x] Categorize copyable website, project ownership and SSL records, with provider-specific guidance and independent DNS/SSL/hostname/publication states; live DNS unchanged.
