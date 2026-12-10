@@ -57,6 +57,17 @@ export default {
         u.pathname = "/api/public" + u.pathname;
         request = new Request(u.toString(), request);
       }
+      // Cloudflare Workers forward custom domains as pelluxai.com/__cd/<host>/<path>,
+      // because the hosting edge strips forwarding headers. Restore the path and
+      // carry the host as the usual (still untrusted) forwarding header.
+      const cd = /^\/__cd\/([a-z0-9.-]{1,253})(\/.*)?$/i.exec(u.pathname);
+      if (cd && /^(www\.)?pelluxai\.com$/.test(u.hostname)) {
+        u.pathname = cd[2] || "/";
+        const headers = new Headers(request.headers);
+        headers.set("x-custom-domain", cd[1].toLowerCase());
+        headers.delete("x-forwarded-host");
+        request = new Request(u.toString(), new Request(request, { headers }));
+      }
       const { serveCustomDomain } = await import("./lib/custom-domain-host.server");
       // A failure here must not break the page, but it must stay visible: a
       // silently swallowed error looks exactly like "the request was not for a
