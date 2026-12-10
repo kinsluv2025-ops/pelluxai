@@ -64,7 +64,7 @@ export default {
       if (cd && /^(www\.)?pelluxai\.com$/.test(u.hostname)) {
         u.pathname = cd[2] || "/";
         const headers = new Headers(request.headers);
-        headers.set("x-custom-domain", cd[1].toLowerCase());
+        headers.set("x-custom-domain", (cd[1] ?? "").toLowerCase());
         headers.delete("x-forwarded-host");
         request = new Request(u.toString(), new Request(request, { headers }));
       }
