@@ -316,6 +316,7 @@
 - [ ] Connect Cloudflare API in new workspace: blocked because the connection request was declined.
 
 ## Custom tags and HilltopAds files
+- [x] Add Admin live public checks for saved verification meta tags and root text files, with explicit unavailable and mismatch results.
 - [x] Add project settings and menu controls for verification meta tags, ad code, and root text files.
 - [x] Add Admin → HilltopAds with project selection for owner-managed tags and uploads.
 - [x] Include ad-snippet upload so the owner can supply HilltopAds code themselves.
