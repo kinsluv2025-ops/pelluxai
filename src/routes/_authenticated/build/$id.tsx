@@ -74,6 +74,7 @@ import {
 import { ProjectHistoryDialog } from "@/components/project-history-dialog";
 import { BuildDetailsTimeline, type BuildRun, type BuildStep } from "@/components/build-details-timeline";
 import { PlanDetails } from "@/components/plan-details";
+import { MessageActions } from "@/components/message-actions";
 import { askProjectQuestion, planProjectChanges, reviewBuildRequest, suggestNextSteps } from "@/lib/project-build.functions";
 import { withAnswers, type BuildQuestion } from "@/lib/build-review";
 import { cn } from "@/lib/utils";
@@ -1105,7 +1106,7 @@ ${t}` : t);
               </div>
             )}
             {chatLog.length > 0 && (
-              <div className="max-h-[28rem] space-y-3 overflow-y-auto text-xs">
+              <div className="space-y-4 text-xs">
                 {chatLog.map((c, i) => (
                   <div key={i} className="space-y-1">
                     {c.images?.length ? (
@@ -1118,22 +1119,15 @@ ${t}` : t);
                       </div>
                     ) : null}
                     <p className="ml-6 rounded-2xl rounded-br-sm bg-primary/15 px-3 py-2 font-medium">{c.q}</p>
-                    <div className="mr-6 space-y-2 rounded-2xl rounded-bl-sm border border-border bg-background px-3 py-2">
-                      <p className="whitespace-pre-wrap text-foreground/90">{c.a}</p>
-                      <div className="rounded-lg border border-primary/30 bg-primary/5 p-2">
-                        <p className="mb-1.5 text-[11px] text-muted-foreground">Want Pellux to make these changes in your project?</p>
-                        <Button
-                          size="sm"
-                          className="h-7 w-full rounded-full text-[11px]"
-                          aria-label="Switch to Build & apply" title="Switch to Build & apply"
-                          disabled={propose.isPending}
-                          onClick={() => {
-                            enterBuild();
-                            propose.mutate(`${c.q}\n\nApply this agreed approach:\n${c.a}`);
-                          }}
-                        >
-                          <Wand2 className="size-4" /> Switch to Build &amp; apply
-                        </Button>
+                    <div className="mr-6 space-y-1.5 px-1">
+                      <p className="whitespace-pre-wrap leading-relaxed text-foreground/90">{c.a}</p>
+                      <div className="flex flex-wrap items-center justify-between gap-1">
+                        <MessageActions text={c.a} retryDisabled={ask.isPending} onRetry={() => ask.mutate(c.q)} />
+                        <button type="button" disabled={propose.isPending} aria-label="Switch to Build & apply" title="Switch to Build & apply"
+                          onClick={() => { enterBuild(); propose.mutate(`${c.q}\n\nApply this agreed approach:\n${c.a}`); }}
+                          className="flex shrink-0 items-center gap-1 rounded-full border border-primary/40 px-2.5 py-1 text-[11px] font-medium text-primary transition-colors hover:bg-primary/10 disabled:opacity-50">
+                          <Wand2 className="size-3.5" /> Build this
+                        </button>
                       </div>
                     </div>
                   </div>
@@ -1151,7 +1145,7 @@ ${t}` : t);
                 busy={propose.isPending}
               />
             )}
-            <BuildDetailsTimeline runs={runs} onPreview={() => { setShowPreview(true); setMobileTab("canvas"); }} />
+            <BuildDetailsTimeline runs={runs} onPreview={() => { setShowPreview(true); setMobileTab("canvas"); }} onRetry={(p) => { setInstruction(p); toast.message("Request put back in the message box — press send to retry"); }} />
             {plan && !propose.isPending && planOptions.length > 1 && (
               <div className="space-y-2 text-xs">
                 <p className="font-medium">Choose how to build ({planOptions.length} options)</p>
