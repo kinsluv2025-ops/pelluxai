@@ -14,7 +14,7 @@ const NAMES = ["bot-control", "bot-tick", "lbank-balance", "mail-store", "app-ad
 const SECRET_KEYS = new Set(["lbank_api_key", "lbank_secret_key", "api_key", "secret_key", "supabase_key", "vps_api_key"]);
 const body = z
   .object({
-    action: z.enum(["status", "start", "stop", "balance", "get-config", "set-config", "get-stats", "test-keys", "volume-hourly", "get-state", "set-state", "whoami", "visits", "tags-get", "tags-save", "tags-file", "list-users", "get-payments", "set-payments", "set-password", "query", "get-plan", "resend-status", "resend-save", "resend-clear", "resend-test", "resend-verify", "mail-send", "mail-list", "mbx-create", "mbx-list", "mbx-delete", "mbx-password", "mbx-login", "mbx-logout", "mbx-messages", "mbx-send", "mail-alias-list", "mail-alias-save", "mail-alias-delete", "mail-logs", "mail-domain-list", "mail-domain-save", "mail-domain-check", "account-settings", "account-save", "mail-billing", "mail-checkout", "mail-portal", "mbx-settings", "mbx-settings-save", "mbx-recovery", "mbx-forgot", "mbx-reset", "mbx-change-password"]).optional(),
+    action: z.enum(["status", "start", "stop", "balance", "get-config", "set-config", "get-stats", "test-keys", "volume-hourly", "get-state", "set-state", "whoami", "visits", "tags-get", "tags-save", "tags-file", "socials-get", "socials-save", "list-users", "get-payments", "set-payments", "set-password", "query", "get-plan", "resend-status", "resend-save", "resend-clear", "resend-test", "resend-verify", "mail-send", "mail-list", "mbx-create", "mbx-list", "mbx-delete", "mbx-password", "mbx-login", "mbx-logout", "mbx-messages", "mbx-send", "mail-alias-list", "mail-alias-save", "mail-alias-delete", "mail-logs", "mail-domain-list", "mail-domain-save", "mail-domain-check", "account-settings", "account-save", "mail-billing", "mail-checkout", "mail-portal", "mbx-settings", "mbx-settings-save", "mbx-recovery", "mbx-forgot", "mbx-reset", "mbx-change-password"]).optional(),
     state: z.string().max(1_500_000).optional(),
     hours: z.number().int().min(1).max(720).optional(),
     filled: z.boolean().optional(),
@@ -345,6 +345,30 @@ export const Route = createFileRoute("/api/public/project-fn/$projectId/$name")(
             if (r.ok) return json({ ok: true, to: me?.email });
             const msg = r.status === 401 || r.status === 403 ? "Resend rejected the key or sender. Check the key and use a sender on a domain you verified in Resend." : "Resend couldn't send the test email right now.";
             return json({ error: msg }, 400);
+          }
+          if (input.action === "socials-get" || input.action === "socials-save") {
+            // Owner-only social links, written as a small source file the app imports, so visitors read them without any request.
+            const path = "src/lib/socials.ts";
+            const { data: ex } = await (db as any).from("project_files").select("id, content").match({ project_id: projectId, path }).maybeSingle();
+            const parse = (c: string) => { try { return JSON.parse(c.replace(/^[\s\S]*?export default /, "").replace(/;\s*$/, "")); } catch { return []; } };
+            if (input.action === "socials-get") return json({ links: ex ? parse(ex.content) : [] });
+            const allowed = ["instagram", "tiktok", "x", "youtube", "facebook", "telegram", "whatsapp", "website"];
+            const raw = Array.isArray((input as any).links) ? (input as any).links.slice(0, 12) : null;
+            if (!raw) return json({ error: "invalid_body" }, 400);
+            const links: { platform: string; url: string }[] = [];
+            for (const l of raw) {
+              const platform = String(l?.platform ?? ""), url = String(l?.url ?? "").trim();
+              if (!url) continue;
+              if (!allowed.includes(platform)) return json({ error: "Unknown platform." }, 400);
+              let u: URL; try { u = new URL(url); } catch { return json({ error: `Not a valid link: ${url.slice(0, 80)}` }, 400); }
+              if (u.protocol !== "https:" || url.length > 300) return json({ error: "Links must start with https:// and be under 300 characters." }, 400);
+              links.push({ platform, url: u.toString() });
+            }
+            const content = `// Saved from the Admin panel.\nexport default ${JSON.stringify(links, null, 2)};\n`;
+            const { data: owner } = await (db as any).from("projects").select("user_id").eq("id", projectId).maybeSingle();
+            const { error } = ex ? await (db as any).from("project_files").update({ content, updated_at: new Date().toISOString() }).eq("id", ex.id) : await (db as any).from("project_files").insert({ project_id: projectId, user_id: owner?.user_id, path, content });
+            if (error) return json({ error: "Could not save links." }, 500);
+            return json({ ok: true, links });
           }
           if (input.action?.startsWith("tags-")) {
             // Owner-only HilltopAds/verification controls for the app's own home page and root .txt files.
