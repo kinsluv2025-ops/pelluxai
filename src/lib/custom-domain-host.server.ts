@@ -60,7 +60,7 @@ export async function serveCustomDomain(request: Request): Promise<Response | nu
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
   const sub = host.match(/^([a-z0-9][a-z0-9-]{1,47})\.pelluxai\.(?:com|app)$/)?.[1];
-  let query = (supabaseAdmin as any).from("projects").select("id, custom_domain, custom_domain_verified").eq("is_published", true);
+  let query = (supabaseAdmin as any).from("projects").select("id, published_slug, custom_domain, custom_domain_verified").eq("is_published", true);
   if (sub) {
     if (RESERVED_SUBS.has(sub)) return null;
     query = query.eq("published_slug", sub);
@@ -99,6 +99,13 @@ export async function serveCustomDomain(request: Request): Promise<Response | nu
         }
       }
     } catch { /* DNS outages must not enable an unverified origin. */ }
+  }
+  if (request.method === "GET" && project.published_slug) {
+    // Count visits on custom domains and subdomains under the same project path as /p/<slug>.
+    try {
+      const { recordPublishedVisit } = await import("@/lib/published-visits.server");
+      await recordPublishedVisit(supabaseAdmin, request, `/p/${project.published_slug}`);
+    } catch { /* analytics must never block the page */ }
   }
   return new Response(await renderPublishedHtml(supabaseAdmin, project.id, file.content), {
     headers: pageHeaders(ownOrigin, forwarded),
