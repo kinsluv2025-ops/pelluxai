@@ -12,9 +12,10 @@ import { BuildPanel, DatabasePanel, SecurityPanel, SeoPanel, StoragePanel } from
 import { ProjectAuthSettings } from "@/components/project-auth-settings";
 import { SITE_URL } from "@/lib/site";
 import { ProjectEmailDomain } from "@/components/project-email-domain";
+import { ProjectCustomTags } from "@/components/project-custom-tags";
 
 type Section =
-  | "cloud" | "analytics" | "database" | "users" | "storage" | "ai" | "agents" | "payments" | "emails";
+  | "cloud" | "analytics" | "database" | "users" | "storage" | "ai" | "agents" | "payments" | "emails" | "tags";
 
 type Item = { id: string; label: string; icon: ComponentType<{ className?: string }> };
 
@@ -33,6 +34,7 @@ const MAIN: Item[] = [
   { id: "payments", label: "Payments", icon: CreditCard },
   { id: "emails", label: "Emails", icon: Mail },
   { id: "domains", label: "Domains", icon: Globe },
+  { id: "tags", label: "HilltopAds · Tags & files", icon: FileText },
   { id: "connectors", label: "Connectors", icon: Plug },
 ];
 
@@ -55,6 +57,8 @@ function CopyRow({ label, value }: { label: string; value: string }) {
 function SectionBody({ section, projectId }: { section: Section; projectId: string }) {
   const fnBase = `${SITE_URL}/api/public/project-fn/${projectId}`;
   switch (section) {
+    case "tags":
+      return <ProjectCustomTags projectId={projectId} />;
     case "cloud":
       return (
         <div className="space-y-6">

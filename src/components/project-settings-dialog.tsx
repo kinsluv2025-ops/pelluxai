@@ -24,6 +24,7 @@ import { ProjectCodeProtection } from "@/components/project-code-protection";
 import { BuildPanel, DatabasePanel, DatabaseStatus, SecurityPanel, SeoPanel, StoragePanel } from "@/components/project-health-panels";
 import { DomainRecordList } from "@/components/domain-record-list";
 import { domainReadiness } from "@/lib/domain-readiness";
+import { ProjectCustomTags } from "@/components/project-custom-tags";
 
 function CopyCell({ value, wrap = false }: { value: string; wrap?: boolean }) {
   return (
@@ -153,8 +154,10 @@ export function ProjectSettingsDialog({
             <TabsTrigger value="database">Database</TabsTrigger>
             <TabsTrigger value="backend">Data</TabsTrigger>
             <TabsTrigger value="checks">Checks</TabsTrigger>
+            <TabsTrigger value="tags">Tags & files</TabsTrigger>
             <TabsTrigger value="advanced">Advanced</TabsTrigger>
           </TabsList>
+          <TabsContent value="tags"><ProjectCustomTags projectId={projectId} /></TabsContent>
           <TabsContent value="backend" className="space-y-6">
             <DatabasePanel projectId={projectId} />
             <StoragePanel projectId={projectId} />

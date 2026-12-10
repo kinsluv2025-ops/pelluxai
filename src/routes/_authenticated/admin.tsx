@@ -36,6 +36,7 @@ import { AdminConnectorsPanel } from "@/components/admin-connectors-panel";
 import { AdminProjectKeysPanel } from "@/components/admin-project-keys-panel";
 import { AdminOtherKeysPanel } from "@/components/admin-other-keys-panel";
 import { AdminCloudflarePanel } from "@/components/admin-cloudflare-panel";
+import { AdminProjectTags } from "@/components/admin-project-tags";
 
 const ROLES: AdminRole[] = ["SUPER_ADMIN", "ADMIN", "SUPPORT", "MODERATOR", "ANALYST"];
 type RoleOption = AdminRole | "NONE";
@@ -95,7 +96,7 @@ function AdminPage() {
   // A shared audit-log link opens straight on the audit tab.
   const urlTab = Route.useSearch().tab;
   const [tab, setTab] = useState<
-    "dashboard" | "analytics" | "ratings" | "users" | "plans" | "payments" | "providers" | "project-keys" | "connectors" | "usage" | (typeof TABLES)[number]["id"]
+    "dashboard" | "analytics" | "ratings" | "hilltopads" | "users" | "plans" | "payments" | "providers" | "project-keys" | "connectors" | "usage" | (typeof TABLES)[number]["id"]
   >(
     (urlTab as "dashboard") ?? "dashboard",
   );
@@ -212,6 +213,7 @@ function AdminPage() {
             { id: "dashboard", label: "Dashboard" },
             { id: "analytics", label: "Visitors" },
             { id: "ratings", label: "Reply ratings" },
+            { id: "hilltopads", label: "HilltopAds" },
             { id: "users", label: "Users" },
             { id: "plans", label: "Plans & Pricing" },
             { id: "payments", label: "Payments" },
@@ -408,6 +410,7 @@ function AdminPage() {
 
       {tab === "analytics" && <VisitorsPanel />}
       {tab === "ratings" && <RatingsPanel />}
+      {tab === "hilltopads" && <AdminProjectTags />}
       {tab === "plans" && <AdminPricingPanel />}
       {tab === "payments" && <PaymentsPanel />}
       {tab === "project-keys" && <AdminProjectKeysPanel />}

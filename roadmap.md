@@ -314,3 +314,10 @@
 - [ ] Send and verify a mailbox test: blocked by missing CNAME rsend.pelluxai.com → send.forge.rmta.net and awaiting the recipient address; inbox placement requires recipient confirmation or authorized inbox access.
 - [x] Rename ydm.com to nameydm.com in YDM
 - [ ] Connect Cloudflare API in new workspace: blocked because the connection request was declined.
+
+## Custom tags and HilltopAds files
+- [x] Add project settings and menu controls for verification meta tags, ad code, and root text files.
+- [x] Add Admin → HilltopAds with project selection for owner-managed tags and uploads.
+- [x] Include ad-snippet upload so the owner can supply HilltopAds code themselves.
+- [x] Verify tags, ad code and ads.txt save/reload as a temporary signed-in project owner on phone/tablet, with no page errors or horizontal overflow.
+- [x] Provide ad-code controls for the owner to enter the HilltopAds snippet themselves; do not invent or activate ad code.
