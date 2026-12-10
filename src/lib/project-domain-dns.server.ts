@@ -14,7 +14,7 @@ export function pelluxDnsRecords(domain: string, projectId: string): HostingDnsR
   const hosts = d.split(".").length > 2 && !d.startsWith("www.") ? [d] : [apex, `www.${apex}`];
   const value = `pellux_verify=${projectId}`;
   return [
-    ...hosts.flatMap(name => PELLUX_IPS.map(value => ({ type: "A" as const, name, value }))),
+    ...hosts.map(name => ({ type: "A" as const, name, value: PELLUX_IPS[0] })),
     ...hosts.map(name => ({ type: "TXT" as const, name: `_pelluxai.${name}`, value })),
   ];
 }

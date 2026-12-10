@@ -51,7 +51,7 @@
     const users = el('div', { style: 'display:grid;gap:8px' });
     const search = el('input', { id: 'ydm-users-search', className: 'text-input', placeholder: 'Search by email', type: 'search' });
     const card = el('section', { id: 'ydm-sub-admin', className: 'ydm-reg-card', style: 'margin:16px 0' }, [el('h3', { textContent: 'Subdomain plans' }),
-      el('p', { className: 'help-text', textContent: 'Customers pay yearly through Stripe (keys in Pellux AI Admin → Payments). Plans turn on only after Stripe confirms payment. For subdomains to open a site, add a wildcard DNS record * → 104.21.88.86 and 172.67.174.83 on your main domain.' }),
+      el('p', { className: 'help-text', textContent: 'Customers pay yearly through Stripe (keys in Pellux AI Admin → Payments). Plans turn on only after Stripe confirms payment. For subdomains to open a site, add a wildcard DNS record * → 104.21.88.86 on your main domain.' }),
       el('label', { htmlFor: on.id, style: 'display:flex;gap:8px;align-items:center' }, [on, el('span', { textContent: 'Sell subdomain plans' })]), lb, base,
       el('div', { style: 'display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))' }, rows.map(r => r.box)),
       el('div', { className: 'ydm-reg-actions' }, [save]), status]);

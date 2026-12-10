@@ -278,7 +278,7 @@ export function ProjectSettingsDialog({
                 <ProjectDomainHealth key={saved} projectId={projectId} domain={saved} />
                 {state.isError && <p role="alert" className="text-destructive">Could not refresh domain status. Try Check DNS again.</p>}
                 {visibleDnsRecords.length ? <div className="min-w-0 space-y-4">
-                  <section><h3 className="font-medium">Website address records</h3><p className="text-muted-foreground">Add both A records for each name. Alternatively, use one CNAME to fallback.pelluxai.com (CNAME flattening for the root domain). Don't use 185.158.133.1 — it has no certificate for your domain.</p><DomainRecordList records={visibleDnsRecords.filter(record => record.type !== "TXT")} /></section>
+                  <section><h3 className="font-medium">Website address records</h3><p className="text-muted-foreground">Add one A record for each name. Alternatively, use one CNAME to fallback.pelluxai.com (CNAME flattening for the root domain). Don't use 185.158.133.1 — it has no certificate for your domain.</p><DomainRecordList records={visibleDnsRecords.filter(record => record.type !== "TXT")} /></section>
                   <section><h3 className="font-medium">Project ownership records</h3><p className="text-muted-foreground">The _pelluxai TXT values link this domain to your project. Keep them after verification.</p><DomainRecordList records={visibleDnsRecords.filter(record => record.type === "TXT")} /></section>
                 </div> : <>
                 <div className="grid grid-cols-[auto_1fr_1fr] gap-x-3 gap-y-1 font-mono">

@@ -1,6 +1,6 @@
 /** Client-safe grading for the Admin domain health check. */
 export const HOSTING_IPS = ["104.21.88.86", "172.67.174.83"];
-const HOSTING_IP = HOSTING_IPS.join(" and ");
+const HOSTING_IP = HOSTING_IPS[0];
 export type Level = "ok" | "warn" | "fail";
 export type HealthCheck = { name: "DNS" | "SSL" | "Routing" | "Worker response" | "Cloudflare Access"; level: Level; detail: string };
 
