@@ -42,5 +42,5 @@ export const template = {
   component: DomainHealthAlert,
   subject: (data: Record<string, unknown>) => `Pellux AI: ${String(data['host'] || 'Your domain')} health check failed`,
   displayName: 'Domain health alert',
-  previewData: { host: 'nameydm.com', checkedAt: '2026-12-04T18:21:00Z', failures: [{ name: 'DNS', detail: 'No A record found.', fix: 'Set the root A record to 185.158.133.1 at your active DNS provider.' }] },
+  previewData: { host: 'nameydm.com', checkedAt: '2026-12-04T18:21:00Z', failures: [{ name: 'DNS', detail: 'No A record found.', fix: 'Set the root A records to 104.21.88.86 and 172.67.174.83 at your active DNS provider.' }] },
 } satisfies TemplateEntry;

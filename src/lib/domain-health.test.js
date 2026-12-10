@@ -3,7 +3,7 @@ import { gradeDns, gradeRouting } from "./domain-health";
 
 describe("domain health", () => {
   it("DNS passes only when pointing at hosting IP", () => {
-    expect(gradeDns(["185.158.133.1"], []).level).toBe("ok");
+    expect(gradeDns(["104.21.88.86"], []).level).toBe("ok");
     expect(gradeDns(["207.207.210.36"], []).level).toBe("fail");
     expect(gradeDns([], []).level).toBe("fail");
   });

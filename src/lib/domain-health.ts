@@ -1,5 +1,6 @@
 /** Client-safe grading for the Admin domain health check. */
-export const HOSTING_IP = "185.158.133.1";
+export const HOSTING_IPS = ["104.21.88.86", "172.67.174.83"];
+const HOSTING_IP = HOSTING_IPS.join(" and ");
 export type Level = "ok" | "warn" | "fail";
 export type HealthCheck = { name: "DNS" | "SSL" | "Routing" | "Worker response" | "Cloudflare Access"; level: Level; detail: string };
 
@@ -9,7 +10,7 @@ export function suggestedDomainFix(check: HealthCheck): string {
   if (/not checked|resolver unavailable|could not finish/i.test(check.detail)) return "Retry when public DNS and HTTPS checks are available. Do not change DNS or access settings based on an incomplete check.";
   if (check.name === "Cloudflare Access") return "Review Cloudflare Zero Trust → Access → Applications for this hostname. Remove unintended sign-in protection only if this website should be public, then check again.";
   if (check.name === "Worker response") return "Confirm the custom-domain Worker forwards X-Custom-Domain to pelluxai.com, deploy its complete code, and publish the latest Pellux AI release. A 200 response alone does not prove your project loaded.";
-  if (check.name === "DNS") return `At your active DNS provider, set the root (@) and www A records to ${HOSTING_IP}. Remove conflicting parking/ALIAS records and confirm the registrar uses that provider's nameservers.`;
+  if (check.name === "DNS") return `At your active DNS provider, set the root (@) and www A records to ${HOSTING_IP} (or a CNAME to fallback.pelluxai.com). Remove conflicting parking/ALIAS records and confirm the registrar uses that provider's nameservers.`;
   if (check.name === "SSL") return "Confirm DNS points to Pellux, then check the domain's certificate and validation records in Cloudflare Custom Hostnames. Verify the fallback origin is active and wait for the certificate to become active; do not disable HTTPS verification.";
   if (/Redirects away/.test(check.detail)) return "Remove domain parking and forwarding at your registrar. Confirm the domain is assigned to the correct published Pellux project and not redirected to another site's primary domain.";
   if (/HTTP 5\d\d/.test(check.detail)) return "Check that the Pellux site and published project load directly, then check the fallback origin and hosting service for an outage. Retry the health check after service is restored.";
@@ -39,7 +40,7 @@ export function domainFailures(result: DomainHealthResult) {
 
 export function gradeDns(a: string[], ns: string[]): HealthCheck {
   if (!a.length) return { name: "DNS", level: "fail", detail: `No A record. Nameservers: ${ns.join(", ") || "none"}` };
-  if (a.includes(HOSTING_IP)) return { name: "DNS", level: "ok", detail: `A → ${a.join(", ")} · NS ${ns.join(", ")}` };
+  if (a.length > 0 && a.every((ip) => HOSTING_IPS.includes(ip))) return { name: "DNS", level: "ok", detail: `A → ${a.join(", ")} · NS ${ns.join(", ")}` };
   return { name: "DNS", level: "fail", detail: `A → ${a.join(", ")} (expected ${HOSTING_IP}) · NS ${ns.join(", ")}` };
 }
 

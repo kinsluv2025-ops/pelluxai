@@ -39,3 +39,4 @@
 - Only verified server output writes assistant messages with the service client; caller saves and database writes allow user messages only, so forged model history cannot be persisted.
 - Project Google start and callback share the exact platform-origin allowlist, so request hosts cannot redirect authorization codes elsewhere.
 - Domain checks use owner-saved hosts, bounded HTTPS probes and project response headers; no off-host redirects or DNS changes.
+- Custom-domain A records use the Cloudflare edge IPs behind fallback.pelluxai.com, never the origin IP, since only Cloudflare for SaaS serves customer certificates.

@@ -17,7 +17,7 @@
     const btn = el('button', { type: 'button', className: 'btn btn-primary', textContent: 'Show purchase options' });
     const status = el('p', { className: 'text-muted' }); status.setAttribute('role', 'status');
     const options = el('div', { className: 'ydm-reg-actions', style: 'flex-wrap:wrap;gap:8px' });
-    const rows = [['A', '@', '185.158.133.1'], ['A', 'www', '185.158.133.1'], ['TXT', '_pelluxai', 'pellux_verify=<your project ID>'], ['TXT', '_pelluxai.www', 'pellux_verify=<your project ID>']];
+    const rows = [['A', '@', '104.21.88.86'], ['A', '@', '172.67.174.83'], ['A', 'www', '104.21.88.86'], ['A', 'www', '172.67.174.83'], ['TXT', '_pelluxai', 'pellux_verify=<your project ID>'], ['TXT', '_pelluxai.www', 'pellux_verify=<your project ID>']];
     const table = el('div', { style: 'display:grid;gap:6px' }, rows.map(([t, h, v]) => el('div', { style: 'display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:8px;align-items:center' }, [el('strong', { textContent: t }), el('code', { textContent: h + ' → ' + v, style: 'overflow-wrap:anywhere' }), copy(v)])));
     const steps = el('ol', { style: 'padding-left:20px;display:grid;gap:6px' }, [
       'Buy the domain at the registrar you picked above.',

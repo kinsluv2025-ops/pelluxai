@@ -4,7 +4,7 @@ import { checkDomain } from "./domain-health.server";
 
 afterEach(() => vi.unstubAllGlobals());
 
-function network(reply, address = "185.158.133.1") {
+function network(reply, address = "104.21.88.86") {
   const fetcher = vi.fn(async (url, init) => {
     if (String(url).startsWith("https://dns.google/resolve")) {
       const ns = new URL(url).searchParams.get("type") === "NS";

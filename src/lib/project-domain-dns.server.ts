@@ -4,7 +4,9 @@ export const HOSTING_DNS_KEY = "HOSTING_DNS_RECORDS";
 const recordsSchema = z.array(z.object({ type: z.enum(["A", "TXT"]), name: z.string().min(1).max(253), value: z.string().min(1).max(500) })).max(20);
 export type HostingDnsRecord = z.infer<typeof recordsSchema>[number];
 type Db = { from: (name: string) => any };
-export const PELLUX_IP = "185.158.133.1";
+/** Cloudflare edge addresses that fallback.pelluxai.com resolves to; custom domains must reach Cloudflare first so it can issue their SSL certificate. */
+export const PELLUX_IPS = ["104.21.88.86", "172.67.174.83"];
+export const PELLUX_FALLBACK_HOST = "fallback.pelluxai.com";
 /** Pellux records for every project: A for apex + www, and a _pelluxai TXT per host proving this project owns it. */
 export function pelluxDnsRecords(domain: string, projectId: string): HostingDnsRecord[] {
   const d = domain.toLowerCase().replace(/\.$/, "");
@@ -12,7 +14,7 @@ export function pelluxDnsRecords(domain: string, projectId: string): HostingDnsR
   const hosts = d.split(".").length > 2 && !d.startsWith("www.") ? [d] : [apex, `www.${apex}`];
   const value = `pellux_verify=${projectId}`;
   return [
-    ...hosts.map(name => ({ type: "A" as const, name, value: PELLUX_IP })),
+    ...hosts.flatMap(name => PELLUX_IPS.map(value => ({ type: "A" as const, name, value }))),
     ...hosts.map(name => ({ type: "TXT" as const, name: `_pelluxai.${name}`, value })),
   ];
 }
@@ -46,7 +48,7 @@ export async function inspectDomainDns(domain: string, records: HostingDnsRecord
     ]);
     return {
       addresses, targets,
-      routing: addresses.length > 0 && targets.length > 0 && addresses.every(address => targets.includes(address)),
+      routing: addresses.length > 0 && targets.length > 0 && addresses.every(address => targets.includes(address) || PELLUX_IPS.includes(address)),
       proof: proofs.length > 0 && proofs.every((record, i) => proofValues[i]?.includes(record.value)),
     };
   }));
