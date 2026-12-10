@@ -56,7 +56,9 @@ export async function serveCustomDomain(request: Request): Promise<Response | nu
   const { host, forwarded } = target;
   if (!host || OWN_HOSTS.test(host)) return null;
   if (request.method !== "GET" && request.method !== "HEAD") return null;
-  if (isAppOwnedPath(url.pathname)) return null;
+  // Root-level .txt files (ad-network ownership checks, ads.txt) come from the project itself.
+  const rootTxt = /^\/[A-Za-z0-9_-][A-Za-z0-9._-]{0,99}\.txt$/.test(url.pathname) ? url.pathname.slice(1) : null;
+  if (!rootTxt && isAppOwnedPath(url.pathname)) return null;
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
   const sub = host.match(/^([a-z0-9][a-z0-9-]{1,47})\.pelluxai\.(?:com|app)$/)?.[1];
@@ -76,8 +78,12 @@ export async function serveCustomDomain(request: Request): Promise<Response | nu
     .from("project_files")
     .select("content")
     .eq("project_id", project.id)
-    .eq("path", "index.html")
+    .eq("path", rootTxt ?? "index.html")
     .maybeSingle();
+  if (rootTxt) {
+    if (!file) return null;
+    return new Response(file.content, { headers: { "content-type": "text/plain; charset=utf-8", "x-content-type-options": "nosniff", "cache-control": "no-store" } });
+  }
   if (!file) return new Response("This project has no index.html yet.", { status: 404 });
   const { renderPublishedHtml } = await import("@/lib/published-html.server");
   let ownOrigin = !sub && project.custom_domain_verified === true;
