@@ -6,6 +6,7 @@ export type HealthCheck = { name: "DNS" | "SSL" | "Routing" | "Worker response" 
 export type DomainHealthResult = { host: string; checks: HealthCheck[] };
 
 export function suggestedDomainFix(check: HealthCheck): string {
+  if (/not checked|resolver unavailable|could not finish/i.test(check.detail)) return "Retry when public DNS and HTTPS checks are available. Do not change DNS or access settings based on an incomplete check.";
   if (check.name === "Cloudflare Access") return "Review Cloudflare Zero Trust → Access → Applications for this hostname. Remove unintended sign-in protection only if this website should be public, then check again.";
   if (check.name === "Worker response") return "Confirm the custom-domain Worker forwards X-Custom-Domain to pelluxai.com, deploy its complete code, and publish the latest Pellux AI release. A 200 response alone does not prove your project loaded.";
   if (check.name === "DNS") return `At your active DNS provider, set the root (@) and www A records to ${HOSTING_IP}. Remove conflicting parking/ALIAS records and confirm the registrar uses that provider's nameservers.`;
@@ -27,6 +28,7 @@ export function gradeWorkerResponse(status: number, body: string, projectHeader:
   if (status < 200 || status >= 300) return { name: "Worker response", level: "fail", detail: `HTTP ${status}: published page did not load` };
   if (/^\s*Hello World!?\s*$/i.test(body)) return { name: "Worker response", level: "fail", detail: "Default Hello World response; the forwarding code is not deployed" };
   if (expectedProjectId && projectHeader === expectedProjectId) return { name: "Worker response", level: "ok", detail: `HTTP ${status}: correct published project confirmed` };
+  if (!expectedProjectId && projectHeader) return { name: "Worker response", level: "ok", detail: `HTTP ${status}: published project response confirmed` };
   if (expectedProjectId && projectHeader) return { name: "Worker response", level: "fail", detail: "A different published project is being served" };
   return { name: "Worker response", level: "warn", detail: `HTTP ${status}: project response not confirmed; publish the latest Pellux AI release and check again` };
 }

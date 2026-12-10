@@ -38,4 +38,4 @@
 - Admin Visitors reads service-role-only `site_visits`, filled by the anonymous `/api/public/visit` beacon (country from edge header), so no third-party analytics key is needed.
 - Only verified server output writes assistant messages with the service client; caller saves and database writes allow user messages only, so forged model history cannot be persisted.
 - Project Google start and callback share the exact platform-origin allowlist, so request hosts cannot redirect authorization codes elsewhere.
-- Domain health checks read only owner-saved hosts, use bounded HTTPS probes without off-host redirects, and require the published project response header to confirm routing; diagnostics never change DNS or hosting configuration.
+- Domain checks use owner-saved hosts, bounded HTTPS probes and project response headers; no off-host redirects or DNS changes.

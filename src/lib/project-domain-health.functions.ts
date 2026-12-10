@@ -15,9 +15,6 @@ export const checkProjectDomainHealth = createServerFn({ method: "POST" })
     const { pelluxDnsRecords } = await import("./project-domain-dns.server");
     const hosts = pelluxDnsRecords(project.custom_domain, project.id).filter(record => record.type === "A").map(record => record.name);
     if (project.published_slug) hosts.push(`${project.published_slug}.pelluxai.app`);
-    const results = [];
-    for (const host of [...new Set(hosts)]) {
-      results.push(await checkDomain(host, project.id));
-    }
+    const results = await Promise.all([...new Set(hosts)].map(host => checkDomain(host, project.id)));
     return { projectId: project.id, domain: project.custom_domain, published: project.is_published, checkedAt: new Date().toISOString(), results };
   });

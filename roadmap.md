@@ -1,8 +1,9 @@
 # Pellux AI roadmap
 
 ## Custom-domain health checks
-- [ ] Add owner-only DNS/ownership, HTTPS, published Worker-response and Cloudflare Access checks in project Domains; extend Admin checks to saved domains.
-- [ ] Verify grading, redirect safety and signed-in desktop/phone checks without changing DNS or Worker configuration.
+- [x] Add owner-only DNS/ownership, HTTPS, published Worker-response and Cloudflare Access checks in project Domains; extend Admin checks to saved domains, www and shared subdomains.
+- [x] Verify 33 regression tests and the real signed-in VibeSave results on desktop/phone with no overflow or page errors; incomplete checks remain warnings and never change settings.
+- [ ] Confirm live DNS/HTTPS/Worker status after publication: this sandbox cannot resolve external DNS resolver hosts, so actual site health is not confirmed here.
 
 ## Selected security fixes
 - [x] Require verified DNS ownership before hosting registration, including the save/check sibling paths and hostname-scoped verification writes.
