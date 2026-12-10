@@ -102,7 +102,9 @@ function SectionBody({ section, projectId }: { section: Section; projectId: stri
     case "emails":
       return (
         <div className="space-y-3 text-sm">
-          <p className="text-muted-foreground">Your app sends these emails automatically from noreply@pelluxai.com:</p>
+          <p className="text-muted-foreground">Each app gets its own sender: emails show your app's name and come from noreply@pelluxai.com.</p>
+          <CopyRow label="Sender address" value="Your app name <noreply@pelluxai.com>" />
+          <p className="text-muted-foreground">Emails your app sends automatically:</p>
           <ul className="space-y-2">
             {["6-digit sign-up code", "Password reset code", "Welcome to your app"].map((t) => (
               <li key={t} className="flex items-center gap-2 rounded-md border border-border p-2"><Mail className="size-4 text-primary" />{t}</li>

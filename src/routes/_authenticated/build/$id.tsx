@@ -74,6 +74,7 @@ import {
 } from "@/lib/app.functions";
 import { ProjectHistoryDialog } from "@/components/project-history-dialog";
 import { BuildDetailsTimeline, type BuildRun, type BuildStep } from "@/components/build-details-timeline";
+import { BuildStatusPanel } from "@/components/build-status-panel";
 import { PlanDetails } from "@/components/plan-details";
 import { MessageActions, replyKeyFor } from "@/components/message-actions";
 import { listReplyFeedback } from "@/lib/reply-feedback.functions";
@@ -695,22 +696,22 @@ ${t}` : t);
   }, [compiled, propose.isPending]);
 
   return (
-    <div className="mx-auto max-w-[1600px] p-3 pb-20 lg:p-4 lg:pb-20">
+    <div className="mx-auto max-w-[1600px] px-2 pb-20 pt-[max(0.25rem,env(safe-area-inset-top))] sm:p-3 sm:pb-20 lg:p-4 lg:pb-20">
       <div className="sticky top-0 z-30 mb-3 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 bg-background/80 py-1 backdrop-blur-md">
         <Link to="/projects" aria-label="Close project" title="Close project"
-          className="flex size-11 shrink-0 items-center justify-center rounded-full border border-border bg-card shadow-sm transition-colors hover:bg-accent">
+          className="flex size-10 shrink-0 items-center justify-center rounded-full border border-border bg-card shadow-sm sm:size-11 transition-colors hover:bg-accent">
           <X className="size-5" />
         </Link>
         <button type="button" onClick={() => setSettingsOpen(true)} aria-label="Project settings" title={project.data?.project.description ?? "Project settings"}
-          className="mx-auto flex h-11 min-w-0 max-w-full items-center gap-2 rounded-full border border-border bg-card px-5 shadow-sm transition-colors hover:bg-accent">
-          <span className="truncate text-base font-semibold tracking-tight">{project.data?.project.name ?? "Project"}</span>
+          className="mx-auto flex h-10 min-w-0 max-w-full items-center gap-2 rounded-full border border-border bg-card px-4 sm:h-11 sm:px-5 shadow-sm transition-colors hover:bg-accent">
+          <span className="truncate text-sm font-semibold tracking-tight sm:text-base">{project.data?.project.name ?? "Project"}</span>
           <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
         </button>
         <button type="button"
           aria-label={mobileTab === "chat" ? "Show preview" : "Show chat"}
           title={mobileTab === "chat" ? "Show preview" : "Show chat"}
           onClick={() => setMobileTab(mobileTab === "chat" ? "canvas" : "chat")}
-          className="flex size-11 shrink-0 items-center justify-center rounded-full border border-border bg-card shadow-sm transition-colors hover:bg-accent lg:invisible">
+          className="flex size-10 shrink-0 items-center justify-center rounded-full border border-border bg-card shadow-sm sm:size-11 transition-colors hover:bg-accent lg:invisible">
           {mobileTab === "chat" ? <ChevronRight className="size-5" /> : <MessageSquare className="size-5" />}
         </button>
       </div>
@@ -1002,9 +1003,9 @@ ${t}` : t);
         </div>
 
         <aside className={cn("space-y-4 lg:order-1 lg:block lg:sticky lg:top-4 lg:self-start lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto", mobileTab === "chat" ? "block" : "hidden", chatFull && "fixed inset-0 z-50 !block overflow-y-auto bg-background p-3 sm:p-6 lg:!fixed lg:!inset-0 lg:!top-0 lg:!max-h-none [&>*]:mx-auto [&>*]:max-w-3xl")}>
-          <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-3 shadow-sm sm:p-4">
+          <div className="flex flex-col gap-3 rounded-2xl border-border bg-card p-1 sm:border sm:p-4 sm:shadow-sm">
             <div className="flex justify-end"><button type="button" onClick={() => setChatFull((v) => !v)} aria-label={chatFull ? "Exit full screen" : "Full screen chat"} title={chatFull ? "Exit full screen" : "Full screen chat"} className="rounded-md p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">{chatFull ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}</button></div>
-            <div className="order-last sticky bottom-16 z-10 space-y-3 border-t border-border bg-card pt-3">
+            <div className="order-last sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-10 space-y-3 border-t border-border bg-card pt-3">
             {!propose.isPending && (
               <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none]" aria-label="Suggestions">
                 {suggestions.map((s) => (
@@ -1023,6 +1024,7 @@ ${t}` : t);
               </div>
             )}
             {inspecting && <p className="text-xs text-primary">Tap any part of the preview to select it…</p>}
+            {propose.isPending && runs[0] && <BuildStatusPanel run={runs[0]} />}
             <div className="rounded-3xl border border-border bg-background shadow-sm focus-within:border-primary/50">
             <Textarea
               rows={2}
@@ -1034,7 +1036,7 @@ ${t}` : t);
               }}
               placeholder={mode === "chat" ? "Ask Pellux anything…" : mode === "plan" ? "Describe what you want planned…" : "Ask Pellux to build…"}
               aria-label="Change instruction"
-              className="min-h-16 resize-none border-0 bg-transparent px-4 pt-3 text-sm shadow-none focus-visible:ring-0"
+              className="min-h-14 max-h-48 resize-none border-0 bg-transparent px-4 pt-3 text-base sm:text-sm shadow-none focus-visible:ring-0"
             />
             <div className="flex items-end gap-2 px-2 pb-2">
               <div className="min-w-0 flex-1">

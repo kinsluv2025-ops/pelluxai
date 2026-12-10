@@ -25,6 +25,8 @@ export interface SendTemplateEmailOptions {
   /** Dedupes retries of the same logical send; defaults to a random UUID (no dedupe). */
   idempotencyKey?: string
   replyTo?: string
+  /** Sender name shown in the inbox, e.g. the project's name; defaults to the site name. */
+  fromName?: string
 }
 
 /**
@@ -73,7 +75,7 @@ export async function sendTemplateEmail(
         'Idempotency-Key': (options.idempotencyKey || crypto.randomUUID()).slice(0, 256),
       },
       body: JSON.stringify({
-        from: `${SITE_NAME} <${RESEND_FROM}>`,
+        from: `"${(options.fromName || SITE_NAME).replace(/["\r\n<>]/g, '').slice(0, 60)}" <${RESEND_FROM}>`,
         to: [recipient],
         subject,
         html,
@@ -97,7 +99,7 @@ export async function sendTemplateEmail(
     await sendLovableEmail(
       {
         to: recipient,
-        from: { name: SITE_NAME, address: `noreply@${FROM_DOMAIN}` },
+        from: { name: (options.fromName || SITE_NAME).replace(/["\r\n<>]/g, '').slice(0, 60), address: `noreply@${FROM_DOMAIN}` },
         sender_domain: SENDER_DOMAIN,
         subject,
         html,

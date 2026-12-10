@@ -152,7 +152,7 @@ export const Route = createFileRoute("/api/public/project-fn/$projectId/$name")(
           let status = "sent";
           try {
             const { sendTemplateEmail } = await import("@/lib/email-templates/send-email");
-            const res = await sendTemplateEmail("project-message", mail.data.to, { templateData: { subject: mail.data.subject, message: mail.data.message, appName: proj.name } });
+            const res = await sendTemplateEmail("project-message", mail.data.to, { templateData: { subject: mail.data.subject, message: mail.data.message, appName: proj.name }, fromName: proj.name });
             if (!res.sent) status = res.reason;
           } catch (e: any) {
             status = e?.code ?? "send_failed";
