@@ -4,6 +4,8 @@
  * (kind `cloudflare_saas`, base_url = zone id) and never leaves the server.
  * Customer hostnames are created only after the zone's fallback origin is active.
  */
+import { companionHost } from "./domain-canonical";
+
 const CF_API = "https://api.cloudflare.com/client/v4";
 export const CLOUDFLARE_KIND = "cloudflare_saas";
 
@@ -101,6 +103,20 @@ export async function ensureCustomHostname(hostname: string): Promise<{ configur
   });
   if (!created.ok) return { configured: true, result: created };
   return { configured: true, result: { ok: true, data: toStatus(created.data) } };
+}
+
+/**
+ * Creates the saved hostname and, for a root domain, its `www` companion, so a
+ * certificate exists for both names. The companion is best-effort: a failure
+ * there must never hide the saved domain's own result.
+ */
+export async function ensureCustomHostnamePair(hostname: string): Promise<{ configured: false } | { configured: true; result: CfResult<HostnameStatus> }> {
+  const primary = await ensureCustomHostname(hostname);
+  const companion = companionHost(hostname);
+  if (primary.configured && companion) {
+    try { await ensureCustomHostname(companion); } catch { /* the companion certificate can be retried on the next check */ }
+  }
+  return primary;
 }
 
 /** Read-only status lookup; never creates anything. */

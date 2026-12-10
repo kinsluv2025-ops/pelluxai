@@ -189,7 +189,7 @@ export const verifyProjectDomain = createServerFn({ method: "POST" })
       .eq("custom_domain", domain);
     if (error) throw new Error("Could not save domain verification");
     if (verified) {
-      try { await (await import("@/lib/cloudflare-saas.server")).ensureCustomHostname(domain); } catch { /* status shown separately */ }
+      try { await (await import("@/lib/cloudflare-saas.server")).ensureCustomHostnamePair(domain); } catch { /* status shown separately */ }
       try { await (await import("@/lib/notify.server")).sendPendingNotificationEmails(context.userId); } catch { /* best-effort */ }
     }
     return { verified, message: result.message };
