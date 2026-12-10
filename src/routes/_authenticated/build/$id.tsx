@@ -9,7 +9,7 @@ import { readPreviewStorage, updatePreviewStorage } from "@/lib/preview-storage"
 import { DEMO_PREVIEW_PROJECT_IDS } from "@/lib/ghd-preview-demo";
 import { MYNDELY_PREVIEW_PROJECT_ID } from "@/lib/myndely-preview";
 import { VIBESAVE_PREVIEW_PROJECT_ID } from "@/lib/vibesave-preview";
-import { createFileRoute, redirect } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { parseShortProjectId, shortProjectIdRange } from "@/lib/short-project-id";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Editor from "@monaco-editor/react";
@@ -24,6 +24,7 @@ import {
   AlertTriangle,
   Brain,
   ChevronDown,
+  ChevronRight,
   Code2,
   Eye,
   X,
@@ -695,26 +696,23 @@ ${t}` : t);
 
   return (
     <div className="mx-auto max-w-[1600px] p-3 pb-20 lg:p-4 lg:pb-20">
-      <div className="sticky top-0 z-30 mb-3 flex items-center justify-between gap-3 rounded-2xl border border-border bg-card bg-gradient-to-br from-card to-primary/10 px-4 py-3 shadow-sm">
-        <div className="min-w-0">
-          <h1 className="truncate text-base font-semibold tracking-tight sm:text-lg">{project.data?.project.name ?? "Project"}</h1>
-          <p className="truncate text-xs text-muted-foreground">
-            {project.data?.project.description ?? "Describe a change, watch it build live."}
-          </p>
-        </div>
-        <div className="flex shrink-0 rounded-full border border-border bg-background/80 p-1 text-xs shadow-inner lg:hidden" role="group" aria-label="Panel">
-          {(["chat", "canvas"] as const).map((t) => (
-            <button
-              key={t}
-              aria-label={t === "chat" ? "Chat" : "Preview & code"}
-              title={t === "chat" ? "Chat" : "Preview & code"}
-              className={cn("flex items-center gap-1.5 rounded-full px-3 py-1.5 font-medium transition-colors", mobileTab === t ? "bg-primary text-primary-foreground shadow" : "text-muted-foreground hover:text-foreground")}
-              onClick={() => setMobileTab(t)}
-            >
-              {t === "chat" ? <><MessageSquare className="size-4" /> Chat</> : <><Eye className="size-4" /> Preview</>}
-            </button>
-          ))}
-        </div>
+      <div className="sticky top-0 z-30 mb-3 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 bg-background/80 py-1 backdrop-blur-md">
+        <Link to="/projects" aria-label="Close project" title="Close project"
+          className="flex size-11 shrink-0 items-center justify-center rounded-full border border-border bg-card shadow-sm transition-colors hover:bg-accent">
+          <X className="size-5" />
+        </Link>
+        <button type="button" onClick={() => setSettingsOpen(true)} aria-label="Project settings" title={project.data?.project.description ?? "Project settings"}
+          className="mx-auto flex h-11 min-w-0 max-w-full items-center gap-2 rounded-full border border-border bg-card px-5 shadow-sm transition-colors hover:bg-accent">
+          <span className="truncate text-base font-semibold tracking-tight">{project.data?.project.name ?? "Project"}</span>
+          <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
+        </button>
+        <button type="button"
+          aria-label={mobileTab === "chat" ? "Show preview" : "Show chat"}
+          title={mobileTab === "chat" ? "Show preview" : "Show chat"}
+          onClick={() => setMobileTab(mobileTab === "chat" ? "canvas" : "chat")}
+          className="flex size-11 shrink-0 items-center justify-center rounded-full border border-border bg-card shadow-sm transition-colors hover:bg-accent lg:invisible">
+          {mobileTab === "chat" ? <ChevronRight className="size-5" /> : <MessageSquare className="size-5" />}
+        </button>
       </div>
 
       <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-[380px_minmax(0,1fr)]">
