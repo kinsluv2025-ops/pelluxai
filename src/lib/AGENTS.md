@@ -41,3 +41,4 @@
 - Domain checks use owner-saved hosts, bounded HTTPS probes and project response headers; no off-host redirects or DNS changes.
 - Custom-domain A records use the Cloudflare edge IPs behind fallback.pelluxai.com, never the origin IP, since only Cloudflare for SaaS serves customer certificates.
 - Builder reply ratings persist in `reply_feedback` (owner-only RLS, one row per user+reply key) and are reviewed via admin-checked `adminReplyFeedback`; usage analytics use `window.__lovableEvents.track` at the handler, never a DB table.
+- Project sending domains: projects.email_domain(+_verified) verified via Resend; sends use noreply@<domain> only when verified, and verification writes are scoped to the checked domain.

@@ -1,0 +1,1 @@
+ALTER TABLE public.projects ADD COLUMN IF NOT EXISTS email_domain text, ADD COLUMN IF NOT EXISTS email_domain_verified boolean NOT NULL DEFAULT false;

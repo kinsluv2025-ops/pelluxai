@@ -1647,6 +1647,8 @@ export type Database = {
           custom_domain: string | null
           custom_domain_verified: boolean
           description: string | null
+          email_domain: string | null
+          email_domain_verified: boolean
           icon_url: string | null
           id: string
           in_marketplace: boolean
@@ -1672,6 +1674,8 @@ export type Database = {
           custom_domain?: string | null
           custom_domain_verified?: boolean
           description?: string | null
+          email_domain?: string | null
+          email_domain_verified?: boolean
           icon_url?: string | null
           id?: string
           in_marketplace?: boolean
@@ -1696,6 +1700,8 @@ export type Database = {
           custom_domain?: string | null
           custom_domain_verified?: boolean
           description?: string | null
+          email_domain?: string | null
+          email_domain_verified?: boolean
           icon_url?: string | null
           id?: string
           in_marketplace?: boolean

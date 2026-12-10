@@ -147,12 +147,12 @@ export const Route = createFileRoute("/api/public/project-fn/$projectId/$name")(
           const since = new Date(Date.now() - 86_400_000).toISOString();
           const { count } = await (mdb as any).from("project_app_rows").select("id", { count: "exact", head: true }).eq("project_id", projectId).eq("tbl", rules.EMAIL_LOG_TABLE).gte("created_at", since);
           if (!rules.underDailyCap(count ?? 0)) return json({ error: "daily_limit_reached" }, 429);
-          const { data: proj } = await (mdb as any).from("projects").select("name").eq("id", projectId).maybeSingle();
+          const { data: proj } = await (mdb as any).from("projects").select("name, email_domain, email_domain_verified").eq("id", projectId).maybeSingle();
           if (!proj) return json({ error: "not_found" }, 404);
           let status = "sent";
           try {
             const { sendTemplateEmail } = await import("@/lib/email-templates/send-email");
-            const res = await sendTemplateEmail("project-message", mail.data.to, { templateData: { subject: mail.data.subject, message: mail.data.message, appName: proj.name }, fromName: proj.name });
+            const res = await sendTemplateEmail("project-message", mail.data.to, { templateData: { subject: mail.data.subject, message: mail.data.message, appName: proj.name }, fromName: proj.name, fromAddress: (await import("@/lib/project-email-domain.server")).projectFromAddress(proj) ?? undefined });
             if (!res.sent) status = res.reason;
           } catch (e: any) {
             status = e?.code ?? "send_failed";

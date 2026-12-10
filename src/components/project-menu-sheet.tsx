@@ -11,6 +11,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/co
 import { BuildPanel, DatabasePanel, SecurityPanel, SeoPanel, StoragePanel } from "@/components/project-health-panels";
 import { ProjectAuthSettings } from "@/components/project-auth-settings";
 import { SITE_URL } from "@/lib/site";
+import { ProjectEmailDomain } from "@/components/project-email-domain";
 
 type Section =
   | "cloud" | "analytics" | "database" | "users" | "storage" | "ai" | "agents" | "payments" | "emails";
@@ -111,6 +112,7 @@ function SectionBody({ section, projectId }: { section: Section; projectId: stri
             ))}
           </ul>
           <p className="text-xs text-muted-foreground">Turn email codes on or off in Users.</p>
+          <ProjectEmailDomain projectId={projectId} />
         </div>
       );
   }

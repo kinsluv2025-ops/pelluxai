@@ -27,6 +27,8 @@ export interface SendTemplateEmailOptions {
   replyTo?: string
   /** Sender name shown in the inbox, e.g. the project's name; defaults to the site name. */
   fromName?: string
+  /** A verified project sender such as noreply@myapp.com; only used on the Resend path. */
+  fromAddress?: string | undefined
 }
 
 /**
@@ -75,7 +77,7 @@ export async function sendTemplateEmail(
         'Idempotency-Key': (options.idempotencyKey || crypto.randomUUID()).slice(0, 256),
       },
       body: JSON.stringify({
-        from: `"${(options.fromName || SITE_NAME).replace(/["\r\n<>]/g, '').slice(0, 60)}" <${RESEND_FROM}>`,
+        from: `"${(options.fromName || SITE_NAME).replace(/["\r\n<>]/g, '').slice(0, 60)}" <${options.fromAddress || RESEND_FROM}>`,
         to: [recipient],
         subject,
         html,
