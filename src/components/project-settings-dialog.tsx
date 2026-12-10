@@ -24,6 +24,7 @@ import { ProjectCodeProtection } from "@/components/project-code-protection";
 import { BuildPanel, DatabasePanel, DatabaseStatus, SecurityPanel, SeoPanel, StoragePanel } from "@/components/project-health-panels";
 import { DomainRecordList } from "@/components/domain-record-list";
 import { domainReadiness } from "@/lib/domain-readiness";
+import { ProjectDomainHealth } from "@/components/project-domain-health";
 
 function CopyCell({ value, wrap = false }: { value: string; wrap?: boolean }) {
   return (
@@ -274,6 +275,7 @@ export function ProjectSettingsDialog({
                   ].map(item => <div key={item.label} className="contents"><dt className="text-muted-foreground">{item.label}</dt><dd className={`flex min-w-0 items-center gap-1 break-words ${item.good ? "text-primary" : "text-muted-foreground"}`}>{item.good ? <CheckCircle2 className="size-3.5 shrink-0" /> : <Clock className="size-3.5 shrink-0" />}{item.value}</dd></div>)}
                 </dl>
                 <p className="text-muted-foreground">DNS verification proves ownership and checks the address records. It does not confirm that HTTPS or the website is working.</p>
+                <ProjectDomainHealth key={saved} projectId={projectId} domain={saved} />
                 {state.isError && <p role="alert" className="text-destructive">Could not refresh domain status. Try Check DNS again.</p>}
                 {visibleDnsRecords.length ? <div className="min-w-0 space-y-4">
                   <section><h3 className="font-medium">Website address records</h3><p className="text-muted-foreground">These are the current Pellux AI hosting targets for this project.</p><DomainRecordList records={visibleDnsRecords.filter(record => record.type !== "TXT")} /></section>

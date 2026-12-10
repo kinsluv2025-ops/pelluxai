@@ -1,5 +1,9 @@
 # Pellux AI roadmap
 
+## Custom-domain health checks
+- [ ] Add owner-only DNS/ownership, HTTPS, published Worker-response and Cloudflare Access checks in project Domains; extend Admin checks to saved domains.
+- [ ] Verify grading, redirect safety and signed-in desktop/phone checks without changing DNS or Worker configuration.
+
 ## Selected security fixes
 - [x] Require verified DNS ownership before hosting registration, including the save/check sibling paths and hostname-scoped verification writes.
 - [x] Reject caller-supplied assistant roles, protect direct database insert/update, and preserve interrupted replies as display-only text; trusted server chat/media saves remain available.

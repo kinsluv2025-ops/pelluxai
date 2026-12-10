@@ -1387,7 +1387,22 @@ export const adminDomainHealth = createServerFn({ method: "POST" })
     await requireAdmin(context as never, data.emailAlerts ? WRITE_ROLES : READ_ROLES);
     const { checkDomain } = await import("@/lib/domain-health.server");
     const checkedAt = new Date().toISOString();
-    const results = await Promise.all(["pelluxai.com", "nameydm.com"].map(checkDomain));
+    const { data: projects, error: projectsError } = await context.supabase.from("projects")
+      .select("id, custom_domain, published_slug").eq("user_id", context.userId)
+      .not("custom_domain", "is", null).order("created_at", { ascending: false }).limit(30);
+    if (projectsError) throw new Error("Could not load your domains.");
+    const targets = new Map<string, string | undefined>([["pelluxai.com", undefined], ["nameydm.com", undefined], ["vibesave.xyz", undefined]]);
+    const { pelluxDnsRecords } = await import("@/lib/project-domain-dns.server");
+    for (const project of projects ?? []) {
+      if (!project.custom_domain) continue;
+      for (const record of pelluxDnsRecords(project.custom_domain, project.id)) if (record.type === "A") targets.set(record.name, project.id);
+      if (project.published_slug) targets.set(`${project.published_slug}.pelluxai.app`, project.id);
+    }
+    const results = [];
+    const entries = [...targets];
+    for (let offset = 0; offset < entries.length; offset += 4) {
+      results.push(...await Promise.all(entries.slice(offset, offset + 4).map(([host, id]) => checkDomain(host, id))));
+    }
     const { emailDomainFailures } = await import("@/lib/domain-health-alerts.server");
     let alerts: Array<{ host: string; status: import("@/lib/domain-health-alerts.server").DomainAlertStatus }> = [];
     if (data.emailAlerts) {

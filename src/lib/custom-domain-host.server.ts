@@ -108,6 +108,6 @@ export async function serveCustomDomain(request: Request): Promise<Response | nu
     } catch { /* analytics must never block the page */ }
   }
   return new Response(await renderPublishedHtml(supabaseAdmin, project.id, file.content), {
-    headers: pageHeaders(ownOrigin, forwarded),
+    headers: { ...pageHeaders(ownOrigin, forwarded), "x-pellux-project-id": project.id },
   });
 }

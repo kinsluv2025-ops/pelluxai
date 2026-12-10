@@ -1,16 +1,34 @@
 /** Client-safe grading for the Admin domain health check. */
 export const HOSTING_IP = "185.158.133.1";
 export type Level = "ok" | "warn" | "fail";
-export type HealthCheck = { name: "DNS" | "SSL" | "Routing"; level: Level; detail: string };
+export type HealthCheck = { name: "DNS" | "SSL" | "Routing" | "Worker response" | "Cloudflare Access"; level: Level; detail: string };
 
 export type DomainHealthResult = { host: string; checks: HealthCheck[] };
 
 export function suggestedDomainFix(check: HealthCheck): string {
+  if (check.name === "Cloudflare Access") return "Review Cloudflare Zero Trust → Access → Applications for this hostname. Remove unintended sign-in protection only if this website should be public, then check again.";
+  if (check.name === "Worker response") return "Confirm the custom-domain Worker forwards X-Custom-Domain to pelluxai.com, deploy its complete code, and publish the latest Pellux AI release. A 200 response alone does not prove your project loaded.";
   if (check.name === "DNS") return `At your active DNS provider, set the root (@) and www A records to ${HOSTING_IP}. Remove conflicting parking/ALIAS records and confirm the registrar uses that provider's nameservers.`;
   if (check.name === "SSL") return "Confirm DNS points to Pellux, then check the domain's certificate and validation records in Cloudflare Custom Hostnames. Verify the fallback origin is active and wait for the certificate to become active; do not disable HTTPS verification.";
   if (/Redirects away/.test(check.detail)) return "Remove domain parking and forwarding at your registrar. Confirm the domain is assigned to the correct published Pellux project and not redirected to another site's primary domain.";
   if (/HTTP 5\d\d/.test(check.detail)) return "Check that the Pellux site and published project load directly, then check the fallback origin and hosting service for an outage. Retry the health check after service is restored.";
   return "Confirm the project is published and this domain is saved to it. Check Cloudflare Custom Hostnames is active with a verified fallback origin, then rerun the health check.";
+}
+
+export function isCloudflareAccess(url: string, body = ""): boolean {
+  try {
+    const target = new URL(url);
+    if (target.hostname.endsWith(".cloudflareaccess.com") || /\/cdn-cgi\/access\/(login|authorize)/i.test(target.pathname)) return true;
+  } catch { /* body can still identify a sign-in page */ }
+  return /cloudflareaccess\.com\/cdn-cgi\/access|<title>[^<]*(?:Cloudflare Access|Sign in[^<]*Cloudflare)/i.test(body);
+}
+
+export function gradeWorkerResponse(status: number, body: string, projectHeader: string | null, expectedProjectId?: string): HealthCheck {
+  if (status < 200 || status >= 300) return { name: "Worker response", level: "fail", detail: `HTTP ${status}: published page did not load` };
+  if (/^\s*Hello World!?\s*$/i.test(body)) return { name: "Worker response", level: "fail", detail: "Default Hello World response; the forwarding code is not deployed" };
+  if (expectedProjectId && projectHeader === expectedProjectId) return { name: "Worker response", level: "ok", detail: `HTTP ${status}: correct published project confirmed` };
+  if (expectedProjectId && projectHeader) return { name: "Worker response", level: "fail", detail: "A different published project is being served" };
+  return { name: "Worker response", level: "warn", detail: `HTTP ${status}: project response not confirmed; publish the latest Pellux AI release and check again` };
 }
 
 export function domainFailures(result: DomainHealthResult) {

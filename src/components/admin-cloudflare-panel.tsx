@@ -70,7 +70,7 @@ export function AdminCloudflarePanel() {
   );
 }
 
-const LEVEL = { ok: "text-emerald-600", warn: "text-amber-600", fail: "text-destructive" } as const;
+const LEVEL = { ok: "text-primary", warn: "text-muted-foreground", fail: "text-destructive" } as const;
 
 function DomainHealth() {
   const run = useServerFn(adminDomainHealth);
