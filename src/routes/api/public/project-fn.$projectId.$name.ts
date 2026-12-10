@@ -14,7 +14,7 @@ const NAMES = ["bot-control", "bot-tick", "lbank-balance", "mail-store", "app-ad
 const SECRET_KEYS = new Set(["lbank_api_key", "lbank_secret_key", "api_key", "secret_key", "supabase_key", "vps_api_key"]);
 const body = z
   .object({
-    action: z.enum(["status", "start", "stop", "balance", "get-config", "set-config", "get-stats", "test-keys", "volume-hourly", "get-state", "set-state", "whoami", "visits", "list-users", "get-payments", "set-payments", "set-password", "query", "get-plan", "resend-status", "resend-save", "resend-clear", "resend-test", "resend-verify", "mail-send", "mail-list", "mbx-create", "mbx-list", "mbx-delete", "mbx-password", "mbx-login", "mbx-logout", "mbx-messages", "mbx-send", "mail-alias-list", "mail-alias-save", "mail-alias-delete", "mail-logs", "mail-domain-list", "mail-domain-save", "mail-domain-check", "account-settings", "account-save", "mail-billing", "mail-checkout", "mail-portal", "mbx-settings", "mbx-settings-save", "mbx-recovery", "mbx-forgot", "mbx-reset", "mbx-change-password"]).optional(),
+    action: z.enum(["status", "start", "stop", "balance", "get-config", "set-config", "get-stats", "test-keys", "volume-hourly", "get-state", "set-state", "whoami", "visits", "tags-get", "tags-save", "tags-file", "list-users", "get-payments", "set-payments", "set-password", "query", "get-plan", "resend-status", "resend-save", "resend-clear", "resend-test", "resend-verify", "mail-send", "mail-list", "mbx-create", "mbx-list", "mbx-delete", "mbx-password", "mbx-login", "mbx-logout", "mbx-messages", "mbx-send", "mail-alias-list", "mail-alias-save", "mail-alias-delete", "mail-logs", "mail-domain-list", "mail-domain-save", "mail-domain-check", "account-settings", "account-save", "mail-billing", "mail-checkout", "mail-portal", "mbx-settings", "mbx-settings-save", "mbx-recovery", "mbx-forgot", "mbx-reset", "mbx-change-password"]).optional(),
     state: z.string().max(1_500_000).optional(),
     hours: z.number().int().min(1).max(720).optional(),
     filled: z.boolean().optional(),
@@ -161,6 +161,14 @@ export const Route = createFileRoute("/api/public/project-fn/$projectId/$name")(
           await (mdb as any).from("project_app_rows").insert({ project_id: projectId, tbl: rules.EMAIL_LOG_TABLE, owner: acct.id, data: { to: mail.data.to, subject: mail.data.subject, status, created_at: now } });
           if (status !== "sent") return json({ ok: false, error: status }, 503);
           return json({ ok: true });
+        }
+        if (name === "vibesave-video" && !token) {
+          // VibeSave lets visitors look up videos without an account; limited per IP.
+          if (projectId !== "4cbbd551-5c10-459f-816c-90bfaa1ef40a") return json({ error: "not_found" }, 404);
+          if (limited(`${projectId}:${request.headers.get("cf-connecting-ip") ?? "anon"}:video`, 20)) return json({ error: "Too many lookups. Wait a minute and try again." }, 429);
+          const { resolveXVideo, xVideoId } = await import("@/lib/vibesave-video.server");
+          try { xVideoId(input["url"]); } catch (error) { return json({ error: error instanceof Error ? error.message : "Enter a public X video link." }, 400); }
+          try { return json(await resolveXVideo(input["url"])); } catch (error) { return json({ error: error instanceof Error ? error.message : "Video lookup is unavailable." }, 503); }
         }
         if (!token) return json({ error: "unauthorized" }, 401);
         const { getSessionUser } = await import("@/lib/project-auth.server");
@@ -337,6 +345,35 @@ export const Route = createFileRoute("/api/public/project-fn/$projectId/$name")(
             if (r.ok) return json({ ok: true, to: me?.email });
             const msg = r.status === 401 || r.status === 403 ? "Resend rejected the key or sender. Check the key and use a sender on a domain you verified in Resend." : "Resend couldn't send the test email right now.";
             return json({ error: msg }, 400);
+          }
+          if (input.action?.startsWith("tags-")) {
+            // Owner-only HilltopAds/verification controls for the app's own home page and root .txt files.
+            const ct = await import("@/lib/project-custom-tags");
+            const i: any = input;
+            const files = (db as any).from("project_files");
+            const { data: home } = await (db as any).from("project_files").select("id, content").match({ project_id: projectId, path: "index.html" }).maybeSingle();
+            if (!home) return json({ error: "This app has no home page file." }, 400);
+            const txt = async () => ((await (db as any).from("project_files").select("path").eq("project_id", projectId).like("path", "%.txt")).data ?? []).map((r: any) => r.path).filter((x: string) => !x.includes("/"));
+            if (input.action === "tags-get") return json({ verification: ct.readCustomTags(home.content, "verification"), ads: ct.readCustomTags(home.content, "ads"), files: await txt() });
+            try {
+              if (input.action === "tags-save") {
+                const section = i.section === "ads" ? "ads" : "verification";
+                const html = ct.updateCustomTags(home.content, section, String(i.content ?? ""));
+                const { error } = await (db as any).from("project_files").update({ content: html, updated_at: new Date().toISOString() }).eq("id", home.id);
+                if (error) return json({ error: "Could not save." }, 500);
+                return json({ ok: true });
+              }
+              if (input.action === "tags-file") {
+                const fname = String(i.name ?? "").trim(), content = String(i.content ?? "");
+                ct.validateRootTextFile(fname, content);
+                const { data: ex } = await (db as any).from("project_files").select("id").match({ project_id: projectId, path: fname }).maybeSingle();
+                const { data: owner } = await (db as any).from("projects").select("user_id").eq("id", projectId).maybeSingle();
+                const { error } = ex ? await (db as any).from("project_files").update({ content, updated_at: new Date().toISOString() }).eq("id", ex.id) : await files.insert({ project_id: projectId, user_id: owner?.user_id, path: fname, content });
+                if (error) return json({ error: "Could not save the file." }, 500);
+                return json({ ok: true, files: await txt() });
+              }
+            } catch (e) { return json({ error: e instanceof Error ? e.message : "Could not save." }, 400); }
+            return json({ error: "unknown_action" }, 400);
           }
           if (input.action === "list-users") {
             const { data } = await (db as any).from("project_accounts").select("email, phone, display_name, provider, created_at, last_sign_in_at, email_verified").eq("project_id", projectId).order("created_at", { ascending: false }).limit(500);

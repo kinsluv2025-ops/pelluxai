@@ -79,13 +79,13 @@ describe("VibeSave real Cloud", () => {
     expect((await invalid.cloudFetch("/api/health")).status).toBe(400);
     expect(invalid.requests).toHaveLength(1);
   });
-  it("looks up videos only with the current Cloud account and never saves a download merely for lookup", async () => {
+  it("lets signed-out visitors look up videos and never saves a download merely for lookup", async () => {
     const c=client();
-    expect((await c.cloudFetch("/api/tweets",{body:JSON.stringify({url:"https://x.com/example/status/123"})})).status).toBe(401);
+    expect((await c.cloudFetch("/api/tweets",{body:JSON.stringify({url:"https://x.com/example/status/123"})})).status).toBe(200);
     await c.cloudFetch("/api/auth/login",{body:JSON.stringify({email:"cloud@example.test",password:"password"})});
     const result=await c.cloudFetch("/api/tweets",{body:JSON.stringify({url:"https://x.com/example/status/123"})});
     expect((await result.json()).media).toEqual(["https://video.twimg.com/clip.mp4"]);
-    expect(c.requests.find(r=>r.url.endsWith("vibesave-video")).body.sessionToken).toBe("real-session");
+    expect(c.requests.filter(r=>r.url.endsWith("vibesave-video")).at(-1).body.sessionToken).toBe("real-session");
     expect(c.saved.filter(r=>r.videoId)).toHaveLength(0);
   });
   it("restores only its own session on opaque-page reload and clears it on sign-out", async () => {
@@ -121,9 +121,9 @@ describe("VibeSave real Cloud", () => {
     expect((await (await c.cloudFetch("/api/auth/profile")).json()).downloads).toBe(1);
     expect(c.requests.filter(r=>r.url.endsWith("app-data")).every(r=>r.body.sessionToken==="real-session")).toBe(true);
   });
-  it("rejects signed-out history and regular-user admin access", async () => {
+  it("gives signed-out visitors an empty history and rejects regular-user admin access", async () => {
     const c=client();
-    expect((await c.cloudFetch("/api/downloads/history")).status).toBe(401);
+    expect(await (await c.cloudFetch("/api/downloads/history")).json()).toEqual([]);
     await c.cloudFetch("/api/auth/login",{body:JSON.stringify({email:"cloud@example.test",password:"password"})});
     expect((await c.cloudFetch("/api/admin/stats")).status).toBe(403);
     await c.cloudFetch("/api/auth/logout");

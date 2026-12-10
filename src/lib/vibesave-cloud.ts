@@ -99,7 +99,8 @@ export async function cloudFetch(input: string, options: RequestInit={}){
    return reply({token:result.token,user:await profile(result.user)});
   }
   if(path==="/api/auth/logout"){const t=token();if(t)await auth({action:"signout",token:t});storeToken(null);return reply({success:true});}
-  const acct=await account();
+  if(!token()){if(path==="/api/tweets")return reply(await request("/api/public/project-fn/"+PROJECT+"/vibesave-video",{url:body.url}));if(path==="/api/downloads/increment")return reply({success:true,guest:true});if(path==="/api/downloads/history")return reply([]);}
+const acct=await account();
   if(path==="/api/auth/profile")return reply(await profile(acct));
   if(path==="/api/downloads/history"){
    const data=await rows("vibesave_downloads","select",undefined,[{op:"eq",col:"user_id",val:acct.id}]);
@@ -119,6 +120,7 @@ export async function cloudFetch(input: string, options: RequestInit={}){
    return reply(path==="/api/users"?users:{totalUsers:users.length,totalDownloads:downloads.length,users,downloadHistory:downloads.map(r=>({...r,userId:r.user_id,downloadedAt:r.created_at,userName:users.find((u: any)=>u.id===r.user_id)?.name}))});
   }
   if(path==="/api/tweets")return reply(await invoke("vibesave-video",{url:body.url}));
+    if(path==="/api/admin/tags")return reply(await invoke("app-admin",{action:"tags-get"}));if(path==="/api/admin/tags/save")return reply(await invoke("app-admin",{action:"tags-save",section:body.section,content:body.content}));if(path==="/api/admin/tags/file")return reply(await invoke("app-admin",{action:"tags-file",name:body.name,content:body.content}));
   return reply({error:"This action is not available."},404);
  }catch(error){return reply({error:error instanceof Error?error.message:"Pellux Cloud is unavailable. Please try again."},/Sign in|expired/.test(error instanceof Error?error.message:"")?401:400);}
 }
