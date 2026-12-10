@@ -5,7 +5,8 @@ const recordsSchema = z.array(z.object({ type: z.enum(["A", "TXT"]), name: z.str
 export type HostingDnsRecord = z.infer<typeof recordsSchema>[number];
 type Db = { from: (name: string) => any };
 /** Cloudflare edge addresses that fallback.pelluxai.com resolves to; custom domains must reach Cloudflare first so it can issue their SSL certificate. */
-export const PELLUX_IPS = ["104.21.88.86", "172.67.174.83"];
+export const PELLUX_IPS: string[] = ["104.21.88.86", "172.67.174.83"];
+export const PELLUX_PRIMARY_IP = "104.21.88.86";
 export const PELLUX_FALLBACK_HOST = "fallback.pelluxai.com";
 /** Pellux records for every project: A for apex + www, and a _pelluxai TXT per host proving this project owns it. */
 export function pelluxDnsRecords(domain: string, projectId: string): HostingDnsRecord[] {
@@ -14,7 +15,7 @@ export function pelluxDnsRecords(domain: string, projectId: string): HostingDnsR
   const hosts = d.split(".").length > 2 && !d.startsWith("www.") ? [d] : [apex, `www.${apex}`];
   const value = `pellux_verify=${projectId}`;
   return [
-    ...hosts.map(name => ({ type: "A" as const, name, value: PELLUX_IPS[0] })),
+    ...hosts.map(name => ({ type: "A" as const, name, value: PELLUX_PRIMARY_IP })),
     ...hosts.map(name => ({ type: "TXT" as const, name: `_pelluxai.${name}`, value })),
   ];
 }
