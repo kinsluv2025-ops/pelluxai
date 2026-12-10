@@ -1,5 +1,5 @@
 import { publishedSandbox } from "./published-sandbox";
-import { companionHost } from "./domain-canonical";
+import { canonicalRedirect } from "./domain-canonical";
 const OWN_HOSTS = /(^|\.)(lovable\.app|lovable\.dev|lovableproject\.com)$|^(www\.)?pelluxai\.(com|app)$|^localhost$|^127\./;
 const RESERVED_SUBS = new Set(["www", "api", "app", "admin", "mail", "docs"]);
 const dnsCheckTimes = new Map<string, number>();
@@ -77,9 +77,9 @@ export async function serveCustomDomain(request: Request): Promise<Response | nu
   if (!project) return sub || forwarded ? new Response("This project is not published or its domain is not verified.", { status: 404, headers: { "cache-control": "no-store" } }) : null;
   // One canonical address: the companion name (www vs. bare) sends visitors to the
   // address the owner saved. Done before analytics so a redirect is not a page view.
-  const savedHost = String(project.custom_domain ?? "").toLowerCase();
-  if (savedHost && host !== savedHost && host === companionHost(savedHost)) {
-    return new Response(null, { status: 301, headers: { location: `https://${savedHost}${url.pathname}${url.search}`, "cache-control": "no-store", "x-content-type-options": "nosniff" } });
+  const redirect = canonicalRedirect(url, host, String(project.custom_domain ?? ""));
+  if (redirect) {
+    return new Response(null, { status: 301, headers: { location: redirect, "cache-control": "no-store", "x-content-type-options": "nosniff" } });
   }
   const { data: file } = await supabaseAdmin
     .from("project_files")

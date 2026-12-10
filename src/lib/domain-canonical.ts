@@ -11,3 +11,15 @@ export function companionHost(hostname: string): string | null {
   if (h.startsWith("www.")) return h.slice(4) || null;
   return h.split(".").length === 2 ? `www.${h}` : null;
 }
+
+/**
+ * The address a companion-name visit should be sent to, or null when the request
+ * already arrived on the canonical address. Only the exact companion redirects:
+ * an unrelated name must never be pulled onto this project's domain.
+ */
+export function canonicalRedirect(target: { pathname: string; search: string }, host: string, savedHost: string): string | null {
+  const saved = savedHost.toLowerCase().replace(/\.$/, "");
+  const h = host.toLowerCase();
+  if (!saved || h === saved) return null;
+  return h === companionHost(saved) ? `https://${saved}${target.pathname}${target.search}` : null;
+}

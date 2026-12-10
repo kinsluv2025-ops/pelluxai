@@ -107,16 +107,25 @@ export async function ensureCustomHostname(hostname: string): Promise<{ configur
 
 /**
  * Creates the saved hostname and, for a root domain, its `www` companion, so a
- * certificate exists for both names. The companion is best-effort: a failure
- * there must never hide the saved domain's own result.
+ * certificate exists for both names. The companion's outcome is reported instead
+ * of being swallowed: a missing certificate is the one thing the owner can fix.
  */
-export async function ensureCustomHostnamePair(hostname: string): Promise<{ configured: false } | { configured: true; result: CfResult<HostnameStatus> }> {
+export async function ensureCustomHostnamePair(hostname: string): Promise<
+  { configured: false } | { configured: true; result: CfResult<HostnameStatus>; companion: { hostname: string; message: string | null } | null }
+> {
   const primary = await ensureCustomHostname(hostname);
   const companion = companionHost(hostname);
-  if (primary.configured && companion) {
-    try { await ensureCustomHostname(companion); } catch { /* the companion certificate can be retried on the next check */ }
+  if (!primary.configured) return primary;
+  if (!companion) return { ...primary, companion: null };
+  let message: string | null = null;
+  try {
+    const r = await ensureCustomHostname(companion);
+    if (!r.configured) message = "Cloudflare hosting is not configured.";
+    else if (!r.result.ok) message = r.result.message;
+  } catch (e) {
+    message = e instanceof Error ? e.message : "Could not create the companion hostname.";
   }
-  return primary;
+  return { ...primary, companion: { hostname: companion, message } };
 }
 
 /** Read-only status lookup; never creates anything. */

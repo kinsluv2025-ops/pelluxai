@@ -120,11 +120,19 @@ export const getPublishState = createServerFn({ method: "GET" })
     const { pelluxDnsRecords } = await import("@/lib/project-domain-dns.server");
     const dnsRecords = owned && domain ? pelluxDnsRecords(domain, data.projectId) : [];
     let cloudflare: import("@/lib/cloudflare-saas.server").HostnameStatus | null = null;
+    let cloudflareCompanion: import("@/lib/cloudflare-saas.server").HostnameStatus | null = null;
     if (owned && domain) {
-      try { cloudflare = await (await import("@/lib/cloudflare-saas.server")).customHostnameStatus(domain); } catch { cloudflare = null; }
+      const saas = await import("@/lib/cloudflare-saas.server");
+      try { cloudflare = await saas.customHostnameStatus(domain); } catch { cloudflare = null; }
+      // The companion name (www vs. bare) needs its own certificate, so its state
+      // is shown separately instead of being hidden behind the saved domain's.
+      const { companionHost } = await import("@/lib/domain-canonical");
+      const companion = companionHost(domain);
+      if (companion) { try { cloudflareCompanion = await saas.customHostnameStatus(companion); } catch { cloudflareCompanion = null; } }
     }
     return {
       cloudflare,
+      cloudflareCompanion,
       isPublished: Boolean(row?.is_published),
       slug: (row?.published_slug as string | null) ?? null,
       publishedAt: (row?.published_at as string | null) ?? null,
@@ -188,11 +196,19 @@ export const verifyProjectDomain = createServerFn({ method: "POST" })
       .eq("user_id", context.userId)
       .eq("custom_domain", domain);
     if (error) throw new Error("Could not save domain verification");
+    let companionNote: string | null = null;
     if (verified) {
-      try { await (await import("@/lib/cloudflare-saas.server")).ensureCustomHostnamePair(domain); } catch { /* status shown separately */ }
+      try {
+        const pair = await (await import("@/lib/cloudflare-saas.server")).ensureCustomHostnamePair(domain);
+        if (pair.configured && pair.companion) {
+          companionNote = pair.companion.message === null
+            ? `${pair.companion.hostname}: certificate requested.`
+            : `${pair.companion.hostname}: ${pair.companion.message}`;
+        }
+      } catch { /* status shown separately */ }
       try { await (await import("@/lib/notify.server")).sendPendingNotificationEmails(context.userId); } catch { /* best-effort */ }
     }
-    return { verified, message: result.message };
+    return { verified, message: result.message, companionNote };
   });
 
 /** Chat mode: AI answers questions about the project; no files are changed. */

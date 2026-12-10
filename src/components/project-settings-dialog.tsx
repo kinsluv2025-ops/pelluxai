@@ -114,6 +114,8 @@ export function ProjectSettingsDialog({
     onSuccess: async (r) => {
       if (r.verified) toast.success("DNS verified. SSL and hostname status are shown separately.");
       else toast.error(r.message);
+      setCompanionNote(r.companionNote ?? null);
+      if (r.companionNote) toast.message(r.companionNote);
       await refresh();
     },
     onError: (e) => toast.error(e instanceof Error ? e.message : "Could not check the domain."),
@@ -124,6 +126,8 @@ export function ProjectSettingsDialog({
   const verified = Boolean(state.data?.domainVerified);
   const live = Boolean(state.data?.isPublished);
   const hosting = state.data?.cloudflare ?? null;
+  const companionHosting = state.data?.cloudflareCompanion ?? null;
+  const [companionNote, setCompanionNote] = useState<string | null>(null);
   const readiness = domainReadiness(verified, live, hosting);
   const parts = saved?.split(".") ?? [];
   const host = parts.length > 2 ? parts.slice(0, -2).join(".") : "@";
@@ -291,7 +295,10 @@ export function ProjectSettingsDialog({
                   <p className="text-muted-foreground">Root domains: use ALIAS/ANAME or CNAME flattening. If your provider doesn't support it, use a subdomain like app or www.</p>
                 )}
                 </>}
-                {hosting && <section className="min-w-0 space-y-2 border-t border-border pt-3"><h3 className="font-medium">SSL verification records</h3><p className="text-muted-foreground">Add any records below exactly as supplied. Certificate activation and hostname routing are separate checks.</p><DomainRecordList records={hosting.records} />{hosting.errors.map(error => <p key={error} role="alert" className="break-words text-destructive">{error}</p>)}</section>}
+                {hosting && <section className="min-w-0 space-y-2 border-t border-border pt-3"><h3 className="font-medium">SSL verification records</h3><p className="text-muted-foreground">Add any records below exactly as supplied. Certificate activation and hostname routing are separate checks.</p><DomainRecordList records={hosting.records} />{hosting.errors.map(error => <p key={error} role="alert" className="break-words text-destructive">{error}</p>)}
+                  {companionHosting && <div className="min-w-0 space-y-2 border-t border-border pt-2"><p className="font-medium">{companionHosting.hostname} — certificate {companionHosting.sslStatus === "active" ? "active" : companionHosting.sslStatus}</p><DomainRecordList records={companionHosting.records} />{companionHosting.errors.map(error => <p key={error} role="alert" className="break-words text-destructive">{error}</p>)}</div>}
+                  {companionNote && <p className="break-words text-muted-foreground" data-companion-note="">{companionNote}</p>}
+                </section>}
                 <details className="border-t border-border pt-3">
                   <summary className="cursor-pointer font-medium">DNS provider setup & troubleshooting</summary>
                   <div className="space-y-3 pt-3 text-muted-foreground">
