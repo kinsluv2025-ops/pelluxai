@@ -26,6 +26,7 @@ import {
   adminTestResend,
   adminRecentPayments,
   adminVisitAnalytics,
+  adminReplyFeedback,
   type AdminRole,
 } from "@/lib/admin.functions";
 import { IMAGE_MODELS, TEXT_MODELS, VIDEO_MODELS } from "@/lib/ai/types";
@@ -94,7 +95,7 @@ function AdminPage() {
   // A shared audit-log link opens straight on the audit tab.
   const urlTab = Route.useSearch().tab;
   const [tab, setTab] = useState<
-    "dashboard" | "analytics" | "users" | "plans" | "payments" | "providers" | "project-keys" | "connectors" | "usage" | (typeof TABLES)[number]["id"]
+    "dashboard" | "analytics" | "ratings" | "users" | "plans" | "payments" | "providers" | "project-keys" | "connectors" | "usage" | (typeof TABLES)[number]["id"]
   >(
     (urlTab as "dashboard") ?? "dashboard",
   );
@@ -210,6 +211,7 @@ function AdminPage() {
           [
             { id: "dashboard", label: "Dashboard" },
             { id: "analytics", label: "Visitors" },
+            { id: "ratings", label: "Reply ratings" },
             { id: "users", label: "Users" },
             { id: "plans", label: "Plans & Pricing" },
             { id: "payments", label: "Payments" },
@@ -405,6 +407,7 @@ function AdminPage() {
       )}
 
       {tab === "analytics" && <VisitorsPanel />}
+      {tab === "ratings" && <RatingsPanel />}
       {tab === "plans" && <AdminPricingPanel />}
       {tab === "payments" && <PaymentsPanel />}
       {tab === "project-keys" && <AdminProjectKeysPanel />}
@@ -1434,6 +1437,33 @@ function ResendPanel() {
   );
 }
 
+
+function RatingsPanel() {
+  const [filter, setFilter] = useState<"all" | "up" | "down">("all");
+  const q = useQuery({ queryKey: ["admin-reply-feedback", filter], queryFn: () => adminReplyFeedback({ data: { rating: filter } }) });
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-2">
+        {(["all", "up", "down"] as const).map((f) => (
+          <button key={f} type="button" onClick={() => setFilter(f)} className={`rounded-full border px-3 py-1 text-sm ${filter === f ? "border-primary bg-primary/10" : "border-border"}`}>
+            {f === "all" ? "All" : f === "up" ? `👍 ${q.data?.up ?? ""}` : `👎 ${q.data?.down ?? ""}`}
+          </button>
+        ))}
+      </div>
+      {q.isLoading ? <p className="text-sm text-muted-foreground">Loading…</p> : q.error ? <p className="text-sm text-destructive">{(q.error as Error).message}</p> : !q.data?.rows.length ? <p className="text-sm text-muted-foreground">No ratings yet.</p> : (
+        <ul className="space-y-3">
+          {q.data.rows.map((r) => (
+            <li key={r.id} className="space-y-1 rounded-xl border border-border bg-card p-3 text-sm">
+              <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 text-xs text-muted-foreground"><span className="truncate">{r.rating === "up" ? "👍" : "👎"} {r.project} · {r.kind === "build" ? "Build" : "Chat"}</span><span className="shrink-0">{new Date(r.at).toLocaleString()}</span></div>
+              <p className="font-medium break-words">{r.prompt}</p>
+              <p className="whitespace-pre-wrap break-words text-muted-foreground">{r.reply}</p>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
 
 function VisitorsPanel() {
   const [days, setDays] = useState(30);

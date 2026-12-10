@@ -1,0 +1,87 @@
+{
+  "schema_version": 1,
+  "events": {
+    "project.build_request_resubmitted": {
+      "event_schema_version": 1,
+      "description": "Retry was pressed on a build, putting its request back in the message box.",
+      "privacy": {
+        "contains_pii": false,
+        "purpose": "product_analytics"
+      },
+      "properties_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {}
+      }
+    },
+    "project.chat_answer_retried": {
+      "event_schema_version": 1,
+      "description": "Retry was pressed on a builder chat answer, asking the question again.",
+      "privacy": {
+        "contains_pii": false,
+        "purpose": "product_analytics"
+      },
+      "properties_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {}
+      }
+    },
+    "project.reply_copied": {
+      "event_schema_version": 1,
+      "description": "A builder reply was copied to the clipboard.",
+      "privacy": {
+        "contains_pii": false,
+        "purpose": "product_analytics"
+      },
+      "properties_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "chat",
+              "build"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "type": "object"
+      }
+    },
+    "project.reply_rated": {
+      "event_schema_version": 1,
+      "description": "A builder reply was rated thumbs up or down and the rating saved.",
+      "privacy": {
+        "contains_pii": false,
+        "purpose": "product_analytics"
+      },
+      "properties_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "chat",
+              "build"
+            ],
+            "type": "string"
+          },
+          "rating": {
+            "enum": [
+              "up",
+              "down"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "rating"
+        ],
+        "type": "object"
+      }
+    }
+  }
+}

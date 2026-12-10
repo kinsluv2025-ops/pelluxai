@@ -1438,3 +1438,22 @@ export const adminVisitAnalytics = createServerFn({ method: "GET" })
     const { summarizeVisits } = await import("@/lib/visits");
     return summarizeVisits(rows);
   });
+
+/** Recent builder reply ratings for review in Admin. */
+export const adminReplyFeedback = createServerFn({ method: "GET" })
+  .middleware([requireActiveUser])
+  .inputValidator((d: unknown) => z.object({ rating: z.enum(["all", "up", "down"]).default("all") }).parse(d))
+  .handler(async ({ context, data }) => {
+    await requireAdmin(context as never);
+    const db = await admin();
+    let q = db.from("reply_feedback").select("id, project_id, reply_kind, prompt, reply, rating, updated_at, projects(name)").order("updated_at", { ascending: false }).limit(200);
+    if (data.rating !== "all") q = q.eq("rating", data.rating);
+    const { data: rows, error } = await q;
+    if (error) throw new Error("Could not load ratings.");
+    const { count: up } = await db.from("reply_feedback").select("id", { count: "exact", head: true }).eq("rating", "up");
+    const { count: down } = await db.from("reply_feedback").select("id", { count: "exact", head: true }).eq("rating", "down");
+    return {
+      up: up ?? 0, down: down ?? 0,
+      rows: (rows ?? []).map((r: any) => ({ id: r.id as string, project: (r.projects?.name as string) ?? "—", kind: r.reply_kind as string, prompt: String(r.prompt).slice(0, 300), reply: String(r.reply).slice(0, 600), rating: r.rating as "up" | "down", at: r.updated_at as string })),
+    };
+  });

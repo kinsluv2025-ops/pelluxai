@@ -1769,6 +1769,54 @@ export type Database = {
         }
         Relationships: []
       }
+      reply_feedback: {
+        Row: {
+          created_at: string
+          id: string
+          project_id: string
+          prompt: string
+          rating: string
+          reply: string
+          reply_key: string
+          reply_kind: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          project_id: string
+          prompt?: string
+          rating: string
+          reply?: string
+          reply_key: string
+          reply_kind?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          project_id?: string
+          prompt?: string
+          rating?: string
+          reply?: string
+          reply_key?: string
+          reply_kind?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reply_feedback_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       sandboxes: {
         Row: {
           created_at: string

@@ -74,7 +74,8 @@ import {
 import { ProjectHistoryDialog } from "@/components/project-history-dialog";
 import { BuildDetailsTimeline, type BuildRun, type BuildStep } from "@/components/build-details-timeline";
 import { PlanDetails } from "@/components/plan-details";
-import { MessageActions } from "@/components/message-actions";
+import { MessageActions, replyKeyFor } from "@/components/message-actions";
+import { listReplyFeedback } from "@/lib/reply-feedback.functions";
 import { askProjectQuestion, planProjectChanges, reviewBuildRequest, suggestNextSteps } from "@/lib/project-build.functions";
 import { withAnswers, type BuildQuestion } from "@/lib/build-review";
 import { cn } from "@/lib/utils";
@@ -345,6 +346,7 @@ ${t}` : t);
   });
 
   const [mode, setMode] = useState<"instant" | "chat" | "plan">("instant");
+  const ratingsQ = useQuery({ queryKey: ["reply-feedback", id], queryFn: () => listReplyFeedback({ data: { projectId: id } }), staleTime: 60_000 });
   const [chatLog, setChatLog] = useState<{ q: string; a: string; images?: string[] }[]>([]);
   const askShots = useRef<string[]>([]);
   const attachRef = useRef<ChatAttachHandle>(null);
@@ -1122,7 +1124,7 @@ ${t}` : t);
                     <div className="mr-6 space-y-1.5 px-1">
                       <p className="whitespace-pre-wrap leading-relaxed text-foreground/90">{c.a}</p>
                       <div className="flex flex-wrap items-center justify-between gap-1">
-                        <MessageActions text={c.a} retryDisabled={ask.isPending} onRetry={() => ask.mutate(c.q)} />
+                        <MessageActions kind="chat" projectId={id} replyKey={replyKeyFor("chat", c.q, c.a)} prompt={c.q} initialRating={ratingsQ.data?.[replyKeyFor("chat", c.q, c.a)]} text={c.a} retryDisabled={ask.isPending} onRetry={() => ask.mutate(c.q)} />
                         <button type="button" disabled={propose.isPending} aria-label="Switch to Build & apply" title="Switch to Build & apply"
                           onClick={() => { enterBuild(); propose.mutate(`${c.q}\n\nApply this agreed approach:\n${c.a}`); }}
                           className="flex shrink-0 items-center gap-1 rounded-full border border-primary/40 px-2.5 py-1 text-[11px] font-medium text-primary transition-colors hover:bg-primary/10 disabled:opacity-50">
@@ -1145,7 +1147,7 @@ ${t}` : t);
                 busy={propose.isPending}
               />
             )}
-            <BuildDetailsTimeline runs={runs} onPreview={() => { setShowPreview(true); setMobileTab("canvas"); }} onRetry={(p) => { setInstruction(p); toast.message("Request put back in the message box — press send to retry"); }} />
+            <BuildDetailsTimeline runs={runs} projectId={id} ratings={ratingsQ.data} onPreview={() => { setShowPreview(true); setMobileTab("canvas"); }} onRetry={(p) => { setInstruction(p); toast.message("Request put back in the message box — press send to retry"); }} />
             {plan && !propose.isPending && planOptions.length > 1 && (
               <div className="space-y-2 text-xs">
                 <p className="font-medium">Choose how to build ({planOptions.length} options)</p>

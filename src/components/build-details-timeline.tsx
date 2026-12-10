@@ -77,7 +77,7 @@ function fmt(ms: number) {
   return s >= 60 ? `${Math.floor(s / 60)}m ${s % 60}s` : `${s}s`;
 }
 
-function RunCard({ r, onPreview, onRetry }: { r: BuildRun; onPreview?: (() => void) | undefined; onRetry?: ((prompt: string) => void) | undefined; latest: boolean }) {
+function RunCard({ r, onPreview, onRetry, projectId, ratings }: { r: BuildRun; onPreview?: (() => void) | undefined; onRetry?: ((prompt: string) => void) | undefined; latest: boolean; projectId: string; ratings?: Record<string, "up" | "down"> | undefined }) {
   const running = r.steps.some((s) => s.status === "running" || s.status === "pending") && !r.steps.some((s) => s.status === "error");
   const failed = r.steps.some((s) => s.status === "error");
   const [open, setOpen] = useState(false);
@@ -151,17 +151,17 @@ function RunCard({ r, onPreview, onRetry }: { r: BuildRun; onPreview?: (() => vo
           )}
         </div>
       )}
-      {!running && <MessageActions text={r.summary ?? r.notes?.join("\n\n") ?? ""} onRetry={onRetry ? () => onRetry(r.prompt) : undefined} />}
+      {!running && <MessageActions kind="build" projectId={projectId} replyKey={`build:${r.id}`} prompt={r.prompt} initialRating={ratings?.[`build:${r.id}`]} text={r.summary ?? r.notes?.join("\n\n") ?? ""} onRetry={onRetry ? () => onRetry(r.prompt) : undefined} />}
       {r.balanceAfter != null && !running && <p className="px-1 text-[11px] text-muted-foreground">{r.balanceAfter} credits left</p>}
     </div>
   );
 }
 
-export function BuildDetailsTimeline({ runs, onPreview, onRetry }: { runs: BuildRun[]; onPreview?: () => void; onRetry?: (prompt: string) => void }) {
+export function BuildDetailsTimeline({ runs, onPreview, onRetry, projectId, ratings }: { runs: BuildRun[]; onPreview?: () => void; onRetry?: (prompt: string) => void; projectId: string; ratings?: Record<string, "up" | "down"> | undefined }) {
   if (!runs.length) return null;
   return (
     <div className="space-y-4">
-      {[...runs].reverse().map((r, i, all) => <RunCard key={r.id} r={r} onPreview={onPreview} onRetry={onRetry} latest={i === all.length - 1} />)}
+      {[...runs].reverse().map((r, i, all) => <RunCard key={r.id} r={r} onPreview={onPreview} onRetry={onRetry} projectId={projectId} ratings={ratings} latest={i === all.length - 1} />)}
     </div>
   );
 }
