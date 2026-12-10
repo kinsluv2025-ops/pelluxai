@@ -58,7 +58,13 @@ export default {
         request = new Request(u.toString(), request);
       }
       const { serveCustomDomain } = await import("./lib/custom-domain-host.server");
-      const custom = await serveCustomDomain(request).catch(() => null);
+      // A failure here must not break the page, but it must stay visible: a
+      // silently swallowed error looks exactly like "the request was not for a
+      // custom domain", which is what made a production outage undiagnosable.
+      const custom = await serveCustomDomain(request).catch((error) => {
+        console.error("custom-domain host failed", error);
+        return null;
+      });
       if (custom) return custom;
       const handler = await getServerEntry();
       const { requestCtx } = await import("./lib/background.server");
