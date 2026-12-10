@@ -39,6 +39,7 @@ import {
   Trash2,
   Wand2,
   Zap,
+  ArrowUp,
 } from "lucide-react";
 import { toast } from "sonner";
 import { ChatAttachBar, type ChatAttachHandle } from "@/components/chat-attach-bar";
@@ -1003,37 +1004,6 @@ ${t}` : t);
           <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-3 shadow-sm sm:p-4">
             <div className="flex justify-end"><button type="button" onClick={() => setChatFull((v) => !v)} aria-label={chatFull ? "Exit full screen" : "Full screen chat"} title={chatFull ? "Exit full screen" : "Full screen chat"} className="rounded-md p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">{chatFull ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}</button></div>
             <div className="order-last sticky bottom-16 z-10 space-y-3 border-t border-border bg-card pt-3">
-            <div className="space-y-1">
-              <div className="grid grid-cols-3 gap-1 rounded-full border border-border bg-background p-1" role="tablist" aria-label="Mode">
-                {(["chat", "plan", "instant"] as const).map((mid) => {
-                  const m = MODES.find((x) => x.id === mid)!;
-                  return (
-                    <button key={m.id} type="button" role="tab" aria-selected={mode === m.id} title={m.desc}
-                      onClick={() => { setMode(m.id); setPlan(null); }}
-                      className={cn("rounded-full py-1.5 text-xs font-medium transition-colors", mode === m.id ? "bg-primary text-primary-foreground shadow" : "text-muted-foreground hover:text-foreground")}>
-                      {m.label}
-                    </button>
-                  );
-                })}
-              </div>
-              <p className="px-2 text-[11px] text-muted-foreground">{MODES.find((x) => x.id === mode)!.desc}{mode === "instant" ? "" : " · no code changes"}</p>
-            </div>
-            <div className="grid grid-cols-2 gap-1 text-[11px]" role="group" aria-label="AI speed">
-              <button
-                className={cn("flex items-center justify-center gap-1 rounded-full border border-border py-1.5 transition-colors", tier === "fast" && "border-primary bg-primary/10")}
-                onClick={() => setTier("fast")}
-                aria-label="Fast" title="Fast"
-              >
-                <Zap className="size-4" />
-              </button>
-              <button
-                className={cn("flex items-center justify-center gap-1 rounded-full border border-border py-1.5 transition-colors", tier === "deep" && "border-primary bg-primary/10")}
-                onClick={() => setTier("deep")}
-                aria-label="Deep thinking" title="Deep thinking"
-              >
-                <Brain className="size-4" />
-              </button>
-            </div>
             {!propose.isPending && (
               <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none]" aria-label="Suggestions">
                 {suggestions.map((s) => (
@@ -1052,57 +1022,58 @@ ${t}` : t);
               </div>
             )}
             {inspecting && <p className="text-xs text-primary">Tap any part of the preview to select it…</p>}
+            <div className="rounded-3xl border border-border bg-background shadow-sm focus-within:border-primary/50">
             <Textarea
-              rows={3}
+              rows={2}
               value={instruction}
               onChange={(e) => setInstruction(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && !e.shiftKey && instruction.trim() && (e.preventDefault(), true))
                   mode === "chat" ? ask.mutate(withPicked(instruction)) : mode === "plan" && !plan ? draftPlan.mutate(undefined) : startBuild();
               }}
-              placeholder={mode === "chat" ? "Ask anything about the project…" : mode === "plan" ? "Describe what you want planned…" : "Describe what to build…"}
+              placeholder={mode === "chat" ? "Ask Pellux anything…" : mode === "plan" ? "Describe what you want planned…" : "Ask Pellux to build…"}
               aria-label="Change instruction"
-              className="min-h-28 resize-none rounded-2xl border-primary/30 bg-background text-sm shadow-inner focus-visible:ring-primary"
+              className="min-h-16 resize-none border-0 bg-transparent px-4 pt-3 text-sm shadow-none focus-visible:ring-0"
             />
-            <ChatAttachBar ref={attachRef} onTranscript={(t) => setInstruction((v) => (v ? v + " " : "") + t)} actions={[
-              { label: "Reference a file", icon: FilePlus, onSelect: () => { const f = window.prompt("File to mention", activePath ?? "src/"); if (f) setInstruction((v) => (v ? v + " " : "") + "@" + f.trim() + " "); } },
-              { label: "Add database & backend", icon: Database, onSelect: () => setInstruction((v) => (v ? v + "\n" : "") + "Add a database to save this app's data, with sign-in so each user sees their own records.") },
-            ]} />
-            {mode === "chat" ? (
-              <Button size="sm" className="w-full rounded-full" aria-label="Ask Pellux (free)" title="Ask Pellux (free)" onClick={() => ask.mutate(withPicked(instruction))} disabled={ask.isPending || !instruction.trim()}>
-                {ask.isPending ? <Loader2 className="size-4 animate-spin" /> : <Brain className="size-4" />}
-                Send
-              </Button>
-            ) : mode === "plan" && !plan ? (
-              <Button
-                size="sm"
-                className="w-full rounded-full"
-                aria-label="Make a plan" title="Make a plan"
-                onClick={() => draftPlan.mutate(undefined)}
-                disabled={draftPlan.isPending || !instruction.trim()}
-              >
-                {draftPlan.isPending ? <Loader2 className="size-4 animate-spin" /> : <Brain className="size-4" />}
-                {draftPlan.isPending ? "Planning…" : "Plan"}
-              </Button>
-            ) : (
-              propose.isPending ? (
-              <Button size="sm" variant="destructive" className="w-full rounded-full" aria-label="Stop build" title="Stop build" disabled={stopBuild.isPending} onClick={() => stopBuild.mutate()}>
-                <Square className="size-4 fill-current" /> {stopBuild.isPending ? "Stopping…" : "Stop building"}
-              </Button>
+            <div className="flex items-end gap-2 px-2 pb-2">
+              <div className="min-w-0 flex-1">
+                <ChatAttachBar ref={attachRef} onTranscript={(t) => setInstruction((v) => (v ? v + " " : "") + t)} actions={[
+                  { label: "Reference a file", icon: FilePlus, onSelect: () => { const f = window.prompt("File to mention", activePath ?? "src/"); if (f) setInstruction((v) => (v ? v + " " : "") + "@" + f.trim() + " "); } },
+                  { label: "Add database & backend", icon: Database, onSelect: () => setInstruction((v) => (v ? v + "\n" : "") + "Add a database to save this app's data, with sign-in so each user sees their own records.") },
+                ]} />
+              </div>
+              <button type="button" aria-label={tier === "fast" ? "Fast (switch to deep thinking)" : "Deep thinking (switch to fast)"} title={tier === "fast" ? "Fast" : "Deep thinking"}
+                onClick={() => setTier(tier === "fast" ? "deep" : "fast")}
+                className="flex size-8 shrink-0 items-center justify-center rounded-full border border-border text-muted-foreground transition-colors hover:text-foreground">
+                {tier === "fast" ? <Zap className="size-4" /> : <Brain className="size-4" />}
+              </button>
+              <label className="relative shrink-0">
+                <span className="sr-only">Mode</span>
+                <select aria-label="Mode" title={MODES.find((x) => x.id === mode)!.desc} value={mode}
+                  onChange={(e) => { setMode(e.target.value as typeof mode); setPlan(null); }}
+                  className="h-8 appearance-none rounded-full border border-primary/40 bg-primary/10 pl-3 pr-7 text-xs font-medium text-primary outline-hidden">
+                  {(["chat", "plan", "instant"] as const).map((mid) => <option key={mid} value={mid}>{MODES.find((x) => x.id === mid)!.label}</option>)}
+                </select>
+                <ChevronDown className="pointer-events-none absolute right-2 top-2 size-4 text-primary" />
+              </label>
+              {mode === "instant" && propose.isPending ? (
+                <button type="button" aria-label="Stop build" title="Stop build" disabled={stopBuild.isPending} onClick={() => stopBuild.mutate()}
+                  className="flex size-8 shrink-0 items-center justify-center rounded-full bg-foreground text-background disabled:opacity-50">
+                  <Square className="size-3.5 fill-current" />
+                </button>
               ) : (
-              <Button
-                size="sm"
-                className="w-full rounded-full shadow-md"
-                aria-label={plan ? "Approve & build" : "Build changes"}
-                title={plan ? "Approve & build" : "Build changes"}
-                onClick={startBuild}
-                disabled={propose.isPending || review.isPending || !instruction.trim()}
-              >
-                {propose.isPending || review.isPending ? <Loader2 className="size-4 animate-spin" /> : <Wand2 className="size-4" />}
-                {plan ? "Approve & build" : "Build"}
-              </Button>
-              )
-            )}
+                <button type="button"
+                  aria-label={mode === "chat" ? "Ask Pellux (free)" : mode === "plan" && !plan ? "Make a plan" : plan ? "Approve & build" : "Build changes"}
+                  title={mode === "chat" ? "Send" : mode === "plan" && !plan ? "Make a plan" : plan ? "Approve & build" : "Build"}
+                  onClick={() => mode === "chat" ? ask.mutate(withPicked(instruction)) : mode === "plan" && !plan ? draftPlan.mutate(undefined) : startBuild()}
+                  disabled={!instruction.trim() || ask.isPending || draftPlan.isPending || review.isPending}
+                  className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground shadow transition-opacity disabled:opacity-40">
+                  {ask.isPending || draftPlan.isPending || review.isPending ? <Loader2 className="size-4 animate-spin" /> : <ArrowUp className="size-4" />}
+                </button>
+              )}
+            </div>
+            </div>
+            <p className="px-2 text-[11px] text-muted-foreground">{MODES.find((x) => x.id === mode)!.desc}</p>
             {review.isPending && (
               <p className="flex items-center gap-2 rounded-lg border border-border bg-background px-3 py-2 text-xs text-muted-foreground"><Loader2 className="size-3.5 animate-spin" /> Reading your request to make sure I understand it…</p>
             )}
