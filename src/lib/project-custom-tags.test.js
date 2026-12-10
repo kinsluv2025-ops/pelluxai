@@ -3,6 +3,13 @@ import { readCustomTags, updateCustomTags, validateRootTextFile } from './projec
 const meta = '<meta name="20ada9fb628e09c035758bc1b33d7e27d322eb20" content="20ada9fb628e09c035758bc1b33d7e27d322eb20" />';
 const html = `<html><head><title>VibeSave</title>${meta}</head><body><main>App</main></body></html>`;
 describe('project custom tags', () => {
+  it('keeps future Admin ad saves consent-gated while returning the editable snippet', () => {
+    const opted = html.replace('<head>', '<head><meta name="vibesave-consent" content="1">');
+    const code = '<script src="https://example.com/ads.js"></script>';
+    const updated = updateCustomTags(opted, 'ads', code);
+    expect(updated).toContain(`<template data-consent-purpose="advertising">${code}</template>`);
+    expect(readCustomTags(updated, 'ads')).toBe(code);
+  });
   it('adopts the existing HilltopAds verification without duplicating it', () => {
     expect(readCustomTags(html, 'verification')).toBe(meta);
     const updated = updateCustomTags(html, 'verification', meta);

@@ -1,0 +1,93 @@
+import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { canTrack, needsAnswer, onConsentChange, readChoice, saveChoices, type Purpose } from '../lib/consent';
+const purposes: Purpose[] = ['analytics', 'advertising'];
+export function CookieConsent() {
+  const [visible, setVisible] = useState(false);
+  const [settings, setSettings] = useState(false);
+  const [analytics, setAnalytics] = useState(false);
+  const [advertising, setAdvertising] = useState(false);
+  const [host, setHost] = useState<HTMLDivElement | null>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const privacy = location.pathname.endsWith('/privacy-policy');
+  const gpc = (navigator as Navigator & { globalPrivacyControl?: boolean }).globalPrivacyControl === true;
+  const refresh = () => { setAnalytics(readChoice('analytics') === 'granted'); setAdvertising(readChoice('advertising') === 'granted'); };
+  useEffect(() => {
+    const root = document.createElement('div'); root.id = 'vibesave-cookie-panel'; document.body.appendChild(root); setHost(root);
+    let active = true;
+    void needsAnswer(purposes).then(answer => { if (active) setVisible(answer); });
+    const open = () => { refresh(); setSettings(true); setVisible(true); };
+    window.addEventListener('vibesave-open-cookie-settings', open);
+    const unsubscribe = onConsentChange(() => { refresh(); void needsAnswer(purposes).then(answer => { if(active && !answer) setVisible(false); }); });
+    return () => { active=false; unsubscribe(); window.removeEventListener('vibesave-open-cookie-settings',open); root.remove(); };
+  }, []);
+  useEffect(() => {
+    if (!visible || !host) return;
+    if (privacy) {
+      const height = () => { document.body.style.paddingBottom = `${host.offsetHeight + 16}px`; };
+      const observer = new ResizeObserver(height); observer.observe(host); height();
+      return () => { observer.disconnect(); document.body.style.paddingBottom = ''; };
+    }
+    const previous = document.activeElement as HTMLElement | null;
+    const children = [...document.body.children].filter(el => el !== host) as HTMLElement[];
+    const prior = children.map(el => el.inert); children.forEach(el => { el.inert=true; });
+    const overflow=document.body.style.overflow; document.body.style.overflow='hidden';
+    panel.current?.querySelector<HTMLElement>('button')?.focus();
+    const trap=(event: KeyboardEvent) => {
+      if(event.key==='Escape') event.preventDefault();
+      if(event.key!=='Tab') return;
+      const nodes=[...(panel.current?.querySelectorAll<HTMLElement>('button:not(:disabled),a[href],input:not(:disabled)') ?? [])];
+      const first=nodes[0],last=nodes[nodes.length-1];
+      if(event.shiftKey && document.activeElement===first){event.preventDefault();last?.focus();}
+      else if(!event.shiftKey && document.activeElement===last){event.preventDefault();first?.focus();}
+    };
+    document.addEventListener('keydown',trap);
+    return () => { children.forEach((el,i)=>{el.inert=prior[i] ?? false;});document.body.style.overflow=overflow;document.removeEventListener('keydown',trap);previous?.focus(); };
+  }, [visible, host, privacy, settings]);
+  const save=(a:boolean,d:boolean) => {saveChoices({analytics:a?'granted':'denied',advertising:d?'granted':'denied'});setVisible(false);};
+  if(!visible || !host) return null;
+  return createPortal(<div className={privacy?'fixed inset-x-0 bottom-0 z-[100] p-3':'fixed inset-0 z-[100] bg-black/70 flex items-center justify-center p-4'}>
+    <div ref={panel} role={privacy?'region':'dialog'} aria-modal={privacy?undefined:true} aria-labelledby="cookie-title" className="w-full max-w-lg mx-auto bg-zinc-900 border border-zinc-700 rounded-lg p-5 text-left text-white max-h-[90dvh] overflow-y-auto">
+      <h2 id="cookie-title" className="text-xl font-semibold mb-3">{settings?'Privacy and cookie settings':'Your privacy choices'}</h2>
+      <p className="text-sm text-zinc-300">We count visits without identifying you. With your permission, we measure interactions and allow advertising partners to use cookies to show and measure ads. This helps us improve the site and measure our advertising.</p>
+      <a href="/privacy-policy" className="inline-block my-3 text-blue-400 underline">Privacy Policy</a>
+      {window.origin === 'null' && <p className="text-sm text-zinc-300 mb-3">Your browser allows choices for this page only. You may be asked again after reloading.</p>}
+      {gpc && <p className="text-sm text-zinc-300 mb-3">Your browser’s privacy signal applies. Optional tracking is disabled.</p>}
+      {settings && <div className="space-y-3 mb-4">
+        <div className="border-t border-zinc-700 pt-3"><strong>Necessary — always on</strong><p className="text-sm text-zinc-400">Required for hosting, security and your saved choices.</p></div>
+        <label className="flex justify-between gap-4 border-t border-zinc-700 pt-3"><span>Analytics, provided by Pellux<p className="text-sm text-zinc-400">Optional interaction measurement.</p></span><input type="checkbox" role="switch" aria-label="Analytics" checked={analytics && !gpc} disabled={gpc} onChange={e=>setAnalytics(e.target.checked)} className="appearance-none w-11 h-6 rounded-full shrink-0 bg-zinc-600 checked:bg-blue-500 relative after:content-[''] after:absolute after:top-1 after:left-1 after:w-4 after:h-4 after:rounded-full after:bg-white checked:after:translate-x-5 disabled:opacity-50 cursor-pointer" /></label>
+        <label className="flex justify-between gap-4 border-t border-zinc-700 pt-3"><span>Advertising, provided by HilltopAds<p className="text-sm text-zinc-400">Ad display and measurement.</p></span><input type="checkbox" role="switch" aria-label="Advertising" checked={advertising && !gpc} disabled={gpc} onChange={e=>setAdvertising(e.target.checked)} className="appearance-none w-11 h-6 rounded-full shrink-0 bg-zinc-600 checked:bg-blue-500 relative after:content-[''] after:absolute after:top-1 after:left-1 after:w-4 after:h-4 after:rounded-full after:bg-white checked:after:translate-x-5 disabled:opacity-50 cursor-pointer" /></label>
+      </div>}
+      <div className="grid grid-cols-2 gap-3"><button className="bg-zinc-800 border border-zinc-600 rounded-lg py-3 font-semibold" onClick={()=>save(false,false)}>Reject all</button><button disabled={gpc} className="bg-zinc-800 border border-zinc-600 rounded-lg py-3 font-semibold disabled:opacity-50" onClick={()=>save(true,true)}>Accept all</button></div>
+      {settings ? <button className="w-full mt-3 py-3 rounded-lg bg-zinc-800 border border-zinc-600 font-semibold" onClick={()=>save(analytics,advertising)}>Save my choices</button> : <button className="w-full mt-3 py-2 text-zinc-300 underline" onClick={()=>{refresh();setSettings(true);}}>Cookie settings</button>}
+    </div>
+  </div>,host);
+}
+/** Ad execution is revocable: removing its isolated browsing context removes its timers and handlers too. */
+export function ConsentedScripts() {
+  useEffect(() => {
+    const frames=new Map<HTMLElement,HTMLIFrameElement>();let revision=0;let disposed=false;
+    const sync=async()=>{
+      const current=++revision;
+      for(const purpose of purposes){
+        const allowed=await canTrack(purpose);
+        if(disposed || current!==revision)return;
+        for(const source of document.querySelectorAll<HTMLElement>(`template[data-consent-purpose="${purpose}"]`)){
+          if(!allowed){frames.get(source)?.remove();frames.delete(source);continue;}
+          if(frames.has(source))continue;
+          const frame=document.createElement('iframe');frame.title=`${purpose} scripts`;frame.hidden=true;
+          frame.setAttribute('sandbox','allow-scripts allow-popups allow-popups-to-escape-sandbox');
+          frame.referrerPolicy='no-referrer-when-downgrade';
+          const bridge='<script>window.addEventListener("message",function(e){if(e.source===parent&&e.data==="vibesave-ad-click"){document.body.dispatchEvent(new MouseEvent("click",{bubbles:true}));}});<\/script>';
+          frame.src="data:text/html;charset=utf-8,"+encodeURIComponent(`<!doctype html><html><head><base href="${location.origin}/"></head><body>${source.innerHTML}${bridge}</body></html>`);
+          frames.set(source,frame);document.body.appendChild(frame);
+        }
+      }
+    };
+    const click=(e:MouseEvent)=>{if((e.target as HTMLElement)?.closest('#vibesave-cookie-panel'))return;for(const [source,frame] of frames){if(source.dataset.consentPurpose==='advertising' && readChoice('advertising')==='granted')frame.contentWindow?.postMessage('vibesave-ad-click','*');}};
+    document.addEventListener('click',click);void sync();const stop=onConsentChange(()=>{void sync();});
+    return ()=>{disposed=true;revision++;stop();document.removeEventListener('click',click);for(const frame of frames.values())frame.remove();};
+  },[]);
+  return null;
+}
+export function PrivacyPolicy(){return <main className="min-h-screen bg-zinc-950 text-white px-6 py-10"><article className="max-w-2xl mx-auto space-y-5"><h1 className="text-3xl font-semibold">VibeSave Privacy Policy</h1><p>VibeSave is a public X video downloader. Account information is used to provide sign-in and your download history.</p><p>Basic visits are counted separately from your optional choices. Optional analytics measures site interactions when permitted. HilltopAds receives browser and device information when you allow advertising and may use cookies to display and measure ads.</p><p>Analytics and advertising are separate choices. Optional scripts remain off until you allow their purpose. Change or withdraw permission using Privacy and cookie settings. Withdrawal stops further optional script activity; information already sent cannot be recalled.</p><p>Your preferences are stored in this browser. A browser privacy signal overrides acceptance. If browser storage is unavailable, choices last only for the current page.</p><p>VibeSave — Corso Luigi Andare Martinetti No 116.</p><p>Support and data requests: <a className="text-blue-400 underline" href="mailto:support@vibesave.xyz">support@vibesave.xyz</a></p><a className="block text-blue-400 underline" href="/">Back to VibeSave</a><button className="text-blue-400 underline" onClick={()=>window.dispatchEvent(new Event('vibesave-open-cookie-settings'))}>Privacy and cookie settings</button></article></main>}

@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+<meta name="vibesave-consent" content="1">
+<script>(function(){try{var old=JSON.parse(localStorage.getItem('vibesave_consent')||'null');if(!old)return;['analytics','advertising'].forEach(function(p){var v=old[p==='advertising'?'ads':'analytics'];var k='cookie_consent_'+p;if(typeof v==='boolean'&&localStorage.getItem(k)===null)localStorage.setItem(k,JSON.stringify({choice:v?'granted':'denied',at:Date.parse(old.savedAt)||Date.now()}));});}catch(e){}})();
+window.consentAskEverywhere = true;
+window.dataLayer = window.dataLayer || [];
+function gtag() {
+  dataLayer.push(arguments);
+}
+var outsideConsentRegions = window.consentAskEverywhere === true ? "denied" : "granted";
+gtag("consent", "default", {
+  analytics_storage: outsideConsentRegions,
+  ad_storage: outsideConsentRegions,
+  ad_user_data: outsideConsentRegions,
+  ad_personalization: outsideConsentRegions,
+});
+gtag("consent", "default", {
+  analytics_storage: "denied",
+  ad_storage: "denied",
+  ad_user_data: "denied",
+  ad_personalization: "denied",
+  wait_for_update: 500,
+  region:
+    "AT,BE,BG,HR,CY,CZ,DK,EE,FI,FR,DE,GR,HU,IE,IT,LV,LT,LU,MT,NL,PL,PT,RO,SK,SI,ES,SE,IS,LI,NO,GB,CH,RE,GP,MQ,GF,YT,MF,AX,CA-QC".split(
+      ",",
+    ),
+});
+(function () {
+  var signals = {
+    analytics: ["analytics_storage"],
+    advertising: ["ad_storage", "ad_user_data", "ad_personalization"],
+  };
+  for (var purpose in signals) {
+    var choice = null;
+    try {
+      var saved = JSON.parse(localStorage.getItem("cookie_consent_" + purpose) || "null");
+      if (
+        saved &&
+        (saved.choice === "denied" || (saved.choice === "granted" && Date.now() - saved.at < 365 * 86400000))
+      ) {
+        choice = saved.choice;
+      }
+    } catch (e) {}
+    if (navigator.globalPrivacyControl === true) choice = "denied";
+    if (!choice) continue;
+    var update = {};
+    signals[purpose].forEach(function (signal) {
+      update[signal] = choice;
+    });
+    gtag("consent", "update", update);
+  }
+})();
+</script>
+    
+    <meta name="description" content="Download HD videos from X, Instagram, TikTok, YouTube & more. Real JWT auth + SQLite backend." />
+    <meta property="og:title" content="VibeSave" />
+    <meta property="og:description" content="Download HD videos from X, Instagram, TikTok, YouTube & more. Real JWT auth + SQLite backend." />
+    <meta property="og:type" content="website" />
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/png" href="https://pelluxai.com/__l5e/assets-v1/87500c60-1452-4e8a-8c11-ff14160e14c9/vibesave-mark.png" />
+    <meta property="og:image" content="https://pelluxai.com/__l5e/assets-v1/99db1c42-4cd7-4655-842e-8c41d2b76c01/vibesave-lockup.png" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>VibeSave - Download from X, Instagram, TikTok & more</title>
+    <script src="https://pelluxai.com/pellux-auth.js" data-project="4cbbd551-5c10-459f-816c-90bfaa1ef40a"></script>
+  <!-- pellux-custom-verification:start -->
+<meta name="20ada9fb628e09c035758bc1b33d7e27d322eb20" content="20ada9fb628e09c035758bc1b33d7e27d322eb20" />
+<!-- pellux-custom-verification:end -->
+</head>
+  <body class="bg-zinc-950 text-white">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  
+
+<!-- pellux-custom-ads:start -->
+<template data-consent-purpose="advertising">
+<script>
+(function(rdekigr){
+var d = document,
+    s = d.createElement('script'),
+    l = d.currentScript || d.scripts[d.scripts.length - 1];
+s.settings = rdekigr || {};
+s.src = "\/\/nautical-hand.com\/cPD\/9.6kb\/2X5-lkSRWkQ\/9vNyzucBxiNbjlMNwHO\/Sd0m3wNAzTE\/2HMHzNE\/zF";
+s.async = true;
+s.referrerPolicy = 'no-referrer-when-downgrade';
+l.parentNode.insertBefore(s, l);
+})({})
+</script>
+</template>
+<!-- pellux-custom-ads:end -->
+</body>
+</html>

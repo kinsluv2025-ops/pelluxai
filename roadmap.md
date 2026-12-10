@@ -1,5 +1,10 @@
 # Pellux AI roadmap
 
+## VibeSave cookie consent
+- [x] Connect existing cookie settings and first-visit banner to independent saved analytics and advertising choices; basic server visit counting is unchanged.
+- [x] Gate managed ads, migrate previous preferences, honor browser privacy signals and verify phone/tablet accept, reject, reload and withdrawal with intercepted provider requests.
+- [ ] Persist choices across reload on the live custom domain: its external Worker currently retains opaque-origin protection, which blocks persistent browser storage; keep protection unchanged and display the limitation.
+
 ## Custom-domain health checks
 - [x] Add owner-only DNS/ownership, HTTPS, published Worker-response and Cloudflare Access checks in project Domains; extend Admin checks to saved domains, www and shared subdomains.
 - [x] Verify 33 regression tests and the real signed-in VibeSave results on desktop/phone with no overflow or page errors; incomplete checks remain warnings and never change settings.
