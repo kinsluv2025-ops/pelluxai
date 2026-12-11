@@ -15,7 +15,7 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 import { Toaster } from "@/components/ui/sonner";
 import { VisitTracker } from "@/components/visit-tracker";
 import { Button } from "@/components/ui/button";
-import { isModuleLoadError, recoverModuleLoad } from "@/lib/module-load-recovery";
+import { isModuleLoadError, recoverModuleLoad, MODULE_LOAD_ERROR_PATTERN } from "@/lib/module-load-recovery";
 
 function NotFoundComponent() {
   return (
@@ -117,7 +117,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 // Runs before any app module, so a failed entry/chunk download (common right after an
 // update) reloads once instead of leaving a blank page, then offers a visible Reload.
 const EARLY_MODULE_RECOVERY = `(function(){var K="pellux-chunk-reload",U="_pellux_reload",C=60000;
-function bad(m){return /Importing a module script failed|Failed to fetch dynamically imported module|error loading dynamically imported module|Unable to preload CSS|Loading (?:chunk|CSS chunk) .+ failed/i.test(String(m||""))}
+function bad(m){return ${MODULE_LOAD_ERROR_PATTERN}.test(String(m||""))}
 function banner(){if(document.getElementById("pellux-reload-banner")||!document.body)return;var d=document.createElement("div");d.id="pellux-reload-banner";d.setAttribute("role","alert");d.style.cssText="position:fixed;inset:auto 16px 16px 16px;z-index:2147483647;padding:14px 16px;border-radius:12px;background:#111;color:#fff;font:14px system-ui;display:flex;gap:12px;align-items:center;justify-content:space-between";d.innerHTML="<span>Pellux AI was just updated. Reload to continue.</span>";var b=document.createElement("button");b.textContent="Reload";b.style.cssText="background:#fff;color:#111;border:0;border-radius:8px;padding:8px 14px;font-weight:600";b.onclick=function(){var u=new URL(location.href);u.searchParams.delete(U);location.replace(u.href)};d.appendChild(b);document.body.appendChild(d)}
 var done=0;function recover(){window.__pelluxModuleFailed=true;banner();if(done)return false;if(!document.body){addEventListener("DOMContentLoaded",recover,{once:true});return false}done=1;var u=new URL(location.href),last=Number(u.searchParams.get(U)||0),now=Date.now(),ok=true;try{var s=sessionStorage.getItem(K);if(s!=="1")last=Math.max(last,Number(s)||0);if(!(last&&now-last<C))sessionStorage.setItem(K,String(now))}catch(e){ok=false}
 if(last&&now-last<C)return false;

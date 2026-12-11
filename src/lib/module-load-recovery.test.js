@@ -25,6 +25,12 @@ test("recognizes Safari module import errors, not unrelated application errors",
   expect(isModuleLoadError(new TypeError("Failed to fetch"))).toBe(false);
 });
 
+test("recognizes missing dev module factories without treating application factories as broken assets", () => {
+  expect(isModuleLoadError(new Error("No factory registered for module src/lib/client-id.ts"))).toBe(true);
+  expect(isModuleLoadError("MissingFactoryError: src/lib/client-id.ts")).toBe(true);
+  expect(isModuleLoadError(new Error("Factory could not create a project"))).toBe(false);
+});
+
 test("recovery reloads only once within a minute", () => {
   const target = browser();
   expect(recoverModuleLoad(target, 100_000)).toBe(true);

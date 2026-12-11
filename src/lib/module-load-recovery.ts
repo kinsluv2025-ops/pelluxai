@@ -2,9 +2,13 @@ const RELOAD_KEY = "pellux-chunk-reload";
 const URL_RELOAD_KEY = "_pellux_reload";
 const RELOAD_COOLDOWN_MS = 60_000;
 
+// Shared by runtime handlers and the pre-hydration script; stale HMR factories
+// require a fresh page just like an outdated route chunk.
+export const MODULE_LOAD_ERROR_PATTERN = /Importing a module script failed|Failed to fetch dynamically imported module|error loading dynamically imported module|Unable to preload CSS|Loading (?:chunk|CSS chunk) .+ failed|No factory registered for module|MissingFactoryError/i;
+
 export function isModuleLoadError(error: unknown): boolean {
   const message = error instanceof Error ? error.message : typeof error === "string" ? error : "";
-  return /Importing a module script failed|Failed to fetch dynamically imported module|error loading dynamically imported module|Unable to preload CSS|Loading (?:chunk|CSS chunk) .+ failed/i.test(message);
+  return MODULE_LOAD_ERROR_PATTERN.test(message);
 }
 
 type RecoveryBrowser = Pick<Window, "location" | "sessionStorage"> & {

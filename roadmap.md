@@ -1,5 +1,10 @@
 # Pellux AI roadmap
 
+## Chat preview factory recovery
+- [x] Verify fresh signed-in Chat loads without changing browser ID fallbacks or saved conversations.
+- [x] Recognize missing-module factories in both early and route recovery; preserve the existing one-minute reload cooldown.
+- [x] Verify simulated factory failures recover in signed-in Chat at 390px and 1280px, including blocked storage and manual Reload; five recovery and five Safari-ID tests pass.
+
 ## VibeSave Chrome installation
 - [x] Add a visible Install VibeSave button with native-prompt support and browser-menu instructions.
 - [x] Add square VibeSave icons and project-scoped manifests on custom and shared hosts; preserve page isolation.
