@@ -98,8 +98,14 @@ export async function domainRecords(domainInput: unknown, key: string | null, ve
   const response = await fetch("https://api.resend.com/domains", { headers, signal: AbortSignal.timeout(8000) });
   if (!response.ok) return { error: "Cannot read sender domains. Use a Resend key with domain access." };
   const list: any = await response.json();
-  const found = (list.data ?? []).find((d: any) => d.name === domain);
-  if (!found) return inspectPublicDns();
+  let found = (list.data ?? []).find((d: any) => d.name === domain);
+  if (!found) {
+    // Register the domain so the provider issues its real MX/SPF/DKIM records instead of showing empty values.
+    const add = await fetch("https://api.resend.com/domains", { method: "POST", headers: { ...headers, "Content-Type": "application/json" }, body: JSON.stringify({ name: domain }), signal: AbortSignal.timeout(8000) });
+    if (!add.ok) return inspectPublicDns();
+    found = await add.json();
+    verify = false;
+  }
   if(verify){const trigger=await fetch(`https://api.resend.com/domains/${encodeURIComponent(found.id)}/verify`,{method:"POST",headers,signal:AbortSignal.timeout(8000)});if(!trigger.ok)return {error:"The provider could not verify this domain yet."};}
   const r = await fetch(`https://api.resend.com/domains/${encodeURIComponent(found.id)}`, { headers, signal: AbortSignal.timeout(8000) });
   if (!r.ok) return { error: "Could not read this domain’s DNS records." };
