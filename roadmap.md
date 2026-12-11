@@ -1,5 +1,11 @@
 # Pellux AI roadmap
 
+## VibeSave Android APK
+- [x] Add owner-only upload, replacement and removal with Android APK validation and streamed public downloads.
+- [x] Add Admin APK controls and a public download link alongside Chrome installation.
+- [x] Verify owner-only upload/removal and identical attachment bytes in seven handler tests; five validation tests and 15 adapter tests pass. Phone/tablet Admin upload/removal and public download checks pass with isolated test responses at 390 and 820px.
+- [ ] Owner supplies the actual signed VibeSave APK; device installation cannot be confirmed without it.
+
 ## Chat preview factory recovery
 - [x] Verify fresh signed-in Chat loads without changing browser ID fallbacks or saved conversations.
 - [x] Recognize missing-module factories in both early and route recovery; preserve the existing one-minute reload cooldown.

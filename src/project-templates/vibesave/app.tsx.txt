@@ -1,6 +1,7 @@
 import { CookieConsent, ConsentedScripts, PrivacyPolicy } from './components/CookieConsent';
 import SiteFooter from './components/SiteFooter';
 import InstallApp from './components/InstallApp';
+import ApkPanel from './components/ApkPanel';
 import { cloudFetch } from './lib/pellux-cloud';
 import React, { useState, useEffect, useRef } from 'react';
 import { LogOut, Check, AlertCircle, Loader2, Users, Home, Instagram, Music, Youtube, Facebook, Clock, Download, Save, X, Edit2, Copy, RefreshCw } from 'lucide-react';
@@ -668,6 +669,7 @@ function VibeSaveApp() {
               <button onClick={() => document.getElementById('hilltopads')?.scrollIntoView({ behavior: 'smooth' })} className="py-4 rounded-2xl bg-gradient-logo text-white font-semibold text-sm">HilltopAds</button>
               <button onClick={() => document.getElementById('social-links')?.scrollIntoView({ behavior: 'smooth' })} className="py-4 rounded-2xl bg-gradient-logo text-white font-semibold text-sm">Social links</button>
             </div>
+            <ApkPanel />
             <div id="hilltopads" className="scroll-mt-24"><HilltopAdsPanel /></div>
             <SignInSettings adminEmail={user?.email} />
             <div id="social-links" className="scroll-mt-24"><SocialLinksPanel /></div>

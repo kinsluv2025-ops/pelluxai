@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Download, X } from 'lucide-react';
+import { APK_URL } from '../lib/pellux-cloud';
 
 type InstallPrompt = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }> };
 const ICON = 'https://pelluxai.com/__l5e/assets-v1/fb6e03b5-b5bb-4537-a896-a857845c74f5/icon-192.png';
@@ -10,6 +11,8 @@ export default function InstallApp() {
   const [help, setHelp] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const [apkAvailable, setApkAvailable] = useState(false);
+  useEffect(() => { fetch(APK_URL + '?info').then(r => r.ok ? r.json() : null).then(data => setApkAvailable(data?.available === true)).catch(() => {}); }, []);
   const dialog = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -52,7 +55,7 @@ export default function InstallApp() {
     finally { setPrompt(null); setBusy(false); }
   }
 
-  if (installed) return null;
+  if (installed && !apkAvailable) return null;
   return (
     <section aria-label="Install VibeSave app" className="max-w-screen-xl mx-auto px-6 pt-5">
       <div className="rounded-2xl border border-violet-500/30 bg-zinc-900 p-4 flex flex-wrap items-center gap-3">
@@ -61,9 +64,11 @@ export default function InstallApp() {
           <p className="font-semibold text-white">VibeSave on your phone</p>
           <p className="text-sm text-zinc-400">Open it from your home screen. No store needed.</p>
         </div>
-        <button type="button" onClick={install} disabled={busy} className="min-h-[48px] px-5 rounded-xl bg-gradient-logo text-white font-semibold flex items-center justify-center gap-2 w-full sm:w-auto disabled:opacity-60">
+        {!installed && <button type="button" onClick={install} disabled={busy} className="min-h-[48px] px-5 rounded-xl bg-gradient-logo text-white font-semibold flex items-center justify-center gap-2 w-full sm:w-auto disabled:opacity-60">
           <Download size={18} aria-hidden="true" />{busy ? 'Opening Chrome…' : 'Install VibeSave'}
-        </button>
+        </button>}
+        {apkAvailable && <a href={APK_URL} className="min-h-[48px] px-5 rounded-xl bg-zinc-800 text-white font-semibold flex items-center justify-center gap-2 w-full sm:w-auto">Download Android APK</a>}
+        {apkAvailable && <p className="w-full text-xs text-zinc-400">APK is for Android only. Your phone will ask you to confirm installation. On iPhone or iPad, use Add to Home Screen instead.</p>}
         {message && <p role="status" className="w-full text-sm text-zinc-300">{message}</p>}
       </div>
       <dialog ref={dialog} hidden={!help} aria-labelledby="vibesave-install-title" onCancel={() => setHelp(false)} onClose={() => setHelp(false)} className="rounded-2xl bg-zinc-900 text-white border border-zinc-700 p-6 w-[90vw] max-w-md max-h-[85vh] overflow-y-auto backdrop:bg-black/70">

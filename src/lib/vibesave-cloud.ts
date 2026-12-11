@@ -81,6 +81,16 @@ async function profile(account: any){
 }
 async function account(){const t=token();if(!t)throw new Error("Sign in first.");const r=await auth({action:"session",token:t});if(!r.user){storeToken(null);throw new Error("Your session has expired. Sign in again.");}return r.user;}
 function reply(data: any,status=200){return new Response(JSON.stringify(data),{status,headers:{"Content-Type":"application/json"}});}
+
+export const APK_URL = BASE + "/api/public/project-apk/" + PROJECT;
+export async function apkRequest(method: 'GET' | 'POST' | 'DELETE', file?: File) {
+ const headers: Record<string,string> = {};
+ if (method !== 'GET') { const value = token(); if (!value) throw new Error('Sign in first.'); headers['Authorization'] = 'Bearer ' + value; }
+ const body = new FormData(); if (file) body.append('file', file);
+ const response = await fetch(APK_URL + (method === 'GET' ? '?info' : ''), {method, headers, ...(method === 'POST' ? {body} : {})});
+ const data = await response.json(); if (!response.ok) throw new Error(data.error || 'Could not manage the APK. Please try again.'); return data;
+}
+
 export async function cloudFetch(input: string, options: RequestInit={}){
  const path=String(input).replace(/^https?:\\/\\/[^/]+/,"");
  const body=typeof options.body==="string"?JSON.parse(options.body):{};

@@ -1,0 +1,30 @@
+import React, { useEffect, useState } from 'react';
+import { apkRequest } from '../lib/pellux-cloud';
+
+export default function ApkPanel() {
+  const [file, setFile] = useState<File | null>(null);
+  const [available, setAvailable] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+  useEffect(() => { apkRequest('GET').then(r => setAvailable(r.available)).catch(e => setError(e.message)); }, []);
+  async function save(remove = false) {
+    setBusy(true); setMessage(''); setError('');
+    try {
+      if (!remove && (!file || !/\.apk$/i.test(file.name) || file.size > 50 * 1024 * 1024 || file.size === 0)) throw new Error('Choose an Android .apk file under 50 MB.');
+      const result = await apkRequest(remove ? 'DELETE' : 'POST', file ?? undefined);
+      setAvailable(result.available); setFile(null);
+      setMessage(remove ? 'APK removed. The public download is now hidden.' : 'APK uploaded. Visitors can now download VibeSave for Android.');
+    } catch (e) { setError(e instanceof Error ? e.message : 'Please try again.'); }
+    finally { setBusy(false); }
+  }
+  return <section id="apk-settings" className="scroll-mt-24 rounded-2xl border border-zinc-700 bg-zinc-900 p-5 my-6 min-w-0">
+    <h2 className="text-xl font-bold text-white">Android APK</h2>
+    <p className="text-zinc-400 text-sm mt-2">Upload your own signed VibeSave APK, up to 50 MB. This does not create an Android app. APK files work on Android only, not iPhone or iPad.</p>
+    <p className="text-sm text-zinc-300 mt-3">{available ? 'An APK is available for visitors.' : 'No APK uploaded yet.'}</p>
+    <label className="block text-sm text-white mt-4">Choose APK file<input aria-label="Choose APK file" type="file" accept=".apk,application/vnd.android.package-archive" disabled={busy} onChange={e => setFile(e.target.files?.[0] ?? null)} className="block w-full min-w-0 mt-2 text-zinc-300 file:min-h-[48px] file:rounded-xl file:border-0 file:mr-3 file:px-4 file:bg-zinc-800 file:text-white" /></label>
+    {file && <p className="text-sm text-zinc-400 mt-2 break-all">{file.name} · {(file.size / 1024 / 1024).toFixed(1)} MB</p>}
+    <div className="flex flex-wrap gap-3 mt-4"><button disabled={busy || !file} onClick={() => save()} className="min-h-[48px] px-5 rounded-xl bg-gradient-logo text-white disabled:opacity-50">{busy ? 'Saving…' : available ? 'Replace APK' : 'Upload APK'}</button>{available && <button disabled={busy} onClick={() => { if (window.confirm('Remove the public VibeSave APK download?')) save(true); }} className="min-h-[48px] px-5 rounded-xl bg-zinc-800 text-white disabled:opacity-50">Remove APK</button>}</div>
+    {message && <p role="status" className="text-green-400 text-sm mt-3">{message}</p>}{error && <p role="alert" className="text-red-400 text-sm mt-3">{error}</p>}
+  </section>;
+}

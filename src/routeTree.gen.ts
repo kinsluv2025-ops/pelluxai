@@ -58,6 +58,7 @@ import { Route as PSlugManifestDotwebmanifestRouteImport } from './routes/p.$slu
 import { Route as ApiGenerationsIdMediaRouteImport } from './routes/api/generations/$id/media'
 import { Route as ApiPublicDomainsProjectIdRouteImport } from './routes/api/public/domains.$projectId'
 import { Route as ApiPublicGithubCallbackRouteImport } from './routes/api/public/github/callback'
+import { Route as ApiPublicProjectApkProjectIdRouteImport } from './routes/api/public/project-apk.$projectId'
 import { Route as ApiPublicV1ImagesRouteImport } from './routes/api/public/v1/images'
 import { Route as ApiPublicV1ModelsRouteImport } from './routes/api/public/v1/models'
 import { Route as ApiPublicVideoJobIdRouteImport } from './routes/api/public/video/$jobId'
@@ -322,6 +323,12 @@ const ApiPublicGithubCallbackRoute = ApiPublicGithubCallbackRouteImport.update({
   path: '/api/public/github/callback',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicProjectApkProjectIdRoute =
+  ApiPublicProjectApkProjectIdRouteImport.update({
+    id: '/api/public/project-apk/$projectId',
+    path: '/api/public/project-apk/$projectId',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicV1ImagesRoute = ApiPublicV1ImagesRouteImport.update({
   id: '/api/public/v1/images',
   path: '/api/public/v1/images',
@@ -456,6 +463,7 @@ export interface FileRoutesByFullPath {
   '/api/generations/$id/media': typeof ApiGenerationsIdMediaRoute
   '/api/public/domains/$projectId': typeof ApiPublicDomainsProjectIdRoute
   '/api/public/github/callback': typeof ApiPublicGithubCallbackRoute
+  '/api/public/project-apk/$projectId': typeof ApiPublicProjectApkProjectIdRoute
   '/api/public/v1/images': typeof ApiPublicV1ImagesRoute
   '/api/public/v1/models': typeof ApiPublicV1ModelsRoute
   '/api/public/video/$jobId': typeof ApiPublicVideoJobIdRoute
@@ -521,6 +529,7 @@ export interface FileRoutesByTo {
   '/api/generations/$id/media': typeof ApiGenerationsIdMediaRoute
   '/api/public/domains/$projectId': typeof ApiPublicDomainsProjectIdRoute
   '/api/public/github/callback': typeof ApiPublicGithubCallbackRoute
+  '/api/public/project-apk/$projectId': typeof ApiPublicProjectApkProjectIdRoute
   '/api/public/v1/images': typeof ApiPublicV1ImagesRoute
   '/api/public/v1/models': typeof ApiPublicV1ModelsRoute
   '/api/public/video/$jobId': typeof ApiPublicVideoJobIdRoute
@@ -588,6 +597,7 @@ export interface FileRoutesById {
   '/api/generations/$id/media': typeof ApiGenerationsIdMediaRoute
   '/api/public/domains/$projectId': typeof ApiPublicDomainsProjectIdRoute
   '/api/public/github/callback': typeof ApiPublicGithubCallbackRoute
+  '/api/public/project-apk/$projectId': typeof ApiPublicProjectApkProjectIdRoute
   '/api/public/v1/images': typeof ApiPublicV1ImagesRoute
   '/api/public/v1/models': typeof ApiPublicV1ModelsRoute
   '/api/public/video/$jobId': typeof ApiPublicVideoJobIdRoute
@@ -655,6 +665,7 @@ export interface FileRouteTypes {
     | '/api/generations/$id/media'
     | '/api/public/domains/$projectId'
     | '/api/public/github/callback'
+    | '/api/public/project-apk/$projectId'
     | '/api/public/v1/images'
     | '/api/public/v1/models'
     | '/api/public/video/$jobId'
@@ -720,6 +731,7 @@ export interface FileRouteTypes {
     | '/api/generations/$id/media'
     | '/api/public/domains/$projectId'
     | '/api/public/github/callback'
+    | '/api/public/project-apk/$projectId'
     | '/api/public/v1/images'
     | '/api/public/v1/models'
     | '/api/public/video/$jobId'
@@ -786,6 +798,7 @@ export interface FileRouteTypes {
     | '/api/generations/$id/media'
     | '/api/public/domains/$projectId'
     | '/api/public/github/callback'
+    | '/api/public/project-apk/$projectId'
     | '/api/public/v1/images'
     | '/api/public/v1/models'
     | '/api/public/video/$jobId'
@@ -838,6 +851,7 @@ export interface RootRouteChildren {
   ApiGenerationsIdMediaRoute: typeof ApiGenerationsIdMediaRoute
   ApiPublicDomainsProjectIdRoute: typeof ApiPublicDomainsProjectIdRoute
   ApiPublicGithubCallbackRoute: typeof ApiPublicGithubCallbackRoute
+  ApiPublicProjectApkProjectIdRoute: typeof ApiPublicProjectApkProjectIdRoute
   ApiPublicV1ImagesRoute: typeof ApiPublicV1ImagesRoute
   ApiPublicV1ModelsRoute: typeof ApiPublicV1ModelsRoute
   ApiPublicVideoJobIdRoute: typeof ApiPublicVideoJobIdRoute
@@ -1196,6 +1210,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicGithubCallbackRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/project-apk/$projectId': {
+      id: '/api/public/project-apk/$projectId'
+      path: '/api/public/project-apk/$projectId'
+      fullPath: '/api/public/project-apk/$projectId'
+      preLoaderRoute: typeof ApiPublicProjectApkProjectIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/v1/images': {
       id: '/api/public/v1/images'
       path: '/api/public/v1/images'
@@ -1407,6 +1428,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiGenerationsIdMediaRoute: ApiGenerationsIdMediaRoute,
   ApiPublicDomainsProjectIdRoute: ApiPublicDomainsProjectIdRoute,
   ApiPublicGithubCallbackRoute: ApiPublicGithubCallbackRoute,
+  ApiPublicProjectApkProjectIdRoute: ApiPublicProjectApkProjectIdRoute,
   ApiPublicV1ImagesRoute: ApiPublicV1ImagesRoute,
   ApiPublicV1ModelsRoute: ApiPublicV1ModelsRoute,
   ApiPublicVideoJobIdRoute: ApiPublicVideoJobIdRoute,
