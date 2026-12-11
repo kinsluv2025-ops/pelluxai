@@ -3,7 +3,7 @@ import { useState } from 'react';
 const NAMES: any = { instagram: 'Instagram', tiktok: 'TikTok', x: 'X', youtube: 'YouTube', facebook: 'Facebook', telegram: 'Telegram', whatsapp: 'WhatsApp', website: 'Website' };
 
 const EMAIL = 'support@vibesave.xyz';
-const ADDRESS = 'Corso Luigi Andare Martinetti No 116';
+const ADDRESS = 'Corso Luigi Andare Martinetti No Genova 116';
 const PAGES: Record<string, { title: string; body: string[] }> = {
   privacy: { title: 'Privacy Policy', body: [
     'VibeSave lets you download public videos from X (Twitter). We do not store the videos you download.',
