@@ -53,6 +53,7 @@ import { Route as ApiPublicBotCronRouteImport } from './routes/api/public/bot-cr
 import { Route as ApiPublicProjectAuthRouteImport } from './routes/api/public/project-auth'
 import { Route as ApiPublicResendInboundRouteImport } from './routes/api/public/resend-inbound'
 import { Route as ApiPublicStripeWebhookRouteImport } from './routes/api/public/stripe-webhook'
+import { Route as ApiPublicVibesaveFileRouteImport } from './routes/api/public/vibesave-file'
 import { Route as ApiPublicVisitRouteImport } from './routes/api/public/visit'
 import { Route as PSlugManifestDotwebmanifestRouteImport } from './routes/p.$slug.manifest[.]webmanifest'
 import { Route as ApiGenerationsIdMediaRouteImport } from './routes/api/generations/$id/media'
@@ -297,6 +298,11 @@ const ApiPublicStripeWebhookRoute = ApiPublicStripeWebhookRouteImport.update({
   path: '/api/public/stripe-webhook',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicVibesaveFileRoute = ApiPublicVibesaveFileRouteImport.update({
+  id: '/api/public/vibesave-file',
+  path: '/api/public/vibesave-file',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicVisitRoute = ApiPublicVisitRouteImport.update({
   id: '/api/public/visit',
   path: '/api/public/visit',
@@ -464,6 +470,7 @@ export interface FileRoutesByFullPath {
   '/api/public/project-auth': typeof ApiPublicProjectAuthRouteWithChildren
   '/api/public/resend-inbound': typeof ApiPublicResendInboundRoute
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
+  '/api/public/vibesave-file': typeof ApiPublicVibesaveFileRoute
   '/api/public/visit': typeof ApiPublicVisitRoute
   '/p/$slug/manifest.webmanifest': typeof PSlugManifestDotwebmanifestRoute
   '/build/': typeof AuthenticatedBuildIndexRoute
@@ -531,6 +538,7 @@ export interface FileRoutesByTo {
   '/api/public/project-auth': typeof ApiPublicProjectAuthRouteWithChildren
   '/api/public/resend-inbound': typeof ApiPublicResendInboundRoute
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
+  '/api/public/vibesave-file': typeof ApiPublicVibesaveFileRoute
   '/api/public/visit': typeof ApiPublicVisitRoute
   '/p/$slug/manifest.webmanifest': typeof PSlugManifestDotwebmanifestRoute
   '/build': typeof AuthenticatedBuildIndexRoute
@@ -600,6 +608,7 @@ export interface FileRoutesById {
   '/api/public/project-auth': typeof ApiPublicProjectAuthRouteWithChildren
   '/api/public/resend-inbound': typeof ApiPublicResendInboundRoute
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
+  '/api/public/vibesave-file': typeof ApiPublicVibesaveFileRoute
   '/api/public/visit': typeof ApiPublicVisitRoute
   '/p/$slug/manifest.webmanifest': typeof PSlugManifestDotwebmanifestRoute
   '/_authenticated/build/': typeof AuthenticatedBuildIndexRoute
@@ -669,6 +678,7 @@ export interface FileRouteTypes {
     | '/api/public/project-auth'
     | '/api/public/resend-inbound'
     | '/api/public/stripe-webhook'
+    | '/api/public/vibesave-file'
     | '/api/public/visit'
     | '/p/$slug/manifest.webmanifest'
     | '/build/'
@@ -736,6 +746,7 @@ export interface FileRouteTypes {
     | '/api/public/project-auth'
     | '/api/public/resend-inbound'
     | '/api/public/stripe-webhook'
+    | '/api/public/vibesave-file'
     | '/api/public/visit'
     | '/p/$slug/manifest.webmanifest'
     | '/build'
@@ -804,6 +815,7 @@ export interface FileRouteTypes {
     | '/api/public/project-auth'
     | '/api/public/resend-inbound'
     | '/api/public/stripe-webhook'
+    | '/api/public/vibesave-file'
     | '/api/public/visit'
     | '/p/$slug/manifest.webmanifest'
     | '/_authenticated/build/'
@@ -860,6 +872,7 @@ export interface RootRouteChildren {
   ApiPublicProjectAuthRoute: typeof ApiPublicProjectAuthRouteWithChildren
   ApiPublicResendInboundRoute: typeof ApiPublicResendInboundRoute
   ApiPublicStripeWebhookRoute: typeof ApiPublicStripeWebhookRoute
+  ApiPublicVibesaveFileRoute: typeof ApiPublicVibesaveFileRoute
   ApiPublicVisitRoute: typeof ApiPublicVisitRoute
   ApiGenerationsIdMediaRoute: typeof ApiGenerationsIdMediaRoute
   ApiPublicDomainsProjectIdRoute: typeof ApiPublicDomainsProjectIdRoute
@@ -1189,6 +1202,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicStripeWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/vibesave-file': {
+      id: '/api/public/vibesave-file'
+      path: '/api/public/vibesave-file'
+      fullPath: '/api/public/vibesave-file'
+      preLoaderRoute: typeof ApiPublicVibesaveFileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/visit': {
       id: '/api/public/visit'
       path: '/api/public/visit'
@@ -1445,6 +1465,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicProjectAuthRoute: ApiPublicProjectAuthRouteWithChildren,
   ApiPublicResendInboundRoute: ApiPublicResendInboundRoute,
   ApiPublicStripeWebhookRoute: ApiPublicStripeWebhookRoute,
+  ApiPublicVibesaveFileRoute: ApiPublicVibesaveFileRoute,
   ApiPublicVisitRoute: ApiPublicVisitRoute,
   ApiGenerationsIdMediaRoute: ApiGenerationsIdMediaRoute,
   ApiPublicDomainsProjectIdRoute: ApiPublicDomainsProjectIdRoute,

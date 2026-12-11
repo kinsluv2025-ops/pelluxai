@@ -192,7 +192,12 @@ export function upgradeVibeSaveCloudFiles(files: File[]) {
     setError('');
     setSuccessMessage('');
     try {
-      const response = await fetch(mediaUrl);
+      let response: Response;
+      try { response = await fetch(mediaUrl, { referrerPolicy: 'no-referrer' }); }
+      catch { response = new Response(null, { status: 503 }); }
+      if (!response.ok && new URL(mediaUrl).hostname === 'video.twimg.com') {
+        response = await fetch('https://pelluxai.com/api/public/vibesave-file?url=' + encodeURIComponent(mediaUrl) + '&id=' + encodeURIComponent(tweet.id), { referrerPolicy: 'no-referrer' });
+      }
       if (!response.ok) throw new Error('The video file is unavailable. Look up the post again.');
       const blob = await response.blob();
       if (!blob.size) throw new Error('The video file is empty. Look up the post again.');
@@ -202,7 +207,7 @@ export function upgradeVibeSaveCloudFiles(files: File[]) {
       link.download = 'vibesave-' + tweet.id + '.mp4';
       document.body.appendChild(link);
       link.click();
-      setTimeout(() => { link.remove(); window.URL.revokeObjectURL(objectUrl); }, 1000);
+      setTimeout(() => { link.remove(); window.URL.revokeObjectURL(objectUrl); }, 30000);
       const saved = await cloudFetch('/api/downloads/increment', {
         method: 'POST', body: JSON.stringify({ videoId: tweet.id, title: tweet.title || tweet.text.slice(0, 50), url: mediaUrl })
       });

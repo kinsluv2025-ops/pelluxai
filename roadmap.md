@@ -1,5 +1,10 @@
 # Pellux AI roadmap
 
+## VibeSave X download reliability
+- [x] Update saved app and shared templates to omit referrers, retry blocked X files through a restricted streaming endpoint and offer a direct file link for phones.
+- [x] Verify 39 regression tests, live phone-size X download (27,451,824-byte MP4), streamed attachment bytes and the saved UI fallback with a blocked CDN and preview endpoint.
+- [ ] Publish Pellux AI to activate the new fallback endpoint; real iPhone Safari file saving remains untested.
+
 ## VibeSave Android APK
 - [x] Add owner-only upload, replacement and removal with Android APK validation and streamed public downloads.
 - [x] Add Admin APK controls and a public download link alongside Chrome installation.
