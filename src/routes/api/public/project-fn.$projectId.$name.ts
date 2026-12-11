@@ -366,6 +366,31 @@ export const Route = createFileRoute("/api/public/project-fn/$projectId/$name")(
             if (error) return json({ error: "Could not save links." }, 500);
             return json({ ok: true, links });
           }
+          if (input.action === "apps-get" || input.action === "apps-save") {
+            // Owner-only list of extra downloader apps (name, https link, logo), saved as a source file the app imports.
+            const path = "src/lib/downloadApps.ts";
+            const { data: ex } = await (db as any).from("project_files").select("id, content").match({ project_id: projectId, path }).maybeSingle();
+            const parse = (c: string) => { try { return JSON.parse(c.replace(/^[\s\S]*?export default /, "").replace(/;\s*$/, "")); } catch { return []; } };
+            if (input.action === "apps-get") return json({ apps: ex ? parse(ex.content) : [] });
+            const raw = Array.isArray((input as any).apps) ? (input as any).apps.slice(0, 20) : null;
+            if (!raw) return json({ error: "invalid_body" }, 400);
+            const apps: { name: string; url: string; logo: string }[] = [];
+            for (const a of raw) {
+              const name = String(a?.name ?? "").trim().slice(0, 60), url = String(a?.url ?? "").trim(), logo = String(a?.logo ?? "").trim();
+              if (!name && !url) continue;
+              if (!name) return json({ error: "Each app needs a name." }, 400);
+              let u: URL; try { u = new URL(url); } catch { return json({ error: `Not a valid link for ${name}.` }, 400); }
+              if (u.protocol !== "https:" || url.length > 300) return json({ error: "Links must start with https:// and be under 300 characters." }, 400);
+              const okLogo = !logo || (/^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(logo) && logo.length <= 200_000) || (/^https:\/\/[^\s"'<>]+$/.test(logo) && logo.length <= 500);
+              if (!okLogo) return json({ error: `The logo for ${name} must be a PNG, JPG, WEBP or GIF under 150 KB.` }, 400);
+              apps.push({ name, url: u.toString(), logo });
+            }
+            const content = `// Saved from the Admin panel.\nexport default ${JSON.stringify(apps, null, 2)};\n`;
+            const { data: owner } = await (db as any).from("projects").select("user_id").eq("id", projectId).maybeSingle();
+            const { error } = ex ? await (db as any).from("project_files").update({ content, updated_at: new Date().toISOString() }).eq("id", ex.id) : await (db as any).from("project_files").insert({ project_id: projectId, user_id: owner?.user_id, path, content });
+            if (error) return json({ error: "Could not save apps." }, 500);
+            return json({ ok: true, apps });
+          }
           if (input.action?.startsWith("tags-")) {
             // Owner-only HilltopAds/verification controls for the app's own home page and root .txt files.
             const ct = await import("@/lib/project-custom-tags");

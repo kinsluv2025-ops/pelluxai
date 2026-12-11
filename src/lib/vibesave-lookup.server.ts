@@ -10,7 +10,6 @@ export function platformOf(url: unknown): string {
     const h = new URL(s).hostname.toLowerCase().replace(/^(www\.|m\.|mobile\.|vm\.|vt\.)/, "");
     if (h === "tiktok.com") return "tiktok";
     if (h === "instagram.com") return "instagram";
-    if (h === "youtube.com" || h === "youtu.be") return "youtube";
     if (h === "facebook.com" || h === "fb.watch") return "facebook";
   } catch { /* not a link */ }
   return "unknown";
