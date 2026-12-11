@@ -3,13 +3,13 @@ import vm from "node:vm";
 import { transform } from "sucrase";
 import { upgradeVibeSaveCloudFiles, buildVibeSaveCloudClient, VIBESAVE_CLOUD_PATH } from "./vibesave-cloud";
 
-function download(fetchVideo, navigator = { userAgent: "Chrome", platform: "Linux", maxTouchPoints: 0 }) {
+function download(fetchVideo, navigator = { userAgent: "Chrome", platform: "Linux", maxTouchPoints: 0 }, askSafariHelp = true) {
   const files=[{path:VIBESAVE_CLOUD_PATH,content:buildVibeSaveCloudClient()},{path:"src/App.tsx",content:"  const downloadVideo = async () => {};\n  const copyLink = async () => {};"}];
   const app=upgradeVibeSaveCloudFiles(files).find(f=>f.path==="src/App.tsx");
   const start=app.content.indexOf("  const downloadVideo");
   const end=app.content.indexOf("  const copyLink",start);
   const saves=[]; const errors=[]; const starts=[]; const links=[]; const messages=[]; const help=[];
-  const context={URL,Response,encodeURIComponent,navigator,tweet:{id:"123",text:"Real clip",media:["https://video.twimg.com/clip.mp4"]},downloadActive:{current:false},fetch:fetchVideo,
+  const context={askSafariHelp,URL,Response,encodeURIComponent,navigator,tweet:{id:"123",text:"Real clip",media:["https://video.twimg.com/clip.mp4"]},downloadActive:{current:false},fetch:fetchVideo,
     setIsProcessing:()=>{},setSafariSaveHelp:(state)=>help.push(state),setError:(e)=>errors.push(e),setSuccessMessage:(m)=>messages.push(m),setTimeout:()=>{},token:"project-session",backendUser:{id:"cloud-account"},
     window:{URL:{createObjectURL:()=>"blob:clip",revokeObjectURL:()=>{}}},document:{body:{appendChild:()=>{}},createElement:()=>{const link={click:()=>starts.push("download"),remove:()=>{}};links.push(link);return link;}},
     cloudFetch:async(path,options)=>{saves.push(JSON.parse(options.body));return Response.json({success:true});},fetchBackendUser:async()=>{},fetchDownloadHistory:async()=>{}};
@@ -18,6 +18,12 @@ function download(fetchVideo, navigator = { userAgent: "Chrome", platform: "Linu
 }
 
 describe("VibeSave Cloud download history",()=>{
+  it("skips the iPhone save-help prompt when the visitor turned it off",async()=>{
+    const c=download(()=>{throw new Error("no blob");},{ userAgent: "Mozilla/5.0 (iPhone) Version/18.0 Mobile Safari", platform: "iPhone", maxTouchPoints: 5 },false);
+    c.run();
+    expect(c.starts).toHaveLength(1);
+    expect(c.help).not.toContain("check");
+  });
   it.each([
     { userAgent: "Mozilla/5.0 (iPhone) Version/18.0 Mobile Safari", platform: "iPhone", maxTouchPoints: 5 },
     { userAgent: "Mozilla/5.0 (Macintosh) Version/18.0 Safari", platform: "MacIntel", maxTouchPoints: 5 },

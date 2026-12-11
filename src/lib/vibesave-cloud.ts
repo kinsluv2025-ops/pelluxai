@@ -178,6 +178,7 @@ export function upgradeVibeSaveCloudFiles(files: File[]) {
     .replace("useState, useEffect", "useState, useEffect, useRef")
     .replace("const [isProcessing, setIsProcessing] = useState(false);", "const [isProcessing, setIsProcessing] = useState(false);\n  const downloadActive = useRef(false);");
   if (!content.includes("const [safariSaveHelp, setSafariSaveHelp]")) content = content.replace("const [isProcessing, setIsProcessing] = useState(false);", "const [isProcessing, setIsProcessing] = useState(false);\n  const [safariSaveHelp, setSafariSaveHelp] = useState<'idle' | 'check' | 'steps'>('idle');");
+  if (!content.includes("const [askSafariHelp")) content = content.replace("const [safariSaveHelp, setSafariSaveHelp] = useState<'idle' | 'check' | 'steps'>('idle');", "const [safariSaveHelp, setSafariSaveHelp] = useState<'idle' | 'check' | 'steps'>('idle');\n  const [askSafariHelp, setAskSafariHelp] = useState(() => { try { return localStorage.getItem('vibesave-safari-help') !== 'off'; } catch { return true; } });");
   content = content.replace('{tweet.media[0]?.startsWith(\'https://video.twimg.com/\') && <p className="px-4 pb-3 text-center text-sm text-zinc-400">iPhone/iPad: confirm Download in Safari. If the video opens, use Share → Save to Files.</p>}', `{safariSaveHelp !== 'idle' && <section aria-label="Safari save help" className="mx-4 mb-4 rounded-2xl border border-zinc-700 bg-zinc-900 p-4 text-sm text-zinc-200">
                   {safariSaveHelp === 'check' ? <>
                     <h3 className="font-semibold text-white">Did the video open instead of downloading?</h3>
@@ -188,19 +189,41 @@ export function upgradeVibeSaveCloudFiles(files: File[]) {
                     </div>
                   </> : <>
                     <h3 className="font-semibold text-white">Save the video to Files</h3>
-                    <ol className="mt-3 list-decimal space-y-2 pl-5">
-                      <li>Return to the video tab and tap Safari’s Share button (the square with an upward arrow).</li>
-                      <li>Choose Save to Files. Scroll through the share-sheet actions if it is hidden.</li>
-                      <li>Choose a folder, then tap Save.</li>
+                    <ol className="mt-3 space-y-3" aria-label="Save to Files visual guide">
+                      {[
+                        { n: 1, t: 'Tap the Share button', d: 'At the bottom of the video tab, tap the square with an upward arrow.', bar: true },
+                        { n: 2, t: 'Choose Save to Files', d: 'Scroll down the share list and tap the folder icon named Save to Files.', row: 'Save to Files' },
+                        { n: 3, t: 'Pick a folder and tap Save', d: 'Choose On My iPhone or iCloud Drive, then tap Save at the top right.', row: 'Save' },
+                      ].map((s) => <li key={s.n} className="grid grid-cols-[88px_minmax(0,1fr)] gap-3 rounded-xl bg-zinc-800 p-3">
+                        <div aria-hidden="true" className="relative h-[150px] w-[88px] overflow-hidden rounded-[18px] border-2 border-zinc-500 bg-zinc-950">
+                          <div className="mx-auto mt-1 h-1.5 w-8 rounded-full bg-zinc-700" />
+                          {s.bar ? <>
+                            <div className="mx-2 mt-3 h-16 rounded bg-zinc-700" />
+                            <div className="absolute inset-x-0 bottom-0 flex justify-around border-t border-zinc-700 bg-zinc-900 py-2 text-[10px] text-zinc-500">
+                              <span>‹</span><span className="rounded bg-sky-500 px-1 text-white ring-2 ring-sky-300">⇧</span><span>▢</span>
+                            </div>
+                          </> : <div className="absolute inset-x-1 bottom-1 space-y-1 rounded-lg bg-zinc-800 p-1 text-[8px] text-zinc-400">
+                            <div className="rounded bg-zinc-700 px-1 py-1">Copy</div>
+                            <div className="rounded bg-sky-500 px-1 py-1 font-semibold text-white ring-2 ring-sky-300">{s.row === 'Save' ? '📁 On My iPhone · Save' : '📁 ' + s.row}</div>
+                            <div className="rounded bg-zinc-700 px-1 py-1">Print</div>
+                          </div>}
+                        </div>
+                        <div className="min-w-0">
+                          <p className="font-semibold text-white"><span className="mr-1 inline-flex h-6 w-6 items-center justify-center rounded-full bg-white text-xs text-black">{s.n}</span>{s.t}</p>
+                          <p className="mt-1 text-zinc-300">{s.d}</p>
+                        </div>
+                      </li>)}
                     </ol>
-                    <p className="mt-3">If you cannot find the video tab, tap Download file directly again, then follow these steps.</p>
+                    <p className="mt-3">Your video then appears in the Files app. If you cannot find the video tab, tap Download file directly again.</p>
                     <button type="button" className="mt-3 min-h-[48px] rounded-xl border border-zinc-600 px-4" onClick={() => setSafariSaveHelp('idle')}>Done</button>
                   </>}
                 </section>}`);
+  content = content.split("navigator.maxTouchPoints > 1)) setSafariSaveHelp('check');").join("navigator.maxTouchPoints > 1)) { if (askSafariHelp) setSafariSaveHelp('check'); }");
+  if (!content.includes('Ask me after each iPhone download')) content = content.replace('Download file directly</a>}', "Download file directly</a>}\n                {tweet.media[0]?.startsWith('https://video.twimg.com/') && <label className=\"mx-4 mb-3 flex text-sm text-zinc-300 min-h-[48px] items-center gap-3 rounded-xl border border-zinc-700 px-3\">\n                      <input type=\"checkbox\" className=\"h-5 w-5\" checked={askSafariHelp} onChange={(e) => { setAskSafariHelp(e.target.checked); try { localStorage.setItem('vibesave-safari-help', e.target.checked ? 'on' : 'off'); } catch {} }} />\n                      <span>Ask me after each iPhone download</span>\n                    </label>}");
   if (!content.includes("if (/iPhone|iPad|iPod/.test(navigator.userAgent)")) content = content.replace(
     'target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer"',
     `onClick={() => {
-                    if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) setSafariSaveHelp('check');
+                    if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) { if (askSafariHelp) setSafariSaveHelp('check'); };
                   }}
                   target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer"`,
   );
@@ -223,7 +246,7 @@ export function upgradeVibeSaveCloudFiles(files: File[]) {
     const directSave = appleMobile && new URL(mediaUrl).hostname === 'video.twimg.com';
     try {
       if (directSave) {
-        setSafariSaveHelp('check');
+        { if (askSafariHelp) setSafariSaveHelp('check'); };
         // Hand Safari the attachment during the tap, before any await loses user activation.
         const link = document.createElement('a');
         link.href = 'https://pelluxai.com/api/public/vibesave-file?url=' + encodeURIComponent(mediaUrl) + '&id=' + encodeURIComponent(tweet.id);
