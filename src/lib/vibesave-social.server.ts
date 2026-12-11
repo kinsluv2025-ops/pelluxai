@@ -54,10 +54,32 @@ async function cobalt(platform: Platform, url: string, fetcher: typeof fetch) {
   return { id: idFor(url), text: `${name} video`, title: `${name} video`, author: name, username: platform, avatar: "", timestamp: "", likes: 0, retweets: 0, media: [media] };
 }
 
+async function facebook(url: string, fetcher: typeof fetch) {
+  const opts = (body: unknown) => ({ method: "POST", redirect: "manual" as const, signal: AbortSignal.timeout(25_000),
+    headers: { Accept: "application/json", "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  let media: string | null = null, title = "";
+  try {
+    const r = await fetcher("https://fdown.isuru.eu.org/download", opts({ url, quality: "best" }));
+    const j: any = await r.json().catch(() => null);
+    media = safeMedia(j?.download_url); title = String(j?.video_info?.title ?? "");
+  } catch { /* try next */ }
+  if (!media) {
+    try {
+      const r = await fetcher("https://fbdownloader.followeus.com/api/download", opts({ url }));
+      const j: any = await r.json().catch(() => null);
+      media = safeMedia(j?.download_url ?? j?.url); title ||= String(j?.title ?? "");
+    } catch { /* fall through */ }
+  }
+  if (!media) throw new Error("This Facebook video isn't available to download right now. Use a public video, or try again later.");
+  return { id: idFor(url), text: title || "Facebook video", title: title.slice(0, 100) || "Facebook video", author: "Facebook", username: "facebook", avatar: "", timestamp: "", likes: 0, retweets: 0, media: [media] };
+}
+
 export async function resolveSocialVideo(value: unknown, fetcher: typeof fetch = fetch) {
   const { platform, url } = socialPlatform(value);
   try {
-    const out = platform === "tiktok" ? await tiktok(url, fetcher).catch(() => cobalt(platform, url, fetcher)) : await cobalt(platform, url, fetcher);
+    const out = platform === "tiktok" ? await tiktok(url, fetcher).catch(() => cobalt(platform, url, fetcher))
+      : platform === "facebook" ? await facebook(url, fetcher).catch(() => cobalt(platform, url, fetcher))
+      : await cobalt(platform, url, fetcher);
     return { ...out, platform, sourceUrl: url };
   } catch (error) {
     if (error instanceof Error && /isn.t available|No downloadable/.test(error.message)) throw error;
