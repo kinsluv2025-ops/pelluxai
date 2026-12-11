@@ -1970,6 +1970,34 @@ export type Database = {
         }
         Relationships: []
       }
+      vibesave_download_events: {
+        Row: {
+          created_at: string
+          id: string
+          outcome: string
+          platform: string
+          reason: string | null
+          signed_in: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          outcome: string
+          platform: string
+          reason?: string | null
+          signed_in?: boolean
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          outcome?: string
+          platform?: string
+          reason?: string | null
+          signed_in?: boolean
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never

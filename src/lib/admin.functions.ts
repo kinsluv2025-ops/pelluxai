@@ -1457,3 +1457,33 @@ export const adminReplyFeedback = createServerFn({ method: "GET" })
       rows: (rows ?? []).map((r: any) => ({ id: r.id as string, project: (r.projects?.name as string) ?? "—", kind: r.reply_kind as string, prompt: String(r.prompt).slice(0, 300), reply: String(r.reply).slice(0, 600), rating: r.rating as "up" | "down", at: r.updated_at as string })),
     };
   });
+
+/** VibeSave download attempts by platform and outcome over the chosen window. */
+export const adminVibesaveDownloads = createServerFn({ method: "GET" })
+  .middleware([requireActiveUser])
+  .inputValidator((d: unknown) => z.object({ days: z.number().int().min(1).max(90).default(7) }).parse(d))
+  .handler(async ({ context, data }) => {
+    await requireAdmin(context as never);
+    const db = await admin();
+    const since = new Date(Date.now() - data.days * 86400000).toISOString();
+    const rows: Array<{ platform: string; outcome: string; reason: string | null }> = [];
+    for (let from = 0; from < 20000; from += 1000) {
+      const { data: page, error } = await (db as any).from("vibesave_download_events").select("platform, outcome, reason").gte("created_at", since).range(from, from + 999);
+      if (error) throw new Error("Could not load download stats.");
+      rows.push(...(page ?? []));
+      if (!page || page.length < 1000) break;
+    }
+    const by = new Map<string, { platform: string; attempts: number; success: number; failed: number; invalid: number }>();
+    const reasons = new Map<string, number>();
+    for (const r of rows) {
+      const p = by.get(r.platform) ?? { platform: r.platform, attempts: 0, success: 0, failed: 0, invalid: 0 };
+      p.attempts++;
+      if (r.outcome === "success") p.success++; else if (r.outcome === "invalid") p.invalid++; else p.failed++;
+      by.set(r.platform, p);
+      if (r.outcome === "failed" && r.reason) { const k = `${r.platform}: ${r.reason}`; reasons.set(k, (reasons.get(k) ?? 0) + 1); }
+    }
+    return {
+      platforms: [...by.values()].sort((a, b) => b.attempts - a.attempts),
+      topFailures: [...reasons.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([reason, count]) => ({ reason, count })),
+    };
+  });

@@ -166,14 +166,9 @@ export const Route = createFileRoute("/api/public/project-fn/$projectId/$name")(
           // VibeSave lets visitors look up videos without an account; limited per IP.
           if (projectId !== "4cbbd551-5c10-459f-816c-90bfaa1ef40a") return json({ error: "not_found" }, 404);
           if (limited(`${projectId}:${request.headers.get("cf-connecting-ip") ?? "anon"}:video`, 20)) return json({ error: "Too many lookups. Wait a minute and try again." }, 429);
-          const { resolveXVideo, xVideoId } = await import("@/lib/vibesave-video.server");
-          if (!/^https:\/\/(www\.|mobile\.)?(x|twitter)\.com\//i.test(String(input["url"] ?? "").trim())) {
-            const social = await import("@/lib/vibesave-social.server");
-            try { social.socialPlatform(input["url"]); } catch (error) { return json({ error: error instanceof Error ? error.message : "Paste a video link." }, 400); }
-            try { return json(await social.resolveSocialVideo(input["url"])); } catch (error) { return json({ error: error instanceof Error ? error.message : "Video lookup is unavailable." }, 503); }
-          }
-          try { xVideoId(input["url"]); } catch (error) { return json({ error: error instanceof Error ? error.message : "Enter a public X video link." }, 400); }
-          try { return json(await resolveXVideo(input["url"])); } catch (error) { return json({ error: error instanceof Error ? error.message : "Video lookup is unavailable." }, 503); }
+          const { runVibesaveLookup } = await import("@/lib/vibesave-lookup.server");
+          const r = await runVibesaveLookup(input["url"], false);
+          return json(r.body, r.status);
         }
         if (!token) return json({ error: "unauthorized" }, 401);
         const { getSessionUser } = await import("@/lib/project-auth.server");
@@ -183,18 +178,9 @@ export const Route = createFileRoute("/api/public/project-fn/$projectId/$name")(
 
         if (name === "vibesave-video") {
           if (projectId !== "4cbbd551-5c10-459f-816c-90bfaa1ef40a") return json({ error: "not_found" }, 404);
-          const { resolveXVideo, xVideoId } = await import("@/lib/vibesave-video.server");
-          if (!/^https:\/\/(www\.|mobile\.)?(x|twitter)\.com\//i.test(String(input["url"] ?? "").trim())) {
-            const social = await import("@/lib/vibesave-social.server");
-            try { social.socialPlatform(input["url"]); } catch (error) { return json({ error: error instanceof Error ? error.message : "Paste a video link." }, 400); }
-            try { return json(await social.resolveSocialVideo(input["url"])); } catch (error) { return json({ error: error instanceof Error ? error.message : "Video lookup is unavailable." }, 503); }
-          }
-          try { xVideoId(input["url"]); } catch (error) {
-            return json({ error: error instanceof Error ? error.message : "Enter a public X video link." }, 400);
-          }
-          try { return json(await resolveXVideo(input["url"])); } catch (error) {
-            return json({ error: error instanceof Error ? error.message : "Video lookup is unavailable." }, 503);
-          }
+          const { runVibesaveLookup } = await import("@/lib/vibesave-lookup.server");
+          const r = await runVibesaveLookup(input["url"], true);
+          return json(r.body, r.status);
         }
 
         const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");

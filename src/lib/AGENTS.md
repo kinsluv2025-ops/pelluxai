@@ -43,3 +43,4 @@
 - Builder reply ratings persist in `reply_feedback` (owner-only RLS, one row per user+reply key) and are reviewed via admin-checked `adminReplyFeedback`; usage analytics use `window.__lovableEvents.track` at the handler, never a DB table.
 - Project sending domains: projects.email_domain(+_verified) verified via Resend; sends use noreply@<domain> only when verified, and verification writes are scoped to the checked domain.
 - Creating shared-organization cloud backends requires the verified platform admin (owner email + ADMIN/SUPER_ADMIN role), not just project ownership, so users can't spend shared resources.
+- VibeSave download analytics are recorded server-side in service-only `vibesave_download_events` (platform, outcome, short reason; no links or visitor data) by `runVibesaveLookup`, so ad blockers and hosted-app sandboxes can't hide attempts.

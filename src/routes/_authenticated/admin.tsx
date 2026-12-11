@@ -27,6 +27,7 @@ import {
   adminRecentPayments,
   adminVisitAnalytics,
   adminReplyFeedback,
+  adminVibesaveDownloads,
   type AdminRole,
 } from "@/lib/admin.functions";
 import { IMAGE_MODELS, TEXT_MODELS, VIDEO_MODELS } from "@/lib/ai/types";
@@ -96,7 +97,7 @@ function AdminPage() {
   // A shared audit-log link opens straight on the audit tab.
   const urlTab = Route.useSearch().tab;
   const [tab, setTab] = useState<
-    "dashboard" | "analytics" | "ratings" | "hilltopads" | "users" | "plans" | "payments" | "providers" | "project-keys" | "connectors" | "usage" | (typeof TABLES)[number]["id"]
+    "dashboard" | "analytics" | "ratings" | "downloads" | "hilltopads" | "users" | "plans" | "payments" | "providers" | "project-keys" | "connectors" | "usage" | (typeof TABLES)[number]["id"]
   >(
     (urlTab as "dashboard") ?? "dashboard",
   );
@@ -213,6 +214,7 @@ function AdminPage() {
             { id: "dashboard", label: "Dashboard" },
             { id: "analytics", label: "Visitors" },
             { id: "ratings", label: "Reply ratings" },
+            { id: "downloads", label: "VibeSave downloads" },
             { id: "hilltopads", label: "HilltopAds" },
             { id: "users", label: "Users" },
             { id: "plans", label: "Plans & Pricing" },
@@ -410,6 +412,7 @@ function AdminPage() {
 
       {tab === "analytics" && <VisitorsPanel />}
       {tab === "ratings" && <RatingsPanel />}
+      {tab === "downloads" && <DownloadsPanel />}
       {tab === "hilltopads" && <AdminProjectTags />}
       {tab === "plans" && <AdminPricingPanel />}
       {tab === "payments" && <PaymentsPanel />}
@@ -1440,6 +1443,54 @@ function ResendPanel() {
   );
 }
 
+
+const PLATFORM_NAMES: Record<string, string> = { x: "X", tiktok: "TikTok", youtube: "YouTube", instagram: "Instagram", facebook: "Facebook", unknown: "Other / not a link" };
+
+function DownloadsPanel() {
+  const [days, setDays] = useState(7);
+  const q = useQuery({ queryKey: ["admin-vibesave-downloads", days], queryFn: () => adminVibesaveDownloads({ data: { days } }) });
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap gap-2">
+        {[1, 7, 30, 90].map((d) => (
+          <Button key={d} size="sm" variant={days === d ? "default" : "outline"} onClick={() => setDays(d)}>{d === 1 ? "24 hours" : `${d} days`}</Button>
+        ))}
+      </div>
+      {q.isLoading ? <p className="text-sm text-muted-foreground">Loading…</p> : q.error ? <ErrorState message="Could not load download stats" /> : !q.data?.platforms.length ? (
+        <EmptyState title="No download attempts yet" description="Attempts appear here as soon as visitors paste a link on VibeSave." />
+      ) : (
+        <>
+          <div className="overflow-x-auto rounded-lg border border-border">
+            <table className="w-full text-sm">
+              <thead className="bg-muted/50 text-left"><tr><th className="p-2">Platform</th><th className="p-2">Attempts</th><th className="p-2">Worked</th><th className="p-2">Failed</th><th className="p-2">Bad link</th><th className="p-2">Success rate</th></tr></thead>
+              <tbody>
+                {q.data.platforms.map((p) => {
+                  const real = p.success + p.failed;
+                  return (
+                    <tr key={p.platform} className="border-t border-border">
+                      <td className="p-2 font-medium">{PLATFORM_NAMES[p.platform] ?? p.platform}</td>
+                      <td className="p-2">{p.attempts}</td>
+                      <td className="p-2 text-green-600">{p.success}</td>
+                      <td className="p-2 text-red-600">{p.failed}</td>
+                      <td className="p-2 text-muted-foreground">{p.invalid}</td>
+                      <td className="p-2">{real ? `${Math.round((p.success / real) * 100)}%` : "—"}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          {q.data.topFailures.length > 0 && (
+            <div>
+              <h3 className="mb-2 text-sm font-semibold">Most common failures</h3>
+              <ul className="space-y-1 text-sm">{q.data.topFailures.map((f) => <li key={f.reason} className="flex justify-between gap-4"><span className="min-w-0 break-words">{f.reason}</span><span className="shrink-0 text-muted-foreground">{f.count}</span></li>)}</ul>
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
 
 function RatingsPanel() {
   const [filter, setFilter] = useState<"all" | "up" | "down">("all");
