@@ -102,7 +102,11 @@ export async function domainRecords(domainInput: unknown, key: string | null, ve
   if (!found) {
     // Register the domain so the provider issues its real MX/SPF/DKIM records instead of showing empty values.
     const add = await fetch("https://api.resend.com/domains", { method: "POST", headers: { ...headers, "Content-Type": "application/json" }, body: JSON.stringify({ name: domain }), signal: AbortSignal.timeout(8000) });
-    if (!add.ok) return inspectPublicDns();
+    if (!add.ok) {
+      const reason: any = await add.json().catch(() => ({}));
+      const limit = /domain limit/i.test(String(reason?.message ?? ""));
+      return { error: limit ? "The email service plan has reached its domain limit, so records for this domain can't be created yet. Upgrade the email plan or remove an unused domain, then try again." : "The email service could not add this domain yet. Try again shortly." };
+    }
     found = await add.json();
     verify = false;
   }
@@ -133,7 +137,7 @@ export async function manageMail(db: any, projectId: string, action: string, inp
     const headers={Authorization:`Bearer ${key}`,"Content-Type":"application/json"};
     const list=await fetch("https://api.resend.com/domains",{headers});if(!list.ok)return {error:"Could not read sending domains."};
     const existing:any=await list.json();
-    if(!(existing.data??[]).some((d:any)=>d.name===p.data)){const add=await fetch("https://api.resend.com/domains",{method:"POST",headers,body:JSON.stringify({name:p.data,capabilities:{sending:"enabled",receiving:"disabled"}})});if(!add.ok)return {error:"The provider could not add this sender domain."};}
+    if(!(existing.data??[]).some((d:any)=>d.name===p.data)){const add=await fetch("https://api.resend.com/domains",{method:"POST",headers,body:JSON.stringify({name:p.data,capabilities:{sending:"enabled",receiving:"disabled"}})});if(!add.ok){const reason:any=await add.json().catch(()=>({}));return {error:/domain limit/i.test(String(reason?.message??""))?"The email service plan has reached its domain limit. Upgrade the email plan or remove an unused domain, then try again.":"The provider could not add this sender domain."};}}
     // One row per domain avoids lost updates between concurrent admin tabs.
     const { error } = await db.from("project_fn_config").upsert({ ...scope(projectId), config_key: `mail_domain:${p.data}`, config_value: p.data, updated_at: new Date().toISOString() }, { onConflict: "project_id,account_id,config_key" });
     if (error) throw error;
@@ -176,7 +180,7 @@ export async function manageUserDomains(db: any, projectId: string, accountId: s
       const existing: any = await r.json();
       if (!(existing.data ?? []).some((d: any) => d.name === p.data)) {
         const add = await fetch("https://api.resend.com/domains", { method: "POST", headers, body: JSON.stringify({ name: p.data, capabilities: { sending: "enabled", receiving: "disabled" } }) });
-        if (!add.ok) return { error: "The provider could not add this sender domain." };
+        if (!add.ok) { const reason: any = await add.json().catch(() => ({})); return { error: /domain limit/i.test(String(reason?.message ?? "")) ? "The email service plan has reached its domain limit. Upgrade the email plan or remove an unused domain, then try again." : "The provider could not add this sender domain." }; }
       }
     }
     const { error } = await db.from("project_fn_config").upsert({ ...own, config_key: `mail_domain:${p.data}`, config_value: p.data, updated_at: new Date().toISOString() }, { onConflict: "project_id,account_id,config_key" });
