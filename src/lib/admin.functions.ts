@@ -1395,7 +1395,7 @@ export const adminDomainHealth = createServerFn({ method: "POST" })
     const { pelluxDnsRecords } = await import("@/lib/project-domain-dns.server");
     for (const project of projects ?? []) {
       if (!project.custom_domain) continue;
-      for (const record of pelluxDnsRecords(project.custom_domain, project.id)) if (record.type === "A") targets.set(record.name, project.id);
+      for (const record of pelluxDnsRecords(project.custom_domain, project.id)) if (record.type !== "TXT") targets.set(record.name, project.id);
       if (project.published_slug) targets.set(`${project.published_slug}.pelluxai.app`, project.id);
     }
     const results = [];
