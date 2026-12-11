@@ -2,14 +2,16 @@ import { useMutation } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { CheckCircle2, Loader2, RefreshCw, AlertCircle } from 'lucide-react';
 import { Button } from './ui/button';
+import { useEffect } from 'react';
 import { checkProjectVerification } from '@/lib/project-verification.functions';
 
 export function ProjectVerificationCheck({ projectId }: { projectId: string }) {
   const check = useServerFn(checkProjectVerification);
   const result = useMutation({ mutationFn: () => check({ data: { projectId } }) });
+  useEffect(() => { result.mutate(); }, [projectId]); // eslint-disable-line react-hooks/exhaustive-deps
   return <section className="space-y-3 border-b border-border pb-4">
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <h3 className="font-medium">Public verification</h3>
+      <h3 className="font-medium">Public verification &amp; install</h3>
       <Button variant="outline" size="sm" disabled={result.isPending} onClick={() => result.mutate()}>
         {result.isPending ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}Check live site
       </Button>

@@ -39,3 +39,44 @@ describe('live HilltopAds verification', () => {
     expect(result.map(c => c.level)).toEqual(['warn', 'warn']);
   });
 });
+import { sandboxBlocksInstall, manifestHref, manifestProblems, serviceWorkerPath } from './project-verification';
+describe('install checks', () => {
+  it('flags isolated pages only', () => {
+    expect(sandboxBlocksInstall('sandbox allow-scripts')).toBe(true);
+    expect(sandboxBlocksInstall('sandbox allow-scripts allow-same-origin')).toBe(false);
+    expect(sandboxBlocksInstall("default-src 'self'")).toBe(false);
+  });
+  it('finds the manifest link', () => {
+    expect(manifestHref('<head><link rel="manifest" href="/manifest.webmanifest"></head>')).toBe('/manifest.webmanifest');
+    expect(manifestHref('<head></head>')).toBe(null);
+  });
+  it('grades manifests', () => {
+    const good = JSON.stringify({ name: 'V', start_url: '/', display: 'standalone', icons: [{ src: 'a.png', sizes: '192x192' }, { src: 'b.png', sizes: '512x512' }] });
+    expect(manifestProblems(good)).toEqual({ problems: [], icons: ['a.png', 'b.png'] });
+    expect(manifestProblems('{"name":"V"}').problems.length).toBe(4);
+    expect(manifestProblems('nope').problems).toEqual(['Manifest is not valid JSON.']);
+  });
+  it('detects registered service workers', () => {
+    expect(serviceWorkerPath([{ path: 'a', content: "navigator.serviceWorker.register('/sw.js')" }])).toBe('/sw.js');
+    expect(serviceWorkerPath([{ path: 'a', content: '' }])).toBe(null);
+  });
+});
+
+import { probeInstall } from './project-verification.server';
+describe('live install probe', () => {
+  const manifest = JSON.stringify({ name: 'VibeSave', start_url: '/', display: 'standalone', icons: [{ src: '/i192.png', sizes: '192x192' }, { src: '/i512.png', sizes: '512x512' }] });
+  const site = (csp) => async (url) => {
+    const u = String(url);
+    if (u.endsWith('/')) return new Response('<html><head><link rel="manifest" href="/manifest.webmanifest"></head></html>', { headers: { 'content-type': 'text/html', 'content-security-policy': csp } });
+    if (u.endsWith('.webmanifest')) return new Response(manifest, { headers: { 'content-type': 'application/manifest+json' } });
+    return new Response('png', { headers: { 'content-type': 'image/png' } });
+  };
+  it('passes when page, manifest and icons are correct', async () => {
+    const r = await probeInstall('https://vibesave.xyz/', [], site('sandbox allow-scripts allow-same-origin'));
+    expect(r.map(c => c.level)).toEqual(['ok', 'ok', 'ok', 'ok', 'ok']);
+  });
+  it('fails while the page is isolated', async () => {
+    const r = await probeInstall('https://vibesave.xyz/', [], site('sandbox allow-scripts'));
+    expect(r[0].level).toBe('fail');
+  });
+});

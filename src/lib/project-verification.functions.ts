@@ -16,7 +16,7 @@ export const checkProjectVerification = createServerFn({ method: 'POST' })
     if (!health.checks.some(c => c.name === 'SSL' && c.level === 'ok')) throw new Error('Public DNS or HTTPS could not be confirmed. Try again later.');
     const { data: files, error: fileError } = await context.supabase.from('project_files').select('path, content').eq('project_id', project.id).order('path').limit(1000);
     if (fileError) throw new Error('Could not read saved verification files.');
-    const { probeVerification } = await import('./project-verification.server');
+    const { probeVerification, probeInstall } = await import('./project-verification.server');
     const url = `https://${project.custom_domain}/`;
-    return { url, checkedAt: new Date().toISOString(), checks: await probeVerification(url, files ?? []) };
+    return { url, checkedAt: new Date().toISOString(), checks: [...await probeVerification(url, files ?? []), ...await probeInstall(url, files ?? [])] };
   });
