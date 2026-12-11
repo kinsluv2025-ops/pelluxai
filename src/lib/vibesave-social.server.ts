@@ -50,7 +50,7 @@ async function cobalt(platform: Platform, url: string, fetcher: typeof fetch) {
   if (["redirect", "tunnel", "stream"].includes(j?.status)) media = safeMedia(j.url);
   else if (j?.status === "picker") media = safeMedia((j.picker ?? []).find((p: any) => p?.type === "video")?.url ?? j.picker?.[0]?.url);
   const name = NAMES[platform];
-  if (!media) throw new Error(`This ${name} video couldn't be fetched right now. Use a public video, or try again later.`);
+  if (!media) throw new Error(`This ${name} video isn't available to download right now. Use a public video, or try again later.`);
   return { id: idFor(url), text: `${name} video`, title: `${name} video`, author: name, username: platform, avatar: "", timestamp: "", likes: 0, retweets: 0, media: [media] };
 }
 
@@ -60,7 +60,7 @@ export async function resolveSocialVideo(value: unknown, fetcher: typeof fetch =
     const out = platform === "tiktok" ? await tiktok(url, fetcher).catch(() => cobalt(platform, url, fetcher)) : await cobalt(platform, url, fetcher);
     return { ...out, platform, sourceUrl: url };
   } catch (error) {
-    if (error instanceof Error && /couldn't|No downloadable/.test(error.message)) throw error;
+    if (error instanceof Error && /isn.t available|No downloadable/.test(error.message)) throw error;
     throw new Error(`The ${NAMES[platform]} download service is busy. Try again shortly.`);
   }
 }
