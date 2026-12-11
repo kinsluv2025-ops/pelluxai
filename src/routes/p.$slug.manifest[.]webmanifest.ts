@@ -14,29 +14,12 @@ export const Route = createFileRoute("/p/$slug/manifest.webmanifest")({
         if (!project) return new Response("Not found", { status: 404 });
         const { data: files } = await supabaseAdmin.from("project_files").select("path, content")
           .eq("project_id", project.id).in("path", ["public/manifest.webmanifest", "public/manifest.json", "manifest.webmanifest", "manifest.json"]);
-        let m: any = {};
-        try { m = JSON.parse(files?.[0]?.content ?? "{}"); } catch { m = {}; }
         const base = `/p/${slug}`;
         const assetOrigin = project.custom_domain ? `https://${project.custom_domain}` : null;
-        const icons = (Array.isArray(m.icons) ? m.icons : [])
-          .map((i: any) => {
-            const src = String(i?.src ?? "");
-            if (/^https?:\/\//.test(src)) return i;
-            return assetOrigin ? { ...i, src: assetOrigin + (src.startsWith("/") ? src : "/" + src) } : null;
-          })
-          .filter(Boolean);
-        const out = {
-          ...m,
-          name: m.name || project.name,
-          short_name: m.short_name || m.name || project.name,
-          id: base,
-          start_url: base,
-          scope: base,
-          display: m.display || "standalone",
-          icons,
-        };
+        const { projectInstallManifest } = await import("@/lib/project-install-manifest");
+        const out = projectInstallManifest(files?.[0]?.content ?? "{}", project.name, base, assetOrigin);
         return new Response(JSON.stringify(out), {
-          headers: { "content-type": "application/manifest+json", "cache-control": "public, max-age=300" },
+          headers: { "content-type": "application/manifest+json", "cache-control": "no-cache", "access-control-allow-origin": "*" },
         });
       },
     },

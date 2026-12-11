@@ -1,5 +1,11 @@
 # Pellux AI roadmap
 
+## VibeSave Chrome installation
+- [x] Add a visible Install VibeSave button with native-prompt support and browser-menu instructions.
+- [x] Add square VibeSave icons and project-scoped manifests on custom and shared hosts; preserve page isolation.
+- [x] Verify phone/tablet installation controls at 360, 390 and 820px, simulated native installation events and 13 manifest/routing tests.
+- [ ] Confirm installation and home-screen logo on a real phone after Pellux AI publication; the custom-domain manifest handler is not live until published.
+
 ## VibeSave cookie consent
 - [x] Connect existing cookie settings and first-visit banner to independent saved analytics and advertising choices; basic server visit counting is unchanged.
 - [x] Gate managed ads, migrate previous preferences, honor browser privacy signals and verify phone/tablet accept, reject, reload and withdrawal with intercepted provider requests.

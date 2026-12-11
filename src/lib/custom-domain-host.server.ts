@@ -59,11 +59,12 @@ export async function serveCustomDomain(request: Request): Promise<Response | nu
   if (request.method !== "GET" && request.method !== "HEAD") return null;
   // Root-level .txt files (ad-network ownership checks, ads.txt) come from the project itself.
   const rootTxt = /^\/[A-Za-z0-9_-][A-Za-z0-9._-]{0,99}\.txt$/.test(url.pathname) ? url.pathname.slice(1) : null;
-  if (!rootTxt && isAppOwnedPath(url.pathname)) return null;
+  const manifestPath = url.pathname === "/manifest.webmanifest" || url.pathname === "/manifest.json";
+  if (!rootTxt && !manifestPath && isAppOwnedPath(url.pathname)) return null;
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
   const sub = host.match(/^([a-z0-9][a-z0-9-]{1,47})\.pelluxai\.(?:com|app)$/)?.[1];
-  let query = (supabaseAdmin as any).from("projects").select("id, published_slug, custom_domain, custom_domain_verified").eq("is_published", true);
+  let query = (supabaseAdmin as any).from("projects").select("id, name, published_slug, custom_domain, custom_domain_verified").eq("is_published", true);
   if (sub) {
     if (RESERVED_SUBS.has(sub)) return null;
     query = query.eq("published_slug", sub);
@@ -80,6 +81,15 @@ export async function serveCustomDomain(request: Request): Promise<Response | nu
   const redirect = canonicalRedirect(url, host, String(project.custom_domain ?? ""));
   if (redirect) {
     return new Response(null, { status: 301, headers: { location: redirect, "cache-control": "no-store", "x-content-type-options": "nosniff" } });
+  }
+  if (manifestPath) {
+    const { data: files } = await supabaseAdmin.from("project_files").select("content")
+      .eq("project_id", project.id).in("path", ["public/manifest.webmanifest", "public/manifest.json", "manifest.webmanifest", "manifest.json"]).limit(1);
+    if (!files?.[0]) return new Response("No app manifest", { status: 404 });
+    const { projectInstallManifest } = await import("./project-install-manifest");
+    return new Response(request.method === "HEAD" ? null : JSON.stringify(projectInstallManifest(files[0].content, project.name, "/", `https://${host}`)), {
+      headers: { "content-type": "application/manifest+json", "cache-control": "no-cache", "x-content-type-options": "nosniff", "access-control-allow-origin": "*" },
+    });
   }
   const { data: file } = await supabaseAdmin
     .from("project_files")

@@ -32,7 +32,7 @@ export const Route = createFileRoute("/p/$slug")({
         let html = await renderPublishedHtml(supabaseAdmin, project.id, file.content);
         // Use this project's own app manifest so "Install app" installs this app, not Pellux AI.
         html = html.replace(/<link[^>]+rel=["']manifest["'][^>]*>/gi, "");
-        const tag = `<link rel="manifest" href="/p/${slug}/manifest.webmanifest">`;
+        const tag = `<link rel="manifest" href="/p/${slug}/manifest.webmanifest" crossorigin="anonymous">`;
         html = /<\/head>/i.test(html) ? html.replace(/<\/head>/i, `${tag}</head>`) : tag + html;
         return new Response(html, {
           headers: {

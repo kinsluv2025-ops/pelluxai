@@ -1,5 +1,6 @@
 import { CookieConsent, ConsentedScripts, PrivacyPolicy } from './components/CookieConsent';
 import SiteFooter from './components/SiteFooter';
+import InstallApp from './components/InstallApp';
 import { cloudFetch } from './lib/pellux-cloud';
 import React, { useState, useEffect, useRef } from 'react';
 import { LogOut, Check, AlertCircle, Loader2, Users, Home, Instagram, Music, Youtube, Facebook, Clock, Download, Save, X, Edit2, Copy, RefreshCw } from 'lucide-react';
@@ -646,6 +647,8 @@ function VibeSaveApp() {
           </div>
         </div>
       </header>
+
+      {!isAdminView && <InstallApp />}
 
       <div className="max-w-screen-xl mx-auto px-6 pt-12 pb-24">
         {isAdminView && isAdmin ? (

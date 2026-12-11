@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { customDomainTarget, pageHeaders, serveCustomDomain } from "./custom-domain-host.server";
 
-const mocks = vi.hoisted(() => ({ project: { id: "vibesave", custom_domain: "vibesave.xyz", custom_domain_verified: true }, eq: vi.fn() }));
+const mocks = vi.hoisted(() => ({ project: { id: "vibesave", name: "VibeSave", custom_domain: "vibesave.xyz", custom_domain_verified: true }, eq: vi.fn(), manifest: null }));
 vi.mock("@/integrations/supabase/client.server", () => ({
   supabaseAdmin: {
     from(table) {
@@ -9,6 +9,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
         select: () => query, eq: (...args) => { mocks.eq(...args); return query; },
         in: () => query, limit: () => query,
         maybeSingle: async () => ({ data: table === "projects" ? mocks.project : { content: "<h1>VibeSave</h1>" } }),
+        then: (resolve) => resolve({ data: mocks.manifest ? [{ content: mocks.manifest }] : [] }),
       };
       return query;
     },
@@ -46,5 +47,21 @@ describe("Cloudflare custom-domain forwarding", () => {
   });
   it("does not intercept platform API calls", async () => {
     expect(await serveCustomDomain(new Request("https://pelluxai.com/api/public/project-auth", { headers: { "x-custom-domain": "vibesave.xyz" } }))).toBeNull();
+  });
+  it("serves a custom-domain manifest without redirecting installation to Pellux", async () => {
+    mocks.manifest = JSON.stringify({ name: 'VibeSave', start_url: '/p/vibesave', icons: [{ src: 'https://pelluxai.com/icon.png', sizes: '512x512' }] });
+    const response = await serveCustomDomain(new Request('https://pelluxai.com/manifest.webmanifest', { headers: { 'x-custom-domain': 'vibesave.xyz' } }));
+    expect(response.headers.get('content-type')).toBe('application/manifest+json');
+    expect(response.headers.get('access-control-allow-origin')).toBe('*');
+    const manifest = await response.json();
+    expect(manifest.start_url).toBe('/'); expect(manifest.scope).toBe('/');
+    expect(manifest.icons[0].sizes).toBe('512x512');
+    const head = await serveCustomDomain(new Request('https://vibesave.xyz/manifest.webmanifest', { method: 'HEAD' }));
+    expect(await head.text()).toBe('');
+    mocks.manifest = null;
+  });
+  it("returns 404 rather than project HTML when no manifest exists", async () => {
+    const response = await serveCustomDomain(new Request('https://vibesave.xyz/manifest.webmanifest'));
+    expect(response.status).toBe(404);
   });
 });

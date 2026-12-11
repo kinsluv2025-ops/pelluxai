@@ -61,6 +61,11 @@ gtag("consent", "default", {
     <link rel="icon" type="image/png" href="https://pelluxai.com/__l5e/assets-v1/87500c60-1452-4e8a-8c11-ff14160e14c9/vibesave-mark.png" />
     <meta property="og:image" content="https://pelluxai.com/__l5e/assets-v1/99db1c42-4cd7-4655-842e-8c41d2b76c01/vibesave-lockup.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="manifest" href="/manifest.webmanifest" crossorigin="anonymous" />
+    <link rel="apple-touch-icon" href="https://pelluxai.com/__l5e/assets-v1/fb6e03b5-b5bb-4537-a896-a857845c74f5/icon-192.png" />
+    <meta name="theme-color" content="#09090b" />
+    <meta name="apple-mobile-web-app-title" content="VibeSave" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
     <title>VibeSave - Download from X, Instagram, TikTok & more</title>
     <script src="https://pelluxai.com/pellux-auth.js" data-project="4cbbd551-5c10-459f-816c-90bfaa1ef40a"></script>
   <!-- pellux-custom-verification:start -->

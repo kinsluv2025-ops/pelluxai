@@ -1,0 +1,15 @@
+{
+  "name": "VibeSave",
+  "short_name": "VibeSave",
+  "description": "Download public videos with VibeSave.",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#09090b",
+  "theme_color": "#09090b",
+  "icons": [
+    { "src": "https://pelluxai.com/__l5e/assets-v1/fb6e03b5-b5bb-4537-a896-a857845c74f5/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "https://pelluxai.com/__l5e/assets-v1/445561d6-14c8-4648-a8d2-81128f18f230/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
