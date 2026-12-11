@@ -1,0 +1,183 @@
+import { useEffect, useRef, useState } from 'react';
+import { AlertCircle, Check, Download, Loader2, RefreshCw, Share2, X } from 'lucide-react';
+
+// Videos are fetched into this page with live progress, then saved from memory, so visitors never leave VibeSave.
+export type SaveState =
+  | { status: 'idle' }
+  | { status: 'downloading'; received: number; total: number }
+  | { status: 'ready'; file: File; url: string; autoSaved: boolean }
+  | { status: 'error'; message: string };
+
+const FILE_ENDPOINT = 'https://pelluxai.com/api/public/vibesave-file';
+export const SAVE_ERRORS = {
+  offline: "You're offline. Reconnect to Wi-Fi or mobile data, then tap Try again.",
+  network: "The video couldn't be reached on this network. Tap Try again, or look up the post again.",
+  unavailable: 'This video is no longer available. Look up the post again, then retry.',
+  empty: 'The video file came back empty. Look up the post again, then retry.',
+};
+
+export function isAppleMobile(nav: { userAgent: string; platform?: string; maxTouchPoints?: number } = navigator) {
+  return /iPhone|iPad|iPod/.test(nav.userAgent) || (nav.platform === 'MacIntel' && (nav.maxTouchPoints || 0) > 1);
+}
+
+export function formatSize(bytes: number) {
+  if (bytes >= 1024 * 1024) return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+  return Math.max(1, Math.round(bytes / 1024)) + ' KB';
+}
+
+export function videoSources(mediaUrl: string, id: string) {
+  const sources = [mediaUrl];
+  if (new URL(mediaUrl).hostname === 'video.twimg.com') {
+    sources.push(FILE_ENDPOINT + '?url=' + encodeURIComponent(mediaUrl) + '&id=' + encodeURIComponent(id));
+  }
+  return sources;
+}
+
+/** Streams the video with progress, trying the VibeSave file service when an X link refuses this page. */
+export async function fetchVideoFile(mediaUrl: string, id: string, onProgress: (received: number, total: number) => void, fetcher: typeof fetch = fetch, online = true): Promise<File> {
+  if (!online) throw new Error(SAVE_ERRORS.offline);
+  let failure: keyof typeof SAVE_ERRORS = 'network';
+  for (const source of videoSources(mediaUrl, id)) {
+    try {
+      const response = await fetcher(source, { referrerPolicy: 'no-referrer' });
+      if (!response.ok) { failure = 'unavailable'; continue; }
+      const total = Number(response.headers.get('content-length')) || 0;
+      const chunks: BlobPart[] = [];
+      let received = 0;
+      onProgress(0, total);
+      const reader = response.body && typeof response.body.getReader === 'function' ? response.body.getReader() : null;
+      if (reader) {
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          if (value) { chunks.push(value); received += value.byteLength; onProgress(received, total); }
+        }
+      } else {
+        const blob = await response.blob();
+        chunks.push(blob); received = blob.size; onProgress(received, total);
+      }
+      if (!received) { failure = 'empty'; continue; }
+      const type = (response.headers.get('content-type') || '').startsWith('video/') ? response.headers.get('content-type') || 'video/mp4' : 'video/mp4';
+      return new File(chunks, 'vibesave-' + id + '.mp4', { type });
+    } catch {
+      failure = 'network';
+    }
+  }
+  throw new Error(SAVE_ERRORS[failure]);
+}
+
+/** Saves an in-memory file through a same-page download link; the page stays open. */
+export function saveFileToDevice(file: File, url: string) {
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = file.name;
+  link.rel = 'noopener';
+  link.style.display = 'none';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+}
+
+export function canShareFile(file: File) {
+  try { return typeof navigator.share === 'function' && typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] }); }
+  catch { return false; }
+}
+
+export function useVideoSaver() {
+  const [state, setState] = useState<SaveState>({ status: 'idle' });
+  const objectUrl = useRef<string | null>(null);
+  const release = () => { if (objectUrl.current) URL.revokeObjectURL(objectUrl.current); objectUrl.current = null; };
+  useEffect(() => release, []);
+
+  const start = async (mediaUrl: string, id: string): Promise<File | null> => {
+    release();
+    setState({ status: 'downloading', received: 0, total: 0 });
+    try {
+      const file = await fetchVideoFile(mediaUrl, id, (received, total) => setState({ status: 'downloading', received, total }), fetch, navigator.onLine !== false);
+      const url = URL.createObjectURL(file);
+      objectUrl.current = url;
+      // iPhone and iPad save through the share sheet after a tap; other devices save straight away.
+      const autoSaved = !isAppleMobile();
+      if (autoSaved) saveFileToDevice(file, url);
+      setState({ status: 'ready', file, url, autoSaved });
+      return file;
+    } catch (err: any) {
+      setState({ status: 'error', message: err?.message || SAVE_ERRORS.network });
+      return null;
+    }
+  };
+  const reset = () => { release(); setState({ status: 'idle' }); };
+  return { state, start, reset };
+}
+
+export function VideoSaveStatus({ state, onRetry, onDismiss }: { state: SaveState; onRetry: () => void; onDismiss: () => void }) {
+  const [shareNote, setShareNote] = useState('');
+  useEffect(() => setShareNote(''), [state.status]);
+  if (state.status === 'idle') return null;
+
+  if (state.status === 'downloading') {
+    const percent = state.total ? Math.min(100, Math.round((state.received / state.total) * 100)) : 0;
+    return (
+      <div className="p-4 sm:p-6 border-t border-zinc-800 bg-violet-900/20" role="status" aria-live="polite">
+        <div className="flex items-center gap-3 text-violet-200">
+          <Loader2 className="w-5 h-5 animate-spin shrink-0" />
+          <p className="font-semibold min-w-0">Downloading video{state.total ? ` ${percent}%` : '…'}</p>
+        </div>
+        <div className="mt-3 h-2 w-full rounded-full bg-zinc-800 overflow-hidden" role="progressbar" aria-label="Download progress" aria-valuemin={0} aria-valuemax={100} {...(state.total ? { 'aria-valuenow': percent } : {})}>
+          <div className={`h-full bg-violet-500 transition-[width] duration-200 ${state.total ? '' : 'w-1/3 animate-pulse'}`} style={state.total ? { width: percent + '%' } : undefined} />
+        </div>
+        <p className="mt-2 text-sm text-violet-300/80">
+          {state.received ? formatSize(state.received) : 'Starting…'}{state.total ? ` of ${formatSize(state.total)}` : ''} · Keep this page open.
+        </p>
+      </div>
+    );
+  }
+
+  if (state.status === 'error') {
+    return (
+      <div className="p-4 sm:p-6 border-t border-zinc-800 bg-red-900/30 text-red-300" role="alert">
+        <div className="flex items-start gap-3">
+          <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
+          <div className="min-w-0">
+            <p className="font-semibold">Download failed</p>
+            <p className="text-sm break-words">{state.message}</p>
+          </div>
+        </div>
+        <div className="mt-3 flex gap-2">
+          <button type="button" onClick={onRetry} className="flex-1 min-h-[44px] flex items-center justify-center gap-2 text-sm font-semibold bg-red-800 hover:bg-red-700 text-white px-4 rounded-xl transition-colors"><RefreshCw className="w-4 h-4" />Try again</button>
+          <button type="button" onClick={onDismiss} className="flex-1 min-h-[44px] text-sm bg-red-950 hover:bg-red-900 px-4 rounded-xl transition-colors">Dismiss</button>
+        </div>
+      </div>
+    );
+  }
+
+  const shareable = canShareFile(state.file);
+  const share = async () => {
+    setShareNote('');
+    try { await navigator.share({ files: [state.file], title: 'VibeSave video' }); setShareNote('Done. If you chose Save Video, it is in your Photos app.'); }
+    catch (err: any) { if (err?.name !== 'AbortError') setShareNote("This browser couldn't open the save options. Use Save to device instead."); }
+  };
+  return (
+    <div className="p-4 sm:p-6 border-t border-zinc-800 bg-emerald-900/30 text-emerald-300" role="status" aria-live="polite">
+      <div className="flex items-start gap-3">
+        <Check className="w-5 h-5 shrink-0 mt-0.5" />
+        <div className="min-w-0">
+          <p className="font-semibold">{state.autoSaved ? 'Video downloaded' : 'Video ready to save'} · {formatSize(state.file.size)}</p>
+          <p className="text-sm text-emerald-300/80 break-words">
+            {state.autoSaved
+              ? 'Your browser is saving it to this device. Check your Downloads if you don\'t see it.'
+              : shareable ? 'Tap Save video, then choose Save Video for Photos or Save to Files.' : 'Tap Save to device, then confirm Download.'}
+          </p>
+        </div>
+      </div>
+      <div className="mt-3 flex flex-col sm:flex-row gap-2">
+        {shareable && (
+          <button type="button" onClick={share} className="sm:flex-1 min-h-[44px] flex items-center justify-center gap-2 text-sm font-semibold bg-white text-black px-4 rounded-xl active:scale-95 transition-transform"><Share2 className="w-4 h-4" />Save video</button>
+        )}
+        <button type="button" onClick={() => saveFileToDevice(state.file, state.url)} className={`sm:flex-1 min-h-[44px] flex items-center justify-center gap-2 text-sm font-semibold px-4 rounded-xl transition-colors ${shareable ? 'bg-zinc-800 hover:bg-zinc-700 text-white' : 'bg-white text-black'}`}><Download className="w-4 h-4" />{state.autoSaved ? 'Save again' : 'Save to device'}</button>
+        <button type="button" onClick={onDismiss} aria-label="Close" className="sm:flex-1 min-h-[44px] flex items-center justify-center gap-2 text-sm bg-zinc-900 hover:bg-zinc-800 text-zinc-300 px-4 rounded-xl transition-colors"><X className="w-4 h-4" />Close</button>
+      </div>
+      {shareNote && <p className="mt-2 text-sm text-emerald-200 break-words">{shareNote}</p>}
+    </div>
+  );
+}

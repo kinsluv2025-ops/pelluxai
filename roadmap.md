@@ -4,7 +4,7 @@
 - [x] Removed the iPhone save-help prompt, switch and guide; X videos save as a file on every device (live Android-size and desktop checks saved the full 27 MB MP4).
 
 ## VibeSave Safari saving
-- [x] Avoid asynchronous blob saving for iPhone/iPad X videos; open the attachment during the tap and explain Safari’s Download / Save to Files options.
+- [x] In-page video saving with progress, success and failure/retry on iPhone, Android and desktop (no new tab); live phone and desktop checks saved the 27 MB test video. Physical iPhone Safari still untested.
 - [x] 42 regression tests pass; live direct link, iPhone-identified main button and blocked-CDN fallback each saved a 27,451,824-byte MP4 without page errors in Chromium (not Safari).
 - [ ] Verify actual saving on a physical iPhone Safari; requires a real device outside this environment.
 

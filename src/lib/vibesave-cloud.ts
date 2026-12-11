@@ -1,9 +1,66 @@
 import { VIBESAVE_PREVIEW_PROJECT_ID } from "./vibesave-preview";
 import signInSource from "@/project-templates/vibesave/sign-in.tsx.txt?raw";
+import videoSaverSource from "@/project-templates/vibesave/video-saver.tsx.txt?raw";
 
 type File = { path: string; content: string };
 export const VIBESAVE_CLOUD_PATH = "src/lib/pellux-cloud.ts";
 const marker = "export const PELLUX_CLOUD_CONNECTED = true;";
+export const VIBESAVE_SAVER_PATH = "src/components/VideoSaver.tsx";
+export function vibeSaveVideoSaverFile() {
+  return { path: VIBESAVE_SAVER_PATH, content: videoSaverSource };
+}
+
+/** In-page download handler: progress, save options and failures belong to the saver; history is recorded only after the file arrives. */
+const VIDEO_SAVER_HANDLER = `  const downloadVideo = async () => {
+    const mediaUrl = tweet?.media[0];
+    if (!tweet || !mediaUrl || downloadActive.current) return;
+    downloadActive.current = true;
+    setError('');
+    setSuccessMessage('');
+    try {
+      // Download inside the page with progress; the saver shows success, save options and failures.
+      const file = await videoSaver.start(mediaUrl, tweet.id);
+      if (!file) return;
+      const saved = await cloudFetch('/api/downloads/increment', {
+        method: 'POST', body: JSON.stringify({ videoId: tweet.id, title: tweet.title || tweet.text.slice(0, 50), url: mediaUrl })
+      });
+      if (!saved.ok) {
+        const failure = await saved.json().catch(() => ({}));
+        setSuccessMessage("Your video downloaded, but your history wasn't updated. " + (failure.error || 'Try again later.'));
+      } else {
+        const currentToken = token || localStorage.getItem("vibesave_cloud_session_4cbbd551-5c10-459f-816c-90bfaa1ef40a");
+        if (backendUser?.id && currentToken) await fetchBackendUser(backendUser.id, currentToken);
+        if (currentToken) await fetchDownloadHistory(currentToken);
+      }
+    } catch {
+      // History refresh problems never undo a finished download.
+    } finally {
+      downloadActive.current = false;
+    }
+  };
+
+`;
+
+/** Wires the saver into VibeSave's App: import, hook, button label, status panel and resets. Safe to run more than once. */
+export function connectVideoSaver(source: string) {
+  let content = source;
+  if (!content.includes("from './components/VideoSaver'")) content = content.replace(/^(import React[^\n]*\n)/m, "$1import { useVideoSaver, VideoSaveStatus } from './components/VideoSaver';\n");
+  if (!content.includes("const videoSaver = useVideoSaver();")) content = content.replace("const downloadActive = useRef(false);", "const downloadActive = useRef(false);\n  const videoSaver = useVideoSaver();");
+  if (!content.includes("setTweet(null); videoSaver.reset();")) content = content.split("setTweet(null);").join("setTweet(null); videoSaver.reset();");
+  const button = content.indexOf("onClick={downloadVideo}");
+  if (button >= 0 && !content.includes("<VideoSaveStatus")) {
+    const label = /(DOWNLOAD VIDEO|Download video)\n/.exec(content.slice(button));
+    if (label) {
+      const at = button + label.index;
+      content = content.slice(0, at) + "{videoSaver.state.status === 'downloading' ? 'Downloading…' : 'Download video'}\n" + content.slice(at + label[0].length);
+    }
+    const panel = content.indexOf("border-t border-zinc-800", button);
+    const lineStart = panel >= 0 ? content.lastIndexOf("\n", panel) : -1;
+    if (lineStart > button) content = content.slice(0, lineStart) + "\n                <VideoSaveStatus state={videoSaver.state} onRetry={downloadVideo} onDismiss={videoSaver.reset} />\n" + content.slice(lineStart);
+  }
+  return content;
+}
+
 export function vibeSaveSignInFile() {
   return { path: "src/components/SignInPage.tsx", content: signInSource };
 }
@@ -187,64 +244,8 @@ export function upgradeVibeSaveCloudFiles(files: File[]) {
   const start = content.indexOf("  const downloadVideo = async () => {");
   const end = content.indexOf("  const copyLink = async () => {", start);
   if (start < 0 || end < start) throw new Error("VibeSave's download handler could not be located.");
-  content = content.slice(0, start) + `  const downloadVideo = async () => {
-    const mediaUrl = tweet?.media[0];
-    if (!tweet || !mediaUrl || downloadActive.current) return;
-    downloadActive.current = true;
-    setIsProcessing(true);
-    setError('');
-    setSuccessMessage('');
-    const directSave = new URL(mediaUrl).hostname === 'video.twimg.com';
-    try {
-      if (directSave) {
-        // Hand the browser the attachment during the tap, before any await loses user activation.
-        const link = document.createElement('a');
-        link.href = 'https://pelluxai.com/api/public/vibesave-file?url=' + encodeURIComponent(mediaUrl) + '&id=' + encodeURIComponent(tweet.id);
-        link.target = '_blank';
-        link.rel = 'noopener noreferrer';
-        link.referrerPolicy = 'no-referrer';
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-      } else {
-      let response: Response;
-      try { response = await fetch(mediaUrl, { referrerPolicy: 'no-referrer' }); }
-      catch { response = new Response(null, { status: 503 }); }
-      if (!response.ok && new URL(mediaUrl).hostname === 'video.twimg.com') {
-        response = await fetch('https://pelluxai.com/api/public/vibesave-file?url=' + encodeURIComponent(mediaUrl) + '&id=' + encodeURIComponent(tweet.id), { referrerPolicy: 'no-referrer' });
-      }
-      if (!response.ok) throw new Error('The video file is unavailable. Look up the post again.');
-      const blob = await response.blob();
-      if (!blob.size) throw new Error('The video file is empty. Look up the post again.');
-      const objectUrl = window.URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = objectUrl;
-      link.download = 'vibesave-' + tweet.id + '.mp4';
-      document.body.appendChild(link);
-      link.click();
-      setTimeout(() => { link.remove(); window.URL.revokeObjectURL(objectUrl); }, 30000);
-      }
-      const saved = await cloudFetch('/api/downloads/increment', {
-        method: 'POST', body: JSON.stringify({ videoId: tweet.id, title: tweet.title || tweet.text.slice(0, 50), url: mediaUrl })
-      });
-      if (!saved.ok) {
-        const failure = await saved.json().catch(() => ({}));
-        setError('Download started, but history was not saved. ' + (failure.error || 'Try again later.'));
-      } else {
-        const currentToken = token || localStorage.getItem("vibesave_cloud_session_4cbbd551-5c10-459f-816c-90bfaa1ef40a");
-        if (backendUser?.id && currentToken) await fetchBackendUser(backendUser.id, currentToken);
-        if (currentToken) await fetchDownloadHistory(currentToken);
-        setSuccessMessage(directSave ? 'Download started. Your video is saving to this device. Saved to your history.' : 'Download started and saved to your history.');
-      }
-    } catch (err: any) {
-      setError(err instanceof TypeError ? 'The video file could not be reached. Look up the post again, then retry the download.' : err.message || 'The video could not be downloaded. Please try again.');
-    } finally {
-      downloadActive.current = false;
-      setIsProcessing(false);
-    }
-  };
-
-` + content.slice(end);
+  content = content.slice(0, start) + VIDEO_SAVER_HANDLER + content.slice(end);
+  content = connectVideoSaver(content);
   const pollStart = content.indexOf("  // Poll health every 8s with exponential backoff on failure");
   const pollEnd = content.indexOf("  // Refresh admin data", pollStart);
   if (pollStart >= 0 && pollEnd > pollStart) content = content.slice(0, pollStart) + `  // Serial health checks: transient Cloud failures must not interrupt an open account.
@@ -262,5 +263,5 @@ export function upgradeVibeSaveCloudFiles(files: File[]) {
   }, []);
 
 ` + content.slice(pollEnd);
-  return [{ path: VIBESAVE_CLOUD_PATH, content: buildVibeSaveCloudClient() }, { path: app.path, content }];
+  return [{ path: VIBESAVE_CLOUD_PATH, content: buildVibeSaveCloudClient() }, vibeSaveVideoSaverFile(), { path: app.path, content }];
 }

@@ -51,5 +51,5 @@
 - Fast builds hold the top micro-credit price, then settle to change size; fractions live in profiles.credit_carry so integer balance columns stay unchanged.
 
 - Builder text tries own OpenAI/Gemini/Grok keys before gateway (not when Claude chosen) to avoid gateway stalls.
-- VibeSave X downloads on every device open the restricted attachment link in a new tab synchronously during the tap; never fetch a large blob first (Safari loses user activation) and never save from the sandboxed page itself (downloads are blocked there).
+- VibeSave videos download inside the page (`VideoSaver.tsx`, streamed with progress) and save from memory: auto-saved on Android/desktop, a tap on Save video (share sheet) or Save to device on iPhone/iPad because the long fetch loses Safari's tap permission; never open a new tab, and history is recorded only after the file arrives.
 - VibeSave X downloads omit referrers and fall back to a streamed public MP4 endpoint restricted to video.twimg.com, validating every redirect to prevent arbitrary URL fetching.
