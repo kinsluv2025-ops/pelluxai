@@ -131,7 +131,7 @@ export async function manageMail(db: any, projectId: string, action: string, inp
     // One row per domain avoids lost updates between concurrent admin tabs.
     const { error } = await db.from("project_fn_config").upsert({ ...scope(projectId), config_key: `mail_domain:${p.data}`, config_value: p.data, updated_at: new Date().toISOString() }, { onConflict: "project_id,account_id,config_key" });
     if (error) throw error;
-    return { ok: true };
+    return { ok: true, check: await domainRecords(p.data, key, false) };
   }
   const { data, error } = await db.from("project_fn_config").select("config_value").match(scope(projectId)).like("config_key", "mail_domain:%");
   if (error) throw error;
@@ -143,4 +143,39 @@ export async function manageMail(db: any, projectId: string, action: string, inp
     if (r?.ok) { const d: any = await r.json(); for (const item of d.data ?? []) names.add(String(item.name)); }
   }
   return { domains: [...names].filter(Boolean).sort() };
+}
+/** Per-account domain management for non-admin users: they only see and check domains they added. */
+export async function manageUserDomains(db: any, projectId: string, accountId: string, action: string, input: any, key: string | null) {
+  const own = { project_id: projectId, account_id: accountId };
+  const list = async () => {
+    const { data, error } = await db.from("project_fn_config").select("config_value").match(own).like("config_key", "mail_domain:%");
+    if (error) throw error;
+    return (data ?? []).map((d: any) => String(d.config_value)).filter(Boolean).sort() as string[];
+  };
+  if (action === "mail-domain-list") return { domains: await list() };
+  const p = domainSchema.safeParse(input.domain);
+  if (!p.success) return { error: "Enter a valid domain name." };
+  if (action === "mail-domain-check") {
+    if (!(await list()).includes(p.data)) return { error: "Add this domain first." };
+    return domainRecords(p.data, key, true);
+  }
+  if (action === "mail-domain-save") {
+    const { data: taken } = await db.from("project_fn_config").select("account_id").eq("project_id", projectId).eq("config_key", `mail_domain:${p.data}`).neq("account_id", accountId).limit(1);
+    if (taken?.length) return { error: "This domain is already added by another account." };
+    if ((await list()).length >= 10) return { error: "You can add up to 10 domains." };
+    if (key) {
+      const headers = { Authorization: `Bearer ${key}`, "Content-Type": "application/json" };
+      const r = await fetch("https://api.resend.com/domains", { headers, signal: AbortSignal.timeout(8000) }).catch(() => null);
+      if (!r?.ok) return { error: "Could not read sending domains." };
+      const existing: any = await r.json();
+      if (!(existing.data ?? []).some((d: any) => d.name === p.data)) {
+        const add = await fetch("https://api.resend.com/domains", { method: "POST", headers, body: JSON.stringify({ name: p.data, capabilities: { sending: "enabled", receiving: "disabled" } }) });
+        if (!add.ok) return { error: "The provider could not add this sender domain." };
+      }
+    }
+    const { error } = await db.from("project_fn_config").upsert({ ...own, config_key: `mail_domain:${p.data}`, config_value: p.data, updated_at: new Date().toISOString() }, { onConflict: "project_id,account_id,config_key" });
+    if (error) throw error;
+    return { ok: true, check: await domainRecords(p.data, key, false) };
+  }
+  return { error: "Unsupported action." };
 }

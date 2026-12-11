@@ -41,7 +41,7 @@ export function DashboardManagement({ section, isAdmin, initialDomain = 'pelluxa
     else if (section === 'logs') { const r = await call('mail-logs'); setLogs(r.logs); }
     else { const r = await call('mail-domain-list'); setDomains(r.domains); }
   };
-  useEffect(() => { setCheck(null); setError(''); if (isAdmin) void run(load); }, [section, isAdmin]);
+  useEffect(() => { setCheck(null); setError(''); if (isAdmin || section === 'domains' || section === 'dns') void run(load); }, [section, isAdmin]);
   const verify = (name: string) => run(async () => { setCheck(null); setDomain(name); const result: Check = await call('mail-domain-check', { domain: name }); setCheck(result); setChecks(previous => ({ ...previous, [result.domain]: result })); });
   const statusLabel = (status: string) => status === 'verified' ? 'Published' : status === 'missing' ? 'Missing or different' : status === 'not-configured' ? 'Not configured' : 'Check unavailable';
   const copy = async (value: string) => {
@@ -50,12 +50,12 @@ export function DashboardManagement({ section, isAdmin, initialDomain = 'pelluxa
   const titles = { domains: 'Domains', dns: 'DKIM / SPF', aliases: 'Aliases', logs: 'Mail activity logs' };
   const visible = logs.filter((m) => (filter === 'all' || m.status === filter) && `${m.from} ${m.to} ${m.subject}`.toLowerCase().includes(search.toLowerCase()));
   return <section className="mail-management" aria-label={titles[section]}>
-    <div className="mail-toolbar"><h2>{titles[section]}</h2><Button variant="outline" disabled={busy || !isAdmin} onClick={() => void run(load)} aria-label="Refresh section"><RefreshCw size={18} /></Button></div>
-    {!isAdmin ? <p className="mail-error">Sign in with a verified LuxMail admin account to manage mail.</p> : <>
+    <div className="mail-toolbar"><h2>{titles[section]}</h2><Button variant="outline" disabled={busy || (!isAdmin && section !== 'domains' && section !== 'dns')} onClick={() => void run(load)} aria-label="Refresh section"><RefreshCw size={18} /></Button></div>
+    {!isAdmin && section !== 'domains' && section !== 'dns' ? <p className="mail-error">Sign in with a verified LuxMail admin account to manage mail.</p> : <>
       {error && <p role="alert" className="mail-error">{error}</p>}
       {busy && <p role="status" className="mail-muted">Checking…</p>}
       {(section === 'domains' || section === 'dns') && <>
-        <form className="mail-toolbar" onSubmit={(e) => { e.preventDefault(); section === 'domains' ? void run(async () => { await call('mail-domain-save', { domain }); await load(); }) : void verify(domain); }}>
+        <form className="mail-toolbar" onSubmit={(e) => { e.preventDefault(); section === 'domains' ? void run(async () => { const saved = await call('mail-domain-save', { domain }); await load(); if (saved?.check && !saved.check.error) { setCheck(saved.check); setChecks(previous => ({ ...previous, [saved.check.domain]: saved.check })); } }) : void verify(domain); }}>
           <input aria-label="Domain name" value={domain} onChange={(e) => setDomain(e.target.value)} list="mail-domain-options" required placeholder="yourdomain.com" />
           <datalist id="mail-domain-options">{domains.map((d) => <option value={d} key={d} />)}</datalist>
           <Button disabled={busy}>{section === 'domains' ? <><Plus size={16} /> Add domain</> : 'Check DNS'}</Button>

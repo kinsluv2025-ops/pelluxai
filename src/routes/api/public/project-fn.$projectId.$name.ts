@@ -228,6 +228,14 @@ export const Route = createFileRoute("/api/public/project-fn/$projectId/$name")(
             for (const f of PUBLIC_PLAN_FIELDS) if (all[f]) plan[f] = all[f];
             return json({ plan });
           }
+          // Any signed-in account may add its own sending domains; non-admins are scoped to their account id.
+          if (!isAdmin && ["mail-domain-list", "mail-domain-save", "mail-domain-check"].includes(input.action ?? "")) {
+            const { APP_RESEND_SECRET } = await import("@/lib/app-admin.server");
+            const key = ((await (db as any).from("project_secrets").select("value").match({ project_id: projectId, name: APP_RESEND_SECRET }).maybeSingle()).data?.value as string | undefined) ?? (projectId === "33ff486c-f5db-46f1-af5f-ffee106d9497" ? process.env["RESEND_API_KEY"] || null : null);
+            const { manageUserDomains } = await import("@/lib/luxmail-management.server");
+            const result = await manageUserDomains(db, projectId, user.id as string, input.action ?? "", input, key);
+            return json(result, "error" in result ? 400 : 200);
+          }
           if (!isAdmin) return json({ error: "forbidden" }, 403);
           if (input.action === "visits") {
             const { publishedVisitSummary } = await import("@/lib/published-visits.server");

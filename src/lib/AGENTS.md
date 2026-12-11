@@ -40,3 +40,4 @@
 - VibeSave download analytics are recorded server-side in service-only `vibesave_download_events` (platform, outcome, short reason; no links or visitor data) by `runVibesaveLookup`, so ad blockers and hosted-app sandboxes can't hide attempts.
 
 - VibeSave APK metadata is service-only in project_secrets, bytes use project Storage API keys outside the public bucket, and project-apk verifies the project admin on every mutation; only the active APK is publicly downloadable.
+- Non-admin LuxMail users manage only their own sending domains (account-scoped mail_domain rows, one owner per domain), so they can't see or claim others'.
