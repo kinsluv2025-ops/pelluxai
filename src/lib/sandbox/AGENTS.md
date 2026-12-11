@@ -1,0 +1,1 @@
+- Code runs try each configured sandbox (E2B, Daytona, Fly.io) in order via createSandboxWithFailover, and status/stop use the provider saved on the row, so one outage never blocks runs.

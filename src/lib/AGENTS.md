@@ -1,11 +1,8 @@
 - Hosted-app email goes only via the `send-email` project function (every account to its own address only, capped, logged in `_email_log`); app-data rejects `_` tables so apps can't read reserved rows.
 - Hosted-app live updates are data-free broadcasts on `app:<projectId>:<table>` after app-data writes; clients re-fetch so read rules apply.
-- `anthropic/` models use the Admin Anthropic key and are excluded from text failover so Claude runs only when chosen.
 - Each app can get its own isolated Postgres schema + NOLOGIN role (`appdb_*`), reached only by owner server functions via service-role `appdb_exec`, which switches to that role so app SQL cannot touch other schemas.
-- Code runs try each configured sandbox (E2B, Daytona, Fly.io) in order via createSandboxWithFailover, and status/stop use the provider saved on the row, so one outage never blocks runs.
 - Visitors reach isolated app databases only through `app-db`: owner-set per-table rules and explicit writable columns fail closed, protected fields are rejected, and approved identities are server-stamped before parameterized SQL, so table access never grants arbitrary field control.
 - App scheduled jobs (`app_cron_jobs`) run from the shared per-minute bot-cron call and are claimed by moving `next_run_at` first, so overlapping cron calls can't run a job twice.
-- Custom AI platforms: provider_credentials kind `custom:<slug>`, base_url `<endpoint>#model=<id>`, tried last in build failover.
 - Builds save streamed AI text to project_build_runs.live_text (~1s throttle); the chat polls it, so progress survives leaving the page.
 - New projects generate as Vite+React+TS+Tailwind with src/lib/supabase.ts (localStorage fallback), since preview and publish compile React.
 - Generated apps get a real Cloud backend only on demand (owner clicks Enable) via the Management API; ref/url/key live in project_secrets and the client file is rewritten when healthy, so idle projects cost nothing.
@@ -16,7 +13,6 @@
 - VibeSave opaque previews send project session tokens in bounded request bodies to avoid dev preflight interception; published apps retain bearer headers for compatibility, and both paths verify the same project session.
 - Annual domain billing snapshots prices at reservation, discounts only the first yearly invoice and reads current Stripe state for signed events; registrar renewal remains separate and automatic ownership transfer is skipped, preventing stale billing updates and duplicate renewal responsibilities.
 - Custom-domain verification requires configured hosting proof and matching routing; empty proof lists must fail closed to protect authenticated origins.
-- Grok builder requests select a text model from the saved credential's live catalogue instead of inventing IDs, preventing unavailable-model build failures.
 - GetDomain auth recovery replaces only its marked script section from the shared template; preserve other customer code and reject missing markers to avoid destructive repairs.
 - Domain transfer-request notices derive the recipient from the marketplace owner and contact details from the authenticated account; fixed-template sends use request-ID deduplication and cannot invalidate the saved request.
 - Use the current server-function validator API without changing validation schemas; Vite native path resolution replaces only the deprecated paths plugin and preserves hosting/security plugins.
@@ -26,8 +22,6 @@
 - Inline classic deferred project scripts at the end of the document in global scope, not inside ready callbacks, so HTML handlers and cross-file state work and nested startup listeners still run.
 - Backend setup runs via owner-only `runBackendSetup`: each step is verified, new tables default to owner-only rules, and only secret names/presence are read, so setup never opens data or exposes keys.
 - App admins are the verified project owner plus server-side EXTRA_APP_ADMINS per project; never browser-granted.
-- Template emails (incl. project sign-in codes) send via Resend from noreply@pelluxai.com when RESEND_API_KEY is set, else managed email; the managed sender domain is not configured.
-- Pellux AI email sign-up creates the account via admin generateLink (no Supabase mailer) and sends the 6-digit code through sendTemplateEmail/Resend; /auth verifies with verifyOtp type signup, so codes arrive without a managed sender domain.
 - LuxMail mailboxes live in service-role-only `app_mailboxes`/`app_mailbox_messages` via `mailboxes.server.ts`: hashed passwords, hashed 7-day mailbox sessions, admin-only create/delete, inbound filed by address, so mailbox logins never reuse project accounts.
 
 - Admin "Other API keys" are stored as provider_credentials kind `apikey:<NAME>` (super-admin writes, masked previews only), separate from `custom:` AI gateways so generic keys never enter build failover.
@@ -41,6 +35,5 @@
 - Domain checks use owner-saved hosts, bounded HTTPS probes and project response headers; no off-host redirects or DNS changes.
 - Custom-domain A records use the Cloudflare edge IPs behind fallback.pelluxai.com, never the origin IP, since only Cloudflare for SaaS serves customer certificates.
 - Builder reply ratings persist in `reply_feedback` (owner-only RLS, one row per user+reply key) and are reviewed via admin-checked `adminReplyFeedback`; usage analytics use `window.__lovableEvents.track` at the handler, never a DB table.
-- Project sending domains: projects.email_domain(+_verified) verified via Resend; sends use noreply@<domain> only when verified, and verification writes are scoped to the checked domain.
 - Creating shared-organization cloud backends requires the verified platform admin (owner email + ADMIN/SUPER_ADMIN role), not just project ownership, so users can't spend shared resources.
 - VibeSave download analytics are recorded server-side in service-only `vibesave_download_events` (platform, outcome, short reason; no links or visitor data) by `runVibesaveLookup`, so ad blockers and hosted-app sandboxes can't hide attempts.
