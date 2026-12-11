@@ -131,6 +131,7 @@ export function ProjectSettingsDialog({
   const [companionNote, setCompanionNote] = useState<string | null>(null);
   const readiness = domainReadiness(verified, live, hosting);
   const parts = saved?.split(".") ?? [];
+  const apex = saved?.replace(/^www\./, "") ?? "";
   const host = parts.length > 2 ? parts.slice(0, -2).join(".") : "@";
   const target = SITE_URL.replace("https://", "");
 
@@ -283,14 +284,14 @@ export function ProjectSettingsDialog({
                 <p className="text-muted-foreground">DNS verification proves ownership and checks the address records. It does not confirm that HTTPS or the website is working.</p>
                 {state.isError && <p role="alert" className="text-destructive">Could not refresh domain status. Try Check DNS again.</p>}
                 {visibleDnsRecords.length ? <div className="min-w-0 space-y-4">
-                  <section><h3 className="font-medium">Website address records</h3><p className="text-muted-foreground">Point both names to fallback.pelluxai.com with CNAME (use ALIAS or a blank Host for the root if your provider asks). Remove any old A records for these names. Usually active within 1–2 minutes. Only if your provider can't do CNAME at the root, use an A record to 104.21.88.86 — this fails on providers whose DNS runs on Cloudflare, such as Porkbun.</p><DomainRecordList records={visibleDnsRecords.filter(record => record.type !== "TXT")} /></section>
+                  <section><h3 className="font-medium">Website address records</h3><p className="text-muted-foreground">Add this to fallback.pelluxai.com using CNAME (or ALIAS with a blank Host for the root if your provider asks). Remove any old A records for these names. Usually active within 1–2 minutes. Only if your provider can't do CNAME at the root, use an A record to 104.21.88.86 — this fails on providers whose DNS runs on Cloudflare, such as Porkbun.</p><DomainRecordList records={visibleDnsRecords.filter(record => record.type !== "TXT").map(record => record.type === "CNAME" && record.name === apex ? { ...record, type: "CNAME (or ALIAS)" } : record)} /></section>
                   <section><h3 className="font-medium">Project ownership records</h3><p className="text-muted-foreground">The _pelluxai TXT values link this domain to your project. Keep them after verification.</p><DomainRecordList records={visibleDnsRecords.filter(record => record.type === "TXT")} /></section>
                 </div> : <>
                 <div className="grid grid-cols-[auto_1fr_1fr] gap-x-3 gap-y-1 font-mono">
                   <span className="text-muted-foreground">Type</span>
                   <span className="text-muted-foreground">Name</span>
                   <span className="text-muted-foreground">Value</span>
-                  <span>{host === "@" ? "ALIAS" : "CNAME"}</span>
+                  <span>{host === "@" ? "CNAME (or ALIAS)" : "CNAME"}</span>
                   <CopyCell value={host} />
                   <CopyCell value={target} />
                 </div>
@@ -306,10 +307,10 @@ export function ProjectSettingsDialog({
                   <summary className="cursor-pointer font-medium">DNS provider setup & troubleshooting</summary>
                   <div className="space-y-3 pt-3 text-muted-foreground">
                     <p>Add or update records where your domain's current nameservers are managed. Changes in an old DNS provider will not take effect.</p>
-                    <p><span className="font-medium text-foreground">Porkbun:</span> open Domain Management → DNS. Use @ or a blank Host for the root domain and www for its www address. For TXT records, use the part before your domain, such as _pelluxai or _pelluxai.www.</p>
+                    <p><span className="font-medium text-foreground">Porkbun:</span> open Domain Management → DNS. Add a CNAME (or ALIAS at the root) to fallback.pelluxai.com using @ or a blank Host for the root domain and www for its www address. For TXT records, use the part before your domain, such as _pelluxai or _pelluxai.www.</p>
                     <p><span className="font-medium text-foreground">Cloudflare DNS:</span> use the Name and Value shown above. Use DNS only (grey cloud) on the CNAME records. Error 1000 "DNS points to prohibited IP" means an A record points at a Cloudflare address — replace it with the CNAME.</p>
                     <p><span className="font-medium text-foreground">Conflicting records:</span> remove outdated A, AAAA or CNAME records for the same website host only when replacing them with the displayed target. Do not delete managed fallback-origin records; those require the platform administrator.</p>
-                    <p><span className="font-medium text-foreground">Values:</span> use an IP address or hostname, without https:// or a trailing slash. Do not switch to a fallback CNAME unless your hosting administrator supplies a working target.</p>
+                    <p><span className="font-medium text-foreground">Values:</span> use an IP address or hostname, without https:// or a trailing slash. The fallback.pelluxai.com target shown above is the working one for Pellux AI hosting.</p>
                     <p><span className="font-medium text-foreground">SSL pending:</span> add the supplied SSL verification records and check again. If routing errors remain, contact the Pellux AI administrator; DNS verified alone does not mean the domain is ready.</p>
                   </div>
                 </details>
