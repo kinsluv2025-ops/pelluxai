@@ -1,9 +1,14 @@
 # Pellux AI roadmap
 
+## VibeSave Safari saving
+- [x] Avoid asynchronous blob saving for iPhone/iPad X videos; open the attachment during the tap and explain Safari’s Download / Save to Files options.
+- [x] 42 regression tests pass; live direct link, iPhone-identified main button and blocked-CDN fallback each saved a 27,451,824-byte MP4 without page errors in Chromium (not Safari).
+- [ ] Verify actual saving on a physical iPhone Safari; requires a real device outside this environment.
+
 ## VibeSave X download reliability
 - [x] Update saved app and shared templates to omit referrers, retry blocked X files through a restricted streaming endpoint and offer a direct file link for phones.
 - [x] Verify 39 regression tests, live phone-size X download (27,451,824-byte MP4), streamed attachment bytes and the saved UI fallback with a blocked CDN and preview endpoint.
-- [ ] Publish Pellux AI to activate the new fallback endpoint; real iPhone Safari file saving remains untested.
+- [x] Confirm the public fallback endpoint is live and streams a complete MP4; physical iPhone Safari saving is tracked above.
 
 ## VibeSave Android APK
 - [x] Add owner-only upload, replacement and removal with Android APK validation and streamed public downloads.

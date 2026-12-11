@@ -3,21 +3,43 @@ import vm from "node:vm";
 import { transform } from "sucrase";
 import { upgradeVibeSaveCloudFiles, buildVibeSaveCloudClient, VIBESAVE_CLOUD_PATH } from "./vibesave-cloud";
 
-function download(fetchVideo) {
+function download(fetchVideo, navigator = { userAgent: "Chrome", platform: "Linux", maxTouchPoints: 0 }) {
   const files=[{path:VIBESAVE_CLOUD_PATH,content:buildVibeSaveCloudClient()},{path:"src/App.tsx",content:"  const downloadVideo = async () => {};\n  const copyLink = async () => {};"}];
   const app=upgradeVibeSaveCloudFiles(files).find(f=>f.path==="src/App.tsx");
   const start=app.content.indexOf("  const downloadVideo");
   const end=app.content.indexOf("  const copyLink",start);
-  const saves=[]; const errors=[]; const starts=[];
-  const context={URL,Response,encodeURIComponent,tweet:{id:"123",text:"Real clip",media:["https://video.twimg.com/clip.mp4"]},downloadActive:{current:false},fetch:fetchVideo,
-    setIsProcessing:()=>{},setError:(e)=>errors.push(e),setSuccessMessage:()=>{},setTimeout:()=>{},token:"project-session",backendUser:{id:"cloud-account"},
-    window:{URL:{createObjectURL:()=>"blob:clip",revokeObjectURL:()=>{}}},document:{body:{appendChild:()=>{}},createElement:()=>({click:()=>starts.push("download"),remove:()=>{}})},
+  const saves=[]; const errors=[]; const starts=[]; const links=[]; const messages=[];
+  const context={URL,Response,encodeURIComponent,navigator,tweet:{id:"123",text:"Real clip",media:["https://video.twimg.com/clip.mp4"]},downloadActive:{current:false},fetch:fetchVideo,
+    setIsProcessing:()=>{},setError:(e)=>errors.push(e),setSuccessMessage:(m)=>messages.push(m),setTimeout:()=>{},token:"project-session",backendUser:{id:"cloud-account"},
+    window:{URL:{createObjectURL:()=>"blob:clip",revokeObjectURL:()=>{}}},document:{body:{appendChild:()=>{}},createElement:()=>{const link={click:()=>starts.push("download"),remove:()=>{}};links.push(link);return link;}},
     cloudFetch:async(path,options)=>{saves.push(JSON.parse(options.body));return Response.json({success:true});},fetchBackendUser:async()=>{},fetchDownloadHistory:async()=>{}};
   vm.runInNewContext(transform(app.content.slice(start,end),{transforms:["typescript"]}).code+"\nthis.run=downloadVideo;",context);
-  return {...context,saves,errors,starts};
+  return {...context,saves,errors,starts,links,messages};
 }
 
 describe("VibeSave Cloud download history",()=>{
+  it.each([
+    { userAgent: "Mozilla/5.0 (iPhone) Version/18.0 Mobile Safari", platform: "iPhone", maxTouchPoints: 5 },
+    { userAgent: "Mozilla/5.0 (Macintosh) Version/18.0 Safari", platform: "MacIntel", maxTouchPoints: 5 },
+  ])("hands iPhone and desktop-mode iPad attachments off before any await: %j",async(navigator)=>{
+    const c=download(()=>{throw new Error("Must not fetch a blob on iOS");},navigator);
+    const pending=c.run();
+    expect(c.starts).toHaveLength(1);
+    expect(c.links[0].href).toContain("/api/public/vibesave-file?url=");
+    expect(c.links[0].target).toBe("_blank");
+    expect(c.links[0].rel).toBe("noopener noreferrer");
+    expect(c.links[0].referrerPolicy).toBe("no-referrer");
+    await pending;
+    expect(c.saves).toHaveLength(1);
+    expect(c.messages.at(-1)).toContain("Download requested");
+    expect(c.messages.at(-1)).toContain("Save to Files");
+    expect(c.errors.filter(Boolean)).toEqual([]);
+  });
+  it("keeps desktop Safari on the existing blob download path",async()=>{
+    let fetched=false;
+    const c=download(async()=>{fetched=true;return new Response("video");},{userAgent:"Safari",platform:"MacIntel",maxTouchPoints:0});
+    await c.run();expect(fetched).toBe(true);expect(c.links[0].href).toBe("blob:clip");
+  });
   it("omits referrers for direct downloads",async()=>{
     const c=download(async(url,options)=>{expect(options.referrerPolicy).toBe("no-referrer");return new Response("video");});
     await c.run();expect(c.starts).toHaveLength(1);

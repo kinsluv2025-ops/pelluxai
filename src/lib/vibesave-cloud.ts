@@ -191,7 +191,20 @@ export function upgradeVibeSaveCloudFiles(files: File[]) {
     setIsProcessing(true);
     setError('');
     setSuccessMessage('');
+    const appleMobile = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const directSave = appleMobile && new URL(mediaUrl).hostname === 'video.twimg.com';
     try {
+      if (directSave) {
+        // Hand Safari the attachment during the tap, before any await loses user activation.
+        const link = document.createElement('a');
+        link.href = 'https://pelluxai.com/api/public/vibesave-file?url=' + encodeURIComponent(mediaUrl) + '&id=' + encodeURIComponent(tweet.id);
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.referrerPolicy = 'no-referrer';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+      } else {
       let response: Response;
       try { response = await fetch(mediaUrl, { referrerPolicy: 'no-referrer' }); }
       catch { response = new Response(null, { status: 503 }); }
@@ -208,6 +221,7 @@ export function upgradeVibeSaveCloudFiles(files: File[]) {
       document.body.appendChild(link);
       link.click();
       setTimeout(() => { link.remove(); window.URL.revokeObjectURL(objectUrl); }, 30000);
+      }
       const saved = await cloudFetch('/api/downloads/increment', {
         method: 'POST', body: JSON.stringify({ videoId: tweet.id, title: tweet.title || tweet.text.slice(0, 50), url: mediaUrl })
       });
@@ -218,7 +232,7 @@ export function upgradeVibeSaveCloudFiles(files: File[]) {
         const currentToken = token || localStorage.getItem("vibesave_cloud_session_4cbbd551-5c10-459f-816c-90bfaa1ef40a");
         if (backendUser?.id && currentToken) await fetchBackendUser(backendUser.id, currentToken);
         if (currentToken) await fetchDownloadHistory(currentToken);
-        setSuccessMessage('Download started and saved to your history.');
+        setSuccessMessage(directSave ? 'Download requested. Confirm Download in Safari; if the video opens, use Share → Save to Files. Request saved to your history.' : 'Download started and saved to your history.');
       }
     } catch (err: any) {
       setError(err instanceof TypeError ? 'The video file could not be reached. Look up the post again, then retry the download.' : err.message || 'The video could not be downloaded. Please try again.');

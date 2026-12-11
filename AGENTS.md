@@ -51,4 +51,5 @@
 - Fast builds hold the top micro-credit price, then settle to change size; fractions live in profiles.credit_carry so integer balance columns stay unchanged.
 
 - Builder text tries own OpenAI/Gemini/Grok keys before gateway (not when Claude chosen) to avoid gateway stalls.
+- VibeSave iPhone/iPad X downloads open the restricted attachment link synchronously during the tap; never fetch a large blob first because Safari can lose user activation.
 - VibeSave X downloads omit referrers and fall back to a streamed public MP4 endpoint restricted to video.twimg.com, validating every redirect to prevent arbitrary URL fetching.
