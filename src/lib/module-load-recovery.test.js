@@ -57,3 +57,9 @@ test("blocked storage recovery preserves Chat and prevents reload loops", () => 
   expect(recoverModuleLoad(target, 100_001)).toBe(false);
   expect(target.reloads).toBe(1);
 });
+import { MODULE_LOAD_ERROR_PATTERN as P2 } from './module-load-recovery';
+test('stale export bindings trigger recovery', () => {
+  expect(P2.test("Importing binding name 'Bn' is not found.")).toBe(true);
+  expect(P2.test("The requested module './x.js' does not provide an export named 'Bn'")).toBe(true);
+  expect(P2.test('Binding failed')).toBe(false);
+});
