@@ -82,6 +82,29 @@ async function findHostname(cfg: CfConfig, hostname: string): Promise<CfResult<a
   return { ok: true, data: (r.data ?? []).find((h) => h?.hostname === hostname) ?? null };
 }
 
+export const CUSTOM_DOMAIN_WORKER = "pellux-custom-domains";
+export const CATCH_ALL_ROUTE = "*/*";
+let catchAllRouteSeen = false;
+
+/**
+ * Keeps one catch-all Worker route on the zone so every active customer hostname
+ * is served by the custom-domain Worker the moment its certificate is ready,
+ * without a per-domain route. Best effort: failures are logged, never thrown.
+ */
+export async function ensureCatchAllWorkerRoute(cfg: CfConfig): Promise<boolean> {
+  if (catchAllRouteSeen) return true;
+  const path = `/zones/${encodeURIComponent(cfg.zoneId)}/workers/routes`;
+  const list = await cfFetch<Array<{ pattern?: string }>>(cfg, path);
+  if (!list.ok) return false;
+  if ((list.data ?? []).some((r) => r?.pattern === CATCH_ALL_ROUTE)) {
+    catchAllRouteSeen = true;
+    return true;
+  }
+  const created = await cfFetch<unknown>(cfg, path, { method: "POST", body: JSON.stringify({ pattern: CATCH_ALL_ROUTE, script: CUSTOM_DOMAIN_WORKER }) });
+  catchAllRouteSeen = created.ok;
+  return created.ok;
+}
+
 /**
  * Creates the hostname on Cloudflare if missing (idempotent: looks it up first)
  * and returns its live status. Refuses to create while the fallback origin is not active.
@@ -89,6 +112,7 @@ async function findHostname(cfg: CfConfig, hostname: string): Promise<CfResult<a
 export async function ensureCustomHostname(hostname: string): Promise<{ configured: false } | { configured: true; result: CfResult<HostnameStatus> }> {
   const cfg = await cloudflareConfig();
   if (!cfg) return { configured: false };
+  await ensureCatchAllWorkerRoute(cfg).catch(() => false);
   const existing = await findHostname(cfg, hostname);
   if (!existing.ok) return { configured: true, result: existing };
   if (existing.data) return { configured: true, result: { ok: true, data: toStatus(existing.data) } };

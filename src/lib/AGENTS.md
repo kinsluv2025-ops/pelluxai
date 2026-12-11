@@ -41,3 +41,4 @@
 
 - VibeSave APK metadata is service-only in project_secrets, bytes use project Storage API keys outside the public bucket, and project-apk verifies the project admin on every mutation; only the active APK is publicly downloadable.
 - Non-admin LuxMail users manage only their own sending domains (account-scoped mail_domain rows, one owner per domain), so they can't see or claim others'.
+- Customer domains go live through one zone-wide `*/*` Worker route to `pellux-custom-domains` (re-ensured on every hostname check), never per-domain routes, so new domains serve as soon as Cloudflare activates them.
