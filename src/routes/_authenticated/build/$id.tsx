@@ -1,4 +1,5 @@
 import { playSound } from "@/lib/sound-effects";
+import { createClientId } from "@/lib/client-id";
 import { openSandboxedTab } from "@/lib/sandboxed-tab";
 import { useDraft } from "@/hooks/use-draft";
 import { detectBuildProject } from "@/lib/project-build-detect";
@@ -478,7 +479,7 @@ ${t}` : t);
       attachRef.current?.clear();
       if (modeRef.current === "chat") throw new Error("Chat mode never changes files. Switch to Build to make changes.");
       setBuildError(null);
-      const runId = crypto.randomUUID();
+      const runId = createClientId();
       activeBuildRef.current = runId;
       const willApply = true;
       setRuns((all): BuildRun[] => [

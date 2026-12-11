@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { createClientId } from "@/lib/client-id";
 import { Check, FileCode2, Loader2, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { createProject, generateProject, getBuildLiveText } from "@/lib/app.functions";
@@ -47,7 +48,7 @@ export function NewProjectBuilder({ prompt, onDone, onCancel, onError }: {
   function build(id: string, picked: Record<number, string>) {
     setPhase("building");
     const extra = questions.map((q, i) => (picked[i] ? `- ${q.question} ${picked[i]}` : "")).filter(Boolean).join("\n");
-    const buildId = crypto.randomUUID();
+    const buildId = createClientId();
     let stop = false;
     const poll = async () => {
       while (!stop) {

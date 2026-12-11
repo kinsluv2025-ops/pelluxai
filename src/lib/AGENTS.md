@@ -30,6 +30,7 @@
 - Cloudflare for SaaS uses provider_credentials kind `cloudflare_saas` (token in api_key, zone id in base_url, super-admin writes, verified against the zone before saving); hostname creation happens only after Check DNS confirms ownership and routing, never on domain save, so arbitrary domains cannot consume hosting resources.
 - Admin access requires a user_roles row plus the owner email in `admin-owner.ts`, checked server-side in lookupRoles, so stray role rows cannot open Admin.
 - Admin Visitors reads service-role-only `site_visits`, filled by the anonymous `/api/public/visit` beacon (country from edge header), so no third-party analytics key is needed.
+- Browser UI and visitor correlation IDs use `createClientId` only inside effects or handlers, so older Safari works without randomUUID; credential generation stays cryptographic and server-side.
 - Only verified server output writes assistant messages with the service client; caller saves and database writes allow user messages only, so forged model history cannot be persisted.
 - Project Google start and callback share the exact platform-origin allowlist, so request hosts cannot redirect authorization codes elsewhere.
 - Domain checks use owner-saved hosts, bounded HTTPS probes and project response headers; no off-host redirects or DNS changes.

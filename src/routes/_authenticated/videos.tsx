@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { createClientId } from "@/lib/client-id";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, Download, Loader2, RotateCcw, Radio, Upload, Wand2, X } from "lucide-react";
@@ -151,7 +152,7 @@ function VideoStudio() {
           },
         }));
       }
-      const seriesId = crypto.randomUUID();
+      const seriesId = createClientId();
       let made = 0;
       for (const [i, seconds] of clips.entries()) {
         const result = await submitVideoPart(() => createVideoJob({

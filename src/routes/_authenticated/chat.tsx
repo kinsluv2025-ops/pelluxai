@@ -1,4 +1,5 @@
 import { playSound } from "@/lib/sound-effects";
+import { createClientId } from "@/lib/client-id";
 import { useEffect, useRef, useState } from "react";
 import { useDraft } from "@/hooks/use-draft";
 import { createFileRoute } from "@tanstack/react-router";
@@ -328,7 +329,7 @@ function ChatPage() {
         if (full.trim() && !saved) {
           const content = controller.signal.aborted ? `${full}\n\n_Stopped._` : `${full}\n\n_Reply interrupted._`;
           // Interrupted text is display-only; it cannot become trusted model history.
-          const row: UIMessage = { id: crypto.randomUUID(), role: "assistant", content, created_at: new Date().toISOString() };
+          const row: UIMessage = { id: createClientId(), role: "assistant", content, created_at: new Date().toISOString() };
           setLocalReplies(current => ({ ...current, [conversationId]: [...(current[conversationId] ?? []), row] }));
         }
         await queryClient.invalidateQueries({ queryKey: ["messages", conversationId] });
@@ -399,7 +400,7 @@ function ChatPage() {
         setInput(content);
         setAttachments(files);
         const reason = error instanceof Error ? error.message : 'Media creation could not start.';
-        const row: UIMessage = { id: crypto.randomUUID(), role: 'assistant', content: `${intent === 'video' ? 'Video' : 'Image'} creation could not finish: ${reason}`, created_at: new Date().toISOString() };
+        const row: UIMessage = { id: createClientId(), role: 'assistant', content: `${intent === 'video' ? 'Video' : 'Image'} creation could not finish: ${reason}`, created_at: new Date().toISOString() };
         setLocalReplies(current => ({ ...current, [conversationId]: [...(current[conversationId] ?? []), row] }));
         await queryClient.invalidateQueries({ queryKey: ['messages', conversationId] });
         throw error;
