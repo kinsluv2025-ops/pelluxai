@@ -3,7 +3,12 @@ import { gateProjectConsentHtml } from "@/lib/project-consent-html";
 
 /** Turns a published project's index.html into a self-contained page, matching the editor preview. */
 export async function renderPublishedHtml(...args: Parameters<typeof renderRaw>): Promise<string> {
-  const html = gateProjectConsentHtml(await renderRaw(...args));
+  let html = gateProjectConsentHtml(await renderRaw(...args));
+  const { data: project } = await args[0].from("projects").select("id, name, description, banner_url, icon_url, published_slug, custom_domain, custom_domain_verified").eq("id", args[1]).eq("is_published", true).maybeSingle();
+  if (project) {
+    const { applyProjectShare } = await import("./project-share");
+    html = applyProjectShare(html, project);
+  }
   const { data } = await args[0].from("project_code_protection").select("obfuscate_publish").eq("project_id", args[1]).maybeSingle();
   if (!data?.obfuscate_publish) return html;
   const { protectPublishedHtml } = await import("@/lib/code-protection");

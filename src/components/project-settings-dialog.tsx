@@ -1,3 +1,4 @@
+import { ProjectDescriptionEditor } from "./project-description-editor";
 import { PublishControls } from "@/components/publish-controls";
 import { ProjectIcon, imageFileToIcon } from "@/components/project-icon";
 import { useEffect, useState } from "react";
@@ -230,10 +231,7 @@ export function ProjectSettingsDialog({
               <span className="text-xs text-muted-foreground">Project name</span>
               <Input value={name} maxLength={80} onChange={(e) => setName(e.target.value)} />
             </label>
-            <label className="block space-y-1">
-              <span className="text-xs text-muted-foreground">Description</span>
-              <Textarea value={desc} maxLength={500} rows={3} onChange={(e) => setDesc(e.target.value)} />
-            </label>
+            <ProjectDescriptionEditor projectId={projectId} name={name} value={desc} onChange={setDesc} disabled={saveGeneral.isPending} />
             <Button
               size="sm"
               onClick={() => saveGeneral.mutate()}

@@ -344,3 +344,8 @@
 - [x] Include ad-snippet upload so the owner can supply HilltopAds code themselves.
 - [x] Verify tags, ad code and ads.txt save/reload as a temporary signed-in project owner on phone/tablet, with no page errors or horizontal overflow.
 - [x] Provide ad-code controls for the owner to enter the HilltopAds snippet themselves; do not invent or activate ad code.
+
+## Project shared-link previews
+- [ ] Add description generation in General and Banner controls.
+- [ ] Apply saved descriptions and public banner images to shared-link metadata.
+- [ ] Verify generation boundaries, public images and metadata.

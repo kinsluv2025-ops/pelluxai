@@ -1,3 +1,4 @@
+import { ProjectDescriptionEditor } from "./project-description-editor";
 import { useState } from "react";
 import { ImagePlus, Loader2, Sparkles, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
@@ -12,10 +13,10 @@ import { isPrivateGenerationMedia } from "@/lib/generation-media";
 
 type P = { id: string; name: string; description: string | null; banner_url?: string | null };
 
-/** Shrinks a picture to a wide 1200×400 banner so it stays small when saved. */
+/** Shrinks a picture to a 1200×630 share banner so it stays small when saved. */
 async function toBanner(blob: Blob): Promise<string> {
   const bmp = await createImageBitmap(blob);
-  const W = 1200, H = 400;
+  const W = 1200, H = 630;
   const c = document.createElement("canvas");
   c.width = W; c.height = H;
   const scale = Math.max(W / bmp.width, H / bmp.height);
@@ -39,14 +40,16 @@ export function ProjectBannerDialog({ project }: { project: P }) {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const [prompt, setPrompt] = useState("");
+  const [description, setDescription] = useState(project.description ?? "");
   const [preview, setPreview] = useState<string | null>(project.banner_url ?? null);
   const [busy, setBusy] = useState<"ai" | "save" | null>(null);
 
   const save = async (value: string | null) => {
     setBusy("save");
     try {
-      await updateProject({ data: { id: project.id, name: project.name, description: project.description, bannerUrl: value } });
+      await updateProject({ data: { id: project.id, name: project.name, description, bannerUrl: value } });
       await qc.invalidateQueries({ queryKey: ["projects"] });
+      await qc.invalidateQueries({ queryKey: ["project", project.id] });
       toast.success(value ? "Banner saved" : "Banner removed");
       setOpen(false);
     } catch (e) {
@@ -57,7 +60,7 @@ export function ProjectBannerDialog({ project }: { project: P }) {
   const generate = async () => {
     setBusy("ai");
     try {
-      const idea = prompt.trim() || `${project.name}${project.description ? ` — ${project.description}` : ""}`;
+      const idea = prompt.trim() || `${project.name}${description ? ` — ${description}` : ""}`;
       const res = await generateImage({
         data: {
           prompt: `Wide website cover banner for an app called "${project.name}". ${idea}. Modern, clean, eye-catching, no text, no words, no letters.`,
@@ -73,13 +76,13 @@ export function ProjectBannerDialog({ project }: { project: P }) {
   };
 
   return (
-    <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (o) setPreview(project.banner_url ?? null); }}>
+    <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (o) { setPreview(project.banner_url ?? null); setDescription(project.description ?? ""); } }}>
       <DialogTrigger asChild>
         <Button size="sm" variant="ghost" aria-label="Project banner"><ImagePlus className="size-4" /></Button>
       </DialogTrigger>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto">
         <DialogHeader><DialogTitle>Banner for {project.name}</DialogTitle></DialogHeader>
-        <div className="aspect-[3/1] overflow-hidden rounded-lg border border-dashed border-border bg-muted/30">
+        <div className="aspect-[1200/630] overflow-hidden rounded-lg border border-dashed border-border bg-muted/30">
           {busy === "ai" ? (
             <div className="flex h-full items-center justify-center gap-2 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" />Creating your banner…</div>
           ) : preview ? (
@@ -88,6 +91,7 @@ export function ProjectBannerDialog({ project }: { project: P }) {
             <div className="flex h-full items-center justify-center text-sm text-muted-foreground">No banner yet</div>
           )}
         </div>
+        <ProjectDescriptionEditor projectId={project.id} name={project.name} value={description} onChange={setDescription} disabled={!!busy} />
         <div className="space-y-2">
           <Textarea rows={2} value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder="Describe the banner (optional) — e.g. warm African sunset, colourful market" />
           <div className="flex flex-wrap gap-2">
@@ -104,10 +108,10 @@ export function ProjectBannerDialog({ project }: { project: P }) {
               <Button size="sm" variant="ghost" onClick={() => save(null)} disabled={!!busy}><Trash2 className="size-4" />Remove</Button>
             )}
           </div>
-          <p className="text-xs text-muted-foreground">AI banners use image credits.</p>
+          <p className="text-xs text-muted-foreground">AI banners use image credits. The saved image appears in shared-link previews; your page stays unchanged.</p>
         </div>
-        <Button onClick={() => preview && save(preview)} disabled={!preview || !!busy || preview === project.banner_url}>
-          {busy === "save" && <Loader2 className="size-4 animate-spin" />}Save banner
+        <Button onClick={() => save(preview)} disabled={!!busy || (preview === (project.banner_url ?? null) && description === (project.description ?? ""))}>
+          {busy === "save" && <Loader2 className="size-4 animate-spin" />}Save banner & description
         </Button>
       </DialogContent>
     </Dialog>
