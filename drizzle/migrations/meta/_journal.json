@@ -421,6 +421,13 @@
       "when": 1796935158643,
       "tag": "0059_project_email_domain",
       "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1796950090314,
+      "tag": "0060_protect_email_domain",
+      "breakpoints": true
     }
   ]
 }

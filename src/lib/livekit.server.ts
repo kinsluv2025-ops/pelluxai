@@ -110,7 +110,7 @@ export async function issueRoomToken(userId: string, room: string, name?: string
   return { token, url: cfg.url, room: `u${userId.slice(0, 8)}-${room}` };
 }
 
-const MAX_ROOM_TTL = 120;
+const MAX_ROOM_TTL = 30;
 
 /** Closes every live room of a user (called when their plan is cancelled), disconnecting everyone in them. */
 export async function closeUserLiveKitRooms(userId: string) {

@@ -10,6 +10,12 @@ async function owned(context: any, projectId: string) {
   return data as { id: string; email_domain: string | null; email_domain_verified: boolean };
 }
 
+/** A sending domain belongs to one project only, so owners can't verify or send as another project's domain. */
+async function claimedElsewhere(db: any, domain: string, projectId: string) {
+  const { data } = await db.from("projects").select("id").eq("email_domain", domain).neq("id", projectId).limit(1);
+  return (data ?? []).length > 0;
+}
+
 export const getEmailDomain = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => idIn.parse(d))
@@ -28,6 +34,7 @@ export const setEmailDomain = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const domain = data.domain || null;
     if (domain === "pelluxai.com" || domain?.endsWith(".pelluxai.com")) throw new Error("Use your own domain.");
+    if (domain && (await claimedElsewhere(supabaseAdmin, domain, data.projectId))) throw new Error("This domain is already used by another project.");
     const { error } = await (supabaseAdmin as any).from("projects").update({ email_domain: domain, email_domain_verified: false }).eq("id", data.projectId);
     if (error) throw new Error("Could not save the domain.");
     if (!domain) return { domain: null, verified: false, status: "none", records: [] };
@@ -41,6 +48,8 @@ export const verifyEmailDomain = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const p = await owned(context, data.projectId);
     if (!p.email_domain) throw new Error("Add a domain first.");
+    const { supabaseAdmin: adminDb } = await import("@/integrations/supabase/client.server");
+    if (await claimedElsewhere(adminDb, p.email_domain, data.projectId)) throw new Error("This domain is already used by another project.");
     const { domainState } = await import("./project-email-domain.server");
     const s = await domainState(p.email_domain, { verify: true });
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
