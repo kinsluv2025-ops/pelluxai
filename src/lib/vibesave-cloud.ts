@@ -177,6 +177,33 @@ export function upgradeVibeSaveCloudFiles(files: File[]) {
   if (!content.includes("const downloadActive = useRef(false);")) content = content
     .replace("useState, useEffect", "useState, useEffect, useRef")
     .replace("const [isProcessing, setIsProcessing] = useState(false);", "const [isProcessing, setIsProcessing] = useState(false);\n  const downloadActive = useRef(false);");
+  if (!content.includes("const [safariSaveHelp, setSafariSaveHelp]")) content = content.replace("const [isProcessing, setIsProcessing] = useState(false);", "const [isProcessing, setIsProcessing] = useState(false);\n  const [safariSaveHelp, setSafariSaveHelp] = useState<'idle' | 'check' | 'steps'>('idle');");
+  content = content.replace('{tweet.media[0]?.startsWith(\'https://video.twimg.com/\') && <p className="px-4 pb-3 text-center text-sm text-zinc-400">iPhone/iPad: confirm Download in Safari. If the video opens, use Share → Save to Files.</p>}', `{safariSaveHelp !== 'idle' && <section aria-label="Safari save help" className="mx-4 mb-4 rounded-2xl border border-zinc-700 bg-zinc-900 p-4 text-sm text-zinc-200">
+                  {safariSaveHelp === 'check' ? <>
+                    <h3 className="font-semibold text-white">Did the video open instead of downloading?</h3>
+                    <p className="mt-2">Safari does not tell VibeSave whether the file saved. Choose what happened.</p>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <button type="button" className="min-h-[48px] rounded-xl bg-white px-4 text-black" onClick={() => setSafariSaveHelp('steps')}>Video opened instead</button>
+                      <button type="button" className="min-h-[48px] rounded-xl border border-zinc-600 px-4" onClick={() => setSafariSaveHelp('idle')}>It downloaded</button>
+                    </div>
+                  </> : <>
+                    <h3 className="font-semibold text-white">Save the video to Files</h3>
+                    <ol className="mt-3 list-decimal space-y-2 pl-5">
+                      <li>Return to the video tab and tap Safari’s Share button (the square with an upward arrow).</li>
+                      <li>Choose Save to Files. Scroll through the share-sheet actions if it is hidden.</li>
+                      <li>Choose a folder, then tap Save.</li>
+                    </ol>
+                    <p className="mt-3">If you cannot find the video tab, tap Download file directly again, then follow these steps.</p>
+                    <button type="button" className="mt-3 min-h-[48px] rounded-xl border border-zinc-600 px-4" onClick={() => setSafariSaveHelp('idle')}>Done</button>
+                  </>}
+                </section>}`);
+  if (!content.includes("if (/iPhone|iPad|iPod/.test(navigator.userAgent)")) content = content.replace(
+    'target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer"',
+    `onClick={() => {
+                    if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) setSafariSaveHelp('check');
+                  }}
+                  target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer"`,
+  );
   content = content
     .replace("setConnectionError('Backend responded with error');", "const failure = await res.json().catch(() => ({}));\n        setConnectionError(failure.error || 'Pellux Cloud is temporarily unavailable. Tap Retry Connection.');")
     .replace("if (!isBackendReady && connectionError) {", "if (!user && !isBackendReady && connectionError) {")
@@ -191,10 +218,12 @@ export function upgradeVibeSaveCloudFiles(files: File[]) {
     setIsProcessing(true);
     setError('');
     setSuccessMessage('');
+    setSafariSaveHelp('idle');
     const appleMobile = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     const directSave = appleMobile && new URL(mediaUrl).hostname === 'video.twimg.com';
     try {
       if (directSave) {
+        setSafariSaveHelp('check');
         // Hand Safari the attachment during the tap, before any await loses user activation.
         const link = document.createElement('a');
         link.href = 'https://pelluxai.com/api/public/vibesave-file?url=' + encodeURIComponent(mediaUrl) + '&id=' + encodeURIComponent(tweet.id);

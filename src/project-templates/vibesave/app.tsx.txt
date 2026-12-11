@@ -23,6 +23,7 @@ function VibeSaveApp() {
   const [loading, setLoading] = useState(true);
   const [url, setUrl] = useState('');
   const [isProcessing, setIsProcessing] = useState(false);
+  const [safariSaveHelp, setSafariSaveHelp] = useState<'idle' | 'check' | 'steps'>('idle');
   const downloadActive = useRef(false);
   const [tweet, setTweet] = useState<TweetData | null>(null);
   const [error, setError] = useState('');
@@ -356,11 +357,13 @@ function VibeSaveApp() {
     downloadActive.current = true;
     setIsProcessing(true);
     setError('');
+    setSafariSaveHelp('idle');
     setSuccessMessage('');
     const appleMobile = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     const directSave = appleMobile && new URL(mediaUrl).hostname === 'video.twimg.com';
     try {
       if (directSave) {
+        setSafariSaveHelp('check');
         // Hand Safari the attachment during the tap, before any await loses user activation.
         const link = document.createElement('a');
         link.href = 'https://pelluxai.com/api/public/vibesave-file?url=' + encodeURIComponent(mediaUrl) + '&id=' + encodeURIComponent(tweet.id);
@@ -1015,10 +1018,31 @@ function VibeSaveApp() {
 
                 {tweet.media[0]?.startsWith('https://video.twimg.com/') && <a
                   href={'https://pelluxai.com/api/public/vibesave-file?url=' + encodeURIComponent(tweet.media[0]) + '&id=' + encodeURIComponent(tweet.id)}
+                  onClick={() => {
+                    if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) setSafariSaveHelp('check');
+                  }}
                   target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer"
                   className="block text-center px-4 py-3 text-sm text-white underline"
                 >Not saving? Download file directly</a>}
-                {tweet.media[0]?.startsWith('https://video.twimg.com/') && <p className="px-4 pb-3 text-center text-sm text-zinc-400">iPhone/iPad: confirm Download in Safari. If the video opens, use Share → Save to Files.</p>}
+                {safariSaveHelp !== 'idle' && <section aria-label="Safari save help" className="mx-4 mb-4 rounded-2xl border border-zinc-700 bg-zinc-900 p-4 text-sm text-zinc-200">
+                  {safariSaveHelp === 'check' ? <>
+                    <h3 className="font-semibold text-white">Did the video open instead of downloading?</h3>
+                    <p className="mt-2">Safari does not tell VibeSave whether the file saved. Choose what happened.</p>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <button type="button" className="min-h-[48px] rounded-xl bg-white px-4 text-black" onClick={() => setSafariSaveHelp('steps')}>Video opened instead</button>
+                      <button type="button" className="min-h-[48px] rounded-xl border border-zinc-600 px-4" onClick={() => setSafariSaveHelp('idle')}>It downloaded</button>
+                    </div>
+                  </> : <>
+                    <h3 className="font-semibold text-white">Save the video to Files</h3>
+                    <ol className="mt-3 list-decimal space-y-2 pl-5">
+                      <li>Return to the video tab and tap Safari’s Share button (the square with an upward arrow).</li>
+                      <li>Choose Save to Files. Scroll through the share-sheet actions if it is hidden.</li>
+                      <li>Choose a folder, then tap Save.</li>
+                    </ol>
+                    <p className="mt-3">If you cannot find the video tab, tap Download file directly again, then follow these steps.</p>
+                    <button type="button" className="mt-3 min-h-[48px] rounded-xl border border-zinc-600 px-4" onClick={() => setSafariSaveHelp('idle')}>Done</button>
+                  </>}
+                </section>}
                 <div className="p-6 flex gap-3 border-t border-zinc-800">
                   <button
                     onClick={copyLink}
@@ -1029,6 +1053,7 @@ function VibeSaveApp() {
                   </button>
                   <button
                     onClick={() => {
+                      setSafariSaveHelp('idle');
                       setTweet(null);
                       setUrl('');
                       setSuccessMessage('');

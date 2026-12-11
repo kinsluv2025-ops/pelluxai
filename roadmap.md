@@ -1,5 +1,9 @@
 # Pellux AI roadmap
 
+## VibeSave Safari save-help prompt
+- [x] Ask what happened after an iPhone/iPad X download or direct-link tap; offer Share → Save to Files steps without inferring a successful save.
+- [x] 42 regression tests pass; live phone-sized Chromium checks confirm both download controls show the iPhone prompt, only visitor confirmation reveals three steps, Done / It downloaded dismiss it, and non-iPhone visitors see no prompt. Attachment responses were isolated for these guidance checks; physical Safari remains untested.
+
 ## VibeSave Safari saving
 - [x] Avoid asynchronous blob saving for iPhone/iPad X videos; open the attachment during the tap and explain Safari’s Download / Save to Files options.
 - [x] 42 regression tests pass; live direct link, iPhone-identified main button and blocked-CDN fallback each saved a 27,451,824-byte MP4 without page errors in Chromium (not Safari).
