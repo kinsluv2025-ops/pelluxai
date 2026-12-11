@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Copy, Globe, Loader2 } from "lucide-react";
+import { Copy, ExternalLink, Globe, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -171,8 +171,8 @@ export function PublishProjectDialog({ projectId, projectName }: { projectId: st
             </div>
             {savedDomain && (
               <div className="space-y-2 rounded-md border border-border p-2 text-xs">
-                <div className="flex items-center justify-between">
-                  <span className="font-medium">{savedDomain}</span>
+                <div className="flex items-center justify-between gap-2">
+                  <a href={`https://${savedDomain}`} target="_blank" rel="noreferrer" className="flex min-w-0 items-center gap-1 break-all font-medium text-primary underline-offset-2 hover:underline">{savedDomain}<ExternalLink className="size-3 shrink-0" /></a>
                   <span className={state.data?.domainVerified ? "text-primary" : "text-muted-foreground"}>
                     {state.data?.domainVerified ? "Connected" : "Waiting for DNS"}
                   </span>

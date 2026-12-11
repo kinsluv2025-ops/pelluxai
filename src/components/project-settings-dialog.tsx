@@ -2,7 +2,7 @@ import { PublishControls } from "@/components/publish-controls";
 import { ProjectIcon, imageFileToIcon } from "@/components/project-icon";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, Clock, Copy, Globe, Loader2, Settings } from "lucide-react";
+import { CheckCircle2, Clock, Copy, ExternalLink, Globe, Loader2, Settings } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -249,7 +249,7 @@ export function ProjectSettingsDialog({
               </div>
             </div>
             <PublishControls projectId={projectId} projectName={projectName} />
-            <div className="flex justify-between"><span className="text-muted-foreground">Custom domain</span><span>{saved ?? "None"}</span></div>
+            <div className="flex items-center justify-between gap-2"><span className="shrink-0 text-muted-foreground">Custom domain</span>{saved ? <a href={`https://${saved}`} target="_blank" rel="noreferrer" className="flex min-w-0 items-center gap-1 break-all text-right text-primary underline-offset-2 hover:underline">{saved}<ExternalLink className="size-3 shrink-0" /></a> : <span>None</span>}</div>
             <div className="mt-4 space-y-2 rounded-md border border-destructive/40 p-3">
               <p className="font-medium text-destructive">Delete project</p>
               <p className="text-xs text-muted-foreground">Permanently remove this project and everything in it.</p>
@@ -271,7 +271,11 @@ export function ProjectSettingsDialog({
             {saved && (
               <div className="min-w-0 space-y-4 border-t border-border pt-3 text-xs">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="flex min-w-0 items-center gap-1 break-all font-medium"><Globe className="size-3.5 shrink-0" />{saved}</span>
+                  <a href={`https://${saved}`} target="_blank" rel="noreferrer" className="flex min-w-0 items-center gap-1 break-all font-medium text-primary underline-offset-2 hover:underline"><Globe className="size-3.5 shrink-0" />{saved}<ExternalLink className="size-3 shrink-0" /></a>
+                  <div className="flex shrink-0 items-center gap-1">
+                    <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => { void navigator.clipboard.writeText(`https://${saved}`); toast.success("Link copied"); }}><Copy className="size-3.5" /> Copy</Button>
+                    <Button size="sm" variant="outline" className="h-7 px-2 text-xs" asChild><a href={`https://${saved}`} target="_blank" rel="noreferrer">Visit</a></Button>
+                  </div>
                 </div>
                 <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-2 border-y border-border py-3">
                   {[
