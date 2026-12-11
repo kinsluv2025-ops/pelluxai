@@ -5,7 +5,7 @@ import { AlertCircle, Check, Download, Loader2, RefreshCw, Share2, X } from 'luc
 export type SaveState =
   | { status: 'idle' }
   | { status: 'downloading'; received: number; total: number }
-  | { status: 'ready'; file: File; url: string; autoSaved: boolean }
+  | { status: 'ready'; file: File; url: string; autoSaved: boolean; directUrl?: string }
   | { status: 'error'; message: string };
 
 const FILE_ENDPOINT = 'https://pelluxai.com/api/public/vibesave-file';
@@ -99,7 +99,9 @@ export function useVideoSaver() {
       // iPhone and iPad save through the share sheet after a tap; other devices save straight away.
       const autoSaved = !isAppleMobile();
       if (autoSaved) saveFileToDevice(file, url);
-      setState({ status: 'ready', file, url, autoSaved });
+      // Safari opens in-memory links in a broken player, so iPhone saves X videos from the server attachment link.
+      const directUrl = videoSources(mediaUrl, id)[1];
+      setState({ status: 'ready', file, url, autoSaved, directUrl });
       return file;
     } catch (err: any) {
       setState({ status: 'error', message: err?.message || SAVE_ERRORS.network });
@@ -152,6 +154,15 @@ export function VideoSaveStatus({ state, onRetry, onDismiss }: { state: SaveStat
   }
 
   const shareable = canShareFile(state.file);
+  const apple = !state.autoSaved;
+  const showSave = !apple || !!state.directUrl || !shareable;
+  const saveToDevice = () => {
+    if (apple && state.directUrl) {
+      const link = document.createElement('a');
+      link.href = state.directUrl; link.rel = 'noopener noreferrer'; link.referrerPolicy = 'no-referrer';
+      link.style.display = 'none'; document.body.appendChild(link); link.click(); link.remove();
+    } else saveFileToDevice(state.file, state.url);
+  };
   const share = async () => {
     setShareNote('');
     try { await navigator.share({ files: [state.file], title: 'VibeSave video' }); setShareNote('Done. If you chose Save Video, it is in your Photos app.'); }
@@ -166,7 +177,7 @@ export function VideoSaveStatus({ state, onRetry, onDismiss }: { state: SaveStat
           <p className="text-sm text-emerald-300/80 break-words">
             {state.autoSaved
               ? 'Your browser is saving it to this device. Check your Downloads if you don\'t see it.'
-              : shareable ? 'Tap Save video, then choose Save Video for Photos or Save to Files.' : 'Tap Save to device, then confirm Download.'}
+              : shareable ? 'Tap Save video, then choose Save Video for Photos or Save to Files.' + (state.directUrl ? ' Or tap Save to device, then Download.' : '') : 'Tap Save to device, then confirm Download.'}
           </p>
         </div>
       </div>
@@ -174,7 +185,7 @@ export function VideoSaveStatus({ state, onRetry, onDismiss }: { state: SaveStat
         {shareable && (
           <button type="button" onClick={share} className="sm:flex-1 min-h-[44px] flex items-center justify-center gap-2 text-sm font-semibold bg-white text-black px-4 rounded-xl active:scale-95 transition-transform"><Share2 className="w-4 h-4" />Save video</button>
         )}
-        <button type="button" onClick={() => saveFileToDevice(state.file, state.url)} className={`sm:flex-1 min-h-[44px] flex items-center justify-center gap-2 text-sm font-semibold px-4 rounded-xl transition-colors ${shareable ? 'bg-zinc-800 hover:bg-zinc-700 text-white' : 'bg-white text-black'}`}><Download className="w-4 h-4" />{state.autoSaved ? 'Save again' : 'Save to device'}</button>
+        {showSave && <button type="button" onClick={saveToDevice} className={`sm:flex-1 min-h-[44px] flex items-center justify-center gap-2 text-sm font-semibold px-4 rounded-xl transition-colors ${shareable ? 'bg-zinc-800 hover:bg-zinc-700 text-white' : 'bg-white text-black'}`}><Download className="w-4 h-4" />{state.autoSaved ? 'Save again' : 'Save to device'}</button>}
         <button type="button" onClick={onDismiss} aria-label="Close" className="sm:flex-1 min-h-[44px] flex items-center justify-center gap-2 text-sm bg-zinc-900 hover:bg-zinc-800 text-zinc-300 px-4 rounded-xl transition-colors"><X className="w-4 h-4" />Close</button>
       </div>
       {shareNote && <p className="mt-2 text-sm text-emerald-200 break-words">{shareNote}</p>}
