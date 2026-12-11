@@ -1,0 +1,66 @@
+import { z } from "zod";
+
+// Keyless lookups for non-X platforms. Only fixed provider endpoints are fetched;
+// the visitor's link is sent as data, never used as a server fetch target.
+export type Platform = "tiktok" | "instagram" | "youtube" | "facebook";
+const HOSTS: Record<Platform, string[]> = {
+  tiktok: ["tiktok.com"],
+  instagram: ["instagram.com"],
+  youtube: ["youtube.com", "youtu.be"],
+  facebook: ["facebook.com", "fb.watch"],
+};
+const NAMES: Record<Platform, string> = { tiktok: "TikTok", instagram: "Instagram", youtube: "YouTube", facebook: "Facebook" };
+
+export function socialPlatform(value: unknown): { platform: Platform; url: string } {
+  const parsed = z.string().trim().max(2048).url().safeParse(value);
+  if (!parsed.success) throw new Error("Paste a full video link that starts with https://");
+  const url = new URL(parsed.data);
+  if (url.protocol !== "https:" || url.username || url.password || url.port) throw new Error("Use an HTTPS video link.");
+  const host = url.hostname.toLowerCase();
+  for (const p of Object.keys(HOSTS) as Platform[]) {
+    if (HOSTS[p].some((h) => host === h || host.endsWith("." + h))) return { platform: p, url: url.toString() };
+  }
+  throw new Error("Paste a link from X, TikTok, Instagram, YouTube or Facebook.");
+}
+
+function safeMedia(u: unknown) {
+  if (typeof u !== "string") return null;
+  try { const x = new URL(u); return x.protocol === "https:" && !x.username && !x.password ? x.toString() : null; } catch { return null; }
+}
+function idFor(url: string) {
+  let h = 5381; for (const c of url) h = ((h << 5) + h + c.charCodeAt(0)) >>> 0; return h.toString(36);
+}
+
+async function tiktok(url: string, fetcher: typeof fetch) {
+  const res = await fetcher("https://www.tikwm.com/api/?hd=1&url=" + encodeURIComponent(url), { redirect: "manual", signal: AbortSignal.timeout(20_000), headers: { Accept: "application/json" } });
+  const j: any = await res.json().catch(() => null);
+  const d = j?.code === 0 ? j.data : null;
+  const media = [safeMedia(d?.hdplay), safeMedia(d?.play)].filter(Boolean) as string[];
+  if (!d || !media.length) throw new Error("No downloadable TikTok video was found. Use a public video link.");
+  return { id: String(d.id ?? idFor(url)), text: String(d.title ?? ""), title: String(d.title ?? "").slice(0, 100) || "TikTok video",
+    author: String(d.author?.nickname ?? "TikTok"), username: String(d.author?.unique_id ?? "tiktok"), avatar: safeMedia(d.author?.avatar) ?? "",
+    timestamp: "", likes: Number(d.digg_count) || 0, retweets: Number(d.share_count) || 0, media: [media[0]!] };
+}
+
+async function cobalt(platform: Platform, url: string, fetcher: typeof fetch) {
+  const res = await fetcher("https://dwnld.nichind.dev/", { method: "POST", redirect: "manual", signal: AbortSignal.timeout(30_000),
+    headers: { Accept: "application/json", "Content-Type": "application/json" }, body: JSON.stringify({ url, videoQuality: "720" }) });
+  const j: any = await res.json().catch(() => null);
+  let media: string | null = null;
+  if (["redirect", "tunnel", "stream"].includes(j?.status)) media = safeMedia(j.url);
+  else if (j?.status === "picker") media = safeMedia((j.picker ?? []).find((p: any) => p?.type === "video")?.url ?? j.picker?.[0]?.url);
+  const name = NAMES[platform];
+  if (!media) throw new Error(`This ${name} video couldn't be fetched right now. Use a public video, or try again later.`);
+  return { id: idFor(url), text: `${name} video`, title: `${name} video`, author: name, username: platform, avatar: "", timestamp: "", likes: 0, retweets: 0, media: [media] };
+}
+
+export async function resolveSocialVideo(value: unknown, fetcher: typeof fetch = fetch) {
+  const { platform, url } = socialPlatform(value);
+  try {
+    const out = platform === "tiktok" ? await tiktok(url, fetcher).catch(() => cobalt(platform, url, fetcher)) : await cobalt(platform, url, fetcher);
+    return { ...out, platform, sourceUrl: url };
+  } catch (error) {
+    if (error instanceof Error && /couldn't|No downloadable/.test(error.message)) throw error;
+    throw new Error(`The ${NAMES[platform]} download service is busy. Try again shortly.`);
+  }
+}
