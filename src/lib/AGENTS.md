@@ -42,3 +42,4 @@
 - Custom-domain A records use the Cloudflare edge IPs behind fallback.pelluxai.com, never the origin IP, since only Cloudflare for SaaS serves customer certificates.
 - Builder reply ratings persist in `reply_feedback` (owner-only RLS, one row per user+reply key) and are reviewed via admin-checked `adminReplyFeedback`; usage analytics use `window.__lovableEvents.track` at the handler, never a DB table.
 - Project sending domains: projects.email_domain(+_verified) verified via Resend; sends use noreply@<domain> only when verified, and verification writes are scoped to the checked domain.
+- Creating shared-organization cloud backends requires the verified platform admin (owner email + ADMIN/SUPER_ADMIN role), not just project ownership, so users can't spend shared resources.
