@@ -346,6 +346,6 @@
 - [x] Provide ad-code controls for the owner to enter the HilltopAds snippet themselves; do not invent or activate ad code.
 
 ## Project shared-link previews
-- [ ] Add description generation in General and Banner controls.
-- [ ] Apply saved descriptions and public banner images to shared-link metadata.
-- [ ] Verify generation boundaries, public images and metadata.
+- [x] Add description generation in General and Banner controls.
+- [x] Apply saved descriptions and public banner images to shared-link metadata.
+- [x] Verify real AI description drafts, General/Banner save/readback on desktop/phone, public metadata and PNG delivery with a temporary test user; five metadata/image regression tests pass. WhatsApp itself was not checked.

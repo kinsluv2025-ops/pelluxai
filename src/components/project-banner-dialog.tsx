@@ -50,7 +50,7 @@ export function ProjectBannerDialog({ project }: { project: P }) {
       await updateProject({ data: { id: project.id, name: project.name, description, bannerUrl: value } });
       await qc.invalidateQueries({ queryKey: ["projects"] });
       await qc.invalidateQueries({ queryKey: ["project", project.id] });
-      toast.success(value ? "Banner saved" : "Banner removed");
+      toast.success("Banner & description saved");
       setOpen(false);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Could not save banner.");
