@@ -127,7 +127,7 @@ export function instasaveLink(raw: string) {
   const text = raw.replace(/\\x([0-9a-fA-F]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16)));
   for (const m of text.matchAll(/href="(https:\/\/cdn\.instasave\.website\/\?token=[A-Za-z0-9._-]+)"/g)) {
     try {
-      const payload = JSON.parse(atob(m[1].split("token=")[1].split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+      const payload = JSON.parse(atob((m[1].split("token=")[1]?.split(".")[1] ?? "").replace(/-/g, "+").replace(/_/g, "/")));
       if (/\.mp4$/i.test(String(payload?.filename ?? ""))) return m[1];
     } catch { /* skip */ }
   }
