@@ -1,0 +1,152 @@
+export const AD_PLACEMENTS = ["home", "results", "download"] as const;
+export type AdPlacement = (typeof AD_PLACEMENTS)[number];
+
+export type AdNetwork = {
+  id: string;
+  name: string;
+  publisherId: string;
+  verificationTag: string;
+  snippet: string;
+  placements: AdPlacement[];
+};
+
+export type AdCheck = {
+  level: "error" | "warning" | "pass";
+  code: string;
+  network: string;
+  message: string;
+};
+
+const ALL_PLACEMENTS: AdPlacement[] = [...AD_PLACEMENTS];
+const adsenseScript = /<script\b[^>]*adsbygoogle\.js[^>]*>\s*<\/script>\s*/i;
+const adsenseMeta = /<meta\b[^>]*name=["']google-adsense-account["'][^>]*>/i;
+
+function text(value: unknown, limit: number, label: string): string {
+  const result = String(value ?? "").trim();
+  if (result.length > limit) throw new Error(`${label} must be ${limit.toLocaleString()} characters or fewer.`);
+  return result;
+}
+
+export function normalizeAdNetworks(input: unknown): AdNetwork[] {
+  if (!Array.isArray(input)) throw new Error("Ad networks must be a list.");
+  if (input.length > 12) throw new Error("You can configure up to 12 ad networks.");
+  const ids = new Set<string>();
+  let totalCode = 0;
+  return input.map((raw, index) => {
+    const value = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+    const id = text(value["id"], 60, "Network ID") || `network-${index + 1}`;
+    if (!/^[A-Za-z0-9_-]+$/.test(id)) throw new Error("Network IDs can contain only letters, numbers, dashes and underscores.");
+    if (ids.has(id)) throw new Error(`Duplicate network ID: ${id}.`);
+    ids.add(id);
+    const placements = Array.isArray(value["placements"])
+      ? AD_PLACEMENTS.filter((place) => (value["placements"] as unknown[]).includes(place))
+      : ALL_PLACEMENTS;
+    const verificationTag = text(value["verificationTag"], 20_000, "Verification tag");
+    const snippet = text(value["snippet"], 100_000, "Ad snippet");
+    totalCode += verificationTag.length + snippet.length;
+    if (totalCode > 140_000) throw new Error("Keep all ad network code under 140,000 characters in total.");
+    return {
+      id,
+      name: text(value["name"], 60, "Network name") || `Ad network ${index + 1}`,
+      publisherId: text(value["publisherId"], 40, "Publisher ID"),
+      verificationTag,
+      snippet,
+      placements: [...placements],
+    };
+  });
+}
+
+export function serializeAdNetworks(networks: AdNetwork[]): string {
+  return `// Saved from VibeSave Admin. Snippets run only on the selected views.\nexport type AdPlacement = 'home' | 'results' | 'download';\nexport type AdNetwork = {\n  id: string;\n  name: string;\n  publisherId: string;\n  verificationTag: string;\n  snippet: string;\n  placements: AdPlacement[];\n};\n\nconst networks: AdNetwork[] = ${JSON.stringify(networks, null, 2)};\nexport default networks;\n`;
+}
+
+export function parseAdNetworksSource(source: string): AdNetwork[] {
+  try {
+    const declaration = source.match(/const\s+networks[^=]*=\s*(\[[\s\S]*\]);/);
+    if (declaration?.[1]) return normalizeAdNetworks(JSON.parse(declaration[1]));
+    const marker = source.indexOf("export default ");
+    if (marker < 0) return [];
+    return normalizeAdNetworks(JSON.parse(source.slice(marker + 15).replace(/;\s*$/, "")));
+  } catch {
+    return [];
+  }
+}
+
+export function legacyAdNetworks(verification: string, ads: string): AdNetwork[] {
+  const networks: AdNetwork[] = [];
+  const publisherId = verification.match(/ca-(pub-\d{10,20})/i)?.[1] ?? "";
+  const adsenseTag = verification.match(adsenseMeta)?.[0] ?? "";
+  const adsenseSnippet = ads.match(adsenseScript)?.[0].trim() ?? "";
+  if (publisherId || adsenseTag || adsenseSnippet) {
+    networks.push({ id: "adsense", name: "Google AdSense", publisherId, verificationTag: adsenseTag, snippet: adsenseSnippet, placements: ALL_PLACEMENTS });
+  }
+  const remaining = ads.replace(adsenseScript, "").trim();
+  if (remaining) {
+    const hilltop = /hilltopads|nautical-hand\.com/i.test(remaining);
+    const tag = hilltop ? verification.match(/<meta\b[^>]*name=["'][a-f0-9]{32,64}["'][^>]*>/i)?.[0] ?? "" : "";
+    networks.push({ id: hilltop ? "hilltopads" : "other-network", name: hilltop ? "HilltopAds" : "Other ad network", publisherId: "", verificationTag: tag, snippet: remaining, placements: ALL_PLACEMENTS });
+  }
+  return networks;
+}
+
+export function verificationOutsideNetworks(verification: string, networks: AdNetwork[]): string {
+  const owned = new Set(networks.map((network) => network.verificationTag.trim()).filter(Boolean));
+  return verification.split(/\r?\n/).filter((line) => !owned.has(line.trim())).join("\n").trim();
+}
+
+export function combineVerificationTags(otherTags: string, networks: AdNetwork[]): string {
+  const tags = [otherTags.trim(), ...networks.map((network) => network.verificationTag.trim())].filter(Boolean);
+  return [...new Set(tags)].join("\n");
+}
+
+function isAdsense(network: AdNetwork): boolean {
+  return network.id === "adsense" || /adsense/i.test(network.name) || /adsbygoogle\.js|google-adsense-account/i.test(`${network.snippet}\n${network.verificationTag}`);
+}
+
+export function checkAdConfiguration(input: { networks: AdNetwork[]; verification: string; adsTxt: string }): AdCheck[] {
+  const checks: AdCheck[] = [];
+  const add = (level: AdCheck["level"], code: string, network: string, message: string) => checks.push({ level, code, network, message });
+  const lines = input.adsTxt.split(/\r?\n/).map((line) => line.trim()).filter((line) => line && !line.startsWith("#"));
+  const seen = new Map<string, number>();
+  const duplicateReported = new Set<string>();
+  lines.forEach((line, index) => {
+    const normalized = line.replace(/\s+/g, " ").toLowerCase();
+    const first = seen.get(normalized);
+    if (first !== undefined && !duplicateReported.has(normalized)) {
+      duplicateReported.add(normalized);
+      add("warning", "duplicate-ads-txt", "ads.txt", `Duplicate ads.txt entry on lines ${first} and ${index + 1}: ${line.slice(0, 160)}. Remove one copy.`);
+    }
+    seen.set(normalized, index + 1);
+  });
+
+  if (!input.networks.length) add("warning", "no-networks", "Ad networks", "No ad network is configured. Add a network or keep ads turned off intentionally.");
+  for (const network of input.networks) {
+    const name = network.name || network.id;
+    if (!network.snippet) add("error", "missing-snippet", name, "No ad snippet is saved. Paste the network's script or ad code.");
+    if (!network.placements.length) add("warning", "no-placement", name, "No placement is selected, so this network will not run.");
+    if (!network.verificationTag) {
+      add(isAdsense(network) ? "error" : "warning", "missing-verification", name, "No verification tag is saved. Add the meta tag supplied by this network.");
+    } else if (!input.verification.includes(network.verificationTag)) {
+      add("error", "verification-not-installed", name, "The network's verification tag is not installed in the home page.");
+    }
+
+    const publisher = network.publisherId.replace(/^ca-/, "");
+    const looksLikePublisher = isAdsense(network) || /^(?:ca-)?pub-/i.test(network.publisherId);
+    if (looksLikePublisher && !/^pub-\d{10,20}$/.test(publisher)) {
+      add("error", "invalid-publisher", name, "Publisher ID must look like pub-1234567890123456 (10–20 digits).");
+      continue;
+    }
+    if (!publisher) continue;
+    if (isAdsense(network)) {
+      const client = `ca-${publisher}`;
+      const metaIds = [...input.verification.matchAll(/google-adsense-account[^>]*content=["'](ca-pub-[^"']+)["']/gi)].map((match) => match[1]);
+      if (!metaIds.includes(client)) add("error", "publisher-meta-mismatch", name, `The AdSense verification tag must contain ${client}.`);
+      const snippetIds = [...network.snippet.matchAll(/ca-pub-\d+/gi)].map((match) => match[0]);
+      if (snippetIds.some((id) => id.toLowerCase() !== client.toLowerCase())) add("error", "publisher-snippet-mismatch", name, `The ad snippet uses a different publisher ID. Change it to ${client}.`);
+      const expected = `google.com, ${publisher}, DIRECT, f08c47fec0942fa0`.toLowerCase();
+      if (!lines.some((line) => line.replace(/\s+/g, " ").toLowerCase() === expected)) add("error", "missing-ads-txt", name, `Add this ads.txt line: google.com, ${publisher}, DIRECT, f08c47fec0942fa0`);
+    }
+  }
+  if (!checks.some((check) => check.level !== "pass")) add("pass", "configuration-valid", "Ad configuration", "Publisher IDs, ads.txt, verification tags, snippets and placements all look good.");
+  return checks;
+}

@@ -14,7 +14,7 @@ const NAMES = ["bot-control", "bot-tick", "lbank-balance", "mail-store", "app-ad
 const SECRET_KEYS = new Set(["lbank_api_key", "lbank_secret_key", "api_key", "secret_key", "supabase_key", "vps_api_key"]);
 const body = z
   .object({
-    action: z.enum(["status", "start", "stop", "balance", "get-config", "set-config", "get-stats", "test-keys", "volume-hourly", "get-state", "set-state", "whoami", "visits", "tags-get", "tags-save", "tags-file", "socials-get", "socials-save", "pages-get", "pages-save", "apps-get", "apps-save", "list-users", "get-payments", "set-payments", "set-password", "query", "get-plan", "resend-status", "resend-save", "resend-clear", "resend-test", "resend-verify", "mail-send", "mail-list", "mbx-create", "mbx-list", "mbx-delete", "mbx-password", "mbx-login", "mbx-logout", "mbx-messages", "mbx-send", "mail-alias-list", "mail-alias-save", "mail-alias-delete", "mail-logs", "mail-domain-list", "mail-domain-save", "mail-domain-check", "account-settings", "account-save", "mail-billing", "mail-checkout", "mail-portal", "mbx-settings", "mbx-settings-save", "mbx-recovery", "mbx-forgot", "mbx-reset", "mbx-change-password"]).optional(),
+    action: z.enum(["status", "start", "stop", "balance", "get-config", "set-config", "get-stats", "test-keys", "volume-hourly", "get-state", "set-state", "whoami", "visits", "tags-get", "tags-check", "tags-networks-save", "tags-save", "tags-file", "socials-get", "socials-save", "pages-get", "pages-save", "apps-get", "apps-save", "list-users", "get-payments", "set-payments", "set-password", "query", "get-plan", "resend-status", "resend-save", "resend-clear", "resend-test", "resend-verify", "mail-send", "mail-list", "mbx-create", "mbx-list", "mbx-delete", "mbx-password", "mbx-login", "mbx-logout", "mbx-messages", "mbx-send", "mail-alias-list", "mail-alias-save", "mail-alias-delete", "mail-logs", "mail-domain-list", "mail-domain-save", "mail-domain-check", "account-settings", "account-save", "mail-billing", "mail-checkout", "mail-portal", "mbx-settings", "mbx-settings-save", "mbx-recovery", "mbx-forgot", "mbx-reset", "mbx-change-password"]).optional(),
     state: z.string().max(1_500_000).optional(),
     hours: z.number().int().min(1).max(720).optional(),
     filled: z.boolean().optional(),
@@ -405,15 +405,58 @@ export const Route = createFileRoute("/api/public/project-fn/$projectId/$name")(
             return json({ ok: true, apps });
           }
           if (input.action?.startsWith("tags-")) {
-            // Owner-only HilltopAds/verification controls for the app's own home page and root .txt files.
+            // Owner-only network code, placements, verification and root text files.
             const ct = await import("@/lib/project-custom-tags");
+            const adConfig = await import("@/lib/vibesave-ads");
             const i: any = input;
             const files = (db as any).from("project_files");
             const { data: home } = await (db as any).from("project_files").select("id, content").match({ project_id: projectId, path: "index.html" }).maybeSingle();
             if (!home) return json({ error: "This app has no home page file." }, 400);
+            const [{ data: savedNetworks }, { data: savedAdsTxt }] = await Promise.all([
+              (db as any).from("project_files").select("id, content").match({ project_id: projectId, path: "src/lib/adNetworks.ts" }).maybeSingle(),
+              (db as any).from("project_files").select("id, content").match({ project_id: projectId, path: "ads.txt" }).maybeSingle(),
+            ]);
             const txt = async () => ((await (db as any).from("project_files").select("path").eq("project_id", projectId).like("path", "%.txt")).data ?? []).map((r: any) => r.path).filter((x: string) => !x.includes("/"));
-            if (input.action === "tags-get") return json({ verification: ct.readCustomTags(home.content, "verification"), ads: ct.readCustomTags(home.content, "ads"), files: await txt() });
+            const verification = ct.readCustomTags(home.content, "verification");
+            const legacyAds = ct.readCustomTags(home.content, "ads");
+            const networks = savedNetworks ? adConfig.parseAdNetworksSource(savedNetworks.content) : adConfig.legacyAdNetworks(verification, legacyAds);
+            const otherVerification = adConfig.verificationOutsideNetworks(verification, networks);
+            const adsTxt = String(savedAdsTxt?.content ?? "");
             try {
+              if (input.action === "tags-get") {
+                return json({ verification: otherVerification, ads: legacyAds, files: await txt(), networks, adsTxt, checks: adConfig.checkAdConfiguration({ networks, verification, adsTxt }) });
+              }
+              if (input.action === "tags-check") {
+                const draft = adConfig.normalizeAdNetworks(i.networks);
+                const combined = adConfig.combineVerificationTags(String(i.verification ?? ""), draft);
+                return json({ checks: adConfig.checkAdConfiguration({ networks: draft, verification: combined, adsTxt: String(i.adsTxt ?? "") }) });
+              }
+              if (input.action === "tags-networks-save") {
+                const nextNetworks = adConfig.normalizeAdNetworks(i.networks);
+                const nextOtherVerification = String(i.verification ?? "");
+                const combined = adConfig.combineVerificationTags(nextOtherVerification, nextNetworks);
+                let html = ct.updateCustomTags(home.content, "verification", combined);
+                // Network snippets now run through AdPlacements, never as duplicate global scripts.
+                html = ct.updateCustomTags(html, "ads", "");
+                const { error: homeError } = await (db as any).from("project_files").update({ content: html, updated_at: new Date().toISOString() }).eq("id", home.id);
+                if (homeError) return json({ error: "Could not save the home page tags." }, 500);
+                const content = adConfig.serializeAdNetworks(nextNetworks);
+                const { data: owner } = await (db as any).from("projects").select("user_id").eq("id", projectId).maybeSingle();
+                const { error: networkError } = savedNetworks
+                  ? await (db as any).from("project_files").update({ content, updated_at: new Date().toISOString() }).eq("id", savedNetworks.id)
+                  : await files.insert({ project_id: projectId, user_id: owner?.user_id, path: "src/lib/adNetworks.ts", content });
+                if (networkError) return json({ error: "Could not save ad networks." }, 500);
+                let nextAdsTxt = adsTxt;
+                if (typeof i.adsTxt === "string") {
+                  nextAdsTxt = i.adsTxt;
+                  ct.validateRootTextFile("ads.txt", nextAdsTxt);
+                  const { error: adsTxtError } = savedAdsTxt
+                    ? await (db as any).from("project_files").update({ content: nextAdsTxt, updated_at: new Date().toISOString() }).eq("id", savedAdsTxt.id)
+                    : await files.insert({ project_id: projectId, user_id: owner?.user_id, path: "ads.txt", content: nextAdsTxt });
+                  if (adsTxtError) return json({ error: "Could not save ads.txt." }, 500);
+                }
+                return json({ ok: true, networks: nextNetworks, verification: nextOtherVerification.trim(), ads: "", adsTxt: nextAdsTxt, files: await txt(), checks: adConfig.checkAdConfiguration({ networks: nextNetworks, verification: combined, adsTxt: nextAdsTxt }) });
+              }
               if (input.action === "tags-save") {
                 const section = i.section === "ads" ? "ads" : "verification";
                 const html = ct.updateCustomTags(home.content, section, String(i.content ?? ""));

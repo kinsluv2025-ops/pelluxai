@@ -1,0 +1,54 @@
+import { useEffect } from 'react';
+import networks, { type AdPlacement } from '../lib/adNetworks';
+import { canTrack, onConsentChange, readChoice } from '../lib/consent';
+
+/** Runs each owner-supplied network only in its selected view. Removing an isolated frame also revokes its timers and handlers. */
+export default function AdPlacements({ view }: { view: AdPlacement }) {
+  useEffect(() => {
+    const frames = new Map<string, HTMLIFrameElement>();
+    let disposed = false;
+    let revision = 0;
+    const managedConsent = Boolean(document.querySelector('meta[name="vibesave-consent"]'));
+
+    const sync = async () => {
+      const current = ++revision;
+      const allowed = managedConsent ? await canTrack('advertising') : true;
+      if (disposed || current !== revision) return;
+      for (const network of networks) {
+        const active = allowed && network.placements.includes(view) && Boolean(network.snippet.trim());
+        if (!active) {
+          frames.get(network.id)?.remove();
+          frames.delete(network.id);
+          continue;
+        }
+        if (frames.has(network.id)) continue;
+        const frame = document.createElement('iframe');
+        frame.title = `${network.name} advertising`;
+        frame.hidden = true;
+        frame.setAttribute('sandbox', 'allow-scripts allow-popups allow-popups-to-escape-sandbox');
+        frame.referrerPolicy = 'no-referrer-when-downgrade';
+        const bridge = '<script>window.addEventListener("message",function(e){if(e.source===parent&&e.data==="vibesave-ad-click"){document.body.dispatchEvent(new MouseEvent("click",{bubbles:true}));}});<\/script>';
+        frame.src = 'data:text/html;charset=utf-8,' + encodeURIComponent(`<!doctype html><html><head><base href="${location.origin}/"></head><body>${network.snippet}${bridge}</body></html>`);
+        frames.set(network.id, frame);
+        document.body.appendChild(frame);
+      }
+    };
+
+    const click = (event: MouseEvent) => {
+      if ((event.target as HTMLElement)?.closest('#vibesave-cookie-panel')) return;
+      if (managedConsent && readChoice('advertising') !== 'granted') return;
+      for (const frame of frames.values()) frame.contentWindow?.postMessage('vibesave-ad-click', '*');
+    };
+    document.addEventListener('click', click);
+    void sync();
+    const stop = onConsentChange(() => { void sync(); });
+    return () => {
+      disposed = true;
+      revision += 1;
+      stop();
+      document.removeEventListener('click', click);
+      for (const frame of frames.values()) frame.remove();
+    };
+  }, [view]);
+  return null;
+}

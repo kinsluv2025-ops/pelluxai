@@ -8,6 +8,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useVideoSaver, VideoSaveStatus } from './components/VideoSaver';
 import { LogOut, Check, AlertCircle, Loader2, Users, Home, Instagram, Music, Youtube, Facebook, Clock, Download, Save, X, Edit2, Copy, RefreshCw } from 'lucide-react';
 import HilltopAdsPanel from './components/HilltopAdsPanel';
+import AdPlacements from './components/AdPlacements';
 import SignInSettings from './components/SignInSettings';
 import SocialLinksPanel from './components/SocialLinksPanel';
 import socials from './lib/socials';
@@ -609,7 +610,7 @@ function VibeSaveApp() {
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center justify-end gap-2 sm:gap-3 max-w-[60%] sm:max-w-none">
             <button
               onClick={() => setIsAdminView(false)}
               className={`flex items-center gap-2 px-5 py-2.5 rounded-3xl text-sm font-medium transition-colors ${!isAdminView ? 'bg-gradient-logo text-white' : 'bg-zinc-800 hover:bg-zinc-700'}`}
@@ -642,6 +643,7 @@ function VibeSaveApp() {
       </header>
 
       {!isAdminView && <InstallApp />}
+      {!isAdminView && <AdPlacements view={videoSaver.state.status !== 'idle' ? 'download' : tweet ? 'results' : 'home'} />}
 
       <div className="max-w-screen-xl mx-auto px-6 pt-12 pb-24">
         {isAdminView && isAdmin ? (
@@ -711,7 +713,7 @@ function VibeSaveApp() {
                     <div className="text-sm font-medium text-zinc-400">REGISTERED USERS</div>
                     <div className="text-xs px-3 py-1 bg-zinc-800 rounded-full text-primary-light">LIVE</div>
                   </div>
-                  <table className="w-full">
+                  <div className="overflow-x-auto"><table className="w-full min-w-[560px]">
                     <thead>
                       <tr className="border-b border-zinc-800">
                         <th className="text-left px-8 py-5 text-xs font-medium text-zinc-500">USER</th>
@@ -732,7 +734,7 @@ function VibeSaveApp() {
                         </tr>
                       ))}
                     </tbody>
-                  </table>
+                  </table></div>
                 </div>
               </div>
 

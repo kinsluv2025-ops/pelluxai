@@ -1,0 +1,22 @@
+// Saved from VibeSave Admin. Snippets run only on the selected views.
+export type AdPlacement = 'home' | 'results' | 'download';
+export type AdNetwork = {
+  id: string;
+  name: string;
+  publisherId: string;
+  verificationTag: string;
+  snippet: string;
+  placements: AdPlacement[];
+};
+
+const networks: AdNetwork[] = [
+  {
+    "id": "hilltopads",
+    "name": "HilltopAds",
+    "publisherId": "",
+    "verificationTag": "<meta name=\"20ada9fb628e09c035758bc1b33d7e27d322eb20\" content=\"20ada9fb628e09c035758bc1b33d7e27d322eb20\" />",
+    "snippet": "<script>\n(function(rdekigr){\nvar d = document,\n    s = d.createElement('script'),\n    l = d.currentScript || d.scripts[d.scripts.length - 1];\ns.settings = rdekigr || {};\ns.src = \"\\/\\/nautical-hand.com\\/cPD\\/9.6kb\\/2X5-lkSRWkQ\\/9vNyzucBxiNbjlMNwHO\\/Sd0m3wNAzTE\\/2HMHzNE\\/zF\";\ns.async = true;\ns.referrerPolicy = 'no-referrer-when-downgrade';\nl.parentNode.insertBefore(s, l);\n})({})\n</script>",
+    "placements": ["home", "results", "download"]
+  }
+];
+export default networks;

@@ -78,20 +78,6 @@ gtag("consent", "default", {
   
 
 <!-- pellux-custom-ads:start -->
-<template data-consent-purpose="advertising">
-<script>
-(function(rdekigr){
-var d = document,
-    s = d.createElement('script'),
-    l = d.currentScript || d.scripts[d.scripts.length - 1];
-s.settings = rdekigr || {};
-s.src = "\/\/nautical-hand.com\/cPD\/9.6kb\/2X5-lkSRWkQ\/9vNyzucBxiNbjlMNwHO\/Sd0m3wNAzTE\/2HMHzNE\/zF";
-s.async = true;
-s.referrerPolicy = 'no-referrer-when-downgrade';
-l.parentNode.insertBefore(s, l);
-})({})
-</script>
-</template>
 <!-- pellux-custom-ads:end -->
 </body>
 </html>

@@ -1,5 +1,11 @@
 # Pellux AI roadmap
 
+## VibeSave ad placements and configuration checks
+- [x] Add owner-only per-network placement controls for homepage, search results and download states.
+- [x] Add publisher ID, duplicate ads.txt, verification-tag and snippet checks; update the saved VibeSave app and shared templates.
+- [x] Verify 47 regression tests, unauthenticated rejection, the public placement flow and isolated Admin controls on phone/desktop; repair existing Admin header/table overflow.
+- [ ] Publish Pellux AI to activate the new live Admin save/check service, then verify with the owner's VibeSave session; isolated checks did not change live settings.
+
 ## VibeSave editable information pages
 - [x] Add owner-only Privacy Policy, About and Contact Us editing in Admin and apply it to the saved VibeSave app.
 - [x] 71 regression tests pass; phone/tablet Admin controls and save feedback checked with isolated responses, and all three public pages checked live. Repaired preview prepares the real 3,579,831-byte TikTok MP4 for native sharing without navigation; Safari sheet simulated, not physical.

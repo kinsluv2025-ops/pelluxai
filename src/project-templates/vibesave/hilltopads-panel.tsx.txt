@@ -1,51 +1,102 @@
 import React, { useEffect, useState } from 'react';
 import { cloudFetch } from '../lib/pellux-cloud';
 
+type Placement = 'home' | 'results' | 'download';
+type Network = {
+  id: string;
+  name: string;
+  publisherId: string;
+  verificationTag: string;
+  snippet: string;
+  placements: Placement[];
+};
+type Check = { level: 'error' | 'warning' | 'pass'; code: string; network: string; message: string };
+
+const placementLabels: { id: Placement; label: string; detail: string }[] = [
+  { id: 'home', label: 'Homepage', detail: 'Before a visitor looks up a video' },
+  { id: 'results', label: 'Search results', detail: 'When the video result is ready' },
+  { id: 'download', label: 'Download', detail: 'During download, save and retry states' },
+];
+
 async function call(path: string, body: any = {}) {
   const res = await cloudFetch(path, { method: 'POST', body: JSON.stringify(body) });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok || data.error) throw new Error(data.error || 'Could not save. Try again.');
+  if (!res.ok || data.error) throw new Error(data.error || 'Could not complete the request. Try again.');
   return data;
 }
 
 const HilltopAdsPanel: React.FC = () => {
   const [meta, setMeta] = useState('');
-  const [ads, setAds] = useState('');
+  const [networks, setNetworks] = useState<Network[]>([]);
   const [files, setFiles] = useState<string[]>([]);
   const [fileName, setFileName] = useState('');
   const [fileText, setFileText] = useState('');
+  const [adsTxt, setAdsTxt] = useState('');
   const [pub, setPub] = useState('');
+  const [checks, setChecks] = useState<Check[]>([]);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState('');
+  const [loaded, setLoaded] = useState(false);
 
-  useEffect(() => {
-    call('/api/admin/tags').then((d) => {
-      setMeta(d.verification || ''); setAds(d.ads || ''); setFiles(d.files || []);
-      const m = String(d.verification || '').match(/ca-pub-\d{10,20}/); if (m) setPub(m[0].slice(3));
-    }).catch((e) => setNote(e.message));
-  }, []);
+  const applyData = (d: any) => {
+    const saved = Array.isArray(d.networks) ? d.networks : [];
+    setMeta(d.verification || '');
+    setNetworks(saved);
+    setFiles(d.files || []);
+    setAdsTxt(d.adsTxt || '');
+    setChecks(d.checks || []);
+    const adsense = saved.find((n: Network) => n.id === 'adsense' || /adsense/i.test(n.name));
+    if (adsense?.publisherId) setPub(adsense.publisherId);
+  };
+  const load = async () => {
+    const d = await call('/api/admin/tags');
+    applyData(d);
+    setLoaded(true);
+  };
+  useEffect(() => { load().catch((e) => setNote(e.message)); }, []);
 
   const run = async (key: string, fn: () => Promise<void>, ok: string) => {
     setBusy(key); setNote('');
     try { await fn(); setNote(ok); } catch (e: any) { setNote(e.message); } finally { setBusy(''); }
+  };
+  const update = (id: string, patch: Partial<Network>) => {
+    setNetworks((current) => current.map((network) => network.id === id ? { ...network, ...patch } : network));
+    setChecks([]);
+  };
+  const togglePlacement = (id: string, placement: Placement) => {
+    const network = networks.find((item) => item.id === id);
+    if (!network) return;
+    update(id, { placements: network.placements.includes(placement) ? network.placements.filter((item) => item !== placement) : [...network.placements, placement] });
+  };
+  const addNetwork = () => {
+    let number = networks.length + 1;
+    while (networks.some((network) => network.id === `network-${number}`)) number += 1;
+    setNetworks((current) => [...current, { id: `network-${number}`, name: `Ad network ${number}`, publisherId: '', verificationTag: '', snippet: '', placements: ['home', 'results', 'download'] }]);
+    setChecks([]);
+  };
+  const saveNetworks = async (next: Network[], nextAdsTxt?: string) => {
+    const d = await call('/api/admin/tags/networks/save', { networks: next, verification: meta, ...(nextAdsTxt === undefined ? {} : { adsTxt: nextAdsTxt }) });
+    applyData(d);
   };
 
   const setupAdsense = async () => {
     const id = pub.trim().replace(/^ca-/, '');
     if (!/^pub-\d{10,20}$/.test(id)) throw new Error('Enter a publisher ID like pub-1234567890123456.');
     const client = 'ca-' + id;
-    const cleanMeta = meta.replace(/<meta[^>]*google-adsense-account[^>]*>\s*/gi, '').trim();
-    const nextMeta = (cleanMeta ? cleanMeta + '\n' : '') + `<meta name="google-adsense-account" content="${client}" />`;
-    const cleanAds = ads.replace(/<script[^>]*adsbygoogle\.js[^>]*>\s*<\/script>\s*/gi, '').trim();
-    const nextAds = (cleanAds ? cleanAds + '\n' : '') + `<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${client}" crossorigin="anonymous"></script>`;
-    let current = '';
-    try { const r = await fetch('/ads.txt', { cache: 'no-store' }); const t = r.ok ? await r.text() : ''; if (!/<html/i.test(t)) current = t; } catch {}
-    const lines = current.split(/\r?\n/).filter((l) => l.trim() && !/^google\.com\s*,/i.test(l.trim()));
+    const verificationTag = `<meta name="google-adsense-account" content="${client}" />`;
+    const loader = `<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${client}" crossorigin="anonymous"></script>`;
+    const existing = networks.find((network) => network.id === 'adsense' || /adsense/i.test(network.name));
+    const remaining = (existing?.snippet || '').replace(/<script[^>]*adsbygoogle\.js[^>]*>\s*<\/script>\s*/gi, '').trim();
+    const nextNetwork: Network = {
+      id: 'adsense', name: 'Google AdSense', publisherId: id, verificationTag,
+      snippet: loader + (remaining ? '\n' + remaining : ''),
+      placements: existing?.placements || ['home', 'results', 'download'],
+    };
+    const next = existing ? networks.map((network) => network === existing ? nextNetwork : network) : [...networks, nextNetwork];
+    const lines = adsTxt.split(/\r?\n/).filter((line) => line.trim() && !/^google\.com\s*,/i.test(line.trim()));
     lines.push(`google.com, ${id}, DIRECT, f08c47fec0942fa0`);
-    await call('/api/admin/tags/save', { section: 'verification', content: nextMeta });
-    await call('/api/admin/tags/save', { section: 'ads', content: nextAds });
-    const d = await call('/api/admin/tags/file', { name: 'ads.txt', content: lines.join('\n') + '\n' });
-    setMeta(nextMeta); setAds(nextAds); setFiles(d.files || []); setPub(id);
+    await saveNetworks(next, lines.join('\n') + '\n');
+    setPub(id);
   };
 
   const pick = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -54,40 +105,94 @@ const HilltopAdsPanel: React.FC = () => {
   };
 
   const box = 'w-full bg-zinc-800 border border-zinc-700 rounded-2xl px-4 py-3 text-sm font-mono text-white outline-none min-h-[80px]';
-  const btn = 'px-4 py-2 rounded-2xl text-sm font-medium bg-gradient-logo text-white disabled:opacity-60';
+  const btn = 'px-4 py-2.5 rounded-2xl text-sm font-medium bg-gradient-logo text-white disabled:opacity-60';
+  const secondary = 'px-4 py-2.5 rounded-2xl text-sm font-medium bg-zinc-800 border border-zinc-700 text-white disabled:opacity-60';
   const field = 'w-full bg-zinc-800 border border-zinc-700 rounded-2xl px-4 py-2.5 text-sm text-white outline-none';
+  const errors = checks.filter((check) => check.level === 'error').length;
+  const warnings = checks.filter((check) => check.level === 'warning').length;
 
   return (
     <section className="mb-8 border-b border-zinc-800 pb-8" data-testid="hilltopads-panel">
-      <div className="text-sm font-medium text-zinc-400 mb-4">ADS · ADSENSE, HILLTOPADS & OTHERS</div>
+      <div className="text-sm font-medium text-zinc-400 mb-4">ADS · NETWORKS, PLACEMENTS & CHECKS</div>
       {note && <p className="mb-4 text-sm text-zinc-300" role="status">{note}</p>}
 
       <div className="mb-6 rounded-2xl border border-zinc-700 p-4">
-        <div className="flex items-center justify-between mb-2">
-          <div className="text-sm font-semibold text-white">Google AdSense</div>
+        <div className="flex items-center justify-between gap-3 mb-2">
+          <div className="text-sm font-semibold text-white">Google AdSense quick setup</div>
           <a href="https://adsense.google.com" target="_blank" rel="noreferrer" className="text-xs text-primary-light underline">Open AdSense</a>
         </div>
         <label htmlFor="adsense-pub" className="block text-xs text-zinc-500 mb-1.5">Publisher ID</label>
-        <input id="adsense-pub" value={pub} onChange={(e) => setPub(e.target.value)} placeholder="pub-1234567890123456" className={field} />
-        <p className="mt-2 text-xs text-zinc-500">One tap adds the AdSense verification tag, ad script and ads.txt line. Other networks stay as they are.</p>
-        <button disabled={!!busy || !pub.trim()} onClick={() => run('adsense', setupAdsense, 'AdSense is set up. Request a review in AdSense.')} className={btn + ' mt-3'}>{busy === 'adsense' ? 'Setting up…' : 'Set up AdSense'}</button>
+        <input id="adsense-pub" value={pub} onChange={(e) => { setPub(e.target.value); setChecks([]); }} placeholder="pub-1234567890123456" className={field} />
+        <p className="mt-2 text-xs text-zinc-500">Adds or updates the AdSense network, verification tag, script and ads.txt line. Other networks stay unchanged.</p>
+        <button type="button" disabled={!!busy || !loaded || !pub.trim()} onClick={() => run('adsense', setupAdsense, 'AdSense saved. Run the checker below, then request a review in AdSense.')} className={btn + ' mt-3'}>{busy === 'adsense' ? 'Setting up…' : 'Set up AdSense'}</button>
       </div>
 
-      <label className="block text-xs text-zinc-500 mb-1.5">Verification tags (any ad network)</label>
-      <textarea value={meta} onChange={(e) => setMeta(e.target.value)} className={box} placeholder='<meta name="..." content="..." />' />
-      <button disabled={!!busy} onClick={() => run('meta', () => call('/api/admin/tags/save', { section: 'verification', content: meta }), 'Verification tags saved.')} className={btn + ' mt-2 mb-6'}>{busy === 'meta' ? 'Saving…' : 'Save verification tags'}</button>
+      <div className="mb-4">
+        <div className="text-sm font-semibold text-white">Ad networks & placements</div>
+        <p className="mt-1 text-xs text-zinc-500">Choose where each network runs. Leaving every placement off turns that network off.</p>
+      </div>
+      {!loaded && !note && <p className="text-sm text-zinc-500 mb-4">Loading ad settings…</p>}
+      {loaded && !networks.length && <p className="text-sm text-zinc-400 mb-4">No networks configured yet. Add one below or use AdSense quick setup.</p>}
+      <div className="space-y-4 mb-4">
+        {networks.map((network) => (
+          <article key={network.id} className="rounded-2xl border border-zinc-700 p-4" data-testid={`ad-network-${network.id}`}>
+            <div className="flex items-center justify-between gap-3 mb-3">
+              <div className="text-sm font-semibold text-white">{network.name}</div>
+              <button type="button" disabled={!!busy} onClick={() => { setNetworks((current) => current.filter((item) => item.id !== network.id)); setChecks([]); }} className="text-xs text-red-400 underline">Remove network</button>
+            </div>
+            <label className="block text-xs text-zinc-500 mb-1.5" htmlFor={`name-${network.id}`}>Network name</label>
+            <input id={`name-${network.id}`} value={network.name} onChange={(e) => update(network.id, { name: e.target.value })} className={field + ' mb-3'} />
+            <label className="block text-xs text-zinc-500 mb-1.5" htmlFor={`publisher-${network.id}`}>Publisher / account ID (if supplied)</label>
+            <input id={`publisher-${network.id}`} value={network.publisherId} onChange={(e) => update(network.id, { publisherId: e.target.value })} placeholder={network.id === 'adsense' ? 'pub-1234567890123456' : 'Optional'} className={field + ' mb-4'} />
+
+            <fieldset className="mb-4">
+              <legend className="text-xs text-zinc-500 mb-2">Show this network on</legend>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                {placementLabels.map((placement) => (
+                  <label key={placement.id} className="rounded-xl border border-zinc-700 bg-zinc-900 p-3 cursor-pointer">
+                    <span className="flex items-center gap-2 text-sm text-white"><input type="checkbox" checked={network.placements.includes(placement.id)} onChange={() => togglePlacement(network.id, placement.id)} className="w-4 h-4" />{placement.label}</span>
+                    <span className="block text-[11px] text-zinc-500 mt-1">{placement.detail}</span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+
+            <label className="block text-xs text-zinc-500 mb-1.5" htmlFor={`verification-${network.id}`}>Verification meta tag</label>
+            <textarea id={`verification-${network.id}`} value={network.verificationTag} onChange={(e) => update(network.id, { verificationTag: e.target.value })} className={box + ' mb-3'} placeholder='<meta name="..." content="..." />' />
+            <label className="block text-xs text-zinc-500 mb-1.5" htmlFor={`snippet-${network.id}`}>Ad script or snippet</label>
+            <textarea id={`snippet-${network.id}`} value={network.snippet} onChange={(e) => update(network.id, { snippet: e.target.value })} className={box + ' min-h-[140px]'} placeholder="Paste this network's ad code" />
+          </article>
+        ))}
+      </div>
+      <div className="flex flex-wrap gap-2 mb-7">
+        <button type="button" disabled={!!busy || !loaded} onClick={addNetwork} className={secondary}>Add ad network</button>
+        <button type="button" disabled={!!busy || !loaded} onClick={() => run('networks', () => saveNetworks(networks), 'Ad networks and placements saved. Reload the public site to use the updated code.')} className={btn}>{busy === 'networks' ? 'Saving…' : 'Save networks & placements'}</button>
+      </div>
+
+      <div className="mb-7 rounded-2xl border border-zinc-700 p-4" data-testid="ad-configuration-checker">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-2">
+          <div>
+            <div className="text-sm font-semibold text-white">Ad configuration checker</div>
+            <p className="text-xs text-zinc-500 mt-1">Checks your current edits without saving them.</p>
+          </div>
+          <button type="button" disabled={!!busy || !loaded} onClick={() => run('check', async () => { const d = await call('/api/admin/tags/check', { networks, verification: meta, adsTxt }); setChecks(d.checks || []); }, 'Finished checking your current edits.')} className={secondary}>{busy === 'check' ? 'Checking…' : 'Run configuration check'}</button>
+        </div>
+        {checks.length > 0 && <p className={`text-sm mb-3 ${errors ? 'text-red-400' : warnings ? 'text-amber-400' : 'text-emerald-400'}`} role="status">{errors ? `${errors} error${errors === 1 ? '' : 's'}` : warnings ? `${warnings} warning${warnings === 1 ? '' : 's'}` : 'No configuration problems found.'}</p>}
+        <ul className="space-y-2">
+          {checks.map((check, index) => <li key={`${check.code}-${check.network}-${index}`} className={`text-xs leading-relaxed border-l-2 pl-3 ${check.level === 'error' ? 'border-red-500 text-red-300' : check.level === 'warning' ? 'border-amber-500 text-amber-200' : 'border-emerald-500 text-emerald-300'}`}><strong>{check.network}:</strong> {check.message}</li>)}
+        </ul>
+      </div>
+
+      <label className="block text-xs text-zinc-500 mb-1.5" htmlFor="other-verification">Other verification tags (not tied to a network)</label>
+      <textarea id="other-verification" value={meta} onChange={(e) => { setMeta(e.target.value); setChecks([]); }} className={box} placeholder='<meta name="..." content="..." />' />
+      <p className="mt-2 mb-6 text-xs text-zinc-500">Use “Save networks & placements” above to save these together with your networks.</p>
 
       <label className="block text-xs text-zinc-500 mb-1.5">Root text files (ads.txt or verification .txt)</label>
       <input type="file" accept=".txt,text/plain" onChange={pick} className="block text-sm text-zinc-400 mb-2" />
-      <input value={fileName} onChange={(e) => setFileName(e.target.value)} placeholder="ads.txt" className={field + ' mb-2'} />
-      <textarea value={fileText} onChange={(e) => setFileText(e.target.value)} className={box} placeholder="File contents" />
-      <button disabled={!!busy || !fileName} onClick={() => run('file', async () => { const d = await call('/api/admin/tags/file', { name: fileName, content: fileText }); setFiles(d.files || []); }, 'File saved.')} className={btn + ' mt-2'}>{busy === 'file' ? 'Uploading…' : 'Save file'}</button>
-      {files.length > 0 && <ul className="mt-3 mb-6 text-xs text-zinc-400 space-y-1">{files.map((f) => <li key={f}>/{f}</li>)}</ul>}
-      {!files.length && <div className="mb-6" />}
-
-      <label className="block text-xs text-zinc-500 mb-1.5">Ad snippets — HilltopAds, AdSense or any other network</label>
-      <textarea value={ads} onChange={(e) => setAds(e.target.value)} className={box + ' min-h-[140px]'} placeholder="Paste ad scripts here, one network after another" />
-      <button disabled={!!busy} onClick={() => run('ads', () => call('/api/admin/tags/save', { section: 'ads', content: ads }), 'Ad snippets saved.')} className={btn + ' mt-2'}>{busy === 'ads' ? 'Saving…' : 'Save ad snippets'}</button>
+      <input value={fileName} onChange={(e) => setFileName(e.target.value)} placeholder="ads.txt" aria-label="Root text file name" className={field + ' mb-2'} />
+      <textarea value={fileText} onChange={(e) => { setFileText(e.target.value); if (fileName.trim() === 'ads.txt') { setAdsTxt(e.target.value); setChecks([]); } }} className={box} placeholder="File contents" aria-label="Root text file contents" />
+      <button type="button" disabled={!!busy || !fileName} onClick={() => run('file', async () => { await call('/api/admin/tags/file', { name: fileName, content: fileText }); await load(); }, 'File saved. Checker results refreshed.')} className={btn + ' mt-2'}>{busy === 'file' ? 'Uploading…' : 'Save file'}</button>
+      {files.length > 0 && <ul className="mt-3 text-xs text-zinc-400 space-y-1">{files.map((f) => <li key={f}>/{f}</li>)}</ul>}
     </section>
   );
 };

@@ -1,0 +1,82 @@
+import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import {
+  checkAdConfiguration,
+  combineVerificationTags,
+  legacyAdNetworks,
+  normalizeAdNetworks,
+  parseAdNetworksSource,
+  serializeAdNetworks,
+  verificationOutsideNetworks,
+} from "./vibesave-ads";
+
+const publisher = "pub-1234567890123456";
+const client = `ca-${publisher}`;
+const tag = `<meta name="google-adsense-account" content="${client}" />`;
+const snippet = `<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${client}" crossorigin="anonymous"></script>`;
+const adsTxt = `google.com, ${publisher}, DIRECT, f08c47fec0942fa0\n`;
+const adsense = { id: "adsense", name: "Google AdSense", publisherId: publisher, verificationTag: tag, snippet, placements: ["home", "results", "download"] };
+
+describe("VibeSave ad placements", () => {
+  it("adopts existing ads on all three views without discarding their code", () => {
+    const networks = legacyAdNetworks('<meta name="20ada9fb628e09c035758bc1b33d7e27d322eb20" content="verified" />', '<script src="//nautical-hand.com/ad.js"></script>');
+    expect(networks[0].name).toBe("HilltopAds");
+    expect(networks[0].placements).toEqual(["home", "results", "download"]);
+    expect(networks[0].snippet).toContain("nautical-hand.com");
+    expect(networks[0].verificationTag).toContain("20ada9fb");
+  });
+
+  it("round-trips saved network code and selected placements", () => {
+    const saved = normalizeAdNetworks([{ ...adsense, placements: ["results"] }]);
+    expect(parseAdNetworksSource(serializeAdNetworks(saved))).toEqual(saved);
+  });
+
+  it("keeps snippets containing array terminators intact", () => {
+    const saved = normalizeAdNetworks([{ ...adsense, snippet: "<script>const values = [1];</script>" }]);
+    expect(parseAdNetworksSource(serializeAdNetworks(saved))[0].snippet).toContain("const values = [1];");
+  });
+
+  it("keeps the reusable HilltopAds template active on every view", () => {
+    const source = readFileSync(new URL("../project-templates/vibesave/ad-networks.ts.txt", import.meta.url), "utf8");
+    expect(parseAdNetworksSource(source)[0].placements).toEqual(["home", "results", "download"]);
+  });
+
+  it("rejects duplicate network IDs", () => {
+    expect(() => normalizeAdNetworks([adsense, adsense])).toThrow("Duplicate network ID");
+  });
+
+  it("keeps unrelated verification tags when combining network tags", () => {
+    const other = '<meta name="google-site-verification" content="other" />';
+    expect(verificationOutsideNetworks(`${other}\n${tag}`, [adsense])).toBe(other);
+    expect(combineVerificationTags(other, [adsense])).toBe(`${other}\n${tag}`);
+  });
+});
+
+describe("VibeSave ad configuration checker", () => {
+  it("accepts a complete AdSense setup", () => {
+    expect(checkAdConfiguration({ networks: [adsense], verification: tag, adsTxt })).toEqual([
+      expect.objectContaining({ level: "pass", code: "configuration-valid" }),
+    ]);
+  });
+
+  it("rejects a malformed publisher ID", () => {
+    const checks = checkAdConfiguration({ networks: [{ ...adsense, publisherId: "pub-123" }], verification: tag, adsTxt });
+    expect(checks).toContainEqual(expect.objectContaining({ code: "invalid-publisher", level: "error" }));
+  });
+
+  it("detects duplicate ads.txt entries and reports both lines", () => {
+    const checks = checkAdConfiguration({ networks: [adsense], verification: tag, adsTxt: `${adsTxt}${adsTxt}` });
+    expect(checks).toContainEqual(expect.objectContaining({ code: "duplicate-ads-txt", message: expect.stringContaining("lines 1 and 2") }));
+  });
+
+  it("flags a missing verification tag and snippet", () => {
+    const checks = checkAdConfiguration({ networks: [{ ...adsense, verificationTag: "", snippet: "" }], verification: "", adsTxt });
+    expect(checks).toContainEqual(expect.objectContaining({ code: "missing-verification", level: "error" }));
+    expect(checks).toContainEqual(expect.objectContaining({ code: "missing-snippet", level: "error" }));
+  });
+
+  it("flags a missing AdSense ads.txt seller line", () => {
+    const checks = checkAdConfiguration({ networks: [adsense], verification: tag, adsTxt: "" });
+    expect(checks).toContainEqual(expect.objectContaining({ code: "missing-ads-txt", message: expect.stringContaining(publisher) }));
+  });
+});
