@@ -30,7 +30,8 @@ export async function handleVibeSaveFile(request: Request, fetcher: typeof fetch
         await upstream.body?.cancel();
         break;
       }
-      return new Response(upstream.body, { headers: { ...headers, "Content-Type": "video/mp4", "Content-Disposition": `attachment; filename="vibesave-${parsed.data.id}.mp4"` } });
+      // Deliver a document attachment, not an inline movie, for Safari's native file controls.
+      return new Response(upstream.body, { headers: { ...headers, "Content-Type": "application/octet-stream", "Content-Disposition": `attachment; filename="vibesave-${parsed.data.id}.mp4"` } });
     }
   } catch { /* Return a handled failure without provider details. */ }
   return new Response("The video is unavailable. Look up the post again.", { status: 503, headers });

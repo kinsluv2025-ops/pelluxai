@@ -11,6 +11,8 @@ describe("public X file delivery", () => {
       expect(options.redirect).toBe("manual");expect(options.headers).not.toHaveProperty("Referer");
       return new Response("video bytes",{headers:{"Content-Type":"video/mp4"}});
     });
+    expect(response.headers.get("Content-Type")).toBe("application/octet-stream");
+    expect(response.headers.get("X-Content-Type-Options")).toBe("nosniff");
     expect(response.headers.get("Content-Disposition")).toBe('attachment; filename="vibesave-123.mp4"');expect(await response.text()).toBe("video bytes");
   });
   it("rejects off-host redirects",async()=>{

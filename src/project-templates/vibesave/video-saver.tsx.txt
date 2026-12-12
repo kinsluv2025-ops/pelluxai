@@ -8,7 +8,8 @@ export type SaveState =
   | { status: 'ready'; file: File; url: string; autoSaved: boolean; directUrl?: string }
   | { status: 'error'; message: string };
 
-const FILE_ENDPOINT = 'https://pelluxai.com/api/public/vibesave-file';
+// Relative URLs keep custom-domain downloads on VibeSave, without reading browser globals during SSR.
+const FILE_ENDPOINT = '/api/public/vibesave-file';
 export const SAVE_ERRORS = {
   offline: "You're offline. Reconnect to Wi-Fi or mobile data, then tap Try again.",
   network: "The video couldn't be reached on this network. Tap Try again, or look up the post again.",

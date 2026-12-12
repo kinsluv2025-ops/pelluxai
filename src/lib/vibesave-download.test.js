@@ -31,8 +31,19 @@ describe("VibeSave in-page video saving", () => {
   it("retries X videos through the VibeSave file service when X refuses", async () => {
     const urls = [];
     const file = await saver.fetchVideoFile("https://video.twimg.com/a/clip.mp4", "77", () => {}, async (u) => { urls.push(u); return urls.length === 1 ? new Response("no", { status: 403 }) : stream(["video"]); });
-    expect(urls[1]).toBe("https://pelluxai.com/api/public/vibesave-file?url=" + encodeURIComponent("https://video.twimg.com/a/clip.mp4") + "&id=77");
+    expect(urls[1]).toBe("/api/public/vibesave-file?url=" + encodeURIComponent("https://video.twimg.com/a/clip.mp4") + "&id=77");
     expect(file.size).toBe(5);
+    expect(file.type).toBe("video/mp4");
+  });
+  it("keeps attachment downloads on the visitor's current domain", () => {
+    const path = saver.videoSources("https://video.twimg.com/a/clip.mp4", "77")[1];
+    expect(new URL(path, "https://vibesave.xyz/").origin).toBe("https://vibesave.xyz");
+    expect(new URL(path, "https://pelluxai.com/p/vibesave").origin).toBe("https://pelluxai.com");
+  });
+  it("keeps a binary attachment shareable as an MP4 for Photos", async () => {
+    const file = await saver.fetchVideoFile("https://video.twimg.com/a/clip.mp4", "77", () => {}, async () => stream(["video"], { "content-type": "application/octet-stream" }));
+    expect(file.type).toBe("video/mp4");
+    expect(file.name).toBe("vibesave-77.mp4");
   });
   it("never uses the file service for other sites", () => {
     expect(saver.videoSources("https://cdn.example.com/clip.mp4", "1")).toHaveLength(1);

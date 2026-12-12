@@ -1,5 +1,11 @@
 # Pellux AI roadmap
 
+## VibeSave branded X attachments
+- [x] Keep X attachment downloads on the visitor's domain; binary attachment delivery verified against the real video locally, 56 regression tests pass.
+- [x] Supplied X post saved 13,808,371 bytes on live vibesave.xyz with an iPhone browser identity, without another page; ffprobe confirms H.264/AAC, 720×1280, 59.443 seconds. Local and live file bytes match.
+- [ ] Publish Pellux AI to activate binary attachment headers on the live endpoint; saved VibeSave same-domain links already work.
+- [ ] Confirm the native download card and Photos saving on a physical iPhone; requires the owner's device.
+
 ## VibeSave saving on every device
 - [x] Removed the iPhone save-help prompt, switch and guide; X videos save as a file on every device (live Android-size and desktop checks saved the full 27 MB MP4).
 
