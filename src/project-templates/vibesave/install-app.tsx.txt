@@ -65,8 +65,10 @@ export default function InstallApp() {
           <p className="text-sm text-zinc-400">Open it from your home screen. No store needed.</p>
         </div>
         {!installed && <button type="button" onClick={install} disabled={busy} className="min-h-[48px] px-5 rounded-xl bg-gradient-logo text-white font-semibold flex items-center justify-center gap-2 w-full sm:w-auto disabled:opacity-60">
-          <Download size={18} aria-hidden="true" />{busy ? 'Opening Chrome…' : 'Install VibeSave'}
+          <Download size={18} aria-hidden="true" />{busy ? 'Opening Chrome…' : 'Install on Android (Chrome)'}
         </button>}
+        {!installed && <button type="button" onClick={() => setHelp(true)} className="min-h-[48px] px-5 rounded-xl bg-zinc-800 text-white font-semibold flex items-center justify-center gap-2 w-full sm:w-auto">Add to iPhone / iPad</button>}
+        {!installed && <button type="button" onClick={() => setHelp(true)} className="min-h-[44px] px-5 rounded-xl text-zinc-300 underline text-sm w-full sm:w-auto">How to install</button>}
         {apkAvailable && <a href={APK_URL} className="min-h-[48px] px-5 rounded-xl bg-zinc-800 text-white font-semibold flex items-center justify-center gap-2 w-full sm:w-auto">Download Android APK</a>}
         {apkAvailable && <p className="w-full text-xs text-zinc-400">APK is for Android only. Your phone will ask you to confirm installation. On iPhone or iPad, use Add to Home Screen instead.</p>}
         {message && <p role="status" className="w-full text-sm text-zinc-300">{message}</p>}
