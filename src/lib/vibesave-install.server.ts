@@ -14,7 +14,7 @@ export async function manageVibeSaveInstall(db: any, projectId: string, isAdmin:
   if (readError) return { error: 'Could not load the install card. Try again.', status: 503 };
   let card = { ...VIBESAVE_INSTALL };
   if (existing) {
-    try { card = { ...card, ...installSchema.partial().parse(JSON.parse(existing.content.replace(/^[\s\S]*?export default /, '').replace(/;\s*$/, ''))) }; }
+    try { card = { ...card, ...(installSchema.partial().parse(JSON.parse(existing.content.replace(/^[\s\S]*?export default /, '').replace(/;\s*$/, ''))) as Partial<typeof card>) }; }
     catch { return { error: 'Saved install card could not be read. No changes were made.', status: 503 }; }
   }
   if (input['action'] === 'install-get') return { card };
