@@ -1,0 +1,54 @@
+import React, { useEffect, useState } from 'react';
+import { cloudFetch } from '../lib/pellux-cloud';
+import defaults from '../lib/installCard';
+
+type Card = typeof defaults;
+const fields: { key: keyof Card; label: string; max: number; rows?: number; hint?: string }[] = [
+  { key: 'title', label: 'Card title', max: 80 },
+  { key: 'subtitle', label: 'Card text', max: 200 },
+  { key: 'androidLabel', label: 'Android button', max: 40 },
+  { key: 'iphoneLabel', label: 'iPhone / iPad button', max: 40 },
+  { key: 'helpLabel', label: 'Instructions button', max: 40 },
+  { key: 'apkLabel', label: 'APK download button', max: 40 },
+  { key: 'apkUrl', label: 'APK link (optional)', max: 500, hint: 'Paste an https:// link to your APK. Leave empty to use the APK uploaded below.' },
+  { key: 'apkNote', label: 'APK note', max: 300, rows: 2 },
+  { key: 'helpIntro', label: 'Instructions intro', max: 300, rows: 2 },
+  { key: 'androidSteps', label: 'Android steps (one per line)', max: 1200, rows: 4 },
+  { key: 'iphoneText', label: 'iPhone / iPad instructions', max: 600, rows: 3 },
+  { key: 'footnote', label: 'Small note at the bottom (optional)', max: 300, rows: 2 },
+];
+
+export default function InstallCardPanel() {
+  const [card, setCard] = useState<Card>(defaults);
+  const [loaded, setLoaded] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState('');
+  const [error, setError] = useState('');
+  async function call(path: string, body: object) {
+    const response = await cloudFetch(path, { method: 'POST', body: JSON.stringify(body) });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || 'Could not reach the install card settings. Try again.');
+    return data;
+  }
+  const load = async () => { setError(''); try { setCard((await call('/api/admin/install', {})).card); setLoaded(true); } catch (e: any) { setError(e.message); } };
+  useEffect(() => { load(); }, []);
+  async function save() {
+    setBusy(true); setStatus(''); setError('');
+    try { setCard((await call('/api/admin/install/save', { card })).card); setStatus('Install card saved. Visitors see it when they reopen VibeSave.'); }
+    catch (e: any) { setError(e.message); } finally { setBusy(false); }
+  }
+  return <section id="install-card" className="scroll-mt-24 rounded-2xl border border-zinc-700 bg-zinc-900 p-5 my-6 min-w-0">
+    <h2 className="text-xl font-bold text-white">Install card</h2>
+    <p className="text-zinc-400 text-sm mt-2">Edit the buttons, instructions and APK link on the homepage install card.</p>
+    <fieldset disabled={busy || !loaded} className="space-y-3 mt-4 min-w-0">
+      {fields.map(f => <label key={f.key} className="block text-sm text-white">{f.label}
+        {f.rows ? <textarea rows={f.rows} maxLength={f.max} value={card[f.key]} onChange={e => setCard({ ...card, [f.key]: e.target.value })} className="block w-full min-w-0 mt-1 bg-zinc-800 border border-zinc-700 rounded-xl p-3" />
+          : <input type={f.key === 'apkUrl' ? 'url' : 'text'} maxLength={f.max} value={card[f.key]} onChange={e => setCard({ ...card, [f.key]: e.target.value })} className="block w-full min-w-0 mt-1 bg-zinc-800 border border-zinc-700 rounded-xl p-3 min-h-[48px]" />}
+        {f.hint && <span className="block text-xs text-zinc-400 mt-1">{f.hint}</span>}
+      </label>)}
+      <button type="button" onClick={save} className="min-h-[48px] px-5 rounded-xl bg-gradient-logo text-white font-semibold disabled:opacity-50">{busy ? 'Saving…' : 'Save install card'}</button>
+    </fieldset>
+    {status && <p role="status" className="text-green-400 text-sm mt-3">{status}</p>}
+    {error && <p role="alert" className="text-red-400 text-sm mt-3">{error} <button onClick={load} className="underline min-h-[44px]">Reload</button></p>}
+  </section>;
+}

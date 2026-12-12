@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Download, X } from 'lucide-react';
 import { APK_URL } from '../lib/pellux-cloud';
+import card from '../lib/installCard';
 
 type InstallPrompt = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }> };
 const ICON = 'https://pelluxai.com/__l5e/assets-v1/fb6e03b5-b5bb-4537-a896-a857845c74f5/icon-192.png';
@@ -12,7 +13,8 @@ export default function InstallApp() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [apkAvailable, setApkAvailable] = useState(false);
-  useEffect(() => { fetch(APK_URL + '?info').then(r => r.ok ? r.json() : null).then(data => setApkAvailable(data?.available === true)).catch(() => {}); }, []);
+  const apkHref = card.apkUrl || APK_URL;
+  useEffect(() => { if (card.apkUrl) { setApkAvailable(true); return; } fetch(APK_URL + '?info').then(r => r.ok ? r.json() : null).then(data => setApkAvailable(data?.available === true)).catch(() => {}); }, []);
   const dialog = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -61,16 +63,16 @@ export default function InstallApp() {
       <div className="rounded-2xl border border-violet-500/30 bg-zinc-900 p-4 flex flex-wrap items-center gap-3">
         <img src={ICON} alt="" width={48} height={48} className="shrink-0 rounded-xl" />
         <div className="flex-1 min-w-0">
-          <p className="font-semibold text-white">VibeSave on your phone</p>
-          <p className="text-sm text-zinc-400">Open it from your home screen. No store needed.</p>
+          <p className="font-semibold text-white">{card.title}</p>
+          <p className="text-sm text-zinc-400">{card.subtitle}</p>
         </div>
         {!installed && <button type="button" onClick={install} disabled={busy} className="min-h-[48px] px-5 rounded-xl bg-gradient-logo text-white font-semibold flex items-center justify-center gap-2 w-full sm:w-auto disabled:opacity-60">
-          <Download size={18} aria-hidden="true" />{busy ? 'Opening Chrome…' : 'Install on Android (Chrome)'}
+          <Download size={18} aria-hidden="true" />{busy ? 'Opening Chrome…' : card.androidLabel}
         </button>}
-        {!installed && <button type="button" onClick={() => setHelp(true)} className="min-h-[48px] px-5 rounded-xl bg-zinc-800 text-white font-semibold flex items-center justify-center gap-2 w-full sm:w-auto">Add to iPhone / iPad</button>}
-        {!installed && <button type="button" onClick={() => setHelp(true)} className="min-h-[44px] px-5 rounded-xl text-zinc-300 underline text-sm w-full sm:w-auto">How to install</button>}
-        {apkAvailable && <a href={APK_URL} className="min-h-[48px] px-5 rounded-xl bg-zinc-800 text-white font-semibold flex items-center justify-center gap-2 w-full sm:w-auto">Download Android APK</a>}
-        {apkAvailable && <p className="w-full text-xs text-zinc-400">APK is for Android only. Your phone will ask you to confirm installation. On iPhone or iPad, use Add to Home Screen instead.</p>}
+        {!installed && <button type="button" onClick={() => setHelp(true)} className="min-h-[48px] px-5 rounded-xl bg-zinc-800 text-white font-semibold flex items-center justify-center gap-2 w-full sm:w-auto">{card.iphoneLabel}</button>}
+        {!installed && <button type="button" onClick={() => setHelp(true)} className="min-h-[44px] px-5 rounded-xl text-zinc-300 underline text-sm w-full sm:w-auto">{card.helpLabel}</button>}
+        {apkAvailable && <a href={apkHref} className="min-h-[48px] px-5 rounded-xl bg-zinc-800 text-white font-semibold flex items-center justify-center gap-2 w-full sm:w-auto">{card.apkLabel}</a>}
+        {apkAvailable && <p className="w-full text-xs text-zinc-400">{card.apkNote}</p>}
         {message && <p role="status" className="w-full text-sm text-zinc-300">{message}</p>}
       </div>
       <dialog ref={dialog} hidden={!help} aria-labelledby="vibesave-install-title" onCancel={() => setHelp(false)} onClose={() => setHelp(false)} className="rounded-2xl bg-zinc-900 text-white border border-zinc-700 p-6 w-[90vw] max-w-md max-h-[85vh] overflow-y-auto backdrop:bg-black/70">
@@ -78,12 +80,12 @@ export default function InstallApp() {
           <h2 id="vibesave-install-title" className="font-semibold text-lg">Install VibeSave</h2>
           <button type="button" autoFocus onClick={() => setHelp(false)} aria-label="Close installation instructions" className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl bg-zinc-800"><X size={20} /></button>
         </div>
-        <p className="text-sm text-zinc-300 mb-3">Open vibesave.xyz directly in your phone browser, not inside another app.</p>
+        <p className="text-sm text-zinc-300 mb-3">{card.helpIntro}</p>
         <p className="font-medium mb-2">Android · Google Chrome</p>
-        <ol className="list-decimal pl-5 text-sm text-zinc-300 space-y-2"><li>Tap Chrome’s three-dot menu (⋮).</li><li>Choose <strong>Add to home screen</strong> or <strong>Install app</strong>.</li><li>Confirm to add VibeSave with its logo.</li></ol>
+        <ol className="list-decimal pl-5 text-sm text-zinc-300 space-y-2">{card.androidSteps.split('\n').filter(s => s.trim()).map((step, i) => <li key={i}>{step}</li>)}</ol>
         <p className="font-medium mt-5 mb-2">iPhone or iPad</p>
-        <p className="text-sm text-zinc-300">Open VibeSave in Safari, tap Share, then Add to Home Screen.</p>
-        <p className="text-xs text-zinc-400 mt-5">Menu names vary by browser. VibeSave still needs an internet connection.</p>
+        <p className="text-sm text-zinc-300">{card.iphoneText}</p>
+        {card.footnote && <p className="text-xs text-zinc-400 mt-5">{card.footnote}</p>}
       </dialog>
     </section>
   );
