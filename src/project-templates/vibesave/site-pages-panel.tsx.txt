@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { cloudFetch } from '../lib/pellux-cloud';
 import defaults from '../lib/sitePages';
-import { PageBody, PrivacyDisclosure } from './PageBody';
+import { PageBody } from './PageBody';
 const labels = { privacy: 'Privacy Policy', about: 'About', contact: 'Contact Us' };
 export default function SitePagesPanel() {
   const [pages, setPages] = useState(defaults);
@@ -25,7 +25,7 @@ export default function SitePagesPanel() {
   };
   return <section id="site-pages" className="scroll-mt-24 mb-8 border-b border-zinc-800 pb-8">
     <h2 className="text-xl font-semibold mb-2">Pages & business information</h2>
-    <p className="text-sm text-zinc-400 mb-4">Edit the text visitors see. Required privacy information stays visible below your Privacy Policy text. Text only — no scripts or HTML.</p>
+    <p className="text-sm text-zinc-400 mb-4">Edit the text visitors see. Text only — no scripts or HTML.</p>
     {loading ? <p role="status">Loading pages…</p> : <div className="space-y-6">{(Object.keys(labels) as (keyof typeof defaults)[]).map(page => <fieldset key={page} disabled={!!busy || !loaded} className="min-w-0 border border-zinc-700 rounded-2xl p-4 space-y-3">
       <legend className="px-2 font-semibold">{labels[page]}</legend>
       <label className="block text-sm">{labels[page]} title<input maxLength={100} value={pages[page].title} onChange={e => setPages({ ...pages, [page]: { ...pages[page], title: e.target.value } })} className="block w-full min-w-0 mt-1 bg-zinc-800 border border-zinc-700 rounded-xl p-3" /></label>
@@ -34,7 +34,6 @@ export default function SitePagesPanel() {
         <p className="text-xs uppercase tracking-wide text-zinc-500">Live preview · not saved yet</p>
         <h3 className="text-2xl font-semibold">{pages[page].title || 'Untitled'}</h3>
         <PageBody body={pages[page].body} />
-        {page === 'privacy' && <PrivacyDisclosure />}
       </div>
       <button onClick={() => save(page)} className="min-h-[44px] px-5 rounded-xl bg-gradient-logo text-white font-semibold disabled:opacity-60">{busy === page ? 'Saving…' : 'Save ' + labels[page]}</button>
     </fieldset>)}</div>}

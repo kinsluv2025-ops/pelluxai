@@ -14,14 +14,5 @@ export function PageBody({ body }: { body: string }) {
   return <div className="space-y-4 text-zinc-300 whitespace-pre-wrap break-words">{body.split(/\n\s*\n/).map((text, i) => <p key={i}>{render(text)}</p>)}</div>;
 }
 export function PrivacyDisclosure() {
-  return <section className="mt-6 space-y-4 text-zinc-300 break-words">
-    <h2 className="text-xl font-semibold text-white">How this site handles information</h2>
-    <p>Pellux Cloud hosts VibeSave and keeps the owner's sign-in information and any signed-in download history. Download lookups send your video link to the selected public download services, including Tikmate, Tikwm and Cobalt for TikTok. Video files pass through your browser; VibeSave does not keep a copy of those files. We record download attempts and their platform, result and short error reason to improve reliability.</p>
-    <p>Lovable's visitor analytics uses no cookies, stores nothing on your device, does not keep IP addresses and does not identify visitors. It records pages visited, where visitors came from, country, browser, operating system and device type, time on page, page speed, errors and permitted clicks. Detailed data is kept for 90 days and daily summaries for a year.</p>
-    <p>Lovable collects this data for us. <a href="https://lovable.dev/privacy" target="_blank" rel="noopener noreferrer" className="text-blue-400 underline">Lovable's privacy policy</a> explains how it handles it.</p>
-    <p>We record clicks and other actions for every visitor, unless your browser sends a Global Privacy Control signal. The consent defaults in this page currently hold optional interaction reports back unless an existing saved choice permits them. We count basic visit statistics for every visitor: pages visited, time on page, page speed and errors. This uses no cookies and does not identify you.</p>
-    <p>The page reads any existing consent choice saved in your browser. It currently does not display a consent panel. Browser privacy signals can further restrict optional interaction reporting.</p>
-    <p>HilltopAds advertising scripts load on this page and receive browser and device information. They may use cookies to display and measure ads. Our own basic visit statistics also record a page's random visit identifier, path, country, device type and referring address.</p>
-    <p>Our hosting provider sets one strictly necessary cookie. It makes sure every page you load comes from the same version of the site. It holds no information about you and expires within 7 days.</p>
-  </section>;
+  return null;
 }
