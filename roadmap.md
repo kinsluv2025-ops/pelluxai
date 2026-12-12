@@ -1,5 +1,10 @@
 # Pellux AI roadmap
 
+## TikTok lookup reliability
+- [x] Add independent Tikmate resolution with existing backups and bounded TikTok-only redirects.
+- [x] Verify 16 tests and the supplied video through the server; full 3,579,831-byte H.264/AAC MP4 confirmed.
+- [ ] Publish and check the same TikTok lookup on vibesave.xyz.
+
 ## VibeSave branded X attachments
 - [x] Keep X attachment downloads on the visitor's domain; binary attachment delivery verified against the real video locally, 56 regression tests pass.
 - [x] Supplied X post saved 13,808,371 bytes on live vibesave.xyz with an iPhone browser identity, without another page; ffprobe confirms H.264/AAC, 720×1280, 59.443 seconds. Local and live file bytes match.

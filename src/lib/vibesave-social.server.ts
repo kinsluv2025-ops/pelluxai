@@ -60,6 +60,21 @@ async function tiktokLookup(url: string, fetcher: typeof fetch, post: boolean) {
 }
 
 async function tiktok(original: string, fetcher: typeof fetch) {
+  // Independent resolver first; failures fall through to Tikwm, then Cobalt.
+  try {
+    const r = await fetcher("https://api.tikmate.app/api/lookup", {
+      method: "POST", redirect: "manual", signal: AbortSignal.timeout(12_000),
+      headers: { Accept: "application/json", "Content-Type": "application/x-www-form-urlencoded", "User-Agent": UA },
+      body: new URLSearchParams({ url: original }).toString(),
+    });
+    const j: any = r.ok ? await r.json().catch(() => null) : null;
+    if (j?.success !== false && typeof j?.token === "string" && /^[A-Za-z0-9_-]{1,4096}$/.test(j.token) && /^\d{1,30}$/.test(String(j?.id ?? ""))) {
+      return { id: String(j.id), text: "TikTok video", title: "TikTok video",
+        author: String(j.author_name ?? "TikTok"), username: String(j.author_id ?? "tiktok"), avatar: safeMedia(j.avatar) ?? "",
+        timestamp: "", likes: Number(j.like_count) || 0, retweets: Number(j.share_count) || 0,
+        media: [`https://tikmate.app/download/${encodeURIComponent(j.token)}/${j.id}.mp4`] };
+    }
+  } catch { /* Independent resolver unavailable; retain existing backups. */ }
   const url = await expandTikTok(original, fetcher);
   // Try the full link, then the original share link, then the form-post variant.
   const attempts: [string, boolean][] = [[url, false], ...(url !== original ? [[original, false] as [string, boolean]] : []), [original, true]];
