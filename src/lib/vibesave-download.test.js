@@ -49,16 +49,23 @@ describe("VibeSave in-page video saving", () => {
     const code = transform(saverSource, { transforms: ["typescript", "jsx", "imports"] }).code;
     const module = { exports: {} };
     vm.runInNewContext(code, { module, exports: module.exports, require: () => ({}), document });
-    module.exports.saveFileToDevice({ name: "vibesave-1.mp4" }, "blob:x");
+    expect(module.exports.saveFileToDevice({ name: "vibesave-1.mp4" }, "blob:x", false)).toBe(true);
     expect(links[0].clicked).toBe(true);
     expect(links[0].download).toBe("vibesave-1.mp4");
     expect(links[0].target).toBeUndefined();
+    // iPhone/iPad never open an in-memory link, which shows a black, unplayable screen.
+    expect(module.exports.saveFileToDevice({ name: "vibesave-1.mp4" }, "blob:x", true)).toBe(false);
+    expect(links.length).toBe(1);
+    module.exports.openAttachment("https://pelluxai.com/api/public/vibesave-file?id=1");
+    expect(links[1].href.startsWith("blob:")).toBe(false);
+    expect(links[1].download).toBeUndefined();
   });
   it("detects iPhone and iPad (including desktop-mode iPad) only", () => {
     expect(saver.isAppleMobile({ userAgent: "iPhone", platform: "iPhone" })).toBe(true);
     expect(saver.isAppleMobile({ userAgent: "Mac", platform: "MacIntel", maxTouchPoints: 5 })).toBe(true);
     expect(saver.isAppleMobile({ userAgent: "Mac", platform: "MacIntel", maxTouchPoints: 0 })).toBe(false);
     expect(saver.isAppleMobile({ userAgent: "Android", platform: "Linux" })).toBe(false);
+    expect(saver.isAppleMobile({ userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15", platform: "", maxTouchPoints: 5 })).toBe(true);
   });
 });
 

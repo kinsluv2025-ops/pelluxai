@@ -16,8 +16,17 @@ export const SAVE_ERRORS = {
   empty: 'The video file came back empty. Look up the post again, then retry.',
 };
 
+// Every iPhone/iPad browser (Safari, Chrome, Telegram, desktop-mode iPad) runs on WebKit, which opens in-memory video links in a broken player.
 export function isAppleMobile(nav: { userAgent: string; platform?: string; maxTouchPoints?: number } = navigator) {
-  return /iPhone|iPad|iPod/.test(nav.userAgent) || (nav.platform === 'MacIntel' && (nav.maxTouchPoints || 0) > 1);
+  const touch = (nav.maxTouchPoints || 0) > 1;
+  return /iPhone|iPad|iPod/.test(nav.userAgent) || (touch && (nav.platform === 'MacIntel' || /Macintosh/.test(nav.userAgent)));
+}
+
+/** Opens the server attachment link in this page, so the browser shows its own Download prompt. */
+export function openAttachment(url: string) {
+  const link = document.createElement('a');
+  link.href = url; link.rel = 'noopener noreferrer'; link.referrerPolicy = 'no-referrer';
+  link.style.display = 'none'; document.body.appendChild(link); link.click(); link.remove();
 }
 
 export function formatSize(bytes: number) {
@@ -66,8 +75,9 @@ export async function fetchVideoFile(mediaUrl: string, id: string, onProgress: (
   throw new Error(SAVE_ERRORS[failure]);
 }
 
-/** Saves an in-memory file through a same-page download link; the page stays open. */
-export function saveFileToDevice(file: File, url: string) {
+/** Saves an in-memory file through a same-page download link; never on iPhone/iPad, where it opens a black player. */
+export function saveFileToDevice(file: File, url: string, apple = isAppleMobile()) {
+  if (apple) return false;
   const link = document.createElement('a');
   link.href = url;
   link.download = file.name;
@@ -76,6 +86,7 @@ export function saveFileToDevice(file: File, url: string) {
   document.body.appendChild(link);
   link.click();
   link.remove();
+  return true;
 }
 
 export function canShareFile(file: File) {
@@ -155,13 +166,11 @@ export function VideoSaveStatus({ state, onRetry, onDismiss }: { state: SaveStat
 
   const shareable = canShareFile(state.file);
   const apple = !state.autoSaved;
-  const showSave = !apple || !!state.directUrl || !shareable;
+  // iPhone/iPad never get an in-memory link: X uses the server download, other sites use the share sheet.
+  const showSave = !apple || !!state.directUrl;
   const saveToDevice = () => {
-    if (apple && state.directUrl) {
-      const link = document.createElement('a');
-      link.href = state.directUrl; link.rel = 'noopener noreferrer'; link.referrerPolicy = 'no-referrer';
-      link.style.display = 'none'; document.body.appendChild(link); link.click(); link.remove();
-    } else saveFileToDevice(state.file, state.url);
+    if (apple) { if (state.directUrl) openAttachment(state.directUrl); }
+    else saveFileToDevice(state.file, state.url, false);
   };
   const share = async () => {
     setShareNote('');
@@ -177,7 +186,9 @@ export function VideoSaveStatus({ state, onRetry, onDismiss }: { state: SaveStat
           <p className="text-sm text-emerald-300/80 break-words">
             {state.autoSaved
               ? 'Your browser is saving it to this device. Check your Downloads if you don\'t see it.'
-              : shareable ? 'Tap Save video, then choose Save Video for Photos or Save to Files.' + (state.directUrl ? ' Or tap Save to device, then Download.' : '') : 'Tap Save to device, then confirm Download.'}
+              : shareable ? 'Tap Save video, then choose Save Video for Photos or Save to Files.' + (state.directUrl ? ' Or tap Save to device, then Download.' : '')
+              : state.directUrl ? 'Tap Save to device, then confirm Download. It goes to Files → Downloads.'
+              : "This in-app browser can't save videos. Tap ••• and choose Open in Safari, then try again."}
           </p>
         </div>
       </div>
