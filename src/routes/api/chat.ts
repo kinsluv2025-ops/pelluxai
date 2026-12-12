@@ -63,6 +63,14 @@ export const Route = createFileRoute("/api/chat")({
           return jsonError("Invalid request.", 400);
         }
 
+        if (data.conversationId) {
+          // SECURITY: the conversation must belong to the caller before replies are saved into it.
+          const { data: owned } = await auth.supabase
+            .from("conversations").select("id")
+            .eq("id", data.conversationId).eq("user_id", auth.userId).maybeSingle();
+          if (!owned) return jsonError("Conversation not found.", 404);
+        }
+
         const { streamChatReply } = await import("@/lib/ai/chat-stream.server");
         const { spendCredits, refundCredits, InsufficientCreditsError } = await import(
           "@/lib/credits.server"
@@ -129,6 +137,9 @@ export const Route = createFileRoute("/api/chat")({
                   if (data.conversationId) {
                     const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
                     // The conversation owner was checked before generation; only server output gets this role.
+                    const { data: stillOwned } = await supabaseAdmin.from("conversations").select("id")
+                      .eq("id", data.conversationId).eq("user_id", auth.userId).maybeSingle();
+                    if (!stillOwned) throw new Error("Your reply could not be saved. Please try again.");
                     const { error } = await supabaseAdmin.from("messages").insert({
                       conversation_id: data.conversationId, user_id: auth.userId,
                       role: "assistant", content: result.reply,

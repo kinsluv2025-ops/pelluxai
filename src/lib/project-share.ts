@@ -25,6 +25,14 @@ export function applyProjectShare(html: string, project: ShareProject): string {
   return /<\/head>/i.test(cleaned) ? cleaned.replace(/<\/head>/i, `${metadata}\n</head>`) : metadata + cleaned;
 }
 
+const TRUSTED_IMAGE_HOSTS = /^(?:[a-z0-9-]+\.)*pelluxai\.(?:com|lovable\.app)$|^cadlirbnclqdlpezsraf\.supabase\.co$/;
+export function isTrustedImageUrl(url: string): boolean {
+  try {
+    const u = new URL(url);
+    return u.protocol === 'https:' && !u.username && !u.password && !u.port && TRUSTED_IMAGE_HOSTS.test(u.hostname);
+  } catch { return false; }
+}
+
 export function shareImageResponse(image: string | null): Response {
   if (!image) return new Response('No share image', { status: 404 });
   const match = image.match(/^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/);
@@ -32,6 +40,7 @@ export function shareImageResponse(image: string | null): Response {
     const bytes = Uint8Array.from(atob(match[2]), (c) => c.charCodeAt(0));
     return new Response(bytes, { headers: { 'content-type': `image/${match[1]}`, 'cache-control': 'public, max-age=60', 'x-content-type-options': 'nosniff' } });
   }
-  if (/^https:\/\//.test(image)) return Response.redirect(image, 302);
+  // Only redirect to Pellux-owned hosts and this app's file storage, never caller-chosen sites.
+  if (isTrustedImageUrl(image)) return Response.redirect(image, 302);
   return new Response('Invalid share image', { status: 404 });
 }

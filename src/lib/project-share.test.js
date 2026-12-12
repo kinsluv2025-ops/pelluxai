@@ -25,3 +25,8 @@ test('serves image bytes to crawlers without a login', async () => {
   expect(await response.text()).toBe('a');
   expect(shareImageResponse(null).status).toBe(404);
 });
+test('never redirects share images to outside sites', () => {
+  expect(shareImageResponse('https://evil.example/x.png').status).toBe(404);
+  expect(shareImageResponse('https://pelluxai.com.evil.example/x.png').status).toBe(404);
+  expect(shareImageResponse('https://pelluxai.com/x.png').status).toBe(302);
+});
