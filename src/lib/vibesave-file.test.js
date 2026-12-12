@@ -35,3 +35,12 @@ describe("public X file delivery", () => {
     expect((await handleVibeSaveFile(request(),async()=>{throw new Error("private provider detail");})).status).toBe(503);
   });
 });
+describe("public Tikmate file delivery", () => {
+  const media="https://tikmate.app/download/safe-token/7717725464789372193.mp4";
+  it("follows only the fixed Tikmate CDN and retains token and video id",async()=>{
+    let calls=0;const response=await handleVibeSaveFile(request(media),async(url)=>{calls++;if(calls===1)return new Response(null,{status:302,headers:{Location:"https://wrath.nowmvideo.com:8443/download/safe-token/7717725464789372193.bin"}});expect(url).toBe("https://wrath.nowmvideo.com:8443/download/safe-token/7717725464789372193.bin");return new Response("video",{headers:{"Content-Type":"video/mp4"}})});
+    expect(response.status).toBe(200);expect(await response.text()).toBe("video");expect(calls).toBe(2);
+  });
+  it.each(["https://tikmate.app/other.mp4","https://wrath.nowmvideo.com:8443/download/safe-token/7717725464789372193.bin","https://tikmate.app/download/../123.mp4"])("rejects unsafe initial target %s",async(url)=>{let calls=0;expect((await handleVibeSaveFile(request(url),async()=>{calls++;return new Response()})).status).toBe(400);expect(calls).toBe(0)});
+  it.each(["https://127.0.0.1/video.bin","https://evil.nowmvideo.com:8443/download/safe-token/7717725464789372193.bin","https://wrath.nowmvideo.com:8443/download/other/7717725464789372193.bin","https://wrath.nowmvideo.com:8443/download/safe-token/999.bin","https://video.twimg.com/video.mp4"])("rejects redirect %s",async(url)=>{let calls=0;expect((await handleVibeSaveFile(request(media),async()=>{calls++;return new Response(null,{status:302,headers:{Location:url}})})).status).toBe(503);expect(calls).toBe(1)});
+});

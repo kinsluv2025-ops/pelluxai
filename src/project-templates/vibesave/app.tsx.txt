@@ -1,3 +1,4 @@
+import SitePagesPanel from './components/SitePagesPanel';
 import { CookieConsent, ConsentedScripts, PrivacyPolicy } from './components/CookieConsent';
 import SiteFooter from './components/SiteFooter';
 import InstallApp from './components/InstallApp';
@@ -658,11 +659,13 @@ function VibeSaveApp() {
             <div className="grid grid-cols-3 gap-3 mb-8">
               <button onClick={() => document.getElementById('signin-settings')?.scrollIntoView({ behavior: 'smooth' })} className="py-4 rounded-2xl bg-gradient-logo text-white font-semibold text-sm">Sign-in settings</button>
               <button onClick={() => document.getElementById('hilltopads')?.scrollIntoView({ behavior: 'smooth' })} className="py-4 rounded-2xl bg-gradient-logo text-white font-semibold text-sm">HilltopAds</button>
+              <button onClick={() => document.getElementById('site-pages')?.scrollIntoView({ behavior: 'smooth' })} className="py-4 rounded-2xl bg-gradient-logo text-white font-semibold text-sm">Privacy, About & Contact</button>
               <button onClick={() => document.getElementById('social-links')?.scrollIntoView({ behavior: 'smooth' })} className="py-4 rounded-2xl bg-gradient-logo text-white font-semibold text-sm">Social links</button>
             </div>
             <ApkPanel />
             <div id="hilltopads" className="scroll-mt-24"><HilltopAdsPanel /></div>
             <SignInSettings adminEmail={user?.email} />
+            <SitePagesPanel />
             <div id="social-links" className="scroll-mt-24"><SocialLinksPanel /></div>
             <section className="mb-8 border-b border-zinc-800 pb-8" data-testid="visitors-panel">
               <div className="flex flex-wrap items-center justify-between gap-3 mb-5">

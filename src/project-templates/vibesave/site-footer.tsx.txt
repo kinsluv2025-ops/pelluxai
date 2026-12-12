@@ -1,28 +1,11 @@
 import { useState } from 'react';
+import PAGES from '../lib/sitePages';
+import { PageBody } from './PageBody';
 
 const NAMES: any = { instagram: 'Instagram', tiktok: 'TikTok', x: 'X', youtube: 'YouTube', facebook: 'Facebook', telegram: 'Telegram', whatsapp: 'WhatsApp', website: 'Website' };
 
 const EMAIL = 'support@vibesave.xyz';
 const ADDRESS = 'Corso Luigi Andare Martinetti No Genova 116';
-const PAGES: Record<string, { title: string; body: string[] }> = {
-  privacy: { title: 'Privacy Policy', body: [
-    'VibeSave lets you download public videos from X (Twitter). We do not store the videos you download.',
-    'We count visits and downloads to improve the site. Advertising partners may use cookies to show ads. You can change this under Privacy and cookie settings.',
-    'If you sign in, we keep your email address only to run your account.',
-    'Questions about your data? Email ' + EMAIL + '.',
-    'VibeSave, ' + ADDRESS + '.',
-  ] },
-  about: { title: 'About VibeSave', body: [
-    'VibeSave is a free tool for saving public X (Twitter) videos to your phone or computer.',
-    'Paste a post link, tap Download, and the video is saved in the best quality available.',
-    'VibeSave, ' + ADDRESS + '.',
-  ] },
-  contact: { title: 'Contact Us', body: [
-    'Need help or have a request? We usually reply within 2 business days.',
-    'Email: ' + EMAIL,
-    'Address: VibeSave, ' + ADDRESS,
-  ] },
-};
 
 const TOOLS = [
   { key: 'x', label: 'X Video Downloader', bg: 'from-zinc-800 to-black', icon: 'M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z' },
@@ -72,9 +55,9 @@ export default function SiteFooter({ socials }: { socials: any[] }) {
       </div>
       {page && (
         <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-6" onClick={() => setOpen(null)}>
-          <div className="bg-zinc-900 rounded-3xl p-6 max-w-md w-full text-left" onClick={e => e.stopPropagation()}>
+          <div role="dialog" aria-modal="true" aria-label={page.title} className="bg-zinc-900 rounded-3xl p-6 max-w-md w-full text-left max-h-[85dvh] overflow-y-auto" onClick={e => e.stopPropagation()}>
             <h2 className="text-xl font-bold mb-4">{page.title}</h2>
-            {page.body.map((p, i) => <p key={i} className="text-zinc-300 mb-3">{p.includes(EMAIL) ? <>{p.split(EMAIL)[0]}<a href={'mailto:' + EMAIL} className="text-blue-400 underline">{EMAIL}</a>{p.split(EMAIL)[1]}</> : p}</p>)}
+            <PageBody body={page.body} />
             <button onClick={() => setOpen(null)} className="mt-2 w-full bg-white text-black rounded-2xl py-3 font-semibold">Close</button>
           </div>
         </div>

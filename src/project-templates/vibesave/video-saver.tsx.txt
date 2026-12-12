@@ -37,7 +37,7 @@ export function formatSize(bytes: number) {
 
 export function videoSources(mediaUrl: string, id: string) {
   const sources = [mediaUrl];
-  if (new URL(mediaUrl).hostname === 'video.twimg.com') {
+  if (['video.twimg.com', 'tikmate.app'].includes(new URL(mediaUrl).hostname)) {
     sources.push(FILE_ENDPOINT + '?url=' + encodeURIComponent(mediaUrl) + '&id=' + encodeURIComponent(id));
   }
   return sources;

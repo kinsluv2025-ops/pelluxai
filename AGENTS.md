@@ -53,3 +53,6 @@
 - Builder text tries own OpenAI/Gemini/Grok keys before gateway (not when Claude chosen) to avoid gateway stalls.
 - VibeSave videos download inside the page (`VideoSaver.tsx`, streamed with progress) and save from memory: auto-saved on Android/desktop, a tap on Save video (share sheet) or Save to device on iPhone/iPad because the long fetch loses Safari's tap permission; never open a new tab, and history is recorded only after the file arrives.
 - VibeSave X downloads omit referrers and fall back to a streamed public MP4 endpoint restricted to video.twimg.com, validating every redirect to prevent arbitrary URL fetching.
+
+- VibeSave information pages are plain-text source data in project_files, edited through owner-verified app-admin actions with bounded input and optimistic conflict checks; mandatory privacy disclosures render separately so editing cannot erase them.
+- VibeSave Tikmate media uses the attachment fallback when browser CORS blocks its first hop; only the exact validated Tikmate path and fixed CDN token/id redirect are fetched, never arbitrary hosts.

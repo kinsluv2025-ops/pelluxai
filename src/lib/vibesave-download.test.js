@@ -108,3 +108,9 @@ describe("VibeSave download history", () => {
     expect(c.saves[0].videoId).toBe("123");
   });
 });
+
+it("retries Tikmate CORS failures through the restricted attachment service",async()=>{
+ const media="https://tikmate.app/download/token/123.mp4", seen=[];
+ const file=await saver.fetchVideoFile(media,"123",()=>{},async(url)=>{seen.push(url);if(seen.length===1)throw new TypeError("CORS blocked");return stream(["complete video"],{"content-type":"application/octet-stream"})});
+ expect(seen[1]).toBe("/api/public/vibesave-file?url="+encodeURIComponent(media)+"&id=123");expect(file.size).toBe(14);expect(file.type).toBe("video/mp4");
+});

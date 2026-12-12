@@ -1,9 +1,15 @@
 # Pellux AI roadmap
 
+## VibeSave editable information pages
+- [x] Add owner-only Privacy Policy, About and Contact Us editing in Admin and apply it to the saved VibeSave app.
+- [x] 71 regression tests pass; phone/tablet Admin controls and save feedback checked with isolated responses, and all three public pages checked live. Repaired preview prepares the real 3,579,831-byte TikTok MP4 for native sharing without navigation; Safari sheet simulated, not physical.
+- [ ] Publish the new Admin actions and Tikmate file fallback, then verify the repaired live saving; the existing published resolver is confirmed working.
+- [ ] Confirm Photos/Files saving on a physical iPhone Safari; requires the owner’s device. Owner-authenticated Admin saving was not checked because the requesting user has no matching app session.
+
 ## TikTok lookup reliability
 - [x] Add independent Tikmate resolution with existing backups and bounded TikTok-only redirects.
 - [x] Verify 16 tests and the supplied video through the server; full 3,579,831-byte H.264/AAC MP4 confirmed.
-- [ ] Publish and check the same TikTok lookup on vibesave.xyz.
+- [x] Published TikTok lookup on pelluxai.com returns the supplied link; downloaded and validated 3,579,831-byte H.264/AAC MP4 with an iPhone browser identity.
 
 ## VibeSave branded X attachments
 - [x] Keep X attachment downloads on the visitor's domain; binary attachment delivery verified against the real video locally, 56 regression tests pass.
