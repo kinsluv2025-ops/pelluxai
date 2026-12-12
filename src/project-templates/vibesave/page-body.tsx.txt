@@ -1,5 +1,17 @@
 export function PageBody({ body }: { body: string }) {
-  return <div className="space-y-4 text-zinc-300 whitespace-pre-wrap break-words">{body.split(/\n\s*\n/).map((text, i) => <p key={i}>{text}</p>)}</div>;
+  const EMAIL_RE = /[\w.+-]+@[\w-]+\.[\w.-]+/g;
+  const render = (text: string) => {
+    const found = text.match(EMAIL_RE) || [];
+    if (found.length === 0) return text;
+    const pieces = text.split(EMAIL_RE);
+    const out: any[] = [];
+    pieces.forEach((piece, i) => {
+      out.push(piece);
+      if (found[i]) out.push(<a key={'e' + i} href={'mailto:' + found[i]} className="text-blue-400 underline">{found[i]}</a>);
+    });
+    return out;
+  };
+  return <div className="space-y-4 text-zinc-300 whitespace-pre-wrap break-words">{body.split(/\n\s*\n/).map((text, i) => <p key={i}>{render(text)}</p>)}</div>;
 }
 export function PrivacyDisclosure() {
   return <section className="mt-6 space-y-4 text-zinc-300 break-words">
