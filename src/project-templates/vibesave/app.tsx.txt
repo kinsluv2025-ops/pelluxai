@@ -658,7 +658,7 @@ function VibeSaveApp() {
 
             <div className="grid grid-cols-3 gap-3 mb-8">
               <button onClick={() => document.getElementById('signin-settings')?.scrollIntoView({ behavior: 'smooth' })} className="py-4 rounded-2xl bg-gradient-logo text-white font-semibold text-sm">Sign-in settings</button>
-              <button onClick={() => document.getElementById('hilltopads')?.scrollIntoView({ behavior: 'smooth' })} className="py-4 rounded-2xl bg-gradient-logo text-white font-semibold text-sm">HilltopAds</button>
+              <button onClick={() => document.getElementById('hilltopads')?.scrollIntoView({ behavior: 'smooth' })} className="py-4 rounded-2xl bg-gradient-logo text-white font-semibold text-sm">Ads</button>
               <button onClick={() => document.getElementById('site-pages')?.scrollIntoView({ behavior: 'smooth' })} className="py-4 rounded-2xl bg-gradient-logo text-white font-semibold text-sm">Privacy, About & Contact</button>
               <button onClick={() => document.getElementById('social-links')?.scrollIntoView({ behavior: 'smooth' })} className="py-4 rounded-2xl bg-gradient-logo text-white font-semibold text-sm">Social links</button>
             </div>

@@ -1,0 +1,95 @@
+import React, { useEffect, useState } from 'react';
+import { cloudFetch } from '../lib/pellux-cloud';
+
+async function call(path: string, body: any = {}) {
+  const res = await cloudFetch(path, { method: 'POST', body: JSON.stringify(body) });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || data.error) throw new Error(data.error || 'Could not save. Try again.');
+  return data;
+}
+
+const HilltopAdsPanel: React.FC = () => {
+  const [meta, setMeta] = useState('');
+  const [ads, setAds] = useState('');
+  const [files, setFiles] = useState<string[]>([]);
+  const [fileName, setFileName] = useState('');
+  const [fileText, setFileText] = useState('');
+  const [pub, setPub] = useState('');
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState('');
+
+  useEffect(() => {
+    call('/api/admin/tags').then((d) => {
+      setMeta(d.verification || ''); setAds(d.ads || ''); setFiles(d.files || []);
+      const m = String(d.verification || '').match(/ca-pub-\d{10,20}/); if (m) setPub(m[0].slice(3));
+    }).catch((e) => setNote(e.message));
+  }, []);
+
+  const run = async (key: string, fn: () => Promise<void>, ok: string) => {
+    setBusy(key); setNote('');
+    try { await fn(); setNote(ok); } catch (e: any) { setNote(e.message); } finally { setBusy(''); }
+  };
+
+  const setupAdsense = async () => {
+    const id = pub.trim().replace(/^ca-/, '');
+    if (!/^pub-\d{10,20}$/.test(id)) throw new Error('Enter a publisher ID like pub-1234567890123456.');
+    const client = 'ca-' + id;
+    const cleanMeta = meta.replace(/<meta[^>]*google-adsense-account[^>]*>\s*/gi, '').trim();
+    const nextMeta = (cleanMeta ? cleanMeta + '\n' : '') + `<meta name="google-adsense-account" content="${client}" />`;
+    const cleanAds = ads.replace(/<script[^>]*adsbygoogle\.js[^>]*>\s*<\/script>\s*/gi, '').trim();
+    const nextAds = (cleanAds ? cleanAds + '\n' : '') + `<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${client}" crossorigin="anonymous"></script>`;
+    let current = '';
+    try { const r = await fetch('/ads.txt', { cache: 'no-store' }); const t = r.ok ? await r.text() : ''; if (!/<html/i.test(t)) current = t; } catch {}
+    const lines = current.split(/\r?\n/).filter((l) => l.trim() && !/^google\.com\s*,/i.test(l.trim()));
+    lines.push(`google.com, ${id}, DIRECT, f08c47fec0942fa0`);
+    await call('/api/admin/tags/save', { section: 'verification', content: nextMeta });
+    await call('/api/admin/tags/save', { section: 'ads', content: nextAds });
+    const d = await call('/api/admin/tags/file', { name: 'ads.txt', content: lines.join('\n') + '\n' });
+    setMeta(nextMeta); setAds(nextAds); setFiles(d.files || []); setPub(id);
+  };
+
+  const pick = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0]; if (!f) return;
+    setFileName(f.name); f.text().then(setFileText);
+  };
+
+  const box = 'w-full bg-zinc-800 border border-zinc-700 rounded-2xl px-4 py-3 text-sm font-mono text-white outline-none min-h-[80px]';
+  const btn = 'px-4 py-2 rounded-2xl text-sm font-medium bg-gradient-logo text-white disabled:opacity-60';
+  const field = 'w-full bg-zinc-800 border border-zinc-700 rounded-2xl px-4 py-2.5 text-sm text-white outline-none';
+
+  return (
+    <section className="mb-8 border-b border-zinc-800 pb-8" data-testid="hilltopads-panel">
+      <div className="text-sm font-medium text-zinc-400 mb-4">ADS · ADSENSE, HILLTOPADS & OTHERS</div>
+      {note && <p className="mb-4 text-sm text-zinc-300" role="status">{note}</p>}
+
+      <div className="mb-6 rounded-2xl border border-zinc-700 p-4">
+        <div className="flex items-center justify-between mb-2">
+          <div className="text-sm font-semibold text-white">Google AdSense</div>
+          <a href="https://adsense.google.com" target="_blank" rel="noreferrer" className="text-xs text-primary-light underline">Open AdSense</a>
+        </div>
+        <label htmlFor="adsense-pub" className="block text-xs text-zinc-500 mb-1.5">Publisher ID</label>
+        <input id="adsense-pub" value={pub} onChange={(e) => setPub(e.target.value)} placeholder="pub-1234567890123456" className={field} />
+        <p className="mt-2 text-xs text-zinc-500">One tap adds the AdSense verification tag, ad script and ads.txt line. Other networks stay as they are.</p>
+        <button disabled={!!busy || !pub.trim()} onClick={() => run('adsense', setupAdsense, 'AdSense is set up. Request a review in AdSense.')} className={btn + ' mt-3'}>{busy === 'adsense' ? 'Setting up…' : 'Set up AdSense'}</button>
+      </div>
+
+      <label className="block text-xs text-zinc-500 mb-1.5">Verification tags (any ad network)</label>
+      <textarea value={meta} onChange={(e) => setMeta(e.target.value)} className={box} placeholder='<meta name="..." content="..." />' />
+      <button disabled={!!busy} onClick={() => run('meta', () => call('/api/admin/tags/save', { section: 'verification', content: meta }), 'Verification tags saved.')} className={btn + ' mt-2 mb-6'}>{busy === 'meta' ? 'Saving…' : 'Save verification tags'}</button>
+
+      <label className="block text-xs text-zinc-500 mb-1.5">Root text files (ads.txt or verification .txt)</label>
+      <input type="file" accept=".txt,text/plain" onChange={pick} className="block text-sm text-zinc-400 mb-2" />
+      <input value={fileName} onChange={(e) => setFileName(e.target.value)} placeholder="ads.txt" className={field + ' mb-2'} />
+      <textarea value={fileText} onChange={(e) => setFileText(e.target.value)} className={box} placeholder="File contents" />
+      <button disabled={!!busy || !fileName} onClick={() => run('file', async () => { const d = await call('/api/admin/tags/file', { name: fileName, content: fileText }); setFiles(d.files || []); }, 'File saved.')} className={btn + ' mt-2'}>{busy === 'file' ? 'Uploading…' : 'Save file'}</button>
+      {files.length > 0 && <ul className="mt-3 mb-6 text-xs text-zinc-400 space-y-1">{files.map((f) => <li key={f}>/{f}</li>)}</ul>}
+      {!files.length && <div className="mb-6" />}
+
+      <label className="block text-xs text-zinc-500 mb-1.5">Ad snippets — HilltopAds, AdSense or any other network</label>
+      <textarea value={ads} onChange={(e) => setAds(e.target.value)} className={box + ' min-h-[140px]'} placeholder="Paste ad scripts here, one network after another" />
+      <button disabled={!!busy} onClick={() => run('ads', () => call('/api/admin/tags/save', { section: 'ads', content: ads }), 'Ad snippets saved.')} className={btn + ' mt-2'}>{busy === 'ads' ? 'Saving…' : 'Save ad snippets'}</button>
+    </section>
+  );
+};
+
+export default HilltopAdsPanel;
