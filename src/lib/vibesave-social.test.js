@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { socialPlatform, resolveSocialVideo, expandTikTok } from "./vibesave-social.server";
+import { socialPlatform, resolveSocialVideo, expandTikTok, instasaveLink } from "./vibesave-social.server";
 describe("VibeSave other platforms", () => {
   it.each([["https://www.tiktok.com/@a/video/1","tiktok"],["https://www.instagram.com/reel/x/","instagram"],["https://fb.watch/x","facebook"]])("detects %s", (u,p) => expect(socialPlatform(u).platform).toBe(p));
   it.each(["https://evil.com/tiktok.com","https://youtu.be/abc","https://tiktok.com.evil.test/a"])("rejects %s", (u) => expect(() => socialPlatform(u)).toThrow());
@@ -42,5 +42,10 @@ describe("VibeSave other platforms", () => {
     const f = async (endpoint) => { calls.push(endpoint); return new Response(null, { status: 302, headers: { location: "https://evil.test/" } }); };
     expect(await expandTikTok(url, f)).toBe(url);
     expect(calls).toEqual([url]);
+  });
+  it("reads the InstaSave video link from its HTML reply, skipping the thumbnail", () => {
+    const raw = "x=\'<img\\x20src=\\x22https://cdn.instasave.website/?token=h.eyJmaWxlbmFtZSI6ImEuanBnIn0.s\\x22><a\\x20href=\\x22https://cdn.instasave.website/?token=h.eyJmaWxlbmFtZSI6ImEubXA0In0.s\\x22>\'";
+    expect(instasaveLink(raw)).toBe("https://cdn.instasave.website/?token=h.eyJmaWxlbmFtZSI6ImEubXA0In0.s");
+    expect(instasaveLink('<a href="https://evil.test/?token=h.eyJmaWxlbmFtZSI6ImEubXA0In0.s">')).toBeNull();
   });
 });

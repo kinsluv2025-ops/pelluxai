@@ -122,6 +122,18 @@ async function facebook(url: string, fetcher: typeof fetch) {
   return { id: idFor(url), text: title || "Facebook video", title: title.slice(0, 100) || "Facebook video", author: "Facebook", username: "facebook", avatar: "", timestamp: "", likes: 0, retweets: 0, media: [media] };
 }
 
+// InstaSave now answers with an escaped HTML snippet; take only its fixed-CDN video link.
+export function instasaveLink(raw: string) {
+  const text = raw.replace(/\\x([0-9a-fA-F]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16)));
+  for (const m of text.matchAll(/href="(https:\/\/cdn\.instasave\.website\/\?token=[A-Za-z0-9._-]+)"/g)) {
+    try {
+      const payload = JSON.parse(atob(m[1].split("token=")[1].split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+      if (/\.mp4$/i.test(String(payload?.filename ?? ""))) return m[1];
+    } catch { /* skip */ }
+  }
+  return null;
+}
+
 async function instagram(url: string, fetcher: typeof fetch) {
   // Keyless Instagram services tried in order before the shared fallback.
   const tries: [string, RequestInit][] = [
@@ -131,8 +143,9 @@ async function instagram(url: string, fetcher: typeof fetch) {
   for (const [endpoint, init] of tries) {
     try {
       const r = await fetcher(endpoint, { ...init, redirect: "manual", signal: AbortSignal.timeout(20_000) });
-      const j: any = await r.json().catch(() => null);
-      const media = safeMedia(j?.data?.videoUrl ?? j?.videoUrl ?? j?.url ?? j?.media?.[0]?.url ?? j?.data?.[0]?.url);
+      const raw = await r.text().catch(() => "");
+      let j: any = null; try { j = JSON.parse(raw); } catch { /* HTML/JS payload */ }
+      const media = safeMedia(j?.data?.videoUrl ?? j?.videoUrl ?? j?.url ?? j?.media?.[0]?.url ?? j?.data?.[0]?.url) ?? instasaveLink(raw);
       if (media) return { id: idFor(url), text: "Instagram video", title: "Instagram video", author: "Instagram", username: "instagram", avatar: "", timestamp: "", likes: 0, retweets: 0, media: [media] };
     } catch { /* next */ }
   }
