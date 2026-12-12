@@ -17,7 +17,11 @@ export async function manageVibeSaveInstall(db: any, projectId: string, isAdmin:
     try { card = { ...card, ...(installSchema.partial().parse(JSON.parse(existing.content.replace(/^[\s\S]*?export default /, '').replace(/;\s*$/, ''))) as Partial<typeof card>) }; }
     catch { return { error: 'Saved install card could not be read. No changes were made.', status: 503 }; }
   }
-  if (input['action'] === 'install-get') return { card };
+  if (input['action'] === 'install-get') {
+    let stats = null;
+    try { stats = await (await import('./vibesave-install-events.server')).installStats(db, Number(input['days']) || 30); } catch { /* stats never block editing */ }
+    return { card, stats };
+  }
   const parsed = installSchema.safeParse(input['card']);
   if (!parsed.success) return { error: parsed.error.issues.some(i => i.path[0] === 'apkUrl') ? 'APK link must start with https://' : 'Fill in every button and instruction (keep them short).', status: 400 };
   const content = '// Saved from VibeSave Admin. Plain text only.\nexport default ' + JSON.stringify(parsed.data, null, 2) + ';\n';

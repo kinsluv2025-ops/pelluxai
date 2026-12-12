@@ -20,6 +20,15 @@ function browserGuide(): { name: string; steps: string[] } {
   return { name: 'Chrome / Edge (computer)', steps: ['Click the install icon at the right of the address bar.', 'Or open the browser menu → Install VibeSave (Edge: Apps → Install this site as an app).', 'Click Install.'] };
 }
 
+// Anonymous install analytics (event + browser name only); never delays installing.
+const TRACK_URL = APK_URL.replace(/\/api\/public\/project-apk\/(.+)$/, '/api/public/project-fn/$1/vibesave-install-event');
+function track(event: 'click' | 'instructions' | 'installed') {
+  try {
+    const guide = browserGuide().name;
+    fetch(TRACK_URL, { method: 'POST', keepalive: true, headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body: JSON.stringify({ event, guide }) }).catch(() => {});
+  } catch { /* analytics never blocks installing */ }
+}
+
 export default function InstallApp() {
   const [prompt, setPrompt] = useState<InstallPrompt | null>(null);
   const [installed, setInstalled] = useState(false);
@@ -38,7 +47,7 @@ export default function InstallApp() {
     const check = () => setInstalled(standalone.matches || (navigator as Navigator & { standalone?: boolean }).standalone === true);
     check();
     const available = (event: Event) => { event.preventDefault(); setPrompt(event as InstallPrompt); };
-    const done = () => { setInstalled(true); setPrompt(null); setHelp(false); };
+    const done = () => { track('installed'); setInstalled(true); setPrompt(null); setHelp(false); };
     window.addEventListener('beforeinstallprompt', available);
     window.addEventListener('appinstalled', done);
     standalone.addEventListener?.('change', check);
@@ -63,13 +72,14 @@ export default function InstallApp() {
 
   async function install() {
     if (busy) return;
-    if (!prompt) { setHelp(true); return; }
+    track('click');
+    if (!prompt) { track('instructions'); setHelp(true); return; }
     setBusy(true);
     try {
       await prompt.prompt();
       const choice = await prompt.userChoice;
       setMessage(choice.outcome === 'accepted' ? 'Finish installation in Chrome. VibeSave will appear on your home screen.' : 'Installation cancelled. You can try again from the Chrome menu.');
-    } catch { setHelp(true); }
+    } catch { track('instructions'); setHelp(true); }
     finally { setPrompt(null); setBusy(false); }
   }
 

@@ -435,6 +435,13 @@
       "when": 1796950847946,
       "tag": "0061_vibesave_download_events",
       "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1797102576081,
+      "tag": "0062_vibesave_install_events",
+      "breakpoints": true
     }
   ]
 }

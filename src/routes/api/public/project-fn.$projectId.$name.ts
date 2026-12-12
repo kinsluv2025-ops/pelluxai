@@ -10,7 +10,7 @@ const CORS = {
 };
 const json = (b: unknown, status = 200) => Response.json(b, { status, headers: CORS });
 
-const NAMES = ["bot-control", "bot-tick", "lbank-balance", "mail-store", "app-admin", "app-data", "send-email", "app-db", "vibesave-video", "mailbox"] as const;
+const NAMES = ["bot-control", "bot-tick", "lbank-balance", "mail-store", "app-admin", "app-data", "send-email", "app-db", "vibesave-video", "vibesave-install-event", "mailbox"] as const;
 const SECRET_KEYS = new Set(["lbank_api_key", "lbank_secret_key", "api_key", "secret_key", "supabase_key", "vps_api_key"]);
 const body = z
   .object({
@@ -160,6 +160,17 @@ export const Route = createFileRoute("/api/public/project-fn/$projectId/$name")(
           const now = new Date().toISOString();
           await (mdb as any).from("project_app_rows").insert({ project_id: projectId, tbl: rules.EMAIL_LOG_TABLE, owner: acct.id, data: { to: mail.data.to, subject: mail.data.subject, status, created_at: now } });
           if (status !== "sent") return json({ ok: false, error: status }, 503);
+          return json({ ok: true });
+        }
+        if (name === "vibesave-install-event") {
+          // Anonymous install analytics for VibeSave; event + browser name only, limited per IP.
+          if (projectId !== "4cbbd551-5c10-459f-816c-90bfaa1ef40a") return json({ error: "not_found" }, 404);
+          if (limited(`${projectId}:${request.headers.get("cf-connecting-ip") ?? "anon"}:install`, 30)) return json({ ok: false }, 429);
+          const ev = await import("@/lib/vibesave-install-events.server");
+          const row = ev.cleanInstallEvent(input as Record<string, unknown>);
+          if (!row) return json({ error: "invalid_body" }, 400);
+          const { supabaseAdmin: idb } = await import("@/integrations/supabase/client.server");
+          await (idb as any).from("vibesave_install_events").insert(row);
           return json({ ok: true });
         }
         if (name === "vibesave-video" && !token) {

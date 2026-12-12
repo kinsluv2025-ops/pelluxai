@@ -46,3 +46,4 @@
 - Published project share metadata is applied only in renderPublishedHtml; public share images require is_published and expose saved banners/icons only, so private generation media stays private.
 - General and Banner controls share ProjectDescriptionEditor; owner-triggered description drafts use the typed AI Gateway SDK and require explicit saving, avoiding automatic inference or page content changes.
 - TikTok resolution tries fixed Tikmate, Tikwm and Cobalt endpoints in order; short-link expansion validates every redirect remains HTTPS on TikTok, preventing arbitrary server fetching.
+- VibeSave install analytics go to service-only `vibesave_install_events` (event click/instructions/installed + browser guide name only) via the anonymous, IP-limited `vibesave-install-event` project function; Admin totals ride on owner-only `install-get`, so no new admin route or visitor data is needed.

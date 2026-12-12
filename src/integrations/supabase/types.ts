@@ -1998,6 +1998,28 @@ export type Database = {
         }
         Relationships: []
       }
+      vibesave_install_events: {
+        Row: {
+          created_at: string
+          event: string
+          guide: string | null
+          id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          event: string
+          guide?: string | null
+          id?: string
+        }
+        Update: {
+          created_at?: string
+          event?: string
+          guide?: string | null
+          id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
