@@ -4,3 +4,4 @@
 - Cookie settings use the shared consent module and Google Consent Mode signals; basic server page-view counting remains separate from optional interaction tracking.
 
 - APK management uses the owner-authenticated project-apk HTTP route and Storage API; public downloads expose only the active APK, never project secrets, and remain separate from Chrome installation.
+- On iPhone/iPad (any WebKit browser, incl. in-app and desktop-mode iPad) never click an in-memory blob link: X saves use the server attachment link, other sites the share sheet, because WebKit opens blob videos in a black unplayable player.
