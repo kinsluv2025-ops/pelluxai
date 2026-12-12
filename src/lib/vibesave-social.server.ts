@@ -26,6 +26,8 @@ function safeMedia(u: unknown) {
   if (typeof u !== "string") return null;
   try { const x = new URL(u); return x.protocol === "https:" && !x.username && !x.password ? x.toString() : null; } catch { return null; }
 }
+// Some lookup services reject requests without a browser identity when called from the edge.
+const UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1";
 function idFor(url: string) {
   let h = 5381; for (const c of url) h = ((h << 5) + h + c.charCodeAt(0)) >>> 0; return h.toString(36);
 }
@@ -36,7 +38,7 @@ export async function expandTikTok(url: string, fetcher: typeof fetch = fetch) {
   for (let i = 0; i < 3; i++) {
     const h = new URL(cur).hostname.toLowerCase();
     if (!/^(vm|vt)\.tiktok\.com$/.test(h) && !/\/t\//.test(new URL(cur).pathname)) return cur;
-    const r = await fetcher(cur, { method: "GET", redirect: "manual", signal: AbortSignal.timeout(10_000) }).catch(() => null);
+    const r = await fetcher(cur, { method: "GET", redirect: "manual", signal: AbortSignal.timeout(10_000), headers: { "User-Agent": UA } }).catch(() => null);
     const loc = r?.headers.get("location");
     if (!loc) return cur;
     const next = new URL(loc, cur);
@@ -46,11 +48,26 @@ export async function expandTikTok(url: string, fetcher: typeof fetch = fetch) {
   return cur;
 }
 
-async function tiktok(url: string, fetcher: typeof fetch) {
-  url = await expandTikTok(url, fetcher);
-  const res = await fetcher("https://www.tikwm.com/api/?hd=1&url=" + encodeURIComponent(url), { redirect: "manual", signal: AbortSignal.timeout(20_000), headers: { Accept: "application/json" } });
+async function tiktokLookup(url: string, fetcher: typeof fetch, post: boolean) {
+  const headers: Record<string, string> = { Accept: "application/json", "User-Agent": UA };
+  const init: RequestInit = post
+    ? { method: "POST", headers: { ...headers, "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ url, hd: "1" }).toString() }
+    : { headers };
+  const endpoint = post ? "https://www.tikwm.com/api/" : "https://www.tikwm.com/api/?hd=1&url=" + encodeURIComponent(url);
+  const res = await fetcher(endpoint, { ...init, redirect: "manual", signal: AbortSignal.timeout(20_000) });
   const j: any = await res.json().catch(() => null);
-  const d = j?.code === 0 ? j.data : null;
+  return j?.code === 0 ? j.data : null;
+}
+
+async function tiktok(original: string, fetcher: typeof fetch) {
+  const url = await expandTikTok(original, fetcher);
+  // Try the full link, then the original share link, then the form-post variant.
+  const attempts: [string, boolean][] = [[url, false], ...(url !== original ? [[original, false] as [string, boolean]] : []), [original, true]];
+  let d: any = null;
+  for (const [u, post] of attempts) {
+    d = await tiktokLookup(u, fetcher, post).catch(() => null);
+    if (d && (safeMedia(d.hdplay) || safeMedia(d.play))) break;
+  }
   const media = [safeMedia(d?.hdplay), safeMedia(d?.play)].filter(Boolean) as string[];
   if (!d || !media.length) throw new Error("No downloadable TikTok video was found. Use a public video link.");
   return { id: String(d.id ?? idFor(url)), text: String(d.title ?? ""), title: String(d.title ?? "").slice(0, 100) || "TikTok video",
@@ -60,7 +77,7 @@ async function tiktok(url: string, fetcher: typeof fetch) {
 
 async function cobalt(platform: Platform, url: string, fetcher: typeof fetch) {
   const res = await fetcher("https://dwnld.nichind.dev/", { method: "POST", redirect: "manual", signal: AbortSignal.timeout(30_000),
-    headers: { Accept: "application/json", "Content-Type": "application/json" }, body: JSON.stringify({ url, videoQuality: "720" }) });
+    headers: { Accept: "application/json", "Content-Type": "application/json", "User-Agent": UA }, body: JSON.stringify({ url, videoQuality: "720" }) });
   const j: any = await res.json().catch(() => null);
   let media: string | null = null;
   if (["redirect", "tunnel", "stream"].includes(j?.status)) media = safeMedia(j.url);
