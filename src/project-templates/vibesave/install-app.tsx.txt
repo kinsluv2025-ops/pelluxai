@@ -57,7 +57,7 @@ export default function InstallApp() {
     finally { setPrompt(null); setBusy(false); }
   }
 
-  if (installed && !apkAvailable) return null;
+  if (installed) return null;
   return (
     <section aria-label="Install VibeSave app" className="max-w-screen-xl mx-auto px-6 pt-5">
       <div className="rounded-2xl border border-violet-500/30 bg-zinc-900 p-4 flex flex-wrap items-center gap-3">
@@ -67,12 +67,8 @@ export default function InstallApp() {
           <p className="text-sm text-zinc-400">{card.subtitle}</p>
         </div>
         {!installed && <button type="button" onClick={install} disabled={busy} className="min-h-[48px] px-5 rounded-xl bg-gradient-logo text-white font-semibold flex items-center justify-center gap-2 w-full sm:w-auto disabled:opacity-60">
-          <Download size={18} aria-hidden="true" />{busy ? 'Opening Chrome…' : card.androidLabel}
+          <Download size={18} aria-hidden="true" />{busy ? 'Opening Chrome…' : 'Install VibeSave'}
         </button>}
-        {!installed && <button type="button" onClick={() => setHelp(true)} className="min-h-[48px] px-5 rounded-xl bg-zinc-800 text-white font-semibold flex items-center justify-center gap-2 w-full sm:w-auto">{card.iphoneLabel}</button>}
-        {!installed && <button type="button" onClick={() => setHelp(true)} className="min-h-[44px] px-5 rounded-xl text-zinc-300 underline text-sm w-full sm:w-auto">{card.helpLabel}</button>}
-        {apkAvailable && <a href={apkHref} className="min-h-[48px] px-5 rounded-xl bg-zinc-800 text-white font-semibold flex items-center justify-center gap-2 w-full sm:w-auto">{card.apkLabel}</a>}
-        {apkAvailable && <p className="w-full text-xs text-zinc-400">{card.apkNote}</p>}
         {message && <p role="status" className="w-full text-sm text-zinc-300">{message}</p>}
       </div>
       <dialog ref={dialog} hidden={!help} aria-labelledby="vibesave-install-title" onCancel={() => setHelp(false)} onClose={() => setHelp(false)} className="rounded-2xl bg-zinc-900 text-white border border-zinc-700 p-6 w-[90vw] max-w-md max-h-[85vh] overflow-y-auto backdrop:bg-black/70">

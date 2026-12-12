@@ -1,7 +1,7 @@
 export const VIBESAVE_INSTALL = {
   title: 'VibeSave on your phone',
   subtitle: 'Open it from your home screen. No store needed.',
-  androidLabel: 'Install on Android (Chrome)',
+  androidLabel: 'Install VibeSave',
   iphoneLabel: 'Add to iPhone / iPad',
   helpLabel: 'How to install',
   apkLabel: 'Download Android APK',
