@@ -5,7 +5,6 @@ import { PageBody } from './PageBody';
 const NAMES: any = { instagram: 'Instagram', tiktok: 'TikTok', x: 'X', youtube: 'YouTube', facebook: 'Facebook', telegram: 'Telegram', whatsapp: 'WhatsApp', website: 'Website' };
 
 const EMAIL = 'support@vibesave.xyz';
-const ADDRESS = 'Corso Luigi Andare Martinetti No Genova 116';
 
 const TOOLS = [
   { key: 'x', label: 'X Video Downloader', bg: 'from-zinc-800 to-black', icon: 'M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z' },
@@ -26,7 +25,6 @@ export default function SiteFooter({ socials }: { socials: any[] }) {
         <div>
           <div className="text-2xl font-bold">VibeSave</div>
           <div className="text-zinc-400 mt-2">© 2026</div>
-          <div className="text-zinc-500 text-sm mt-1">{ADDRESS}</div>
           <a href={'mailto:' + EMAIL} className="inline-block text-blue-400 text-sm underline mt-1">{EMAIL}</a>
         </div>
         <nav className="flex flex-wrap justify-center gap-x-8 gap-y-3 text-zinc-200">
