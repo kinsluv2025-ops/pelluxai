@@ -215,7 +215,7 @@ function AdminPage() {
             { id: "analytics", label: "Visitors" },
             { id: "ratings", label: "Reply ratings" },
             { id: "downloads", label: "VibeSave downloads" },
-            { id: "hilltopads", label: "HilltopAds" },
+            { id: "hilltopads", label: "Ads (AdSense, HilltopAds…)" },
             { id: "users", label: "Users" },
             { id: "plans", label: "Plans & Pricing" },
             { id: "payments", label: "Payments" },

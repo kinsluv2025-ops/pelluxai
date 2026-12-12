@@ -15,7 +15,7 @@ export function AdminProjectTags() {
   if (q.isPending) return <Loader2 aria-label="Loading projects" className="size-4 animate-spin" />;
   if (q.isError) return <div><p>Could not load your projects.</p><Button variant="outline" onClick={() => void q.refetch()}>Retry</Button></div>;
   return <section className="mx-auto max-w-2xl space-y-4">
-    <h2 className="text-lg font-semibold">HilltopAds · Tags & files</h2>
+    <h2 className="text-lg font-semibold">Ads · AdSense, HilltopAds & other networks</h2>
     <label htmlFor="ad-project" className="block text-sm">Project</label>
     <select id="ad-project" value={id ?? ''} onChange={e => setSelected(e.target.value)} className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground">
       {q.data.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}

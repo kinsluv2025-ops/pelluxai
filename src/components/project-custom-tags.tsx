@@ -39,7 +39,7 @@ function TagEditor({ projectId, files }: { projectId: string; files: { path: str
       await save({ data: { projectId, path: 'index.html', content: updateCustomTags(current.content, section, code) } });
       return { section, code: code.trim() };
     },
-    onSuccess: async ({ section, code }) => { setBase(v => ({ ...v, [section]: code })); setNotice(section === 'verification' ? 'Verification tags saved. Complete verification in HilltopAds.' : 'Ad code saved. HilltopAds controls approval and ad delivery.'); toast.success('Saved'); await refresh(); },
+    onSuccess: async ({ section, code }) => { setBase(v => ({ ...v, [section]: code })); setNotice(section === 'verification' ? 'Verification tags saved. Complete verification in HilltopAds.' : 'Ad code saved. Your ad network controls approval and ad delivery.'); toast.success('Saved'); await refresh(); },
     onError: e => toast.error(e instanceof Error ? e.message : 'Could not save.'),
   });
   const textFile = useMutation({
@@ -54,10 +54,43 @@ function TagEditor({ projectId, files }: { projectId: string; files: { path: str
     onSuccess: async content => { setFileBase(content); setNotice(`${fileName} saved at the root of your published domain.`); toast.success('Text file saved'); await refresh(); },
     onError: e => toast.error(e instanceof Error ? e.message : 'Could not save file.'),
   });
-  const busy = tags.isPending || textFile.isPending;
+  const [pub, setPub] = useState('');
+  const adsense = useMutation({
+    mutationFn: async () => {
+      const id = pub.trim().replace(/^ca-/, '');
+      if (!/^pub-\d{10,20}$/.test(id)) throw new Error('Enter your AdSense publisher ID, like pub-1234567890123456.');
+      const fresh = await load({ data: { id: projectId } });
+      const home = fresh.files.find(f => f.path === 'index.html');
+      if (!home) throw new Error('Add a home page before setting up AdSense.');
+      const meta = `<meta name="google-adsense-account" content="ca-${id}">`;
+      const script = `<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-${id}" crossorigin="anonymous"></script>`;
+      const v = readCustomTags(home.content, 'verification').split('\n').filter(l => l.trim() && !/google-adsense-account/i.test(l));
+      const a = readCustomTags(home.content, 'ads').replace(/<script[^>]*adsbygoogle\.js[^>]*><\/script>\s*/gi, '').trim();
+      const nv = [...v, meta].join('\n'), na = [a, script].filter(Boolean).join('\n');
+      let html = updateCustomTags(home.content, 'verification', nv);
+      html = updateCustomTags(html, 'ads', na);
+      await save({ data: { projectId, path: 'index.html', content: html } });
+      const adsTxt = fresh.files.find(f => f.path === 'ads.txt')?.content ?? '';
+      const line = `google.com, ${id}, DIRECT, f08c47fec0942fa0`;
+      const lines = adsTxt.split('\n').filter(l => l.trim() && !/^google\.com\s*,/i.test(l.trim()));
+      await save({ data: { projectId, path: 'ads.txt', content: [...lines, line].join('\n') + '\n' } });
+      return { nv, na };
+    },
+    onSuccess: async ({ nv, na }) => { setVerification(nv); setAds(na); setBase({ verification: nv, ads: na }); setNotice('AdSense added: meta tag, ad script and ads.txt saved. Now request review in AdSense.'); toast.success('AdSense saved'); await refresh(); },
+    onError: e => toast.error(e instanceof Error ? e.message : 'Could not save AdSense.'),
+  });
+  const busy = tags.isPending || textFile.isPending || adsense.isPending;
   return <div className="min-w-0 space-y-6 py-3 text-sm">
     <section className="space-y-2">
-      <h3 className="font-medium">HilltopAds & verification</h3>
+      <h3 className="font-medium">Google AdSense</h3>
+      <label htmlFor="adsense-pub" className="block text-xs text-muted-foreground">Publisher ID (from AdSense → Account → Account information)</label>
+      <Input id="adsense-pub" placeholder="pub-1234567890123456" value={pub} disabled={busy} onChange={e => setPub(e.target.value)} />
+      <Button size="sm" disabled={busy || !html || !pub.trim()} onClick={() => adsense.mutate()}><Save className="size-4" />Set up AdSense</Button>
+      <Button size="sm" variant="outline" className="ml-2" asChild><a href="https://adsense.google.com/" target="_blank" rel="noopener noreferrer">Open AdSense</a></Button>
+      <p className="text-xs text-muted-foreground">Adds the AdSense meta tag, the ad script and the ads.txt line in one step.</p>
+    </section>
+    <section className="space-y-2 border-t border-border pt-4">
+      <h3 className="font-medium">Verification tags (any ad network)</h3>
       <label htmlFor="verification-tags" className="block text-xs text-muted-foreground">Verification meta tags</label>
       <Textarea id="verification-tags" className="min-h-28 font-mono text-xs" value={verification} disabled={busy} onChange={e => setVerification(e.target.value)} />
       <Button size="sm" disabled={busy || !html} onClick={() => tags.mutate('verification')}><Save className="size-4" />Save meta tags</Button>
@@ -69,7 +102,7 @@ function TagEditor({ projectId, files }: { projectId: string; files: { path: str
         const file = e.target.files?.[0]; e.target.value = ''; if (!file) return;
         try { if (file.size > 100_000) throw new Error('Ad code must be 100 KB or smaller.'); const code = await file.text(); updateCustomTags(html, 'ads', code); setAds(code); } catch (err) { toast.error(err instanceof Error ? err.message : 'Could not read ad code.'); }
       }} /></label></Button>
-      <label htmlFor="ad-code" className="block text-xs text-muted-foreground">HilltopAds ad snippet</label>
+      <label htmlFor="ad-code" className="block text-xs text-muted-foreground">Ad snippets — HilltopAds, AdSense or any other network (paste several, one after another)</label>
       <Textarea id="ad-code" className="min-h-28 font-mono text-xs" value={ads} disabled={busy} onChange={e => setAds(e.target.value)} />
       <Button size="sm" disabled={busy || !html} onClick={() => tags.mutate('ads')}><Save className="size-4" />Save ad code</Button>
     </section>
