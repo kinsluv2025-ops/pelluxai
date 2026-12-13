@@ -17,8 +17,7 @@ const TOOLS = [
 export default function SiteFooter({ socials }: { socials: any[] }) {
   const [open, setOpen] = useState<string | null>(null);
   const page = open && open !== 'cookies' ? PAGES[open] : null;
-  const soon = (label: string) => { setOpen(null); alert(label + ' is coming soon. VibeSave currently downloads X (Twitter) videos.'); };
-  const goX = () => { setOpen(null); const el = document.getElementById('vibesave-url-input') as HTMLInputElement | null; el?.scrollIntoView({ behavior: 'smooth', block: 'center' }); el?.focus(); };
+  const goTo = (key: string) => { setOpen(null); const el = document.getElementById('vibesave-url-input') as HTMLInputElement | null; if (el) el.placeholder = 'Paste a ' + (NAMES[key] || 'video') + ' link'; el?.scrollIntoView({ behavior: 'smooth', block: 'center' }); el?.focus(); };
   return (
     <footer className="border-t border-zinc-800 py-10 text-center">
       <div className="max-w-screen-sm mx-auto px-6 space-y-8">
@@ -34,7 +33,7 @@ export default function SiteFooter({ socials }: { socials: any[] }) {
         </nav>
         <div className="flex flex-col items-center gap-5">
           {TOOLS.map(t => (
-            <button key={t.key} onClick={() => (t.key === 'x' ? goX() : soon(t.label))} className="flex items-center gap-4 font-semibold text-lg">
+            <button key={t.key} onClick={() => goTo(t.key)} className="flex items-center gap-4 font-semibold text-lg">
               <span className={'w-12 h-12 rounded-full bg-gradient-to-br flex items-center justify-center ' + t.bg}>
                 <svg viewBox="0 0 24 24" className="w-6 h-6" fill="white"><path d={t.icon} /></svg>
               </span>
