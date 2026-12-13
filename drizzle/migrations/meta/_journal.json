@@ -449,6 +449,13 @@
       "when": 1797113273949,
       "tag": "0063_appdb_exec_single_pass_params",
       "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "7",
+      "when": 1797172099748,
+      "tag": "0064_vibesave_banner_analytics",
+      "breakpoints": true
     }
   ]
 }

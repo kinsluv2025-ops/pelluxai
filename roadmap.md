@@ -1,5 +1,11 @@
 # Pellux AI roadmap
 
+## VibeSave per-banner analytics
+- [x] Count loaded, viewable image-banner impressions and genuine link clicks without tracking Admin samples.
+- [x] Add owner-only per-banner impressions, clicks and click-through rate with 7/30/90-day comparisons.
+- [x] Sync saved VibeSave files; verify deduplication and owner-only guards with tests and phone/desktop isolated UI checks for impression/click events, six-hour suppression, periods, retry and empty states.
+- [ ] Publish Pellux AI to activate the shared reporting endpoint; real visitor statistics and the owner’s live Admin session remain unverified.
+
 ## VibeSave image banner frequency
 - [x] Add linked image-banner detection, Add image banner, and per-ad interval controls; keep existing ads unchanged.
 - [x] Save the supplied referral banner with a six-hour cap and sync Admin/display files.

@@ -10,11 +10,11 @@ const CORS = {
 };
 const json = (b: unknown, status = 200) => Response.json(b, { status, headers: CORS });
 
-const NAMES = ["bot-control", "bot-tick", "lbank-balance", "mail-store", "app-admin", "app-data", "send-email", "app-db", "vibesave-video", "vibesave-install-event", "mailbox"] as const;
+const NAMES = ["bot-control", "bot-tick", "lbank-balance", "mail-store", "app-admin", "app-data", "send-email", "app-db", "vibesave-video", "vibesave-install-event", "vibesave-banner-event", "mailbox"] as const;
 const SECRET_KEYS = new Set(["lbank_api_key", "lbank_secret_key", "api_key", "secret_key", "supabase_key", "vps_api_key"]);
 const body = z
   .object({
-    action: z.enum(["status", "start", "stop", "balance", "get-config", "set-config", "get-stats", "test-keys", "volume-hourly", "get-state", "set-state", "whoami", "visits", "tags-get", "tags-check", "tags-networks-save", "tags-save", "tags-file", "socials-get", "socials-save", "pages-get", "pages-save", "install-get", "install-save", "apps-get", "apps-save", "list-users", "get-payments", "set-payments", "set-password", "query", "get-plan", "resend-status", "resend-save", "resend-clear", "resend-test", "resend-verify", "mail-send", "mail-list", "mbx-create", "mbx-list", "mbx-delete", "mbx-password", "mbx-login", "mbx-logout", "mbx-messages", "mbx-send", "mail-alias-list", "mail-alias-save", "mail-alias-delete", "mail-logs", "mail-domain-list", "mail-domain-save", "mail-domain-check", "account-settings", "account-save", "mail-billing", "mail-checkout", "mail-portal", "mbx-settings", "mbx-settings-save", "mbx-recovery", "mbx-forgot", "mbx-reset", "mbx-change-password"]).optional(),
+    action: z.enum(["status", "start", "stop", "balance", "get-config", "set-config", "get-stats", "test-keys", "volume-hourly", "get-state", "set-state", "whoami", "visits", "tags-get", "tags-stats", "tags-check", "tags-networks-save", "tags-save", "tags-file", "socials-get", "socials-save", "pages-get", "pages-save", "install-get", "install-save", "apps-get", "apps-save", "list-users", "get-payments", "set-payments", "set-password", "query", "get-plan", "resend-status", "resend-save", "resend-clear", "resend-test", "resend-verify", "mail-send", "mail-list", "mbx-create", "mbx-list", "mbx-delete", "mbx-password", "mbx-login", "mbx-logout", "mbx-messages", "mbx-send", "mail-alias-list", "mail-alias-save", "mail-alias-delete", "mail-logs", "mail-domain-list", "mail-domain-save", "mail-domain-check", "account-settings", "account-save", "mail-billing", "mail-checkout", "mail-portal", "mbx-settings", "mbx-settings-save", "mbx-recovery", "mbx-forgot", "mbx-reset", "mbx-change-password"]).optional(),
     state: z.string().max(1_500_000).optional(),
     hours: z.number().int().min(1).max(720).optional(),
     filled: z.boolean().optional(),
@@ -161,6 +161,21 @@ export const Route = createFileRoute("/api/public/project-fn/$projectId/$name")(
           await (mdb as any).from("project_app_rows").insert({ project_id: projectId, tbl: rules.EMAIL_LOG_TABLE, owner: acct.id, data: { to: mail.data.to, subject: mail.data.subject, status, created_at: now } });
           if (status !== "sent") return json({ ok: false, error: status }, 503);
           return json({ ok: true });
+        }
+        if (name === "vibesave-banner-event") {
+          if (projectId !== "4cbbd551-5c10-459f-816c-90bfaa1ef40a") return json({ error: "not_found" }, 404);
+          if (limited(`${projectId}:${request.headers.get("cf-connecting-ip") ?? "anon"}:banner`, 60)) return json({ error: "rate_limited" }, 429);
+          const ev = await import("@/lib/vibesave-banner-events.server");
+          const event = ev.bannerEventSchema.safeParse(input);
+          if (!event.success) return json({ error: "invalid_body" }, 400);
+          const { supabaseAdmin: bdb } = await import("@/integrations/supabase/client.server");
+          const { data: saved } = await (bdb as any).from("project_files").select("content").match({ project_id: projectId, path: "src/lib/adNetworks.ts" }).maybeSingle();
+          const networks = (await import("@/lib/vibesave-ads")).parseAdNetworksSource(saved?.content ?? "");
+          const e = event.data, network = networks.find(n => n.id === e.bannerId);
+          if (!network || !ev.isTrackedBanner(network, e.placement)) return json({ error: "invalid_banner" }, 400);
+          // Anonymous telemetry is untrusted, bounded and never exposes stored counts.
+          const result = await ev.recordBannerEvent(bdb, e);
+          return json({ ok: !result.error }, result.error ? 503 : 200);
         }
         if (name === "vibesave-install-event") {
           // Anonymous install analytics for VibeSave; event + browser name only, limited per IP.
@@ -439,6 +454,10 @@ export const Route = createFileRoute("/api/public/project-fn/$projectId/$name")(
             const otherVerification = adConfig.verificationOutsideNetworks(verification, networks);
             const adsTxt = String(savedAdsTxt?.content ?? "");
             try {
+              if (input.action === "tags-stats") {
+                if (projectId !== "4cbbd551-5c10-459f-816c-90bfaa1ef40a") return json({ error: "not_found" }, 404);
+                return json(await (await import("@/lib/vibesave-banner-events.server")).bannerStats(db, networks, Number(i.days) || 30));
+              }
               if (input.action === "tags-get") {
                 return json({ verification: otherVerification, ads: legacyAds, files: await txt(), networks, adsTxt, checks: adConfig.checkAdConfiguration({ networks, verification, adsTxt }) });
               }

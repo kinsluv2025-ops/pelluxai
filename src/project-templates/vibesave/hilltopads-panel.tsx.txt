@@ -209,6 +209,27 @@ async function call(path: string, body: any = {}) {
   return data;
 }
 
+function BannerPerformance() {
+  const [days, setDays] = useState(30);
+  const [rows, setRows] = useState<Array<{id:string;name:string;impressions:number;clicks:number;ctr:number}>>([]);
+  const [state, setState] = useState<'loading'|'ready'|'error'>('loading');
+  const [reload, setReload] = useState(0);
+  useEffect(() => {
+    let current = true; setState('loading');
+    call('/api/admin/tags/stats', { days }).then(d => { if(current) { setRows(d.banners || []); setState('ready'); } }).catch(() => { if(current) setState('error'); });
+    return () => { current = false; };
+  }, [days,reload]);
+  return <section aria-label="Banner performance" className="mb-6 rounded-2xl border border-zinc-700 p-4">
+    <h3 className="text-sm font-semibold text-white">Banner performance</h3>
+    <p className="mt-1 mb-3 text-xs text-zinc-500">Image banners only. An impression means a loaded banner was at least 50% visible for one second. One link click per display is counted. Admin samples, hidden ads and six-hour-suppressed banners do not count. These are site counts, not paid network impressions or revenue.</p>
+    <div className="flex flex-wrap gap-2 mb-3"><label className="text-xs text-zinc-400">Reporting period<select aria-label="Banner reporting period" value={days} onChange={e=>setDays(Number(e.target.value))} className="ml-2 min-h-11 rounded-xl bg-zinc-950 border border-zinc-700 px-3">{[7,30,90].map(d=><option key={d} value={d}>Last {d} days</option>)}</select></label><button type="button" onClick={()=>setReload(n=>n+1)} className="min-h-11 rounded-xl border border-zinc-700 px-3 text-xs text-zinc-300">Refresh banner analytics</button></div>
+    {state==='loading' && <p role="status" className="text-sm text-zinc-400">Loading banner analytics…</p>}
+    {state==='error' && <p role="alert" className="text-sm text-red-300">Banner analytics could not load. Use Refresh banner analytics to try again.</p>}
+    {state==='ready' && !rows.length && <p className="text-sm text-zinc-400">No banners yet. Add an image banner to start comparing performance.</p>}
+    {state==='ready' && rows.map(r=><article key={r.id} data-testid={`banner-stats-${r.id}`} className="border-t border-zinc-800 py-3"><h4 className="text-sm text-white break-words">{r.name}</h4><dl className="mt-2 grid grid-cols-3 gap-2 text-xs"><div><dt className="text-zinc-500">Impressions</dt><dd className="text-white text-lg">{r.impressions.toLocaleString()}</dd></div><div><dt className="text-zinc-500">Clicks</dt><dd className="text-white text-lg">{r.clicks.toLocaleString()}</dd></div><div><dt className="text-zinc-500">Click-through rate</dt><dd className="text-white text-lg">{r.ctr.toFixed(2)}%</dd></div></dl>{r.impressions===0 && <p className="mt-2 text-xs text-zinc-500">No impressions recorded in this period.</p>}</article>)}
+  </section>;
+}
+
 const HilltopAdsPanel: React.FC = () => {
   const [meta, setMeta] = useState('');
   const [networks, setNetworks] = useState<Network[]>([]);
@@ -312,6 +333,7 @@ const HilltopAdsPanel: React.FC = () => {
       <div className="text-sm font-medium text-zinc-400 mb-4">ADS · NETWORKS, PLACEMENTS & CHECKS</div>
       {note && <p className="mb-4 text-sm text-zinc-300" role="status">{note}</p>}
 
+      <BannerPerformance />
       <div className="mb-6 rounded-2xl border border-zinc-700 p-4">
         <div className="flex items-center justify-between gap-3 mb-2">
           <div className="text-sm font-semibold text-white">Google AdSense quick setup</div>

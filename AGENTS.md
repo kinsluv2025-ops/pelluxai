@@ -58,3 +58,5 @@
 - VibeSave Tikmate media uses the attachment fallback when browser CORS blocks its first hop; only the exact validated Tikmate path and fixed CDN token/id redirect are fetched, never arbitrary hosts.
 
 - VibeSave visible ad formats remain in revocable sandboxed frames with bounded, dismissible surfaces; legacy networks default to background so visibility never grants access to app accounts.
+
+- VibeSave image-banner analytics count one loaded, 50%-visible one-second display and one trusted link click per display UUID; frames verify message source, reports are deduplicated in service-only storage, and owner-only comparisons use database aggregation, never Admin sample executions.

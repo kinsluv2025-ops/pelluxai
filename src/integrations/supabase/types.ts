@@ -1970,6 +1970,31 @@ export type Database = {
         }
         Relationships: []
       }
+      vibesave_banner_displays: {
+        Row: {
+          banner_id: string
+          clicked: boolean
+          created_at: string
+          display_id: string
+          placement: string
+        }
+        ComputedFields: never
+        Insert: {
+          banner_id: string
+          clicked?: boolean
+          created_at?: string
+          display_id: string
+          placement: string
+        }
+        Update: {
+          banner_id?: string
+          clicked?: boolean
+          created_at?: string
+          display_id?: string
+          placement?: string
+        }
+        Relationships: []
+      }
       vibesave_download_events: {
         Row: {
           created_at: string
@@ -2130,6 +2155,14 @@ export type Database = {
           _user: string
         }
         Returns: Json
+      }
+      vibesave_banner_stats: {
+        Args: { since_time: string }
+        Returns: {
+          banner_id: string
+          clicks: number
+          impressions: number
+        }[]
       }
     }
     Enums: {
