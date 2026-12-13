@@ -4,15 +4,49 @@ export function nextRun(from: Date, everyMinutes: number) {
   return new Date(from.getTime() + everyMinutes * 60_000);
 }
 
+function publicIpv4(address: string): boolean {
+  const parts = address.split(".").map(Number);
+  if (parts.length !== 4 || parts.some((x) => !Number.isInteger(x) || x < 0 || x > 255)) return false;
+  const [a = 0, b = 0] = parts;
+  return a > 0 && a < 224 && ![10, 127].includes(a)
+    && !(a === 100 && b >= 64 && b <= 127) && !(a === 169 && b === 254)
+    && !(a === 172 && b >= 16 && b <= 31) && !(a === 192 && b === 168) && !(a === 198 && [18, 19].includes(b));
+}
+
 export function safeJobUrl(raw: string) {
   try {
     const u = new URL(raw);
-    if (u.protocol !== "https:") return null;
-    if (/^(localhost|127\.|10\.|192\.168\.|169\.254\.|0\.|\[)/i.test(u.hostname) || /^172\.(1[6-9]|2\d|3[01])\./.test(u.hostname)) return null;
+    if (u.protocol !== "https:" || u.username || u.password || u.port) return null;
+    const host = u.hostname.toLowerCase();
+    if (host.startsWith("[") || host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal") || !host.includes(".")) return null;
+    if (/^\d+\.\d+\.\d+\.\d+$/.test(host) && !publicIpv4(host)) return null;
     return u;
   } catch {
     return null;
   }
+}
+
+async function dnsAddresses(host: string, type: "A" | "AAAA"): Promise<string[] | null> {
+  try {
+    const r = await fetch(`https://dns.google/resolve?name=${encodeURIComponent(host)}&type=${type}`, { headers: { accept: "application/dns-json" }, signal: AbortSignal.timeout(6000) });
+    if (!r.ok) return null;
+    const j: any = await r.json();
+    if (j.Status !== 0) return j.Status === 3 ? [] : null;
+    const want = type === "A" ? 1 : 28;
+    return (j.Answer ?? []).filter((a: any) => a.type === want).map((a: any) => String(a.data));
+  } catch { return null; }
+}
+
+/** Resolves the job host right before each run and accepts it only when every address is public. */
+export async function publicJobUrl(raw: string): Promise<URL | null> {
+  const u = safeJobUrl(raw);
+  if (!u) return null;
+  if (/^\d+\.\d+\.\d+\.\d+$/.test(u.hostname)) return u;
+  const [v4, v6] = await Promise.all([dnsAddresses(u.hostname, "A"), dnsAddresses(u.hostname, "AAAA")]);
+  if (v4 === null || v6 === null) return null;
+  if (!v4.length && !v6.length) return null;
+  const ok = v4.every(publicIpv4) && v6.every((a) => /^[23][0-9a-f]{3}:/i.test(a));
+  return ok ? u : null;
 }
 
 export async function runDueAppJobs(db: any, limit = 20) {
@@ -31,12 +65,14 @@ export async function runDueAppJobs(db: any, limit = 20) {
         if (error) { status = "error"; output = String(error.message ?? "failed"); }
         else output = `${data?.rowCount ?? 0} rows`;
       } else {
-        const u = safeJobUrl(job.target);
+        const u = await publicJobUrl(job.target);
         if (!u) { status = "error"; output = "Only public https addresses are allowed"; }
         else {
-          const res = await fetch(u, { method: "POST", headers: { "user-agent": "PelluxAI-Cron/1", "x-pellux-job": job.id }, signal: AbortSignal.timeout(15_000) });
+          const res = await fetch(u, { method: "POST", headers: { "user-agent": "PelluxAI-Cron/1", "x-pellux-job": job.id }, redirect: "manual", signal: AbortSignal.timeout(15_000) });
+          // Redirects are never followed, so a public address cannot bounce the job to a private one.
+          const redirected = res.type === "opaqueredirect" || (res.status >= 300 && res.status < 400);
           status = res.ok ? "ok" : "error";
-          output = `HTTP ${res.status}`;
+          output = redirected ? `HTTP ${res.status || 302} (redirects are not followed)` : `HTTP ${res.status}`;
         }
       }
     } catch (e) {

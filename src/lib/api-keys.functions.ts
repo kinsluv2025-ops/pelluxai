@@ -61,9 +61,13 @@ export const revokeApiKey = createServerFn({ method: "POST" })
     try {
       const { closeUserLiveKitRooms, MAX_ROOM_TTL } = await import("./livekit.server");
       await closeUserLiveKitRooms(context.userId);
-      // Passes issued just before the revoke stay valid briefly; close again once they have all expired.
-      await new Promise((r) => setTimeout(r, (MAX_ROOM_TTL + 1) * 1000));
-      await closeUserLiveKitRooms(context.userId);
+      // Passes issued just before the revoke stay valid briefly; keep closing every second until they have all expired,
+      // so a late join is disconnected almost immediately instead of lasting the whole window.
+      const until = Date.now() + (MAX_ROOM_TTL + 1) * 1000;
+      while (Date.now() < until) {
+        await new Promise((r) => setTimeout(r, 1000));
+        await closeUserLiveKitRooms(context.userId).catch(() => undefined);
+      }
     } catch { /* live rooms not configured */ }
     return { ok: true };
   });

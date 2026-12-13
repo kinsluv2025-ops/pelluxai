@@ -22,8 +22,8 @@ export const getEmailDomain = createServerFn({ method: "GET" })
   .handler(async ({ data, context }) => {
     const p = await owned(context, data.projectId);
     if (!p.email_domain) return { domain: null, verified: false, status: "none", records: [] };
-    const { domainState } = await import("./project-email-domain.server");
-    return domainState(p.email_domain);
+    const { ownedDomainState } = await import("./project-email-domain.server");
+    return ownedDomainState(p.email_domain, data.projectId);
   });
 
 export const setEmailDomain = createServerFn({ method: "POST" })
@@ -38,8 +38,8 @@ export const setEmailDomain = createServerFn({ method: "POST" })
     const { error } = await (supabaseAdmin as any).from("projects").update({ email_domain: domain, email_domain_verified: false }).eq("id", data.projectId);
     if (error) throw new Error("Could not save the domain.");
     if (!domain) return { domain: null, verified: false, status: "none", records: [] };
-    const { domainState } = await import("./project-email-domain.server");
-    return domainState(domain, { create: true });
+    const { ownedDomainState } = await import("./project-email-domain.server");
+    return ownedDomainState(domain, data.projectId, { create: true });
   });
 
 export const verifyEmailDomain = createServerFn({ method: "POST" })
@@ -50,8 +50,9 @@ export const verifyEmailDomain = createServerFn({ method: "POST" })
     if (!p.email_domain) throw new Error("Add a domain first.");
     const { supabaseAdmin: adminDb } = await import("@/integrations/supabase/client.server");
     if (await claimedElsewhere(adminDb, p.email_domain, data.projectId)) throw new Error("This domain is already used by another project.");
-    const { domainState } = await import("./project-email-domain.server");
-    const s = await domainState(p.email_domain, { verify: true });
+    // Provider verification is requested only after the project's ownership TXT is found in public DNS.
+    const { ownedDomainState } = await import("./project-email-domain.server");
+    const s = await ownedDomainState(p.email_domain, data.projectId, { verify: true });
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     // Scoped to the checked domain so a replaced address is never marked verified by an old result.
     await (supabaseAdmin as any).from("projects").update({ email_domain_verified: s.verified }).eq("id", data.projectId).eq("email_domain", p.email_domain);

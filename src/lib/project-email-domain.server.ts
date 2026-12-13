@@ -33,6 +33,31 @@ export async function domainState(domain: string, opts: { create?: boolean; veri
   return { domain, verified: d.status === "verified", status: d.status ?? "pending", records };
 }
 
+/** TXT record proving this project controls the sending domain, checked before any provider verification. */
+export function ownershipRecord(domain: string, projectId: string, status = "pending"): EmailDnsRecord {
+  return { type: "TXT", name: `_pelluxai.${domain}`, value: `pellux_verify=${projectId}`, status };
+}
+
+/** True only when public DNS shows this project's ownership TXT on the domain. */
+export async function ownsEmailDomain(domain: string, projectId: string): Promise<boolean> {
+  try {
+    const r = await fetch(`https://dns.google/resolve?name=${encodeURIComponent(`_pelluxai.${domain}`)}&type=TXT`, { headers: { accept: "application/dns-json" }, signal: AbortSignal.timeout(6000) });
+    if (!r.ok) return false;
+    const j: any = await r.json();
+    const want = `pellux_verify=${projectId}`;
+    return (j.Answer ?? []).some((a: any) => a.type === 16 && String(a.data).replace(/"\s*"/g, "").replace(/"/g, "").trim() === want);
+  } catch { return false; }
+}
+
+/** Live state plus the ownership record; asks the provider to verify only after ownership is proven. */
+export async function ownedDomainState(domain: string, projectId: string, opts: { create?: boolean; verify?: boolean } = {}): Promise<EmailDomainState> {
+  const owned = opts.verify ? await ownsEmailDomain(domain, projectId) : false;
+  const s = await domainState(domain, { create: opts.create === true, verify: opts.verify === true && owned });
+  const records = [ownershipRecord(domain, projectId, owned ? "verified" : "pending"), ...s.records];
+  if (opts.verify && !owned) return { ...s, verified: false, records, error: s.error ?? "Add the _pelluxai TXT record first so we can confirm you own this domain." };
+  return { ...s, records };
+}
+
 /** Sender address for a project: its own noreply@ only once verified, otherwise null (caller uses the shared sender). */
 export function projectFromAddress(p: { email_domain?: string | null; email_domain_verified?: boolean | null }) {
   return p.email_domain && p.email_domain_verified ? `noreply@${p.email_domain}` : null;

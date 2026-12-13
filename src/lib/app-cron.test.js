@@ -8,5 +8,9 @@ describe("app scheduled jobs", () => {
     expect(safeJobUrl("http://example.com")).toBeNull();
     expect(safeJobUrl("https://127.0.0.1/x")).toBeNull();
     expect(safeJobUrl("https://example.com/hook")?.hostname).toBe("example.com");
+    expect(safeJobUrl("https://user:pw@example.com/x")).toBeNull();
+    expect(safeJobUrl("https://example.com:8443/x")).toBeNull();
+    expect(safeJobUrl("https://metadata.internal/x")).toBeNull();
+    expect(safeJobUrl("https://100.64.0.1/x")).toBeNull();
   });
 });
