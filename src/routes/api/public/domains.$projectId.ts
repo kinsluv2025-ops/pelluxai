@@ -316,8 +316,8 @@ export const Route = createFileRoute("/api/public/domains/$projectId")({
         if (d.action === "sub_state" || d.action === "sub_checkout" || d.action === "sub_claim" || d.action === "sub_release" || d.action === "sub_cancel") {
           const sp = await import("@/lib/subdomain-plans.server");
           if (d.action === "sub_checkout") {
-            const { data: project } = await db.from("projects").select("published_slug").eq("id", params.projectId).maybeSingle();
-            const appUrl = `${new URL(request.url).origin}/p/${project?.published_slug ?? "ydm"}`;
+            const { data: project } = await db.from("projects").select("published_slug, custom_domain, custom_domain_verified").eq("id", params.projectId).maybeSingle();
+            const appUrl = `${checkoutOrigin(request, project)}/p/${project?.published_slug ?? "ydm"}`;
             return json(await sp.startPlanCheckout(db, params.projectId, { id: user.id, email: (user as { email?: string | null }).email ?? null }, d.planId, appUrl));
           }
           if (d.action === "sub_claim") await sp.claimSubdomain(db, params.projectId, user.id, d.label);
@@ -335,8 +335,8 @@ export const Route = createFileRoute("/api/public/domains/$projectId")({
             try { const { costUsd: _cost, ...q } = await rs.quoteDomain(db, params.projectId, domain) as any; return json(q); }
             catch { return json({ ok: false, message: "The domain service did not answer. Try again in a moment." }); }
           }
-          const { data: project } = await db.from("projects").select("published_slug").eq("id", params.projectId).maybeSingle();
-          const appUrl = `${new URL(request.url).origin}/p/${project?.published_slug ?? "ydm"}`;
+          const { data: project } = await db.from("projects").select("published_slug, custom_domain, custom_domain_verified").eq("id", params.projectId).maybeSingle();
+          const appUrl = `${checkoutOrigin(request, project)}/p/${project?.published_slug ?? "ydm"}`;
           return json(await rs.startCheckout(db, params.projectId, { id: user.id, email: (user as { email?: string | null }).email ?? null }, domain, d.contact, appUrl));
         }
         if (d.action === "transfer_request") {
@@ -354,9 +354,9 @@ export const Route = createFileRoute("/api/public/domains/$projectId")({
           const { data: order } = await db.from("domain_orders").select("stripe_customer_id,stripe_subscription_id").eq("id", d.orderId).eq("project_id", params.projectId).eq("account_id", user.id).eq("status", "paid").maybeSingle();
           if (!order?.stripe_customer_id || !order.stripe_subscription_id) throw new Error("No annual billing subscription for this order");
           const { stripeRequest } = await import("@/lib/stripe.server");
-          const { data: project } = await db.from("projects").select("published_slug").eq("id", params.projectId).maybeSingle();
+          const { data: project } = await db.from("projects").select("published_slug, custom_domain, custom_domain_verified").eq("id", params.projectId).maybeSingle();
           const configuration = await stripeRequest<{ id: string }>("/billing_portal/configurations", { "business_profile[headline]": "Manage your Pellux Domains annual billing", "features[payment_method_update][enabled]": "true", "features[invoice_history][enabled]": "true", "features[subscription_cancel][enabled]": "true", "features[subscription_cancel][mode]": "at_period_end", "features[subscription_cancel][proration_behavior]": "none" }, { idempotencyKey: "pellux-domain-portal-v1" });
-          const portal = await stripeRequest<{ url: string }>("/billing_portal/sessions", { customer: order.stripe_customer_id, configuration: configuration.id, return_url: `${new URL(request.url).origin}/p/${project?.published_slug ?? "pellux-domains"}` });
+          const portal = await stripeRequest<{ url: string }>("/billing_portal/sessions", { customer: order.stripe_customer_id, configuration: configuration.id, return_url: `${checkoutOrigin(request, project)}/p/${project?.published_slug ?? "pellux-domains"}` });
           return json({ url: portal.url });
         }
         if (d.action === "orders") {
@@ -395,8 +395,8 @@ export const Route = createFileRoute("/api/public/domains/$projectId")({
           if (tp) await db.from("domain_orders").update({ transfer_method: tp.method ?? null, transfer_registrar: tp.registrar?.toLowerCase() ?? null, transfer_account: tp.account_identifier || null }).eq("id", orderId);
           const { data: items, error: itemError } = await db.from("domain_order_items").select("name,price_cents,renewal_price_cents").eq("order_id", orderId);
           if (itemError || !items?.length) throw new Error("Could not load order");
-          const { data: project } = await db.from("projects").select("published_slug").eq("id", params.projectId).maybeSingle();
-          const origin = new URL(request.url).origin;
+          const { data: project } = await db.from("projects").select("published_slug, custom_domain, custom_domain_verified").eq("id", params.projectId).maybeSingle();
+          const origin = checkoutOrigin(request, project);
           const appUrl = `${origin}/p/${project?.published_slug ?? "pellux-domains"}`;
           const pricing = domainCheckoutPricing(items);
           if (pricing.recurring && !(await stripeWebhookSecret())) throw new Error("Save the Stripe webhook signing secret in Admin → Payments before enabling annual billing.");
@@ -422,3 +422,11 @@ export const Route = createFileRoute("/api/public/domains/$projectId")({
     },
   } },
 });
+/** Return address for Stripe pages: only Pellux hosts or the project's verified custom domain, never a caller-chosen Host. */
+function checkoutOrigin(request: Request, project: { custom_domain?: string | null; custom_domain_verified?: boolean | null } | null | undefined) {
+  let host = "";
+  try { host = new URL(request.url).hostname.toLowerCase(); } catch { /* fall back */ }
+  const custom = project?.custom_domain_verified ? String(project.custom_domain ?? "").toLowerCase() : "";
+  const ok = host === "pelluxai.com" || host === "www.pelluxai.com" || host.endsWith(".pelluxai.com") || host === "pelluxai.lovable.app" || host.endsWith("--ab70373c-a874-4b08-b453-633e9087857c.lovable.app") || (!!custom && (host === custom || host === `www.${custom}`));
+  return ok ? `https://${host}` : "https://pelluxai.com";
+}

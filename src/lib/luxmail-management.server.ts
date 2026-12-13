@@ -172,7 +172,14 @@ export async function manageUserDomains(db: any, projectId: string, accountId: s
   if (action === "mail-domain-save") {
     const { data: taken } = await db.from("project_fn_config").select("account_id").eq("project_id", projectId).eq("config_key", `mail_domain:${p.data}`).neq("account_id", accountId).limit(1);
     if (taken?.length) return { error: "This domain is already added by another account." };
-    if ((await list()).length >= 10) return { error: "You can add up to 10 domains." };
+    if ((await list()).length >= 3) return { error: "You can add up to 3 domains." };
+    // Registering a domain uses the shared email-provider quota, so only paying LuxMail accounts may do it.
+    const { LUXMAIL_PROJECT, billingStatus } = await import("./luxmail-billing.server");
+    if (projectId === LUXMAIL_PROJECT) {
+      const sub: any = (await billingStatus(db, accountId)).subscription;
+      const active = sub && ["active", "trialing"].includes(String(sub.status ?? "")) && (!sub.current_period_end || new Date(sub.current_period_end).getTime() > Date.now());
+      if (!active) return { error: "An active LuxMail plan is required to add sending domains." };
+    }
     if (key) {
       const headers = { Authorization: `Bearer ${key}`, "Content-Type": "application/json" };
       const r = await fetch("https://api.resend.com/domains", { headers, signal: AbortSignal.timeout(8000) }).catch(() => null);

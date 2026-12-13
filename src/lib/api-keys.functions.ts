@@ -58,6 +58,12 @@ export const revokeApiKey = createServerFn({ method: "POST" })
       .eq("id", data.id);
     if (error) throw new Error(error.message);
     // End live calls started with passes issued before the revoke, so a revoked key can't keep a call open.
-    try { const { closeUserLiveKitRooms } = await import("./livekit.server"); await closeUserLiveKitRooms(context.userId); } catch { /* live rooms not configured */ }
+    try {
+      const { closeUserLiveKitRooms, MAX_ROOM_TTL } = await import("./livekit.server");
+      await closeUserLiveKitRooms(context.userId);
+      // Passes issued just before the revoke stay valid briefly; close again once they have all expired.
+      await new Promise((r) => setTimeout(r, (MAX_ROOM_TTL + 1) * 1000));
+      await closeUserLiveKitRooms(context.userId);
+    } catch { /* live rooms not configured */ }
     return { ok: true };
   });

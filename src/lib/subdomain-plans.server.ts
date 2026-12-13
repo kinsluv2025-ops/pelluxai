@@ -115,6 +115,12 @@ export async function claimSubdomain(db: Db, projectId: string, accountId: strin
   // Primary key (project_id, name) makes the name unique even if two people press at once.
   const { error } = await db.from("project_secrets").insert({ project_id: projectId, name: SUBDOMAIN_NAME_PREFIX + c.label, value: JSON.stringify({ label: c.label, accountId, createdAt: new Date().toISOString() }), updated_at: new Date().toISOString() });
   if (error) throw new Error("That subdomain is already taken.");
+  // Re-count after writing: simultaneous claims could all pass the earlier check, so the newest extra names are undone.
+  const after = await namesFor(db, projectId, accountId);
+  if (plan.limit !== null && after.length > plan.limit) {
+    await db.from("project_secrets").delete().eq("project_id", projectId).eq("name", SUBDOMAIN_NAME_PREFIX + c.label);
+    throw new Error("Your plan is full. Upgrade or remove a subdomain first.");
+  }
   return { label: c.label };
 }
 

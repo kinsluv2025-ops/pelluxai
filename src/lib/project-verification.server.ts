@@ -43,7 +43,10 @@ export async function probeInstall(base: string, files: { path: string; content:
   } catch (e) { fail('Install: page identity', page, e); return out; }
   const href = manifestHref(html);
   if (!href) { out.push({ name: 'Install: manifest', url: page, level: 'fail', detail: 'The page has no manifest link.' }); return out; }
+  const origin = new URL(page).origin;
+  const sameSite = (u: string) => { try { return new URL(u).origin === origin; } catch { return false; } };
   const murl = new URL(href, page).href;
+  if (!sameSite(murl)) { out.push({ name: 'Install: manifest', url: murl, level: 'fail', detail: 'The manifest must be on the same site as the page.' }); return out; }
   try {
     const { response, body } = await read(murl, 100_000);
     const { problems, icons } = manifestProblems(body);
@@ -52,6 +55,7 @@ export async function probeInstall(base: string, files: { path: string; content:
     out.push({ name: 'Install: manifest', url: murl, level: problems.length ? 'fail' : 'ok', detail: problems.length ? 'Manifest problems: ' + problems.join(', ') + '.' : 'Name, start address, display mode and icon sizes are correct.' });
     for (const src of icons) {
       const iurl = new URL(src, murl).href;
+      if (!sameSite(iurl)) { out.push({ name: 'Install: icon', url: iurl, level: 'fail', detail: 'Icons must be on the same site as the page.' }); continue; }
       try {
         const r = await read(iurl, 2_000_000);
         const ok = /^image\//i.test(r.response.headers.get('content-type') ?? '');
@@ -63,7 +67,8 @@ export async function probeInstall(base: string, files: { path: string; content:
   if (!sw) out.push({ name: 'Install: service worker', url: page, level: 'ok', detail: 'None used. Chrome does not need one to install the app.' });
   else {
     const surl = new URL(sw, page).href;
-    try {
+    if (!sameSite(surl)) out.push({ name: 'Install: service worker', url: surl, level: 'fail', detail: 'The service worker must be on the same site as the page.' });
+    else try {
       const r = await read(surl, 2_000_000);
       const ok = /javascript/i.test(r.response.headers.get('content-type') ?? '');
       out.push({ name: 'Install: service worker', url: surl, level: ok ? 'ok' : 'fail', detail: ok ? 'Service worker script loads.' : 'Service worker address does not return JavaScript.' });
