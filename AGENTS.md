@@ -56,3 +56,5 @@
 
 - VibeSave information pages are plain-text source data in project_files, edited through owner-verified app-admin actions with bounded input and optimistic conflict checks; mandatory privacy disclosures render separately so editing cannot erase them.
 - VibeSave Tikmate media uses the attachment fallback when browser CORS blocks its first hop; only the exact validated Tikmate path and fixed CDN token/id redirect are fetched, never arbitrary hosts.
+
+- VibeSave visible ad formats remain in revocable sandboxed frames with bounded, dismissible surfaces; legacy networks default to background so visibility never grants access to app accounts.

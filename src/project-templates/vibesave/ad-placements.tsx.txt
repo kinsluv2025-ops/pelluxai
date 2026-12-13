@@ -1,11 +1,14 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import networks, { type AdPlacement } from '../lib/adNetworks';
 import { canTrack, onConsentChange, readChoice } from '../lib/consent';
 
 /** Runs each owner-supplied network only in its selected view. Removing an isolated frame also revokes its timers and handlers. */
 export default function AdPlacements({ view }: { view: AdPlacement }) {
+  const host = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const frames = new Map<string, HTMLIFrameElement>();
+    const surfaces = new Map<string, HTMLElement>();
+    const dismissed = new Set<string>();
     let disposed = false;
     let revision = 0;
     const managedConsent = Boolean(document.querySelector('meta[name="vibesave-consent"]'));
@@ -19,18 +22,49 @@ export default function AdPlacements({ view }: { view: AdPlacement }) {
         if (!active) {
           frames.get(network.id)?.remove();
           frames.delete(network.id);
+          surfaces.get(network.id)?.remove();
+          surfaces.delete(network.id);
           continue;
         }
-        if (frames.has(network.id)) continue;
+        if (frames.has(network.id) || dismissed.has(network.id)) continue;
         const frame = document.createElement('iframe');
         frame.title = `${network.name} advertising`;
-        frame.hidden = true;
+        const visible = network.display === 'inpage' || network.display === 'banner';
+        frame.hidden = !visible;
+        if (visible) {
+          frame.style.cssText = 'display:block;width:100%;height:280px;border:0;background:transparent';
+        }
         frame.setAttribute('sandbox', 'allow-scripts allow-popups allow-popups-to-escape-sandbox');
         frame.referrerPolicy = 'no-referrer-when-downgrade';
         const bridge = '<script>window.addEventListener("message",function(e){if(e.source===parent&&e.data==="vibesave-ad-click"){document.body.dispatchEvent(new MouseEvent("click",{bubbles:true}));}});<\/script>';
         frame.src = 'data:text/html;charset=utf-8,' + encodeURIComponent(`<!doctype html><html><head><base href="${location.origin}/"></head><body>${network.snippet}${bridge}</body></html>`);
         frames.set(network.id, frame);
-        document.body.appendChild(frame);
+        if (visible) {
+          const surface = document.createElement('section');
+          surface.setAttribute('aria-label', `${network.name} ad placement`);
+          surface.style.cssText = 'box-sizing:border-box;max-width:100%;width:360px;border:1px solid #3f3f46;border-radius:12px;background:#18181b;color:#a1a1aa;overflow:hidden;margin:12px auto';
+          if (network.display === 'inpage') surface.style.cssText += ';position:fixed;right:12px;bottom:12px;width:min(360px,calc(100vw - 24px));z-index:40';
+          const bar = document.createElement('div');
+          bar.style.cssText = 'display:flex;justify-content:space-between;align-items:center;padding:4px 12px;font:12px system-ui';
+          const label = document.createElement('span');
+          label.textContent = 'Advertisement';
+          const close = document.createElement('button');
+          close.type = 'button';
+          close.textContent = '×';
+          close.setAttribute('aria-label', `Close ${network.name} ad`);
+          close.style.cssText = 'min-width:44px;min-height:44px;background:transparent;border:0;color:inherit;font-size:24px;cursor:pointer';
+          close.onclick = (event) => {
+            event.stopPropagation();
+            dismissed.add(network.id);
+            surface.remove();
+            frames.delete(network.id);
+            surfaces.delete(network.id);
+          };
+          bar.append(label, close);
+          surface.append(bar, frame);
+          surfaces.set(network.id, surface);
+          host.current?.appendChild(surface);
+        } else document.body.appendChild(frame);
       }
     };
 
@@ -48,7 +82,8 @@ export default function AdPlacements({ view }: { view: AdPlacement }) {
       stop();
       document.removeEventListener('click', click);
       for (const frame of frames.values()) frame.remove();
+      for (const surface of surfaces.values()) surface.remove();
     };
   }, [view]);
-  return null;
+  return <div ref={host} data-testid="vibesave-ad-placements" style={{ width: '100%', minWidth: 0 }} />;
 }

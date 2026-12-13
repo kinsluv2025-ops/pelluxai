@@ -18,6 +18,16 @@ const adsTxt = `google.com, ${publisher}, DIRECT, f08c47fec0942fa0\n`;
 const adsense = { id: "adsense", name: "Google AdSense", publisherId: publisher, verificationTag: tag, snippet, placements: ["home", "results", "download"] };
 
 describe("VibeSave ad placements", () => {
+  it("keeps old networks in background mode", () => {
+    expect(normalizeAdNetworks([adsense])[0].display).toBe("background");
+  });
+  it.each(["inpage", "banner"])("preserves %s display through saving", (display) => {
+    const saved = normalizeAdNetworks([{ ...adsense, display }]);
+    expect(parseAdNetworksSource(serializeAdNetworks(saved))[0].display).toBe(display);
+  });
+  it("falls back to background for unsupported display modes", () => {
+    expect(normalizeAdNetworks([{ ...adsense, display: "fullscreen" }])[0].display).toBe("background");
+  });
   it("adopts existing ads on all three views without discarding their code", () => {
     const networks = legacyAdNetworks('<meta name="20ada9fb628e09c035758bc1b33d7e27d322eb20" content="verified" />', '<script src="//nautical-hand.com/ad.js"></script>');
     expect(networks[0].name).toBe("HilltopAds");

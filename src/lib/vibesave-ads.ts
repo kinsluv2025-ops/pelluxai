@@ -8,6 +8,7 @@ export type AdNetwork = {
   verificationTag: string;
   snippet: string;
   placements: AdPlacement[];
+  display?: "background" | "inpage" | "banner";
 };
 
 export type AdCheck = {
@@ -52,12 +53,13 @@ export function normalizeAdNetworks(input: unknown): AdNetwork[] {
       verificationTag,
       snippet,
       placements: [...placements],
+      display: value["display"] === "inpage" || value["display"] === "banner" ? value["display"] : "background",
     };
   });
 }
 
 export function serializeAdNetworks(networks: AdNetwork[]): string {
-  return `// Saved from VibeSave Admin. Snippets run only on the selected views.\nexport type AdPlacement = 'home' | 'results' | 'download';\nexport type AdNetwork = {\n  id: string;\n  name: string;\n  publisherId: string;\n  verificationTag: string;\n  snippet: string;\n  placements: AdPlacement[];\n};\n\nconst networks: AdNetwork[] = ${JSON.stringify(networks, null, 2)};\nexport default networks;\n`;
+  return `// Saved from VibeSave Admin. Snippets run only on the selected views.\nexport type AdPlacement = 'home' | 'results' | 'download';\nexport type AdNetwork = {\n  id: string;\n  name: string;\n  publisherId: string;\n  verificationTag: string;\n  snippet: string;\n  placements: AdPlacement[];\n  display?: 'background' | 'inpage' | 'banner';\n};\n\nconst networks: AdNetwork[] = ${JSON.stringify(networks, null, 2)};\nexport default networks;\n`;
 }
 
 export function parseAdNetworksSource(source: string): AdNetwork[] {

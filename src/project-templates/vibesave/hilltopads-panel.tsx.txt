@@ -9,6 +9,7 @@ type Network = {
   verificationTag: string;
   snippet: string;
   placements: Placement[];
+  display?: 'background' | 'inpage' | 'banner';
 };
 type Check = { level: 'error' | 'warning' | 'pass'; code: string; network: string; message: string };
 
@@ -90,6 +91,7 @@ const HilltopAdsPanel: React.FC = () => {
     const nextNetwork: Network = {
       id: 'adsense', name: 'Google AdSense', publisherId: id, verificationTag,
       snippet: loader + (remaining ? '\n' + remaining : ''),
+      display: existing?.display || 'background',
       placements: existing?.placements || ['home', 'results', 'download'],
     };
     const next = existing ? networks.map((network) => network === existing ? nextNetwork : network) : [...networks, nextNetwork];
@@ -144,6 +146,14 @@ const HilltopAdsPanel: React.FC = () => {
             <input id={`name-${network.id}`} value={network.name} onChange={(e) => update(network.id, { name: e.target.value })} className={field + ' mb-3'} />
             <label className="block text-xs text-zinc-500 mb-1.5" htmlFor={`publisher-${network.id}`}>Publisher / account ID (if supplied)</label>
             <input id={`publisher-${network.id}`} value={network.publisherId} onChange={(e) => update(network.id, { publisherId: e.target.value })} placeholder={network.id === 'adsense' ? 'pub-1234567890123456' : 'Optional'} className={field + ' mb-4'} />
+
+            <label className="block text-xs text-zinc-500 mb-1.5" htmlFor={`display-${network.id}`}>Ad display</label>
+            <select id={`display-${network.id}`} value={network.display || 'background'} onChange={(e) => update(network.id, { display: e.target.value as Network['display'] })} className={field + ' mb-2'}>
+              <option value="background">Background / Popunder</option>
+              <option value="inpage">Visible In-Page Push</option>
+              <option value="banner">Visible banner</option>
+            </select>
+            <p className="text-xs text-zinc-500 mb-4">Choose the format matching your network's zone. Visible ads need matching ad code; delivery depends on the network, consent and browser blockers.</p>
 
             <fieldset className="mb-4">
               <legend className="text-xs text-zinc-500 mb-2">Show this network on</legend>

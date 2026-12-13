@@ -1,5 +1,10 @@
 # Pellux AI roadmap
 
+## VibeSave visible ads
+- [x] Add isolated In-Page Push/banner display controls and sync saved app files.
+- [x] Verify display and dismissal at 390/1280px with isolated ad content; 15 save/configuration tests pass.
+- [ ] Publish Pellux AI to preserve display selections through live Admin saves; actual HilltopAds creative delivery requires a matching approved zone and real visitor verification.
+
 ## VibeSave ad placements and configuration checks
 - [x] Add owner-only per-network placement controls for homepage, search results and download states.
 - [x] Add publisher ID, duplicate ads.txt, verification-tag and snippet checks; update the saved VibeSave app and shared templates.
