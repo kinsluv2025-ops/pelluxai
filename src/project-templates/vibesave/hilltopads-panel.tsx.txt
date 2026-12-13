@@ -10,6 +10,7 @@ type Network = {
   snippet: string;
   placements: Placement[];
   display?: 'background' | 'inpage' | 'banner';
+  frequencyHours?: number;
 };
 type Check = { level: 'error' | 'warning' | 'pass'; code: string; network: string; message: string };
 type Format = 'popunder' | 'inpage' | 'banner' | 'unknown';
@@ -262,10 +263,10 @@ const HilltopAdsPanel: React.FC = () => {
     if (!network) return;
     update(id, { placements: network.placements.includes(placement) ? network.placements.filter((item) => item !== placement) : [...network.placements, placement] });
   };
-  const addNetwork = () => {
+  const addNetwork = (banner = false) => {
     let number = networks.length + 1;
     while (networks.some((network) => network.id === `network-${number}`)) number += 1;
-    setNetworks((current) => [...current, { id: `network-${number}`, name: `Ad network ${number}`, publisherId: '', verificationTag: '', snippet: '', placements: ['home', 'results', 'download'] }]);
+    setNetworks((current) => [...current, { id: `network-${number}`, name: banner ? `Banner ${number}` : `Ad network ${number}`, publisherId: '', verificationTag: '', snippet: '', placements: ['home', 'results', 'download'], display: banner ? 'banner' : 'background', frequencyHours: banner ? 6 : 0 }]);
     setChecks([]);
   };
   const saveNetworks = async (next: Network[], nextAdsTxt?: string) => {
@@ -348,6 +349,10 @@ const HilltopAdsPanel: React.FC = () => {
             </select>
             <p className="text-xs text-zinc-500 mb-4">Choose the format matching your network's zone. Visible ads need matching ad code; delivery depends on the network, consent and browser blockers.</p>
 
+            <label className="block text-xs text-zinc-500 mb-1.5" htmlFor={`frequency-${network.id}`}>Show again after (hours)</label>
+            <input id={`frequency-${network.id}`} type="number" min="0" max="168" step="1" value={network.frequencyHours ?? 0} onChange={(e) => update(network.id, { frequencyHours: Number(e.target.value) })} className={field + ' mb-2'} />
+            <p className="text-xs text-zinc-500 mb-4">6 means at most once every six hours per browser, across page visits and reloads. 0 means every visit. Clearing browser data resets this limit; capped ads stay hidden if storage is blocked.</p>
+
             <fieldset className="mb-4">
               <legend className="text-xs text-zinc-500 mb-2">Show this network on</legend>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -363,7 +368,7 @@ const HilltopAdsPanel: React.FC = () => {
             <label className="block text-xs text-zinc-500 mb-1.5" htmlFor={`verification-${network.id}`}>Verification meta tag</label>
             <textarea id={`verification-${network.id}`} value={network.verificationTag} onChange={(e) => update(network.id, { verificationTag: e.target.value })} className={box + ' mb-3'} placeholder='<meta name="..." content="..." />' />
             <label className="block text-xs text-zinc-500 mb-1.5" htmlFor={`snippet-${network.id}`}>Ad script or snippet</label>
-            <textarea id={`snippet-${network.id}`} value={network.snippet} onChange={(e) => update(network.id, { snippet: e.target.value })} className={box + ' min-h-[140px]'} placeholder="Paste this network's ad code" />
+            <textarea id={`snippet-${network.id}`} value={network.snippet} onChange={(e) => update(network.id, { snippet: e.target.value })} className={box + ' min-h-[140px]'} placeholder={network.display === 'banner' ? 'Paste your linked image banner code: <a href="https://..."><img src="https://..."></a>' : "Paste this network's ad code"} />
             <p className="mt-2 text-xs text-zinc-500">The checker identifies the format from your code and the provider's downloaded script. Dead, non-HTTPS and private script addresses are rejected when you save.</p>
             <button type="button" disabled={!!busy || !network.snippet.trim()} onClick={() => run(`preview:${network.id}`, async () => { await checkDraft(); setPreviewId(network.id); }, 'Preview updated from the detected provider script. No settings were saved.')} className={secondary + ' mt-3'}>{busy === `preview:${network.id}` ? 'Detecting format…' : 'Check & preview'}</button>
             {previewId === network.id && <AdFormatPreview network={network} format={formats[network.id] || 'unknown'} onClose={() => setPreviewId('')} />}
@@ -371,7 +376,8 @@ const HilltopAdsPanel: React.FC = () => {
         ))}
       </div>
       <div className="flex flex-wrap gap-2 mb-7">
-        <button type="button" disabled={!!busy || !loaded} onClick={addNetwork} className={secondary}>Add ad network</button>
+        <button type="button" disabled={!!busy || !loaded} onClick={() => addNetwork()} className={secondary}>Add ad network</button>
+        <button type="button" disabled={!!busy || !loaded} onClick={() => addNetwork(true)} className={secondary}>Add image banner</button>
         <button type="button" disabled={!!busy || !loaded} onClick={() => run('networks', () => saveNetworks(networks), 'Ad networks and placements validated and saved. Reload the public site to use the updated code.')} className={btn}>{busy === 'networks' ? 'Validating & saving…' : 'Validate & save networks'}</button>
       </div>
 

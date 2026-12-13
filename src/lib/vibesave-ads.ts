@@ -9,6 +9,7 @@ export type AdNetwork = {
   snippet: string;
   placements: AdPlacement[];
   display?: "background" | "inpage" | "banner";
+  frequencyHours?: number;
 };
 
 export type AdCheck = {
@@ -50,6 +51,7 @@ export function detectAdFormat(...sources: string[]): AdFormat {
   if (declared) return declared === "banner" ? "banner" : declared === "popunder" || declared === "pop-under" ? "popunder" : "inpage";
   if (/in[-_ ]?page[-_ ]?push|inpage[-_ ]?push/i.test(source)) return "inpage";
   if (/popunder|pop-under/i.test(source)) return "popunder";
+  if (/<a\b[^>]*href=[^>]*>[\s\S]*?<img\b/i.test(source)) return "banner";
   if (/banner[-_ ]?(?:ad|format|zone)|ad[-_ ]?banner|<ins\b[^>]*adsbygoogle/i.test(source)) return "banner";
   return "unknown";
 }
@@ -82,6 +84,8 @@ export function normalizeAdNetworks(input: unknown): AdNetwork[] {
     const snippet = text(value["snippet"], 100_000, "Ad snippet");
     totalCode += verificationTag.length + snippet.length;
     if (totalCode > 140_000) throw new Error("Keep all ad network code under 140,000 characters in total.");
+    const frequencyHours = Number(value["frequencyHours"] ?? 0);
+    if (!Number.isInteger(frequencyHours) || frequencyHours < 0 || frequencyHours > 168) throw new Error("Show again after must be a whole number from 0 to 168 hours.");
     return {
       id,
       name: text(value["name"], 60, "Network name") || `Ad network ${index + 1}`,
@@ -89,13 +93,14 @@ export function normalizeAdNetworks(input: unknown): AdNetwork[] {
       verificationTag,
       snippet,
       placements: [...placements],
+      frequencyHours,
       display: value["display"] === "inpage" || value["display"] === "banner" ? value["display"] : "background",
     };
   });
 }
 
 export function serializeAdNetworks(networks: AdNetwork[]): string {
-  return `// Saved from VibeSave Admin. Snippets run only on the selected views.\nexport type AdPlacement = 'home' | 'results' | 'download';\nexport type AdNetwork = {\n  id: string;\n  name: string;\n  publisherId: string;\n  verificationTag: string;\n  snippet: string;\n  placements: AdPlacement[];\n  display?: 'background' | 'inpage' | 'banner';\n};\n\nconst networks: AdNetwork[] = ${JSON.stringify(networks, null, 2)};\nexport default networks;\n`;
+  return `// Saved from VibeSave Admin. Snippets run only on the selected views.\nexport type AdPlacement = 'home' | 'results' | 'download';\nexport type AdNetwork = {\n  id: string;\n  name: string;\n  publisherId: string;\n  verificationTag: string;\n  snippet: string;\n  placements: AdPlacement[];\n  display?: 'background' | 'inpage' | 'banner';\n  frequencyHours?: number;\n};\n\nconst networks: AdNetwork[] = ${JSON.stringify(networks, null, 2)};\nexport default networks;\n`;
 }
 
 export function parseAdNetworksSource(source: string): AdNetwork[] {

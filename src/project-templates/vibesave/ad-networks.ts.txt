@@ -8,6 +8,7 @@ export type AdNetwork = {
   snippet: string;
   placements: AdPlacement[];
   display?: 'background' | 'inpage' | 'banner';
+  frequencyHours?: number;
 };
 
 const networks: AdNetwork[] = [

@@ -7,3 +7,5 @@
 - On iPhone/iPad (any WebKit browser, incl. in-app and desktop-mode iPad) never click an in-memory blob link: X saves use the server attachment link, other sites the share sheet, because WebKit opens blob videos in a black unplayable player.
 - X attachment links use a relative public endpoint and binary attachment delivery, keeping the visitor's domain visible and avoiding inline media playback; in-memory share files retain video/mp4 for Photos.
 - Install card text and optional https APK link live in saved src/lib/installCard.ts, edited only via owner-verified install-get/install-save actions (plain text, compare-and-swap), so Admin edits never change code.
+
+- Ad frequency uses anonymous per-network browser timestamps only, failing closed when storage is blocked; saved Admin frequency is normalized server-side so reloads cannot bypass the configured interval.

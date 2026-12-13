@@ -2,6 +2,19 @@ import { useEffect, useRef } from 'react';
 import networks, { type AdPlacement } from '../lib/adNetworks';
 import { canTrack, onConsentChange, readChoice } from '../lib/consent';
 
+/** Only an anonymous per-ad timestamp is stored. If storage is blocked, capped ads stay hidden. */
+export function claimAdDisplay(storage: Pick<Storage, 'getItem' | 'setItem'>, id: string, hours: number, now: number): boolean {
+  if (!hours) return true;
+  try {
+    const key = `vibesave:ad:last-shown:${id}`;
+    const previous = storage.getItem(key);
+    const timestamp = Number(previous);
+    if (previous !== null && Number.isFinite(timestamp) && now - timestamp < hours * 3600000) return false;
+    storage.setItem(key, String(now));
+    return true;
+  } catch { return false; }
+}
+
 /** Runs each owner-supplied network only in its selected view. Removing an isolated frame also revokes its timers and handlers. */
 export default function AdPlacements({ view }: { view: AdPlacement }) {
   const host = useRef<HTMLDivElement>(null);
@@ -27,22 +40,36 @@ export default function AdPlacements({ view }: { view: AdPlacement }) {
           continue;
         }
         if (frames.has(network.id) || dismissed.has(network.id)) continue;
+        if (network.frequencyHours) {
+          try { if (!claimAdDisplay(window.localStorage, network.id, network.frequencyHours, Date.now())) continue; }
+          catch { continue; }
+        }
+        const imageBanner = network.display === 'banner' && /<a\b[^>]*>[\s\S]*?<img\b/i.test(network.snippet) && !/<script\b/i.test(network.snippet);
         const frame = document.createElement('iframe');
         frame.title = `${network.name} advertising`;
         const visible = network.display === 'inpage' || network.display === 'banner';
         frame.hidden = !visible;
         if (visible) {
           frame.style.cssText = 'display:block;width:100%;height:280px;border:0;background:transparent';
+          if (imageBanner) {
+            const markup = document.createElement('template');
+            markup.innerHTML = network.snippet;
+            const image = markup.content.querySelector('img');
+            const width = Math.max(1, Number(image?.getAttribute('width')) || 728);
+            const height = Math.max(1, Number(image?.getAttribute('height')) || 90);
+            frame.style.height = 'auto';
+            frame.style.aspectRatio = `${width} / ${height}`;
+          }
         }
         frame.setAttribute('sandbox', 'allow-scripts allow-popups allow-popups-to-escape-sandbox');
         frame.referrerPolicy = 'no-referrer-when-downgrade';
         const bridge = '<script>window.addEventListener("message",function(e){if(e.source===parent&&e.data==="vibesave-ad-click"){document.body.dispatchEvent(new MouseEvent("click",{bubbles:true}));}});<\/script>';
-        frame.src = 'data:text/html;charset=utf-8,' + encodeURIComponent(`<!doctype html><html><head><base href="${location.origin}/"></head><body>${network.snippet}${bridge}</body></html>`);
+        frame.src = 'data:text/html;charset=utf-8,' + encodeURIComponent(`<!doctype html><html><head><base href="${location.origin}/"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;overflow-x:hidden}img{display:block;max-width:100%;height:auto}a{display:block}</style></head><body>${network.snippet}${bridge}</body></html>`);
         frames.set(network.id, frame);
         if (visible) {
           const surface = document.createElement('section');
           surface.setAttribute('aria-label', `${network.name} ad placement`);
-          surface.style.cssText = 'box-sizing:border-box;max-width:100%;width:360px;border:1px solid #3f3f46;border-radius:12px;background:#18181b;color:#a1a1aa;overflow:hidden;margin:12px auto';
+          surface.style.cssText = `box-sizing:border-box;max-width:100%;width:${imageBanner ? '728' : '360'}px;border:1px solid #3f3f46;border-radius:12px;background:#18181b;color:#a1a1aa;overflow:hidden;margin:12px auto`;
           if (network.display === 'inpage') surface.style.cssText += ';position:fixed;right:12px;bottom:12px;width:min(360px,calc(100vw - 24px));z-index:40';
           const bar = document.createElement('div');
           bar.style.cssText = 'display:flex;justify-content:space-between;align-items:center;padding:4px 12px;font:12px system-ui';

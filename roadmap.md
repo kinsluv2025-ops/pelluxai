@@ -1,5 +1,11 @@
 # Pellux AI roadmap
 
+## VibeSave image banner frequency
+- [x] Add linked image-banner detection, Add image banner, and per-ad interval controls; keep existing ads unchanged.
+- [x] Save the supplied referral banner with a six-hour cap and sync Admin/display files.
+- [x] Verify the real GIF and link, first display, dismissal, reload/view suppression, six-hour expiry, and add/edit/save controls in isolated phone/desktop screens; 33 tests pass.
+- [ ] Publish Pellux AI to activate shared frequency normalization for future Admin saves; owner-authenticated live-page behavior not checked.
+
 ## VibeSave custom ad preview testing
 - [x] Add a bounded 240–1920px custom viewport width and top/within-content/bottom sample locations to each detected ad preview; keep preview choices separate from saved placements.
 - [x] Sync the saved VibeSave Admin screen and verify all presets, 515px custom layouts, width limits and every location; 18 browser checks, 23 ad tests and template build pass with no overflow, page errors or advertiser requests.

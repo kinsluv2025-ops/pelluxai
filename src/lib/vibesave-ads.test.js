@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import {
   adSaveBlocker,
+  detectAdFormat,
   checkAdConfiguration,
   combineVerificationTags,
   legacyAdNetworks,
@@ -97,3 +98,16 @@ describe("VibeSave ad configuration checker", () => {
     expect(checks).toContainEqual(expect.objectContaining({ code: "missing-ads-txt", message: expect.stringContaining(publisher) }));
   });
 });
+
+ describe("image banner settings", () => {
+  it("detects a linked image as a banner", () => {
+    expect(detectAdFormat('<a href="https://hilltopads.com/?ref=417593"><img src="https://static.hilltopads.com/other/banners/pub/huge_income/728x90.gif"></a>')).toBe("banner");
+  });
+  it("preserves the six-hour cap across Admin save and reload", () => {
+    const networks = normalizeAdNetworks([{ ...adsense, display: "banner", frequencyHours: 6 }]);
+    expect(parseAdNetworksSource(serializeAdNetworks(networks))[0].frequencyHours).toBe(6);
+  });
+  it.each([-1, 169, 1.5, "bad"])("rejects invalid interval %s", (frequencyHours) => {
+    expect(() => normalizeAdNetworks([{ ...adsense, frequencyHours }])).toThrow("whole number");
+  });
+ });
