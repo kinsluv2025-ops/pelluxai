@@ -23,10 +23,10 @@ export function isAppleMobile(nav: { userAgent: string; platform?: string; maxTo
   return /iPhone|iPad|iPod/.test(nav.userAgent) || (touch && (nav.platform === 'MacIntel' || /Macintosh/.test(nav.userAgent)));
 }
 
-/** Opens the server attachment link in this page, so the browser shows its own Download prompt. */
+/** Opens the server attachment in a separate tab, preserving the VibeSave page. */
 export function openAttachment(url: string) {
   const link = document.createElement('a');
-  link.href = url; link.rel = 'noopener noreferrer'; link.referrerPolicy = 'no-referrer';
+  link.href = url; link.target = '_blank'; link.rel = 'noopener noreferrer'; link.referrerPolicy = 'no-referrer';
   link.style.display = 'none'; document.body.appendChild(link); link.click(); link.remove();
 }
 
@@ -187,8 +187,8 @@ export function VideoSaveStatus({ state, onRetry, onDismiss }: { state: SaveStat
           <p className="text-sm text-emerald-300/80 break-words">
             {state.autoSaved
               ? 'Your browser is saving it to this device. Check your Downloads if you don\'t see it.'
-              : shareable ? 'Tap Save video, then choose Save Video for Photos or Save to Files.' + (state.directUrl ? ' Or tap Save to device, then Download.' : '')
-              : state.directUrl ? 'Tap Save to device, then confirm Download. It goes to Files → Downloads.'
+              : shareable ? 'Tap Save video, then choose Save Video for Photos or Save to Files.' + (state.directUrl ? ' Or tap Save to device to open a separate download tab. VibeSave stays open in your original tab.' : '')
+              : state.directUrl ? 'Tap Save to device to open a separate download tab. VibeSave stays open in your original tab; close the download tab to return.'
               : "This in-app browser can't save videos. Tap ••• and choose Open in Safari, then try again."}
           </p>
         </div>

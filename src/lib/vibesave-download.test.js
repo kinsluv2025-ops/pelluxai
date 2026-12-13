@@ -54,7 +54,7 @@ describe("VibeSave in-page video saving", () => {
     await expect(saver.fetchVideoFile("https://cdn.example.com/c.mp4", "1", () => {}, async () => { throw new TypeError("Failed to fetch"); })).rejects.toThrow(saver.SAVE_ERRORS.network);
     await expect(saver.fetchVideoFile("https://cdn.example.com/c.mp4", "1", () => {}, async () => stream(["x"]), false)).rejects.toThrow(saver.SAVE_ERRORS.offline);
   });
-  it("saves from the page itself, never a new tab", () => {
+  it("keeps memory saves in-page and opens Apple attachments separately", () => {
     const links = [];
     const document = { createElement: () => { const l = { style: {}, click() { l.clicked = true; }, remove() {} }; links.push(l); return l; }, body: { appendChild() {} } };
     const code = transform(saverSource, { transforms: ["typescript", "jsx", "imports"] }).code;
@@ -70,6 +70,9 @@ describe("VibeSave in-page video saving", () => {
     module.exports.openAttachment("https://pelluxai.com/api/public/vibesave-file?id=1");
     expect(links[1].href.startsWith("blob:")).toBe(false);
     expect(links[1].download).toBeUndefined();
+    expect(links[1].target).toBe("_blank");
+    expect(links[1].rel).toBe("noopener noreferrer");
+    expect(links[1].clicked).toBe(true);
   });
   it("detects iPhone and iPad (including desktop-mode iPad) only", () => {
     expect(saver.isAppleMobile({ userAgent: "iPhone", platform: "iPhone" })).toBe(true);
