@@ -1,5 +1,9 @@
 # Pellux AI roadmap
 
+## VibeSave responsive ad previews
+- [x] Add per-preview phone (360px), tablet (768px) and desktop (1280px) sample viewports and sync the saved VibeSave Admin screen.
+- [x] Verify all nine format/device combinations at phone and desktop Admin sizes with no overflow, page errors or advertiser requests; 23 existing ad tests and the template build pass.
+
 ## VibeSave ad format previews
 - [x] Add per-network Check & preview controls with inert Popunder, In-Page Push and Banner sample layouts; never execute advertiser code in Admin.
 - [x] Return provider-detected formats with draft checks, warn about display mismatches, and sync the saved VibeSave Admin screen.

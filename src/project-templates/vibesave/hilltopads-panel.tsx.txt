@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { cloudFetch } from '../lib/pellux-cloud';
 
 type Placement = 'home' | 'results' | 'download';
@@ -13,6 +13,7 @@ type Network = {
 };
 type Check = { level: 'error' | 'warning' | 'pass'; code: string; network: string; message: string };
 type Format = 'popunder' | 'inpage' | 'banner' | 'unknown';
+type PreviewDevice = 'phone' | 'tablet' | 'desktop';
 
 const placementLabels: { id: Placement; label: string; detail: string }[] = [
   { id: 'home', label: 'Homepage', detail: 'Before a visitor looks up a video' },
@@ -20,11 +21,36 @@ const placementLabels: { id: Placement; label: string; detail: string }[] = [
   { id: 'download', label: 'Download', detail: 'During download, save and retry states' },
 ];
 const formatLabels: Record<Exclude<Format, 'unknown'>, string> = { popunder: 'Popunder', inpage: 'In-Page Push', banner: 'Banner' };
+const previewDevices: Record<PreviewDevice, { label: string; width: number; height: number }> = {
+  phone: { label: 'Phone', width: 360, height: 340 },
+  tablet: { label: 'Tablet', width: 768, height: 380 },
+  desktop: { label: 'Desktop', width: 1280, height: 420 },
+};
 
 /** Uses only inert sample markup: advertiser scripts never execute in Admin. */
 function AdFormatPreview({ network, format, onClose }: { network: Network; format: Format; onClose: () => void }) {
+  const [device, setDevice] = useState<PreviewDevice>('phone');
+  const [availableWidth, setAvailableWidth] = useState(0);
+  const stageRef = useRef<HTMLDivElement>(null);
   const display = network.display || 'background';
   const matches = format !== 'unknown' && (display === 'background' ? format === 'popunder' : display === format);
+  const viewport = previewDevices[device];
+  const scale = availableWidth > 0 ? Math.min(1, availableWidth / viewport.width) : 1;
+
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage) return;
+    const updateWidth = () => setAvailableWidth(stage.clientWidth);
+    updateWidth();
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', updateWidth);
+      return () => window.removeEventListener('resize', updateWidth);
+    }
+    const observer = new ResizeObserver(updateWidth);
+    observer.observe(stage);
+    return () => observer.disconnect();
+  }, []);
+
   return (
     <div className="mt-4 rounded-2xl border border-zinc-700 bg-zinc-900 p-4" data-testid={`ad-preview-${network.id}`} aria-label={`${network.name} ad preview`}>
       <div className="flex items-start justify-between gap-3 mb-3">
@@ -36,36 +62,74 @@ function AdFormatPreview({ network, format, onClose }: { network: Network; forma
       </div>
 
       {format === 'unknown' && <div className="rounded-xl border border-dashed border-zinc-700 p-6 text-center text-sm text-zinc-400">Paste the complete provider code, then check it again to identify the format.</div>}
-      {format === 'popunder' && (
-        <div className="relative h-48 overflow-hidden rounded-xl border border-zinc-700 bg-zinc-950 p-4">
-          <div className="absolute right-4 top-4 w-4/5 rounded-lg border border-zinc-600 bg-zinc-800 p-3 text-xs text-zinc-300 shadow-xl">
-            <div className="mb-2 text-zinc-500">New background tab</div>
-            <div className="flex h-20 items-center justify-center rounded bg-zinc-700 text-sm text-white">Advertiser page</div>
+      {format !== 'unknown' && (
+        <>
+          <div className="grid grid-cols-3 gap-2" role="group" aria-label={`${network.name} preview device`}>
+            {(Object.keys(previewDevices) as PreviewDevice[]).map((item) => (
+              <button
+                key={item}
+                type="button"
+                aria-pressed={device === item}
+                data-testid={`ad-preview-device-${network.id}-${item}`}
+                onClick={() => setDevice(item)}
+                className={`min-h-11 rounded-xl border px-2 py-2 text-xs font-medium ${device === item ? 'border-zinc-400 bg-zinc-700 text-white' : 'border-zinc-700 bg-zinc-950 text-zinc-400'}`}
+              >
+                <span className="block">{previewDevices[item].label}</span>
+                <span className="mt-0.5 block text-[10px] font-normal opacity-70">{previewDevices[item].width} px</span>
+              </button>
+            ))}
           </div>
-          <div className="absolute bottom-4 left-4 w-4/5 rounded-lg border border-zinc-600 bg-zinc-900 p-3 text-xs text-zinc-300 shadow-xl">
-            <div className="mb-2 text-zinc-500">Current tab</div>
-            <div className="flex h-20 items-center justify-center rounded bg-zinc-800 text-sm text-white">Your VibeSave page</div>
+          <p className="my-3 text-xs text-zinc-500" aria-live="polite">{viewport.label} sample · {viewport.width} × {viewport.height} · Scaled to fit this panel</p>
+          <div ref={stageRef} className="w-full overflow-hidden" data-testid={`ad-preview-stage-${network.id}`}>
+            <div className="mx-auto" style={{ width: Math.ceil(viewport.width * scale), height: Math.ceil(viewport.height * scale) }}>
+              <div
+                className="flex flex-col overflow-hidden rounded-xl border border-zinc-700 bg-zinc-950"
+                style={{ width: viewport.width, height: viewport.height, transform: `scale(${scale})`, transformOrigin: 'top left' }}
+                data-testid={`ad-preview-viewport-${network.id}`}
+                data-device={device}
+              >
+                <div className="flex h-8 shrink-0 items-center gap-1.5 border-b border-zinc-800 bg-zinc-900 px-3">
+                  <span className="h-2 w-2 rounded-full bg-zinc-700" /><span className="h-2 w-2 rounded-full bg-zinc-700" /><span className="h-2 w-2 rounded-full bg-zinc-700" />
+                  <span className="ml-2 text-[10px] text-zinc-500">VibeSave · {viewport.label}</span>
+                </div>
+                {format === 'popunder' && (
+                  <div className="relative min-h-0 flex-1 overflow-hidden">
+                    <div className={`absolute right-[4%] top-[7%] rounded-lg border border-zinc-600 bg-zinc-800 p-3 text-xs text-zinc-300 shadow-xl ${device === 'phone' ? 'w-[88%]' : 'w-[64%]'}`}>
+                      <div className="mb-2 text-zinc-500">New background tab</div>
+                      <div className="flex h-20 items-center justify-center rounded bg-zinc-700 text-sm text-white">Advertiser page</div>
+                    </div>
+                    <div className={`absolute bottom-[7%] left-[4%] rounded-lg border border-zinc-600 bg-zinc-900 p-3 text-xs text-zinc-300 shadow-xl ${device === 'phone' ? 'w-[88%]' : 'w-[64%]'}`}>
+                      <div className="mb-2 text-zinc-500">Current tab</div>
+                      <div className="flex h-20 items-center justify-center rounded bg-zinc-800 text-sm text-white">Your VibeSave page</div>
+                    </div>
+                  </div>
+                )}
+                {format === 'inpage' && (
+                  <div className="relative min-h-0 flex-1 overflow-hidden p-4">
+                    <div className="max-w-3xl">
+                      <div className="h-4 w-2/3 rounded bg-zinc-800" /><div className="mt-3 h-3 w-full rounded bg-zinc-800" /><div className="mt-2 h-3 w-5/6 rounded bg-zinc-800" />
+                      <div className="mt-6 h-24 rounded-xl bg-zinc-900" /><div className="mt-3 h-3 w-4/5 rounded bg-zinc-800" />
+                    </div>
+                    <div className="absolute bottom-3 right-3 w-[min(280px,calc(100%-24px))] rounded-xl border border-zinc-600 bg-zinc-800 p-3 shadow-2xl">
+                      <div className="flex items-center justify-between text-[11px] text-zinc-500"><span>Advertisement</span><span aria-hidden="true">×</span></div>
+                      <div className="mt-2 text-sm font-semibold text-white">Your In-Page Push ad</div>
+                      <p className="mt-1 text-xs text-zinc-400">A visible notification-style card above your page.</p>
+                    </div>
+                  </div>
+                )}
+                {format === 'banner' && (
+                  <div className="flex min-h-0 flex-1 items-center justify-center overflow-hidden p-4">
+                    <div className="flex h-[250px] w-[300px] max-w-full shrink-0 flex-col items-center justify-center rounded-lg border border-dashed border-zinc-600 bg-zinc-800 px-5 text-center">
+                      <span className="text-[11px] text-zinc-500">Advertisement</span>
+                      <span className="mt-3 text-lg font-semibold text-white">Your banner ad</span>
+                      <span className="mt-2 text-xs text-zinc-400">Inline sample · 300 × 250</span>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
-        </div>
-      )}
-      {format === 'inpage' && (
-        <div className="relative h-60 overflow-hidden rounded-xl border border-zinc-700 bg-zinc-950 p-4">
-          <div className="h-4 w-2/3 rounded bg-zinc-800" /><div className="mt-3 h-3 w-full rounded bg-zinc-800" /><div className="mt-2 h-3 w-5/6 rounded bg-zinc-800" />
-          <div className="absolute bottom-3 right-3 w-[min(280px,calc(100%-24px))] rounded-xl border border-zinc-600 bg-zinc-800 p-3 shadow-2xl">
-            <div className="flex items-center justify-between text-[11px] text-zinc-500"><span>Advertisement</span><span aria-hidden="true">×</span></div>
-            <div className="mt-2 text-sm font-semibold text-white">Your In-Page Push ad</div>
-            <p className="mt-1 text-xs text-zinc-400">A visible notification-style card above your page.</p>
-          </div>
-        </div>
-      )}
-      {format === 'banner' && (
-        <div className="rounded-xl border border-zinc-700 bg-zinc-950 p-4">
-          <div className="mx-auto flex h-[250px] max-w-[300px] flex-col items-center justify-center rounded-lg border border-dashed border-zinc-600 bg-zinc-800 px-5 text-center">
-            <span className="text-[11px] text-zinc-500">Advertisement</span>
-            <span className="mt-3 text-lg font-semibold text-white">Your banner ad</span>
-            <span className="mt-2 text-xs text-zinc-400">Inline sample · 300 × 250</span>
-          </div>
-        </div>
+        </>
       )}
 
       {format !== 'unknown' && !matches && <p className="mt-3 text-xs text-amber-300" role="alert">The selected Ad display does not match this detected format. Change it before saving.</p>}
