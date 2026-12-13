@@ -1,5 +1,11 @@
 # Pellux AI roadmap
 
+## VibeSave ad script validation
+- [x] Detect Popunder, In-Page Push and Banner code from snippets and downloaded provider scripts; check bounded public HTTPS script URLs with safe redirect handling.
+- [x] Block unsafe, unreachable or non-script URLs and format/display mismatches before saving; show checker errors in the saved VibeSave Admin screen.
+- [x] Twenty-two validation/configuration tests and isolated phone UI checks passed for successful results and a rejected HTTP 404 save; no live settings were changed by tests.
+- [ ] Publish Pellux AI to activate the shared live validation service, then verify with the owner's VibeSave session. Workspace DNS-over-HTTPS resolvers were unavailable, so real provider probing remains unverified here.
+
 ## VibeSave visible ads
 - [x] Add isolated In-Page Push/banner display controls and sync saved app files.
 - [x] Verify display and dismissal at 390/1280px with isolated ad content; 15 save/configuration tests pass.

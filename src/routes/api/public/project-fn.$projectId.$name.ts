@@ -443,14 +443,21 @@ export const Route = createFileRoute("/api/public/project-fn/$projectId/$name")(
                 return json({ verification: otherVerification, ads: legacyAds, files: await txt(), networks, adsTxt, checks: adConfig.checkAdConfiguration({ networks, verification, adsTxt }) });
               }
               if (input.action === "tags-check") {
+                if (limited(`${projectId}:${user.id}:ad-url-check`, 12)) return json({ error: "Too many ad checks. Wait a minute and try again." }, 429);
                 const draft = adConfig.normalizeAdNetworks(i.networks);
                 const combined = adConfig.combineVerificationTags(String(i.verification ?? ""), draft);
-                return json({ checks: adConfig.checkAdConfiguration({ networks: draft, verification: combined, adsTxt: String(i.adsTxt ?? "") }) });
+                const online = await import("@/lib/vibesave-ad-urls.server");
+                return json({ checks: await online.checkAdConfigurationOnline({ networks: draft, verification: combined, adsTxt: String(i.adsTxt ?? ""), pageUrl: i.pageUrl }) });
               }
               if (input.action === "tags-networks-save") {
+                if (limited(`${projectId}:${user.id}:ad-url-check`, 12)) return json({ error: "Too many ad checks. Wait a minute and try again." }, 429);
                 const nextNetworks = adConfig.normalizeAdNetworks(i.networks);
                 const nextOtherVerification = String(i.verification ?? "");
                 const combined = adConfig.combineVerificationTags(nextOtherVerification, nextNetworks);
+                const online = await import("@/lib/vibesave-ad-urls.server");
+                const checks = await online.checkAdConfigurationOnline({ networks: nextNetworks, verification: combined, adsTxt: typeof i.adsTxt === "string" ? i.adsTxt : adsTxt, pageUrl: i.pageUrl });
+                const blocker = adConfig.adSaveBlocker(checks);
+                if (blocker) return json({ error: `${blocker.network}: ${blocker.message}`, checks }, 422);
                 let html = ct.updateCustomTags(home.content, "verification", combined);
                 // Network snippets now run through AdPlacements, never as duplicate global scripts.
                 html = ct.updateCustomTags(html, "ads", "");
@@ -471,7 +478,7 @@ export const Route = createFileRoute("/api/public/project-fn/$projectId/$name")(
                     : await files.insert({ project_id: projectId, user_id: owner?.user_id, path: "ads.txt", content: nextAdsTxt });
                   if (adsTxtError) return json({ error: "Could not save ads.txt." }, 500);
                 }
-                return json({ ok: true, networks: nextNetworks, verification: nextOtherVerification.trim(), ads: "", adsTxt: nextAdsTxt, files: await txt(), checks: adConfig.checkAdConfiguration({ networks: nextNetworks, verification: combined, adsTxt: nextAdsTxt }) });
+                return json({ ok: true, networks: nextNetworks, verification: nextOtherVerification.trim(), ads: "", adsTxt: nextAdsTxt, files: await txt(), checks });
               }
               if (input.action === "tags-save") {
                 const section = i.section === "ads" ? "ads" : "verification";

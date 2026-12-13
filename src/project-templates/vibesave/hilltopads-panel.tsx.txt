@@ -22,7 +22,11 @@ const placementLabels: { id: Placement; label: string; detail: string }[] = [
 async function call(path: string, body: any = {}) {
   const res = await cloudFetch(path, { method: 'POST', body: JSON.stringify(body) });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok || data.error) throw new Error(data.error || 'Could not complete the request. Try again.');
+  if (!res.ok || data.error) {
+    const error: any = new Error(data.error || 'Could not complete the request. Try again.');
+    error.checks = Array.isArray(data.checks) ? data.checks : [];
+    throw error;
+  }
   return data;
 }
 
@@ -58,7 +62,7 @@ const HilltopAdsPanel: React.FC = () => {
 
   const run = async (key: string, fn: () => Promise<void>, ok: string) => {
     setBusy(key); setNote('');
-    try { await fn(); setNote(ok); } catch (e: any) { setNote(e.message); } finally { setBusy(''); }
+    try { await fn(); setNote(ok); } catch (e: any) { setNote(e.message); if (e.checks?.length) setChecks(e.checks); } finally { setBusy(''); }
   };
   const update = (id: string, patch: Partial<Network>) => {
     setNetworks((current) => current.map((network) => network.id === id ? { ...network, ...patch } : network));
@@ -76,7 +80,7 @@ const HilltopAdsPanel: React.FC = () => {
     setChecks([]);
   };
   const saveNetworks = async (next: Network[], nextAdsTxt?: string) => {
-    const d = await call('/api/admin/tags/networks/save', { networks: next, verification: meta, ...(nextAdsTxt === undefined ? {} : { adsTxt: nextAdsTxt }) });
+    const d = await call('/api/admin/tags/networks/save', { networks: next, verification: meta, pageUrl: location.origin + '/', ...(nextAdsTxt === undefined ? {} : { adsTxt: nextAdsTxt }) });
     applyData(d);
   };
 
@@ -171,21 +175,22 @@ const HilltopAdsPanel: React.FC = () => {
             <textarea id={`verification-${network.id}`} value={network.verificationTag} onChange={(e) => update(network.id, { verificationTag: e.target.value })} className={box + ' mb-3'} placeholder='<meta name="..." content="..." />' />
             <label className="block text-xs text-zinc-500 mb-1.5" htmlFor={`snippet-${network.id}`}>Ad script or snippet</label>
             <textarea id={`snippet-${network.id}`} value={network.snippet} onChange={(e) => update(network.id, { snippet: e.target.value })} className={box + ' min-h-[140px]'} placeholder="Paste this network's ad code" />
+            <p className="mt-2 text-xs text-zinc-500">The checker identifies the format from your code and the provider's downloaded script. Dead, non-HTTPS and private script addresses are rejected when you save.</p>
           </article>
         ))}
       </div>
       <div className="flex flex-wrap gap-2 mb-7">
         <button type="button" disabled={!!busy || !loaded} onClick={addNetwork} className={secondary}>Add ad network</button>
-        <button type="button" disabled={!!busy || !loaded} onClick={() => run('networks', () => saveNetworks(networks), 'Ad networks and placements saved. Reload the public site to use the updated code.')} className={btn}>{busy === 'networks' ? 'Saving…' : 'Save networks & placements'}</button>
+        <button type="button" disabled={!!busy || !loaded} onClick={() => run('networks', () => saveNetworks(networks), 'Ad networks and placements validated and saved. Reload the public site to use the updated code.')} className={btn}>{busy === 'networks' ? 'Validating & saving…' : 'Validate & save networks'}</button>
       </div>
 
       <div className="mb-7 rounded-2xl border border-zinc-700 p-4" data-testid="ad-configuration-checker">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-2">
           <div>
             <div className="text-sm font-semibold text-white">Ad configuration checker</div>
-            <p className="text-xs text-zinc-500 mt-1">Checks your current edits without saving them.</p>
+            <p className="text-xs text-zinc-500 mt-1">Detects Popunder, In-Page Push and Banner code, tests script URLs, and checks your edits without saving.</p>
           </div>
-          <button type="button" disabled={!!busy || !loaded} onClick={() => run('check', async () => { const d = await call('/api/admin/tags/check', { networks, verification: meta, adsTxt }); setChecks(d.checks || []); }, 'Finished checking your current edits.')} className={secondary}>{busy === 'check' ? 'Checking…' : 'Run configuration check'}</button>
+          <button type="button" disabled={!!busy || !loaded} onClick={() => run('check', async () => { const d = await call('/api/admin/tags/check', { networks, verification: meta, adsTxt, pageUrl: location.origin + '/' }); setChecks(d.checks || []); }, 'Finished checking formats, script URLs and your current edits.')} className={secondary}>{busy === 'check' ? 'Checking scripts…' : 'Check formats & script URLs'}</button>
         </div>
         {checks.length > 0 && <p className={`text-sm mb-3 ${errors ? 'text-red-400' : warnings ? 'text-amber-400' : 'text-emerald-400'}`} role="status">{errors ? `${errors} error${errors === 1 ? '' : 's'}` : warnings ? `${warnings} warning${warnings === 1 ? '' : 's'}` : 'No configuration problems found.'}</p>}
         <ul className="space-y-2">

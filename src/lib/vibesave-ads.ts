@@ -18,6 +18,42 @@ export type AdCheck = {
   message: string;
 };
 
+export type AdFormat = "popunder" | "inpage" | "banner" | "unknown";
+
+export const AD_FORMAT_LABELS: Record<Exclude<AdFormat, "unknown">, string> = {
+  popunder: "Popunder",
+  inpage: "In-Page Push",
+  banner: "Banner",
+};
+
+/** Extract literal script addresses from both HTML tags and the usual dynamic loader. */
+export function extractAdScriptUrls(snippet: string): string[] {
+  const source = snippet.replace(/\\\//g, "/");
+  const candidates: string[] = [];
+  for (const match of source.matchAll(/<script\b[^>]*\bsrc\s*=\s*["']([^"']+)["']/gi)) candidates.push(match[1] ?? "");
+  for (const match of source.matchAll(/\.src\s*=\s*["']([^"']+)["']/gi)) candidates.push(match[1] ?? "");
+  const urls: string[] = [];
+  for (const candidate of candidates) {
+    try {
+      const url = new URL(candidate.trim(), "https://ad-script.invalid");
+      if (url.hostname === "ad-script.invalid" || !["http:", "https:"].includes(url.protocol)) continue;
+      if (!urls.includes(url.href)) urls.push(url.href);
+    } catch { /* The URL checker reports malformed literal addresses separately when present. */ }
+  }
+  return urls;
+}
+
+/** Provider loaders often declare their format only in the downloaded JavaScript. */
+export function detectAdFormat(...sources: string[]): AdFormat {
+  const source = sources.join("\n").slice(0, 400_000);
+  const declared = source.match(/["']?type["']?\s*:\s*["'](popunder|pop-under|in[-_ ]?page[-_ ]?push|inpage|banner)["']/i)?.[1]?.toLowerCase();
+  if (declared) return declared === "banner" ? "banner" : declared === "popunder" || declared === "pop-under" ? "popunder" : "inpage";
+  if (/in[-_ ]?page[-_ ]?push|inpage[-_ ]?push/i.test(source)) return "inpage";
+  if (/popunder|pop-under/i.test(source)) return "popunder";
+  if (/banner[-_ ]?(?:ad|format|zone)|ad[-_ ]?banner|<ins\b[^>]*adsbygoogle/i.test(source)) return "banner";
+  return "unknown";
+}
+
 const ALL_PLACEMENTS: AdPlacement[] = [...AD_PLACEMENTS];
 const adsenseScript = /<script\b[^>]*adsbygoogle\.js[^>]*>\s*<\/script>\s*/i;
 const adsenseMeta = /<meta\b[^>]*name=["']google-adsense-account["'][^>]*>/i;
@@ -101,11 +137,15 @@ export function combineVerificationTags(otherTags: string, networks: AdNetwork[]
   return [...new Set(tags)].join("\n");
 }
 
+export function adSaveBlocker(checks: AdCheck[]): AdCheck | undefined {
+  return checks.find((check) => check.level === "error" && (check.code.startsWith("ad-url-") || check.code === "ad-format-mismatch"));
+}
+
 function isAdsense(network: AdNetwork): boolean {
   return network.id === "adsense" || /adsense/i.test(network.name) || /adsbygoogle\.js|google-adsense-account/i.test(`${network.snippet}\n${network.verificationTag}`);
 }
 
-export function checkAdConfiguration(input: { networks: AdNetwork[]; verification: string; adsTxt: string }): AdCheck[] {
+export function checkAdConfiguration(input: { networks: AdNetwork[]; verification: string; adsTxt: string; formats?: Record<string, AdFormat> }): AdCheck[] {
   const checks: AdCheck[] = [];
   const add = (level: AdCheck["level"], code: string, network: string, message: string) => checks.push({ level, code, network, message });
   const lines = input.adsTxt.split(/\r?\n/).map((line) => line.trim()).filter((line) => line && !line.startsWith("#"));
@@ -125,6 +165,17 @@ export function checkAdConfiguration(input: { networks: AdNetwork[]; verificatio
   for (const network of input.networks) {
     const name = network.name || network.id;
     if (!network.snippet) add("error", "missing-snippet", name, "No ad snippet is saved. Paste the network's script or ad code.");
+    if (input.formats) {
+      const format = input.formats[network.id] ?? "unknown";
+      if (format === "unknown") {
+        add("warning", "ad-format-unknown", name, "Could not identify this as Popunder, In-Page Push or Banner code. Check that the complete provider script is pasted.");
+      } else {
+        add("pass", "ad-format-detected", name, `Detected ${AD_FORMAT_LABELS[format]} script.`);
+        const display = network.display ?? "background";
+        const matches = display === "background" ? format === "popunder" : display === format;
+        if (!matches) add("error", "ad-format-mismatch", name, `This is ${AD_FORMAT_LABELS[format]} code, but Ad display is set to ${display === "background" ? "Background / Popunder" : AD_FORMAT_LABELS[display]}. Choose the matching display option.`);
+      }
+    }
     if (!network.placements.length) add("warning", "no-placement", name, "No placement is selected, so this network will not run.");
     if (!network.verificationTag) {
       add(isAdsense(network) ? "error" : "warning", "missing-verification", name, "No verification tag is saved. Add the meta tag supplied by this network.");

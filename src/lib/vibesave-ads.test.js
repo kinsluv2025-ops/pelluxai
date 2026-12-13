@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import {
+  adSaveBlocker,
   checkAdConfiguration,
   combineVerificationTags,
   legacyAdNetworks,
@@ -63,6 +64,12 @@ describe("VibeSave ad placements", () => {
 });
 
 describe("VibeSave ad configuration checker", () => {
+  it("blocks saving only new URL and format validation errors", () => {
+    expect(adSaveBlocker([{ level: "error", code: "ad-url-unreachable", network: "HilltopAds", message: "HTTP 404" }])).toEqual(expect.objectContaining({ code: "ad-url-unreachable" }));
+    expect(adSaveBlocker([{ level: "error", code: "ad-format-mismatch", network: "HilltopAds", message: "Wrong display" }])).toEqual(expect.objectContaining({ code: "ad-format-mismatch" }));
+    expect(adSaveBlocker([{ level: "warning", code: "missing-verification", network: "HilltopAds", message: "Add tag" }])).toBeUndefined();
+  });
+
   it("accepts a complete AdSense setup", () => {
     expect(checkAdConfiguration({ networks: [adsense], verification: tag, adsTxt })).toEqual([
       expect.objectContaining({ level: "pass", code: "configuration-valid" }),
