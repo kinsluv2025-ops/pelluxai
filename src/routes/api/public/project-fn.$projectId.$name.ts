@@ -174,7 +174,7 @@ export const Route = createFileRoute("/api/public/project-fn/$projectId/$name")(
           const e = event.data, network = networks.find(n => n.id === e.bannerId);
           if (!network || !ev.isTrackedBanner(network, e.placement)) return json({ error: "invalid_banner" }, 400);
           // Anonymous telemetry is untrusted, bounded and never exposes stored counts.
-          const result = await ev.recordBannerEvent(bdb, e);
+          const result = await ev.recordBannerEvent(bdb, { ...e, device: e.device ?? ev.detectBannerDevice(request.headers.get("user-agent") ?? "") });
           return json({ ok: !result.error }, result.error ? 503 : 200);
         }
         if (name === "vibesave-install-event") {

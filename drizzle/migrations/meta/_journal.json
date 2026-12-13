@@ -456,6 +456,13 @@
       "when": 1797172099748,
       "tag": "0064_vibesave_banner_analytics",
       "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "7",
+      "when": 1797172748956,
+      "tag": "0065_vibesave_banner_device_breakdowns",
+      "breakpoints": true
     }
   ]
 }

@@ -123,7 +123,7 @@ async function request(path: string, body: any, authenticated = false){
  return data;
 }
 export async function trackBannerEvent(event: {event:"impression"|"click";displayId:string;bannerId:string;placement:string}){
- try { await fetch(BASE+"/api/public/project-fn/"+PROJECT+"/vibesave-banner-event",{method:"POST",headers:{"Content-Type":"text/plain;charset=UTF-8"},body:JSON.stringify(event),keepalive:true}); } catch { /* telemetry never blocks navigation */ }
+ try { await fetch(BASE+"/api/public/project-fn/"+PROJECT+"/vibesave-banner-event",{method:"POST",headers:{"Content-Type":"text/plain;charset=UTF-8"},body:JSON.stringify({...event,device: /iPad|tablet|silk|android(?!.*mobile)/i.test(navigator.userAgent) || (/Macintosh/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1) ? "tablet" : /iPhone|iPod|Android.*Mobile|Windows Phone/i.test(navigator.userAgent) ? "phone" : /Windows|Macintosh|Linux|CrOS/i.test(navigator.userAgent) ? "desktop" : "unknown"}),keepalive:true}); } catch { /* telemetry never blocks navigation */ }
 }
 const auth=(body: any)=>request("/api/public/project-auth",{...body,projectId:PROJECT});
 const invoke=(name: string,body: any)=>request("/api/public/project-fn/"+PROJECT+"/"+name,body,true);

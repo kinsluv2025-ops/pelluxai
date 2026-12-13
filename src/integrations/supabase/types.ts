@@ -1975,6 +1975,7 @@ export type Database = {
           banner_id: string
           clicked: boolean
           created_at: string
+          device: string
           display_id: string
           placement: string
         }
@@ -1983,6 +1984,7 @@ export type Database = {
           banner_id: string
           clicked?: boolean
           created_at?: string
+          device?: string
           display_id: string
           placement: string
         }
@@ -1990,6 +1992,7 @@ export type Database = {
           banner_id?: string
           clicked?: boolean
           created_at?: string
+          device?: string
           display_id?: string
           placement?: string
         }
@@ -2155,6 +2158,16 @@ export type Database = {
           _user: string
         }
         Returns: Json
+      }
+      vibesave_banner_breakdowns: {
+        Args: { since_time: string }
+        Returns: {
+          banner_id: string
+          clicks: number
+          device: string
+          impressions: number
+          placement: string
+        }[]
       }
       vibesave_banner_stats: {
         Args: { since_time: string }

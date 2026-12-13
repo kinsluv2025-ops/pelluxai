@@ -1,0 +1,4 @@
+ALTER TABLE public.vibesave_banner_displays ADD COLUMN device text NOT NULL DEFAULT 'unknown' CHECK (device IN ('phone','tablet','desktop','unknown'));
+CREATE FUNCTION public.vibesave_banner_breakdowns(since_time timestamptz) RETURNS TABLE(banner_id text,device text,placement text,impressions bigint,clicks bigint) LANGUAGE sql STABLE SECURITY INVOKER SET search_path=public AS $$ SELECT d.banner_id,d.device,d.placement,count(*),count(*) FILTER (WHERE d.clicked) FROM public.vibesave_banner_displays d WHERE d.created_at >= since_time GROUP BY d.banner_id,d.device,d.placement $$;
+REVOKE ALL ON FUNCTION public.vibesave_banner_breakdowns(timestamptz) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.vibesave_banner_breakdowns(timestamptz) TO service_role;

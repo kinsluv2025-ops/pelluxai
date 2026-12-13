@@ -1,5 +1,10 @@
 # Pellux AI roadmap
 
+## VibeSave banner breakdowns
+- [x] Group banner impressions, clicks and CTR by anonymous device category and page placement, preserving old records as Unknown.
+- [x] Sync the saved Admin and reporting client; 42 tests pass, with isolated phone/tablet/desktop checks covering device capture, placement groups, CTR, reporting periods, retry and empty states.
+- [ ] Publish Pellux AI to activate live breakdown reporting; owner-session and real visitor reports remain unverified.
+
 ## VibeSave per-banner analytics
 - [x] Count loaded, viewable image-banner impressions and genuine link clicks without tracking Admin samples.
 - [x] Add owner-only per-banner impressions, clicks and click-through rate with 7/30/90-day comparisons.
