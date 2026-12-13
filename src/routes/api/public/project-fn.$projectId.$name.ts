@@ -447,7 +447,7 @@ export const Route = createFileRoute("/api/public/project-fn/$projectId/$name")(
                 const draft = adConfig.normalizeAdNetworks(i.networks);
                 const combined = adConfig.combineVerificationTags(String(i.verification ?? ""), draft);
                 const online = await import("@/lib/vibesave-ad-urls.server");
-                return json({ checks: await online.checkAdConfigurationOnline({ networks: draft, verification: combined, adsTxt: String(i.adsTxt ?? ""), pageUrl: i.pageUrl }) });
+                return json(await online.checkAdConfigurationOnlineDetailed({ networks: draft, verification: combined, adsTxt: String(i.adsTxt ?? ""), pageUrl: i.pageUrl }));
               }
               if (input.action === "tags-networks-save") {
                 if (limited(`${projectId}:${user.id}:ad-url-check`, 12)) return json({ error: "Too many ad checks. Wait a minute and try again." }, 429);

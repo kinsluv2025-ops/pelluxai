@@ -124,12 +124,17 @@ async function probe(raw: string, pageUrl: unknown): Promise<{ check: Omit<AdChe
   return { body, check: { level: "error", code: "ad-url-unreachable", message: "The ad script redirect chain is too long." } };
 }
 
-export async function checkAdConfigurationOnline(input: {
+type OnlineAdConfigurationInput = {
   networks: AdNetwork[];
   verification: string;
   adsTxt: string;
   pageUrl?: unknown;
-}): Promise<AdCheck[]> {
+};
+
+export async function checkAdConfigurationOnlineDetailed(input: OnlineAdConfigurationInput): Promise<{
+  checks: AdCheck[];
+  formats: Record<string, AdFormat>;
+}> {
   const formats: Record<string, AdFormat> = {};
   const urlChecks: AdCheck[] = [];
   let totalUrls = 0;
@@ -148,6 +153,12 @@ export async function checkAdConfigurationOnline(input: {
   }));
   if (totalUrls > 24) urlChecks.push({ level: "error", code: "ad-url-too-many", network: "Ad networks", message: "Use no more than 24 literal script URLs across all ad networks." });
   const checks = [...checkAdConfiguration({ ...input, formats }), ...urlChecks];
-  if (urlChecks.some((check) => check.level !== "pass")) return checks.filter((check) => check.code !== "configuration-valid");
-  return checks;
+  return {
+    checks: urlChecks.some((check) => check.level !== "pass") ? checks.filter((check) => check.code !== "configuration-valid") : checks,
+    formats,
+  };
+}
+
+export async function checkAdConfigurationOnline(input: OnlineAdConfigurationInput): Promise<AdCheck[]> {
+  return (await checkAdConfigurationOnlineDetailed(input)).checks;
 }

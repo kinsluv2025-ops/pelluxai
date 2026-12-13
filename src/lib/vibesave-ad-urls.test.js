@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { checkAdConfigurationOnline } from "./vibesave-ad-urls.server";
+import { checkAdConfigurationOnline, checkAdConfigurationOnlineDetailed } from "./vibesave-ad-urls.server";
 
 const base = {
   id: "hilltopads",
@@ -31,6 +31,13 @@ describe("VibeSave online ad script checks", () => {
     const checks = await checkAdConfigurationOnline({ networks: [base], verification: "", adsTxt: "" });
     expect(checks).toContainEqual(expect.objectContaining({ code: "ad-format-detected", level: "pass", message: expect.stringContaining("Popunder") }));
     expect(checks).toContainEqual(expect.objectContaining({ code: "ad-url-reachable", level: "pass" }));
+  });
+
+  it("returns the detected format needed for a safe Admin preview", async () => {
+    mockNetwork('window.adConfig={type:"in-page-push"};');
+    const result = await checkAdConfigurationOnlineDetailed({ networks: [{ ...base, display: "inpage" }], verification: "", adsTxt: "" });
+    expect(result.formats).toEqual({ hilltopads: "inpage" });
+    expect(result.checks).toContainEqual(expect.objectContaining({ code: "ad-format-detected", level: "pass" }));
   });
 
   it("detects In-Page Push and flags a Popunder display mismatch", async () => {

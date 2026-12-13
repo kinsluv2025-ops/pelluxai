@@ -1,5 +1,11 @@
 # Pellux AI roadmap
 
+## VibeSave ad format previews
+- [x] Add per-network Check & preview controls with inert Popunder, In-Page Push and Banner sample layouts; never execute advertiser code in Admin.
+- [x] Return provider-detected formats with draft checks, warn about display mismatches, and sync the saved VibeSave Admin screen.
+- [x] Twenty-three validation/configuration tests pass; phone checks cover all previews, closing, mismatch warnings, no overflow, no page errors and zero advertiser requests. Owner-session verification was unavailable, so isolated account responses were used.
+- [ ] Publish Pellux AI to activate detected-format preview data on the live Admin service, then verify with the owner's VibeSave session.
+
 ## VibeSave ad script validation
 - [x] Detect Popunder, In-Page Push and Banner code from snippets and downloaded provider scripts; check bounded public HTTPS script URLs with safe redirect handling.
 - [x] Block unsafe, unreachable or non-script URLs and format/display mismatches before saving; show checker errors in the saved VibeSave Admin screen.

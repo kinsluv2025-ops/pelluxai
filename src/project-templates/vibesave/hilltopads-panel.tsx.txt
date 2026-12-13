@@ -12,12 +12,67 @@ type Network = {
   display?: 'background' | 'inpage' | 'banner';
 };
 type Check = { level: 'error' | 'warning' | 'pass'; code: string; network: string; message: string };
+type Format = 'popunder' | 'inpage' | 'banner' | 'unknown';
 
 const placementLabels: { id: Placement; label: string; detail: string }[] = [
   { id: 'home', label: 'Homepage', detail: 'Before a visitor looks up a video' },
   { id: 'results', label: 'Search results', detail: 'When the video result is ready' },
   { id: 'download', label: 'Download', detail: 'During download, save and retry states' },
 ];
+const formatLabels: Record<Exclude<Format, 'unknown'>, string> = { popunder: 'Popunder', inpage: 'In-Page Push', banner: 'Banner' };
+
+/** Uses only inert sample markup: advertiser scripts never execute in Admin. */
+function AdFormatPreview({ network, format, onClose }: { network: Network; format: Format; onClose: () => void }) {
+  const display = network.display || 'background';
+  const matches = format !== 'unknown' && (display === 'background' ? format === 'popunder' : display === format);
+  return (
+    <div className="mt-4 rounded-2xl border border-zinc-700 bg-zinc-900 p-4" data-testid={`ad-preview-${network.id}`} aria-label={`${network.name} ad preview`}>
+      <div className="flex items-start justify-between gap-3 mb-3">
+        <div>
+          <div className="text-sm font-semibold text-white">Preview · {format === 'unknown' ? 'Format not detected' : formatLabels[format]}</div>
+          <p className="mt-1 text-xs text-zinc-500">Sample layout only. No advertiser code or tracking runs here.</p>
+        </div>
+        <button type="button" onClick={onClose} className="min-w-11 min-h-11 -mr-2 -mt-2 text-2xl text-zinc-400" aria-label={`Close ${network.name} preview`}>×</button>
+      </div>
+
+      {format === 'unknown' && <div className="rounded-xl border border-dashed border-zinc-700 p-6 text-center text-sm text-zinc-400">Paste the complete provider code, then check it again to identify the format.</div>}
+      {format === 'popunder' && (
+        <div className="relative h-48 overflow-hidden rounded-xl border border-zinc-700 bg-zinc-950 p-4">
+          <div className="absolute right-4 top-4 w-4/5 rounded-lg border border-zinc-600 bg-zinc-800 p-3 text-xs text-zinc-300 shadow-xl">
+            <div className="mb-2 text-zinc-500">New background tab</div>
+            <div className="flex h-20 items-center justify-center rounded bg-zinc-700 text-sm text-white">Advertiser page</div>
+          </div>
+          <div className="absolute bottom-4 left-4 w-4/5 rounded-lg border border-zinc-600 bg-zinc-900 p-3 text-xs text-zinc-300 shadow-xl">
+            <div className="mb-2 text-zinc-500">Current tab</div>
+            <div className="flex h-20 items-center justify-center rounded bg-zinc-800 text-sm text-white">Your VibeSave page</div>
+          </div>
+        </div>
+      )}
+      {format === 'inpage' && (
+        <div className="relative h-60 overflow-hidden rounded-xl border border-zinc-700 bg-zinc-950 p-4">
+          <div className="h-4 w-2/3 rounded bg-zinc-800" /><div className="mt-3 h-3 w-full rounded bg-zinc-800" /><div className="mt-2 h-3 w-5/6 rounded bg-zinc-800" />
+          <div className="absolute bottom-3 right-3 w-[min(280px,calc(100%-24px))] rounded-xl border border-zinc-600 bg-zinc-800 p-3 shadow-2xl">
+            <div className="flex items-center justify-between text-[11px] text-zinc-500"><span>Advertisement</span><span aria-hidden="true">×</span></div>
+            <div className="mt-2 text-sm font-semibold text-white">Your In-Page Push ad</div>
+            <p className="mt-1 text-xs text-zinc-400">A visible notification-style card above your page.</p>
+          </div>
+        </div>
+      )}
+      {format === 'banner' && (
+        <div className="rounded-xl border border-zinc-700 bg-zinc-950 p-4">
+          <div className="mx-auto flex h-[250px] max-w-[300px] flex-col items-center justify-center rounded-lg border border-dashed border-zinc-600 bg-zinc-800 px-5 text-center">
+            <span className="text-[11px] text-zinc-500">Advertisement</span>
+            <span className="mt-3 text-lg font-semibold text-white">Your banner ad</span>
+            <span className="mt-2 text-xs text-zinc-400">Inline sample · 300 × 250</span>
+          </div>
+        </div>
+      )}
+
+      {format !== 'unknown' && !matches && <p className="mt-3 text-xs text-amber-300" role="alert">The selected Ad display does not match this detected format. Change it before saving.</p>}
+      <p className="mt-3 text-xs leading-relaxed text-zinc-500">Selected pages: {network.placements.length ? network.placements.map((item) => placementLabels.find((placement) => placement.id === item)?.label).join(', ') : 'None — this network is off'}. Real advertiser content, size and delivery can vary.</p>
+    </div>
+  );
+}
 
 async function call(path: string, body: any = {}) {
   const res = await cloudFetch(path, { method: 'POST', body: JSON.stringify(body) });
@@ -39,6 +94,8 @@ const HilltopAdsPanel: React.FC = () => {
   const [adsTxt, setAdsTxt] = useState('');
   const [pub, setPub] = useState('');
   const [checks, setChecks] = useState<Check[]>([]);
+  const [formats, setFormats] = useState<Record<string, Format>>({});
+  const [previewId, setPreviewId] = useState('');
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState('');
   const [loaded, setLoaded] = useState(false);
@@ -50,6 +107,8 @@ const HilltopAdsPanel: React.FC = () => {
     setFiles(d.files || []);
     setAdsTxt(d.adsTxt || '');
     setChecks(d.checks || []);
+    setFormats(d.formats || {});
+    setPreviewId('');
     const adsense = saved.find((n: Network) => n.id === 'adsense' || /adsense/i.test(n.name));
     if (adsense?.publisherId) setPub(adsense.publisherId);
   };
@@ -67,6 +126,13 @@ const HilltopAdsPanel: React.FC = () => {
   const update = (id: string, patch: Partial<Network>) => {
     setNetworks((current) => current.map((network) => network.id === id ? { ...network, ...patch } : network));
     setChecks([]);
+    setFormats({});
+    setPreviewId('');
+  };
+  const checkDraft = async () => {
+    const d = await call('/api/admin/tags/check', { networks, verification: meta, adsTxt, pageUrl: location.origin + '/' });
+    setChecks(d.checks || []);
+    setFormats(d.formats || {});
   };
   const togglePlacement = (id: string, placement: Placement) => {
     const network = networks.find((item) => item.id === id);
@@ -176,6 +242,8 @@ const HilltopAdsPanel: React.FC = () => {
             <label className="block text-xs text-zinc-500 mb-1.5" htmlFor={`snippet-${network.id}`}>Ad script or snippet</label>
             <textarea id={`snippet-${network.id}`} value={network.snippet} onChange={(e) => update(network.id, { snippet: e.target.value })} className={box + ' min-h-[140px]'} placeholder="Paste this network's ad code" />
             <p className="mt-2 text-xs text-zinc-500">The checker identifies the format from your code and the provider's downloaded script. Dead, non-HTTPS and private script addresses are rejected when you save.</p>
+            <button type="button" disabled={!!busy || !network.snippet.trim()} onClick={() => run(`preview:${network.id}`, async () => { await checkDraft(); setPreviewId(network.id); }, 'Preview updated from the detected provider script. No settings were saved.')} className={secondary + ' mt-3'}>{busy === `preview:${network.id}` ? 'Detecting format…' : 'Check & preview'}</button>
+            {previewId === network.id && <AdFormatPreview network={network} format={formats[network.id] || 'unknown'} onClose={() => setPreviewId('')} />}
           </article>
         ))}
       </div>
@@ -190,7 +258,7 @@ const HilltopAdsPanel: React.FC = () => {
             <div className="text-sm font-semibold text-white">Ad configuration checker</div>
             <p className="text-xs text-zinc-500 mt-1">Detects Popunder, In-Page Push and Banner code, tests script URLs, and checks your edits without saving.</p>
           </div>
-          <button type="button" disabled={!!busy || !loaded} onClick={() => run('check', async () => { const d = await call('/api/admin/tags/check', { networks, verification: meta, adsTxt, pageUrl: location.origin + '/' }); setChecks(d.checks || []); }, 'Finished checking formats, script URLs and your current edits.')} className={secondary}>{busy === 'check' ? 'Checking scripts…' : 'Check formats & script URLs'}</button>
+          <button type="button" disabled={!!busy || !loaded} onClick={() => run('check', checkDraft, 'Finished checking formats, script URLs and your current edits.')} className={secondary}>{busy === 'check' ? 'Checking scripts…' : 'Check formats & script URLs'}</button>
         </div>
         {checks.length > 0 && <p className={`text-sm mb-3 ${errors ? 'text-red-400' : warnings ? 'text-amber-400' : 'text-emerald-400'}`} role="status">{errors ? `${errors} error${errors === 1 ? '' : 's'}` : warnings ? `${warnings} warning${warnings === 1 ? '' : 's'}` : 'No configuration problems found.'}</p>}
         <ul className="space-y-2">
