@@ -1,5 +1,9 @@
 # Pellux AI roadmap
 
+## VibeSave custom ad preview testing
+- [x] Add a bounded 240–1920px custom viewport width and top/within-content/bottom sample locations to each detected ad preview; keep preview choices separate from saved placements.
+- [x] Sync the saved VibeSave Admin screen and verify all presets, 515px custom layouts, width limits and every location; 18 browser checks, 23 ad tests and template build pass with no overflow, page errors or advertiser requests.
+
 ## VibeSave responsive ad previews
 - [x] Add per-preview phone (360px), tablet (768px) and desktop (1280px) sample viewports and sync the saved VibeSave Admin screen.
 - [x] Verify all nine format/device combinations at phone and desktop Admin sizes with no overflow, page errors or advertiser requests; 23 existing ad tests and the template build pass.

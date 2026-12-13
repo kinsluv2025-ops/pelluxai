@@ -13,7 +13,9 @@ type Network = {
 };
 type Check = { level: 'error' | 'warning' | 'pass'; code: string; network: string; message: string };
 type Format = 'popunder' | 'inpage' | 'banner' | 'unknown';
-type PreviewDevice = 'phone' | 'tablet' | 'desktop';
+type PresetDevice = 'phone' | 'tablet' | 'desktop';
+type PreviewDevice = PresetDevice | 'custom';
+type SamplePlacement = 'top' | 'content' | 'bottom';
 
 const placementLabels: { id: Placement; label: string; detail: string }[] = [
   { id: 'home', label: 'Homepage', detail: 'Before a visitor looks up a video' },
@@ -21,20 +23,25 @@ const placementLabels: { id: Placement; label: string; detail: string }[] = [
   { id: 'download', label: 'Download', detail: 'During download, save and retry states' },
 ];
 const formatLabels: Record<Exclude<Format, 'unknown'>, string> = { popunder: 'Popunder', inpage: 'In-Page Push', banner: 'Banner' };
-const previewDevices: Record<PreviewDevice, { label: string; width: number; height: number }> = {
-  phone: { label: 'Phone', width: 360, height: 340 },
-  tablet: { label: 'Tablet', width: 768, height: 380 },
-  desktop: { label: 'Desktop', width: 1280, height: 420 },
+const previewDevices: Record<PresetDevice, { label: string; width: number; height: number }> = {
+  phone: { label: 'Phone', width: 360, height: 400 },
+  tablet: { label: 'Tablet', width: 768, height: 440 },
+  desktop: { label: 'Desktop', width: 1280, height: 480 },
 };
+const samplePlacementLabels: Record<SamplePlacement, string> = { top: 'Top of page', content: 'Within content', bottom: 'Bottom of page' };
 
 /** Uses only inert sample markup: advertiser scripts never execute in Admin. */
 function AdFormatPreview({ network, format, onClose }: { network: Network; format: Format; onClose: () => void }) {
   const [device, setDevice] = useState<PreviewDevice>('phone');
+  const [customWidth, setCustomWidth] = useState('1024');
+  const [samplePlacement, setSamplePlacement] = useState<SamplePlacement>('content');
   const [availableWidth, setAvailableWidth] = useState(0);
   const stageRef = useRef<HTMLDivElement>(null);
   const display = network.display || 'background';
   const matches = format !== 'unknown' && (display === 'background' ? format === 'popunder' : display === format);
-  const viewport = previewDevices[device];
+  const requestedWidth = Math.round(Number(customWidth) || 1024);
+  const boundedCustomWidth = Math.min(1920, Math.max(240, requestedWidth));
+  const viewport = device === 'custom' ? { label: 'Custom', width: boundedCustomWidth, height: 480 } : previewDevices[device];
   const scale = availableWidth > 0 ? Math.min(1, availableWidth / viewport.width) : 1;
 
   useEffect(() => {
@@ -64,8 +71,8 @@ function AdFormatPreview({ network, format, onClose }: { network: Network; forma
       {format === 'unknown' && <div className="rounded-xl border border-dashed border-zinc-700 p-6 text-center text-sm text-zinc-400">Paste the complete provider code, then check it again to identify the format.</div>}
       {format !== 'unknown' && (
         <>
-          <div className="grid grid-cols-3 gap-2" role="group" aria-label={`${network.name} preview device`}>
-            {(Object.keys(previewDevices) as PreviewDevice[]).map((item) => (
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" role="group" aria-label={`${network.name} preview device`}>
+            {(Object.keys(previewDevices) as PresetDevice[]).map((item) => (
               <button
                 key={item}
                 type="button"
@@ -78,8 +85,52 @@ function AdFormatPreview({ network, format, onClose }: { network: Network; forma
                 <span className="mt-0.5 block text-[10px] font-normal opacity-70">{previewDevices[item].width} px</span>
               </button>
             ))}
+            <button
+              type="button"
+              aria-pressed={device === 'custom'}
+              data-testid={`ad-preview-device-${network.id}-custom`}
+              onClick={() => setDevice('custom')}
+              className={`min-h-11 rounded-xl border px-2 py-2 text-xs font-medium ${device === 'custom' ? 'border-zinc-400 bg-zinc-700 text-white' : 'border-zinc-700 bg-zinc-950 text-zinc-400'}`}
+            >
+              <span className="block">Custom</span><span className="mt-0.5 block text-[10px] font-normal opacity-70">Your width</span>
+            </button>
           </div>
-          <p className="my-3 text-xs text-zinc-500" aria-live="polite">{viewport.label} sample · {viewport.width} × {viewport.height} · Scaled to fit this panel</p>
+          {device === 'custom' && (
+            <div className="mt-3">
+              <label htmlFor={`custom-width-${network.id}`} className="mb-1.5 block text-xs text-zinc-500">Custom viewport width · 240–1920 px</label>
+              <input
+                id={`custom-width-${network.id}`}
+                type="number"
+                inputMode="numeric"
+                min={240}
+                max={1920}
+                step={1}
+                value={customWidth}
+                data-testid={`ad-preview-custom-width-${network.id}`}
+                onChange={(event) => setCustomWidth(event.target.value)}
+                onBlur={() => setCustomWidth(String(boundedCustomWidth))}
+                className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2.5 text-sm text-white outline-none"
+              />
+              <p className="mt-1 text-[11px] text-zinc-500">Values outside the range are adjusted to the nearest limit.</p>
+            </div>
+          )}
+          <div className="mt-4">
+            <div className="mb-2 text-xs text-zinc-500">Sample ad location</div>
+            <div className="grid grid-cols-3 gap-2" role="group" aria-label={`${network.name} sample ad location`}>
+              {(Object.keys(samplePlacementLabels) as SamplePlacement[]).map((item) => (
+                <button
+                  key={item}
+                  type="button"
+                  aria-pressed={samplePlacement === item}
+                  data-testid={`ad-preview-placement-${network.id}-${item}`}
+                  onClick={() => setSamplePlacement(item)}
+                  className={`min-h-11 rounded-xl border px-2 py-2 text-xs font-medium ${samplePlacement === item ? 'border-zinc-400 bg-zinc-700 text-white' : 'border-zinc-700 bg-zinc-950 text-zinc-400'}`}
+                >{samplePlacementLabels[item]}</button>
+              ))}
+            </div>
+            <p className="mt-2 text-[11px] text-zinc-500">Preview only — this does not change your saved Homepage, Search results or Download placements.</p>
+          </div>
+          <p className="my-3 text-xs text-zinc-500" aria-live="polite">{viewport.label} sample · {viewport.width} × {viewport.height} · {samplePlacementLabels[samplePlacement]} · Scaled to fit this panel</p>
           <div ref={stageRef} className="w-full overflow-hidden" data-testid={`ad-preview-stage-${network.id}`}>
             <div className="mx-auto" style={{ width: Math.ceil(viewport.width * scale), height: Math.ceil(viewport.height * scale) }}>
               <div
@@ -87,6 +138,7 @@ function AdFormatPreview({ network, format, onClose }: { network: Network; forma
                 style={{ width: viewport.width, height: viewport.height, transform: `scale(${scale})`, transformOrigin: 'top left' }}
                 data-testid={`ad-preview-viewport-${network.id}`}
                 data-device={device}
+                data-placement={samplePlacement}
               >
                 <div className="flex h-8 shrink-0 items-center gap-1.5 border-b border-zinc-800 bg-zinc-900 px-3">
                   <span className="h-2 w-2 rounded-full bg-zinc-700" /><span className="h-2 w-2 rounded-full bg-zinc-700" /><span className="h-2 w-2 rounded-full bg-zinc-700" />
@@ -110,7 +162,7 @@ function AdFormatPreview({ network, format, onClose }: { network: Network; forma
                       <div className="h-4 w-2/3 rounded bg-zinc-800" /><div className="mt-3 h-3 w-full rounded bg-zinc-800" /><div className="mt-2 h-3 w-5/6 rounded bg-zinc-800" />
                       <div className="mt-6 h-24 rounded-xl bg-zinc-900" /><div className="mt-3 h-3 w-4/5 rounded bg-zinc-800" />
                     </div>
-                    <div className="absolute bottom-3 right-3 w-[min(280px,calc(100%-24px))] rounded-xl border border-zinc-600 bg-zinc-800 p-3 shadow-2xl">
+                    <div className={`absolute right-3 w-[min(280px,calc(100%-24px))] rounded-xl border border-zinc-600 bg-zinc-800 p-3 shadow-2xl ${samplePlacement === 'top' ? 'top-3' : samplePlacement === 'content' ? 'top-1/2 -translate-y-1/2' : 'bottom-3'}`}>
                       <div className="flex items-center justify-between text-[11px] text-zinc-500"><span>Advertisement</span><span aria-hidden="true">×</span></div>
                       <div className="mt-2 text-sm font-semibold text-white">Your In-Page Push ad</div>
                       <p className="mt-1 text-xs text-zinc-400">A visible notification-style card above your page.</p>
@@ -118,17 +170,24 @@ function AdFormatPreview({ network, format, onClose }: { network: Network; forma
                   </div>
                 )}
                 {format === 'banner' && (
-                  <div className="flex min-h-0 flex-1 items-center justify-center overflow-hidden p-4">
-                    <div className="flex h-[250px] w-[300px] max-w-full shrink-0 flex-col items-center justify-center rounded-lg border border-dashed border-zinc-600 bg-zinc-800 px-5 text-center">
+                  <div className="flex min-h-0 flex-1 flex-col justify-center gap-3 overflow-y-auto p-4">
+                    {samplePlacement !== 'top' && (
+                      <div data-sample-content className="shrink-0 rounded-lg bg-zinc-900 p-3"><div className="h-3 w-2/3 rounded bg-zinc-800" /><div className="mt-2 h-2 w-full rounded bg-zinc-800" /></div>
+                    )}
+                    <div data-testid={`ad-preview-banner-${network.id}`} className="mx-auto flex h-[250px] w-[300px] max-w-full shrink-0 flex-col items-center justify-center rounded-lg border border-dashed border-zinc-600 bg-zinc-800 px-5 text-center">
                       <span className="text-[11px] text-zinc-500">Advertisement</span>
                       <span className="mt-3 text-lg font-semibold text-white">Your banner ad</span>
                       <span className="mt-2 text-xs text-zinc-400">Inline sample · 300 × 250</span>
                     </div>
+                    {samplePlacement !== 'bottom' && (
+                      <div data-sample-content className="shrink-0 rounded-lg bg-zinc-900 p-3"><div className="h-3 w-2/3 rounded bg-zinc-800" /><div className="mt-2 h-2 w-full rounded bg-zinc-800" /></div>
+                    )}
                   </div>
                 )}
               </div>
             </div>
           </div>
+          {format === 'popunder' && <p className="mt-2 text-[11px] text-zinc-500">Popunders open a background tab, so page-location choices do not change their appearance.</p>}
         </>
       )}
 
