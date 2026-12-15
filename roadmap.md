@@ -1,5 +1,10 @@
 # Pellux AI roadmap
 
+## LuxMail domain removal
+- [ ] Add confirmed, account-scoped domain-list removal without deleting DNS, mailboxes or provider setup.
+- [ ] Test verification, copy, cancel, successful removal, failures and reload; sync luxmail.pro controls.
+- [ ] Verify owner-signed-in live controls after publication; requires the owner’s LuxMail session.
+
 ## VibeSave duplicate-code warnings
 - [x] Warn both cards about repeated ad snippets, script addresses and verification meta tags, including formatting and attribute-order differences; keep intentional saves available and pause duplicate AdSense quick setup for review.
 - [x] Sync the saved VibeSave Admin without changing its ad list; 55 related tests and phone/desktop browser checks pass, and the live vibesave.xyz module serves every new warning and the quick-setup safeguard.

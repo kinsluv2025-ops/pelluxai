@@ -14,7 +14,7 @@ const NAMES = ["bot-control", "bot-tick", "lbank-balance", "mail-store", "app-ad
 const SECRET_KEYS = new Set(["lbank_api_key", "lbank_secret_key", "api_key", "secret_key", "supabase_key", "vps_api_key"]);
 const body = z
   .object({
-    action: z.enum(["status", "start", "stop", "balance", "get-config", "set-config", "get-stats", "test-keys", "volume-hourly", "get-state", "set-state", "whoami", "visits", "tags-get", "tags-stats", "tags-check", "tags-networks-save", "tags-save", "tags-file", "socials-get", "socials-save", "pages-get", "pages-save", "adsense-readiness", "install-get", "install-save", "apps-get", "apps-save", "list-users", "get-payments", "set-payments", "set-password", "query", "get-plan", "resend-status", "resend-save", "resend-clear", "resend-test", "resend-verify", "mail-send", "mail-list", "mbx-create", "mbx-list", "mbx-delete", "mbx-password", "mbx-login", "mbx-logout", "mbx-messages", "mbx-send", "mail-alias-list", "mail-alias-save", "mail-alias-delete", "mail-logs", "mail-domain-list", "mail-domain-save", "mail-domain-check", "account-settings", "account-save", "mail-billing", "mail-checkout", "mail-portal", "mbx-settings", "mbx-settings-save", "mbx-recovery", "mbx-forgot", "mbx-reset", "mbx-change-password"]).optional(),
+    action: z.enum(["status", "start", "stop", "balance", "get-config", "set-config", "get-stats", "test-keys", "volume-hourly", "get-state", "set-state", "whoami", "visits", "tags-get", "tags-stats", "tags-check", "tags-networks-save", "tags-save", "tags-file", "socials-get", "socials-save", "pages-get", "pages-save", "adsense-readiness", "install-get", "install-save", "apps-get", "apps-save", "list-users", "get-payments", "set-payments", "set-password", "query", "get-plan", "resend-status", "resend-save", "resend-clear", "resend-test", "resend-verify", "mail-send", "mail-list", "mbx-create", "mbx-list", "mbx-delete", "mbx-password", "mbx-login", "mbx-logout", "mbx-messages", "mbx-send", "mail-alias-list", "mail-alias-save", "mail-alias-delete", "mail-logs", "mail-domain-list", "mail-domain-save", "mail-domain-check", "mail-domain-delete", "account-settings", "account-save", "mail-billing", "mail-checkout", "mail-portal", "mbx-settings", "mbx-settings-save", "mbx-recovery", "mbx-forgot", "mbx-reset", "mbx-change-password"]).optional(),
     state: z.string().max(1_500_000).optional(),
     hours: z.number().int().min(1).max(720).optional(),
     filled: z.boolean().optional(),
@@ -255,7 +255,7 @@ export const Route = createFileRoute("/api/public/project-fn/$projectId/$name")(
             return json({ plan });
           }
           // Any signed-in account may add its own sending domains; non-admins are scoped to their account id.
-          if (!isAdmin && ["mail-domain-list", "mail-domain-save", "mail-domain-check"].includes(input.action ?? "")) {
+          if (!isAdmin && ["mail-domain-list", "mail-domain-save", "mail-domain-check", "mail-domain-delete"].includes(input.action ?? "")) {
             const { APP_RESEND_SECRET } = await import("@/lib/app-admin.server");
             const key = ((await (db as any).from("project_secrets").select("value").match({ project_id: projectId, name: APP_RESEND_SECRET }).maybeSingle()).data?.value as string | undefined) ?? (projectId === "33ff486c-f5db-46f1-af5f-ffee106d9497" ? process.env["RESEND_API_KEY"] || null : null);
             const { manageUserDomains } = await import("@/lib/luxmail-management.server");
@@ -282,7 +282,7 @@ export const Route = createFileRoute("/api/public/project-fn/$projectId/$name")(
             const { publishedVisitSummary } = await import("@/lib/published-visits.server");
             return json(await publishedVisitSummary(db, projectId, Number(input["days"]) || 30));
           }
-          if (["mail-alias-list", "mail-alias-save", "mail-alias-delete", "mail-logs", "mail-domain-list", "mail-domain-save", "mail-domain-check"].includes(input.action ?? "")) {
+          if (["mail-alias-list", "mail-alias-save", "mail-alias-delete", "mail-logs", "mail-domain-list", "mail-domain-save", "mail-domain-check", "mail-domain-delete"].includes(input.action ?? "")) {
             const { APP_RESEND_SECRET } = await import("@/lib/app-admin.server");
             const key = ((await (db as any).from("project_secrets").select("value").match({ project_id: projectId, name: APP_RESEND_SECRET }).maybeSingle()).data?.value as string | undefined) ?? (projectId === "33ff486c-f5db-46f1-af5f-ffee106d9497" ? process.env["RESEND_API_KEY"] || null : null);
             const { manageMail } = await import("@/lib/luxmail-management.server");

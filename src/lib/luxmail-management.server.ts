@@ -125,6 +125,7 @@ export async function domainRecords(domainInput: unknown, key: string | null, ve
 }
 
 export async function manageMail(db: any, projectId: string, action: string, input: any, key: string | null) {
+  if (action === "mail-domain-delete") return removeDomainFromList(db, projectId, projectId, input.domain);
   if (action === "mail-alias-list") return { aliases: await aliases(db, projectId) };
   if (action === "mail-alias-save") return saveAlias(db, projectId, input);
   if (action === "mail-alias-delete") return deleteAlias(db, projectId, input.address);
@@ -141,6 +142,7 @@ export async function manageMail(db: any, projectId: string, action: string, inp
     // One row per domain avoids lost updates between concurrent admin tabs.
     const { error } = await db.from("project_fn_config").upsert({ ...scope(projectId), config_key: `mail_domain:${p.data}`, config_value: p.data, updated_at: new Date().toISOString() }, { onConflict: "project_id,account_id,config_key" });
     if (error) throw error;
+    await restoreDomainToList(db, projectId, projectId, p.data);
     return { ok: true, check: await domainRecords(p.data, key, false) };
   }
   const { data, error } = await db.from("project_fn_config").select("config_value").match(scope(projectId)).like("config_key", "mail_domain:%");
@@ -152,15 +154,47 @@ export async function manageMail(db: any, projectId: string, action: string, inp
     const r = await fetch("https://api.resend.com/domains", { headers: { Authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(8000) }).catch(() => null);
     if (r?.ok) { const d: any = await r.json(); for (const item of d.data ?? []) names.add(String(item.name)); }
   }
-  return { domains: [...names].filter(Boolean).sort() };
+  const hidden = await removedDomains(db, projectId, projectId);
+  return { domains: [...names].filter(name => name && !hidden.has(name)).sort() };
+}
+
+async function removedDomains(db: any, projectId: string, accountId: string) {
+  const { data, error } = await db.from("project_fn_config").select("config_value").match({ project_id: projectId, account_id: accountId }).like("config_key", "mail_domain_removed:%");
+  if (error) throw error;
+  return new Set<string>((data ?? []).map((row: any) => String(row.config_value)));
+}
+
+async function restoreDomainToList(db: any, projectId: string, accountId: string, domain: string) {
+  const { error } = await db.from("project_fn_config").delete().match({ project_id: projectId, account_id: accountId, config_key: `mail_domain_removed:${domain}` });
+  if (error) throw error;
+}
+
+/** Only removes this scope's list entry; shared provider domains and mailbox data stay intact. */
+export async function removeDomainFromList(db: any, projectId: string, accountId: string, domainInput: unknown) {
+  const parsed = domainSchema.safeParse(domainInput);
+  if (!parsed.success) return { error: "Enter a valid domain name." };
+  const domain = parsed.data;
+  if (accountId !== projectId) {
+    const { data, error } = await db.from("project_fn_config").select("config_value").match({ project_id: projectId, account_id: accountId, config_key: `mail_domain:${domain}` });
+    if (error) throw error;
+    if (!data?.length) return { error: "This domain is not in your LuxMail list." };
+  }
+  const own = { project_id: projectId, account_id: accountId };
+  const { error: hideError } = await db.from("project_fn_config").upsert({ ...own, config_key: `mail_domain_removed:${domain}`, config_value: domain, updated_at: new Date().toISOString() }, { onConflict: "project_id,account_id,config_key" });
+  if (hideError) throw hideError;
+  const { error } = await db.from("project_fn_config").delete().match({ ...own, config_key: `mail_domain:${domain}` });
+  if (error) throw error;
+  return { ok: true, domain };
 }
 /** Per-account domain management for non-admin users: they only see and check domains they added. */
 export async function manageUserDomains(db: any, projectId: string, accountId: string, action: string, input: any, key: string | null) {
+  if (action === "mail-domain-delete") return removeDomainFromList(db, projectId, accountId, input.domain);
   const own = { project_id: projectId, account_id: accountId };
   const list = async () => {
     const { data, error } = await db.from("project_fn_config").select("config_value").match(own).like("config_key", "mail_domain:%");
     if (error) throw error;
-    return (data ?? []).map((d: any) => String(d.config_value)).filter(Boolean).sort() as string[];
+    const hidden = await removedDomains(db, projectId, accountId);
+    return (data ?? []).map((d: any) => String(d.config_value)).filter((name: string) => name && !hidden.has(name)).sort() as string[];
   };
   if (action === "mail-domain-list") return { domains: await list() };
   const p = domainSchema.safeParse(input.domain);
@@ -192,6 +226,7 @@ export async function manageUserDomains(db: any, projectId: string, accountId: s
     }
     const { error } = await db.from("project_fn_config").upsert({ ...own, config_key: `mail_domain:${p.data}`, config_value: p.data, updated_at: new Date().toISOString() }, { onConflict: "project_id,account_id,config_key" });
     if (error) throw error;
+    await restoreDomainToList(db, projectId, accountId, p.data);
     return { ok: true, check: await domainRecords(p.data, key, false) };
   }
   return { error: "Unsupported action." };

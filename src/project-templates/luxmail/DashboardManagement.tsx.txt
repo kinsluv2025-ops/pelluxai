@@ -31,6 +31,8 @@ export function DashboardManagement({ section, isAdmin, initialDomain = 'pelluxa
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('all');
   const [copied, setCopied] = useState('');
+  const [removeTarget, setRemoveTarget] = useState<string | null>(null);
+  const [notice, setNotice] = useState('');
   const run = async (fn: () => Promise<void>) => {
     if (busy) return;
     setBusy(true); setError('');
@@ -43,6 +45,17 @@ export function DashboardManagement({ section, isAdmin, initialDomain = 'pelluxa
   };
   useEffect(() => { setCheck(null); setError(''); if (isAdmin || section === 'domains' || section === 'dns') void run(load); }, [section, isAdmin]);
   const verify = (name: string) => run(async () => { setCheck(null); setDomain(name); const result: Check = await call('mail-domain-check', { domain: name }); setCheck(result); setChecks(previous => ({ ...previous, [result.domain]: result })); });
+  const removeDomain = (name: string) => run(async () => {
+    setNotice('');
+    await call('mail-domain-delete', { domain: name });
+    setDomains(previous => previous.filter(item => item !== name));
+    setChecks(previous => { const next = { ...previous }; delete next[name]; return next; });
+    setCheck(previous => previous?.domain === name ? null : previous);
+    setDomain(previous => previous === name ? '' : previous);
+    setRemoveTarget(null);
+    setNotice(`${name} removed from your LuxMail list. DNS, mailboxes and Resend are unchanged.`);
+    await load();
+  });
   const statusLabel = (status: string) => status === 'verified' ? 'Published' : status === 'missing' ? 'Missing or different' : status === 'not-configured' ? 'Not configured' : 'Check unavailable';
   const copy = async (value: string) => {
     try { await navigator.clipboard.writeText(value); setCopied(value); } catch { setError('Copy is unavailable. Select and copy the record value.'); }
@@ -53,14 +66,20 @@ export function DashboardManagement({ section, isAdmin, initialDomain = 'pelluxa
     <div className="mail-toolbar"><h2>{titles[section]}</h2><Button variant="outline" disabled={busy || (!isAdmin && section !== 'domains' && section !== 'dns')} onClick={() => void run(load)} aria-label="Refresh section"><RefreshCw size={18} /></Button></div>
     {!isAdmin && section !== 'domains' && section !== 'dns' ? <p className="mail-error">Sign in with a verified LuxMail admin account to manage mail.</p> : <>
       {error && <p role="alert" className="mail-error">{error}</p>}
-      {busy && <p role="status" className="mail-muted">Checking…</p>}
+      {busy && <p role="status" className="mail-muted">{removeTarget ? 'Removing…' : 'Checking…'}</p>}
+      {notice && <p role="status" className="mail-verified">{notice}</p>}
+      {removeTarget && <div role="dialog" aria-labelledby="remove-domain-title" aria-describedby="remove-domain-help" className="mail-record">
+        <h3 id="remove-domain-title">Remove {removeTarget}?</h3>
+        <p id="remove-domain-help">Remove this domain from your LuxMail list only. Your DNS records, mailboxes and Resend setup stay unchanged. This does not free a Resend domain slot. You can add it again later.</p>
+        <div className="mail-toolbar"><Button variant="outline" disabled={busy} onClick={() => setRemoveTarget(null)}>Cancel</Button><Button disabled={busy} onClick={() => void removeDomain(removeTarget)}>Confirm removal</Button></div>
+      </div>}
       {(section === 'domains' || section === 'dns') && <>
         <form className="mail-toolbar" onSubmit={(e) => { e.preventDefault(); (section === 'domains' || !domains.includes(domain.trim().toLowerCase())) ? void run(async () => { const saved = await call('mail-domain-save', { domain }); await load(); if (saved?.check && !saved.check.error) { setCheck(saved.check); setChecks(previous => ({ ...previous, [saved.check.domain]: saved.check })); } }) : void verify(domain); }}>
           <input aria-label="Domain name" value={domain} onChange={(e) => setDomain(e.target.value)} list="mail-domain-options" required placeholder="yourdomain.com" />
           <datalist id="mail-domain-options">{domains.map((d) => <option value={d} key={d} />)}</datalist>
           <Button disabled={busy}>{section === 'domains' ? <><Plus size={16} /> Add domain</> : 'Check DNS'}</Button>
         </form>
-        {section === 'domains' && domains.map((d) => <div className="mail-row" key={d}><div><div className="mail-address">{d}</div><div className="mail-muted" aria-live="polite">{(['mx', 'spf', 'dkim'] as const).map(kind => <span key={kind}>{kind.toUpperCase()}: {checks[d] ? statusLabel(checks[d].summary[kind]) : 'Not checked'} · </span>)}</div>{checks[d] && <div className="mail-muted">Checked {new Date(checks[d].checkedAt).toLocaleString()}</div>}</div><Button variant="outline" disabled={busy} onClick={() => void verify(d)}>Verify Domain</Button></div>)}
+        {section === 'domains' && domains.map((d) => <div className="mail-row" key={d}><div><div className="mail-address">{d}</div><div className="mail-muted" aria-live="polite">{(['mx', 'spf', 'dkim'] as const).map(kind => <span key={kind}>{kind.toUpperCase()}: {checks[d] ? statusLabel(checks[d].summary[kind]) : 'Not checked'} · </span>)}</div>{checks[d] && <div className="mail-muted">Checked {new Date(checks[d].checkedAt).toLocaleString()}</div>}</div><div className="mail-toolbar"><Button variant="outline" disabled={busy} onClick={() => void verify(d)}>Verify Domain</Button><Button variant="outline" disabled={busy} aria-label={`Remove ${d}`} onClick={() => { setError(''); setNotice(''); setRemoveTarget(d); }}><Trash2 size={16} /> Remove domain</Button></div></div>)}
         {check && <div aria-live="polite"><h2 className="mail-address">{check.domain}</h2><p className="mail-muted">Resend: {check.providerStatus} · Checked {new Date(check.checkedAt).toLocaleString()}</p>{check.message && <p>{check.message}</p>}
           <p className={check.signingReady?'mail-verified':'mail-missing'}>{check.signingReady?'Email signing ready':'Email signing not ready'}</p><p className="mail-muted">MX: {statusLabel(check.summary.mx)} · SPF: {statusLabel(check.summary.spf)} · DKIM: {statusLabel(check.summary.dkim)}</p>
           {check.records.map((r, i) => <div className="mail-record" key={`${r.host}:${i}`}><div className="mail-record-head"><strong className="mail-address">{r.type} · {r.host}</strong><span className={`mail-${r.status}`}>{r.status === 'verified' ? 'Published' : r.status === 'missing' ? 'Missing or different' : 'Check unavailable'}</span></div>{r.priority !== null && <p className="mail-muted">Priority: {r.priority}</p>}{r.value ? <><code>{r.value}</code><Button variant="outline" onClick={() => void copy(r.value)}><Copy size={16} /> {copied === r.value ? 'Copied' : 'Copy value'}</Button></> : <p className="mail-muted">No value to copy yet. Add this domain on the Domains tab to get its records.</p>}</div>)}
