@@ -1,6 +1,3 @@
-import { useState } from 'react';
-import PAGES from '../lib/sitePages';
-import { PageBody } from './PageBody';
 
 const NAMES: any = { instagram: 'Instagram', tiktok: 'TikTok', x: 'X', youtube: 'YouTube', facebook: 'Facebook', telegram: 'Telegram', whatsapp: 'WhatsApp', website: 'Website' };
 
@@ -15,9 +12,7 @@ const TOOLS = [
 
 
 export default function SiteFooter({ socials }: { socials: any[] }) {
-  const [open, setOpen] = useState<string | null>(null);
-  const page = open && open !== 'cookies' ? PAGES[open] : null;
-  const goTo = (key: string) => { setOpen(null); const el = document.getElementById('vibesave-url-input') as HTMLInputElement | null; if (el) el.placeholder = 'Paste a ' + (NAMES[key] || 'video') + ' link'; el?.scrollIntoView({ behavior: 'smooth', block: 'center' }); el?.focus(); };
+  const goTo = (key: string) => { const el = document.getElementById('vibesave-url-input') as HTMLInputElement | null; if (el) el.placeholder = 'Paste a ' + (NAMES[key] || 'video') + ' link'; el?.scrollIntoView({ behavior: 'smooth', block: 'center' }); el?.focus(); };
   return (
     <footer className="border-t border-zinc-800 py-10 text-center">
       <div className="max-w-screen-sm mx-auto px-6 space-y-8">
@@ -28,8 +23,8 @@ export default function SiteFooter({ socials }: { socials: any[] }) {
         </div>
         <nav className="flex flex-wrap justify-center gap-x-8 gap-y-3 text-zinc-200">
           <a href="/privacy-policy">Privacy Policy</a>
-          <button onClick={() => setOpen('about')}>About</button>
-          <button onClick={() => setOpen('contact')}>Contact Us</button>
+          <a href="/about">About</a>
+          <a href="/contact">Contact Us</a>
         </nav>
         <div className="flex flex-col items-center gap-5">
           {TOOLS.map(t => (
@@ -52,15 +47,6 @@ export default function SiteFooter({ socials }: { socials: any[] }) {
           <button onClick={() => window.dispatchEvent(new Event('vibesave-open-cookie-settings'))} className="text-blue-400 text-lg font-medium">Privacy and cookie settings</button>
         </div>
       </div>
-      {page && (
-        <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-6" onClick={() => setOpen(null)}>
-          <div role="dialog" aria-modal="true" aria-label={page.title} className="bg-zinc-900 rounded-3xl p-6 max-w-md w-full text-left max-h-[85dvh] overflow-y-auto" onClick={e => e.stopPropagation()}>
-            <h2 className="text-xl font-bold mb-4">{page.title}</h2>
-            <PageBody body={page.body} />
-            <button onClick={() => setOpen(null)} className="mt-2 w-full bg-white text-black rounded-2xl py-3 font-semibold">Close</button>
-          </div>
-        </div>
-      )}
     </footer>
   );
 }

@@ -3,7 +3,7 @@ import { legacyAdNetworks, parseAdNetworksSource } from "./vibesave-ads";
 import { VIBESAVE_PAGES } from "./vibesave-pages";
 import { readCustomTags } from "./project-custom-tags";
 
-const PATHS = ["index.html", "ads.txt", "src/App.tsx", "src/components/SiteFooter.tsx", "src/lib/adNetworks.ts", "src/lib/sitePages.ts"];
+const PATHS = ["index.html", "ads.txt", "src/App.tsx", "src/components/HomeGuide.tsx", "src/components/SiteFooter.tsx", "src/lib/adNetworks.ts", "src/lib/sitePages.ts"];
 type Pages = { privacy: SitePage; about: SitePage; contact: SitePage };
 
 function readPages(content: string | undefined): Pages | null {
@@ -34,7 +34,8 @@ export async function vibeSaveAdsenseReadiness(db: any, projectId: string, isAdm
   const items = checkAdsenseReadiness({
     pages,
     footerSource: files.get("src/components/SiteFooter.tsx") ?? "",
-    appSource: files.get("src/App.tsx") ?? "",
+    // The home page is App plus the written guide it shows.
+    appSource: `${files.get("src/App.tsx") ?? ""}\n${files.get("src/components/HomeGuide.tsx") ?? ""}`,
     networks,
     verification,
     adsTxt: files.get("ads.txt") ?? "",

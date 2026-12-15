@@ -1,14 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
 import { customDomainTarget, pageHeaders, serveCustomDomain } from "./custom-domain-host.server";
 
-const mocks = vi.hoisted(() => ({ project: { id: "vibesave", name: "VibeSave", custom_domain: "vibesave.xyz", custom_domain_verified: true }, eq: vi.fn(), manifest: null }));
+const mocks = vi.hoisted(() => ({ project: { id: "vibesave", name: "VibeSave", custom_domain: "vibesave.xyz", custom_domain_verified: true }, eq: vi.fn(), manifest: null, files: {} }));
 vi.mock("@/integrations/supabase/client.server", () => ({
   supabaseAdmin: {
     from(table) {
       const query = {
-        select: () => query, eq: (...args) => { mocks.eq(...args); return query; },
+        select: () => query, eq: (...args) => { mocks.eq(...args); if (args[0] === "path") query.path = args[1]; return query; },
         in: () => query, limit: () => query,
-        maybeSingle: async () => ({ data: table === "projects" ? mocks.project : { content: "<h1>VibeSave</h1>" } }),
+        maybeSingle: async () => ({ data: table === "projects" ? mocks.project : { content: mocks.files[query.path] ?? "<h1>VibeSave</h1>" } }),
         then: (resolve) => resolve({ data: mocks.manifest ? [{ content: mocks.manifest }] : [] }),
       };
       return query;
@@ -32,6 +32,16 @@ describe("Cloudflare custom-domain forwarding", () => {
   });
   it("ignores forwarding headers on a real custom domain", () => {
     expect(customDomainTarget(new Request("https://vibesave.xyz/", { headers: { "x-custom-domain": "nameydm.com" } }))).toEqual({ host: "vibesave.xyz", forwarded: false });
+  });
+  it("answers sitemap.xml and robots.txt with the project's own address, never the platform's", async () => {
+    const sitemap = await serveCustomDomain(new Request("https://vibesave.xyz/sitemap.xml"));
+    expect(sitemap.headers.get("content-type")).toContain("application/xml");
+    const xml = await sitemap.text();
+    expect(xml).toContain("<loc>https://vibesave.xyz/</loc>");
+    expect(xml).not.toContain("pelluxai.com");
+    mocks.files["robots.txt"] = "User-agent: *\nAllow: /\n\nSitemap: https://pelluxai.com/sitemap.xml\n";
+    const robots = await (await serveCustomDomain(new Request("https://pelluxai.com/robots.txt", { headers: { "x-custom-domain": "vibesave.xyz" } }))).text();
+    expect(robots).toBe("User-agent: *\nAllow: /\n\nSitemap: https://vibesave.xyz/sitemap.xml\n");
   });
   it("keeps forwarded pages isolated from Pellux accounts and shared caches", () => {
     expect(pageHeaders(true, true)["content-security-policy"]).not.toContain("allow-same-origin");

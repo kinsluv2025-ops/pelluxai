@@ -1,6 +1,7 @@
 import SitePagesPanel from './components/SitePagesPanel';
-import { CookieConsent, ConsentedScripts, PrivacyPolicy } from './components/CookieConsent';
+import { CookieConsent, ConsentedScripts, InfoPage } from './components/CookieConsent';
 import SiteFooter from './components/SiteFooter';
+import HomeGuide from './components/HomeGuide';
 import InstallApp from './components/InstallApp';
 import ApkPanel from './components/ApkPanel';
 import InstallCardPanel from './components/InstallCardPanel';
@@ -1022,9 +1023,11 @@ function VibeSaveApp() {
           </div>
         )}
       </div>
+      {!isAdminView && <HomeGuide />}
       {!isAdminView && <SiteFooter socials={socials} />}
     </div>
   );
 }
 
-export default function App() { return <><ConsentedScripts />{location.pathname.endsWith('/privacy-policy') ? <PrivacyPolicy /> : <VibeSaveApp />}<button className="block mx-auto my-4 text-blue-400 underline" onClick={()=>window.dispatchEvent(new Event('vibesave-open-cookie-settings'))}>Cookie settings</button><CookieConsent /></>; }
+const infoPage = () => { const path = location.pathname.replace(/\/+$/, ''); return path.endsWith('/privacy-policy') ? 'privacy' : path.endsWith('/about') ? 'about' : /\/contact(-us)?$/.test(path) ? 'contact' : null; };
+export default function App() { const info = infoPage(); return <><ConsentedScripts />{info ? <InfoPage name={info} /> : <VibeSaveApp />}<button className="block mx-auto my-4 text-blue-400 underline" onClick={()=>window.dispatchEvent(new Event('vibesave-open-cookie-settings'))}>Cookie settings</button><CookieConsent /></>; }

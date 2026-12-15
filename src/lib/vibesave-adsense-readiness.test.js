@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { checkAdsenseReadiness, countWords, GOOGLE_ADS_WORDING, normalizeLiveSite, popUnderNetworks, robotsBlocksGoogle, summarizeReadiness } from './vibesave-adsense-readiness';
 import { vibeSaveAdsenseReadiness } from './vibesave-adsense-readiness.server';
 import { VIBESAVE_PAGES } from './vibesave-pages';
@@ -217,5 +218,16 @@ describe('VibeSave AdSense checklist request', () => {
     expect(result.items.filter((item) => item.status === 'attention').map((item) => item.id)).toEqual(['no-pop-unders']);
     expect(result.summary.attention).toBe(1);
     expect(Number.isNaN(Date.parse(result.checkedAt))).toBe(false);
+  });
+});
+
+describe('the VibeSave site templates', () => {
+  const template = (name) => readFileSync(`src/project-templates/vibesave/${name}`, 'utf8');
+  it('give Privacy Policy, About and Contact Us their own addresses and the home page a written guide', () => {
+    const appSource = template('app.tsx.txt') + '\n' + template('home-guide.tsx.txt');
+    const input = ready({ footerSource: template('site-footer.tsx.txt'), appSource });
+    for (const id of ['privacy-own-page', 'about-contact-own-pages', 'footer-links', 'home-guide']) expect(statusOf(input, id)).toBe('pass');
+    for (const path of ["'/about'", "'/privacy-policy'", 'contact(-us)?']) expect(template('app.tsx.txt')).toContain(path);
+    expect(template('app.tsx.txt')).toContain('<HomeGuide />');
   });
 });

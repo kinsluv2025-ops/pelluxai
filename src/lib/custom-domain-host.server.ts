@@ -60,7 +60,9 @@ export async function serveCustomDomain(request: Request): Promise<Response | nu
   // Root-level .txt files (ad-network ownership checks, ads.txt) come from the project itself.
   const rootTxt = /^\/[A-Za-z0-9_-][A-Za-z0-9._-]{0,99}\.txt$/.test(url.pathname) ? url.pathname.slice(1) : null;
   const manifestPath = url.pathname === "/manifest.webmanifest" || url.pathname === "/manifest.json";
-  if (!rootTxt && !manifestPath && isAppOwnedPath(url.pathname)) return null;
+  // The project's own sitemap; without this the platform's sitemap would answer on the project's address.
+  const sitemapPath = url.pathname === "/sitemap.xml";
+  if (!rootTxt && !manifestPath && !sitemapPath && isAppOwnedPath(url.pathname)) return null;
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
   const sub = host.match(/^([a-z0-9][a-z0-9-]{1,47})\.pelluxai\.(?:com|app)$/)?.[1];
@@ -95,8 +97,13 @@ export async function serveCustomDomain(request: Request): Promise<Response | nu
     .from("project_files")
     .select("content")
     .eq("project_id", project.id)
-    .eq("path", rootTxt ?? "index.html")
+    .eq("path", sitemapPath ? "sitemap.xml" : rootTxt ?? "index.html")
     .maybeSingle();
+  if (sitemapPath || rootTxt === "robots.txt") {
+    const { projectSitemapXml, projectRobotsTxt } = await import("./project-sitemap");
+    const body = sitemapPath ? projectSitemapXml(host, file?.content) : projectRobotsTxt(host, file?.content);
+    return new Response(request.method === "HEAD" ? null : body, { headers: { "content-type": sitemapPath ? "application/xml; charset=utf-8" : "text/plain; charset=utf-8", "x-content-type-options": "nosniff", "cache-control": "no-store" } });
+  }
   if (rootTxt) {
     if (!file) return null;
     return new Response(file.content, { headers: { "content-type": "text/plain; charset=utf-8", "x-content-type-options": "nosniff", "cache-control": "no-store" } });

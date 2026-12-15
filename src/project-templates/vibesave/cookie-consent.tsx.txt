@@ -92,4 +92,11 @@ export function ConsentedScripts() {
   },[]);
   return null;
 }
-export function PrivacyPolicy(){return <main className="min-h-screen bg-zinc-950 text-white px-6 py-10"><article className="max-w-2xl mx-auto space-y-5"><h1 className="text-3xl font-semibold">{pages.privacy.title}</h1><PageBody body={pages.privacy.body} /><PrivacyDisclosure /><a className="block text-blue-400 underline" href="/">Back to VibeSave</a><button className="text-blue-400 underline" onClick={()=>window.dispatchEvent(new Event('vibesave-open-cookie-settings'))}>Privacy and cookie settings</button></article></main>}
+const INFO_LINKS = [['/', 'Home'], ['/privacy-policy', 'Privacy Policy'], ['/about', 'About'], ['/contact', 'Contact Us']];
+/** Privacy Policy, About and Contact Us each open at their own address, so visitors and reviewers can link to them. */
+export function InfoPage({ name }: { name: 'privacy' | 'about' | 'contact' }) {
+  const page = (pages as Record<string, { title: string; body: string }>)[name];
+  useEffect(() => { document.title = /vibesave/i.test(page.title) ? page.title : page.title + ' – VibeSave'; }, [page.title]);
+  return <main className="min-h-screen bg-zinc-950 text-white px-6 py-10"><article className="max-w-2xl mx-auto space-y-5"><h1 className="text-3xl font-semibold break-words">{page.title}</h1><PageBody body={page.body} /><PrivacyDisclosure /><nav aria-label="Site pages" className="flex flex-wrap gap-x-6 gap-y-1 border-t border-zinc-800 pt-4">{INFO_LINKS.map(([href, label]) => <a key={href} className="text-blue-400 underline py-3" href={href}>{label}</a>)}</nav><button className="text-blue-400 underline py-3" onClick={()=>window.dispatchEvent(new Event('vibesave-open-cookie-settings'))}>Privacy and cookie settings</button></article></main>;
+}
+export function PrivacyPolicy(){ return <InfoPage name="privacy" />; }

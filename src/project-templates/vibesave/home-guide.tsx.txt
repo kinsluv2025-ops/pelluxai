@@ -1,0 +1,42 @@
+const STEPS = [
+  ['Copy the video link', 'Open the post on X, Instagram, TikTok or Facebook, tap Share and choose Copy link.'],
+  ['Paste it into VibeSave', 'Put the link in the box at the top of this page and tap Get Video. VibeSave looks up the video for you.'],
+  ['Save the video', 'Tap Download video. On Android and computers the file goes to your Downloads folder. On iPhone and iPad, tap Save video and choose where to keep it.'],
+];
+
+const QUESTIONS = [
+  ['Is VibeSave free?', 'Yes. VibeSave is free to use and is paid for by the ads shown on the site.'],
+  ['Do I need an account or an app?', 'No. There is nothing to sign up for and nothing you have to install. VibeSave works in the browser on phones, tablets and computers.'],
+  ['Which links work?', 'Links to public videos on X (Twitter), Instagram, TikTok and Facebook. The link should start with https://.'],
+  ['Why can’t a video be found?', 'Private posts, deleted posts and posts that need a login can’t be reached, so VibeSave can’t save them. Check that the post is public and that you copied the whole link, then try again.'],
+  ['Where does the video go?', 'Straight to your own device. VibeSave does not keep a copy of the videos you download.'],
+  ['Am I allowed to download any video?', 'Only save videos you made yourself or have permission to keep. Videos belong to the people who created them, so ask before you re-post or share someone else’s work, and follow the rules of the site it came from.'],
+];
+
+/** Written help for the home page: how saving works and answers to common questions. */
+export default function HomeGuide() {
+  return (
+    <section aria-label="Help" className="max-w-2xl mx-auto px-4 sm:px-6 pb-16 text-left">
+      <h2 className="text-2xl font-bold mb-2">How it works</h2>
+      <p className="text-zinc-400 mb-6">VibeSave is a simple tool for keeping a copy of a public video so you can watch it later, even without a connection. It takes three steps.</p>
+      <ol className="space-y-4 mb-12">
+        {STEPS.map(([title, text], i) => (
+          <li key={title} className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5">
+            <h3 className="font-semibold text-lg mb-1">{i + 1}. {title}</h3>
+            <p className="text-zinc-300">{text}</p>
+          </li>
+        ))}
+      </ol>
+      <h2 className="text-2xl font-bold mb-6">Common questions</h2>
+      <div className="space-y-6">
+        {QUESTIONS.map(([question, answer]) => (
+          <div key={question} className="border-b border-zinc-800 pb-6">
+            <h3 className="font-semibold text-lg mb-1">{question}</h3>
+            <p className="text-zinc-300">{answer}</p>
+          </div>
+        ))}
+      </div>
+      <p className="text-zinc-400 mt-8">Still stuck? See <a className="text-blue-400 underline" href="/about">About</a> or <a className="text-blue-400 underline" href="/contact">Contact Us</a>.</p>
+    </section>
+  );
+}
