@@ -453,4 +453,6 @@
 ## VibeSave ad card check repair
 - [x] Reproduce missing HTTPS base for relative images and protocol-relative ad scripts; preserve opaque-frame isolation.
 - [x] 43 ad regression tests pass; browser checks exercise all six cards, retries, saved/unsaved changes and independent blocked-script failures at 390px and 1280px with stubbed provider responses. Actual owner Admin and paid delivery remain unverified.
-- [ ] Sync the repaired Admin page to saved VibeSave files once Lovable Cloud scheduled maintenance ends; current database reads return maintenance 503.
+- [x] Synced the repair to the saved VibeSave Admin page after access recovered; published commit 773bd84 confirmed. Live page returns 200 and serves the repair. Actual exported live monitor checked all six real saved units: AdSense, referral banner and both Adsterra units pass; both HilltopAds script URLs return 404 and correctly fail. No provider responses were mocked.
+- [ ] Replace the two expired HilltopAds script URLs: requires fresh complete snippets from the owner’s HilltopAds dashboard.
+- [ ] Verify cards inside the owner’s signed-in Admin screen: the owner’s separate VibeSave session is unavailable; live exported card logic and actual provider responses were verified instead.
