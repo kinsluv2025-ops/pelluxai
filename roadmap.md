@@ -471,3 +471,8 @@
 - [x] Reproduced with the real saved cards: a provider refusing the automated check (Adsterra HTTP 403) on an untouched card blocked every save. Now only changed cards can block, and provider refusals warn. Real saved cards pass; a changed card with a non-existent address is still rejected. 91 ad tests pass, including warnings clearing after edit/removal.
 - [ ] Takes effect on vibesave.xyz after Pellux AI is published; owner's signed-in Admin save not exercised.
 - [x] Admin edit-and-save test: drives the real Ads panel (edit, empty, remove a card, edit a verification tag), taps Validate & save networks and checks the saved copy and that duplicate warnings clear; ad providers and DNS simulated.
+
+## VibeSave AdSense approval checklist
+- [x] Admin checklist for policy pages, original content, navigation and AdSense code/ads.txt, with what to do for each open item; read-only. 27 tests pass; phone and desktop checked with VibeSave's real saved site and live files.
+- [ ] Works on vibesave.xyz after Pellux AI is published; owner's signed-in Admin not exercised.
+- [ ] Open items it reports for vibesave.xyz (owner's decision): Google advertising wording in the Privacy Policy, About/Contact as own pages, a written guide on the home page, the Adsterra pop-under beside AdSense, and a sitemap that lists pelluxai.com.
