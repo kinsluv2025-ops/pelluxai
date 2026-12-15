@@ -62,3 +62,4 @@
 - VibeSave image-banner analytics count one loaded, 50%-visible one-second display and one trusted link click per display UUID; frames verify message source, reports are deduplicated in service-only storage, and owner-only comparisons use database aggregation, never Admin sample executions. Device categories are anonymous and approximate, fixed at impression time; legacy displays remain Unknown, and device/placement totals derive from the same grouped rows.
 
 - VibeSave image-banner slots stay hidden until image readiness; authenticated frame failure messages remove failed slots after snippet fallbacks finish, without altering frequency caps.
+- VibeSave Adsterra Admin checks use opaque no-popup frames, source/ID verification and 15-second cleanup; Loaded means script download only, while per-unit links open Adsterra Statistics for placement filtering.

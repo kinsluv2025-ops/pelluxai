@@ -1,5 +1,10 @@
 # Pellux AI roadmap
 
+## VibeSave Adsterra monitoring
+- [x] Add Admin → Ads cards for each Adsterra Placement ID with automatic isolated load checks, retry, Off/Failed/Timed out states, and impressions/earnings Statistics links.
+- [x] Sync the saved VibeSave Admin page; 45 related tests pass, phone/desktop checks cover success/failure/retry/Off/report links, and both real provider scripts return 200 with no popups or page errors. Loaded does not claim ad delivery or revenue.
+- [ ] Verify the dashboard in the owner's signed-in VibeSave Admin session; isolated checks used the same saved component because that session is unavailable here.
+
 ## VibeSave Adsterra
 - [x] Saved both owner-supplied scripts on home, results and download views; preserved all four existing networks.
 - [x] Live Chromium confirmed both scripts return 200, the Popunder frame stays hidden and the Social Bar surface can be dismissed; 39 related tests pass. No advertiser creative or paid impression was confirmed; the owner must check Adsterra reports with real traffic.
