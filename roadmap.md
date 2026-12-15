@@ -1,5 +1,10 @@
 # Pellux AI roadmap
 
+## VibeSave same-domain referral image
+- [x] Store an unchanged hosted GIF copy, preserving the referral link and six-hour cap.
+- [x] Verify the unchanged 728×90 image through the local domain and the actual live fallback in Chromium; six-hour rules remain unchanged.
+- [ ] Publish Pellux AI to make the new hosted asset available on vibesave.xyz; requires the owner to publish.
+
 ## VibeSave banner breakdowns
 - [x] Group banner impressions, clicks and CTR by anonymous device category and page placement, preserving old records as Unknown.
 - [x] Sync the saved Admin and reporting client; 42 tests pass, with isolated phone/tablet/desktop checks covering device capture, placement groups, CTR, reporting periods, retry and empty states.
