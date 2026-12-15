@@ -470,13 +470,9 @@ export const Route = createFileRoute("/api/public/project-fn/$projectId/$name")(
               }
               if (input.action === "tags-networks-save") {
                 if (limited(`${projectId}:${user.id}:ad-url-check`, 12)) return json({ error: "Too many ad checks. Wait a minute and try again." }, 429);
-                const nextNetworks = adConfig.normalizeAdNetworks(i.networks);
-                const nextOtherVerification = String(i.verification ?? "");
-                const combined = adConfig.combineVerificationTags(nextOtherVerification, nextNetworks);
                 const online = await import("@/lib/vibesave-ad-urls.server");
-                const checks = await online.checkAdConfigurationOnline({ networks: nextNetworks, verification: combined, adsTxt: typeof i.adsTxt === "string" ? i.adsTxt : adsTxt, pageUrl: i.pageUrl });
                 // Only cards the owner changed can stop a save, so one stale card never blocks edits to the others.
-                const blocker = adConfig.adSaveBlocker(checks, adConfig.changedAdNetworkIds(networks, nextNetworks));
+                const { networks: nextNetworks, otherVerification: nextOtherVerification, verification: combined, checks, blocker } = await online.prepareAdNetworkSave(networks, { networks: i.networks, verification: i.verification, adsTxt: typeof i.adsTxt === "string" ? i.adsTxt : adsTxt, pageUrl: i.pageUrl });
                 if (blocker) return json({ error: `${blocker.network}: ${blocker.message} Nothing was saved.`, checks }, 422);
                 let html = ct.updateCustomTags(home.content, "verification", combined);
                 // Network snippets now run through AdPlacements, never as duplicate global scripts.

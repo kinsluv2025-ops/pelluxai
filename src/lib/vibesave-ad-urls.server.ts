@@ -1,7 +1,11 @@
 import {
+  adSaveBlocker,
+  changedAdNetworkIds,
   checkAdConfiguration,
+  combineVerificationTags,
   detectAdFormat,
   extractAdScriptUrls,
+  normalizeAdNetworks,
   type AdCheck,
   type AdFormat,
   type AdNetwork,
@@ -162,4 +166,19 @@ export async function checkAdConfigurationOnlineDetailed(input: OnlineAdConfigur
 
 export async function checkAdConfigurationOnline(input: OnlineAdConfigurationInput): Promise<AdCheck[]> {
   return (await checkAdConfigurationOnlineDetailed(input)).checks;
+}
+
+/**
+ * Decides whether an Admin ad save may go ahead: normalizes the submitted cards, runs the online checks
+ * and lets only cards changed since the saved copy block. The caller writes nothing when `blocker` is set.
+ */
+export async function prepareAdNetworkSave(
+  saved: AdNetwork[],
+  input: { networks: unknown; verification: unknown; adsTxt: string; pageUrl?: unknown },
+): Promise<{ networks: AdNetwork[]; otherVerification: string; verification: string; checks: AdCheck[]; blocker: AdCheck | undefined }> {
+  const networks = normalizeAdNetworks(input.networks);
+  const otherVerification = String(input.verification ?? "");
+  const verification = combineVerificationTags(otherVerification, networks);
+  const checks = await checkAdConfigurationOnline({ networks, verification, adsTxt: input.adsTxt, pageUrl: input.pageUrl });
+  return { networks, otherVerification, verification, checks, blocker: adSaveBlocker(checks, changedAdNetworkIds(saved, networks)) };
 }

@@ -14,3 +14,4 @@
 - Admin card monitors include an HTTPS base for relative resources and refresh after saved settings load, preventing data-frame URL failures and stale readiness statuses.
 - Duplicate-code warnings use normalized full code, script addresses and meta tags in both the saved Admin draft and server checker; they never block saving or remove an ad card.
 - Ad saves are blocked only by URL/format errors on cards whose code or display changed; provider HTTP refusals (403/404) are warnings, because ad hosts refuse automated checks for code that works in browsers and a stale card must not block other edits.
+- The Admin ad save decision lives in `prepareAdNetworkSave`, used by the save route and by `src/test/vibesave-admin-ad-save.e2e.test.js`, which drives the real panel template; keep both on that one function so the test cannot drift from what the server does.
