@@ -475,4 +475,6 @@
 ## VibeSave AdSense approval checklist
 - [x] Admin checklist for policy pages, original content, navigation and AdSense code/ads.txt, with what to do for each open item; read-only. 27 tests pass; phone and desktop checked with VibeSave's real saved site and live files.
 - [ ] Works on vibesave.xyz after Pellux AI is published; owner's signed-in Admin not exercised.
-- [ ] Open items it reports for vibesave.xyz (owner's decision): Google advertising wording in the Privacy Policy, About/Contact as own pages, a written guide on the home page, the Adsterra pop-under beside AdSense, and a sitemap that lists pelluxai.com.
+- [x] The five open items for vibesave.xyz: Google advertising wording added to the saved Privacy Policy; About and Contact Us open at /about and /contact; "How it works" and common questions on the home page; Adsterra Popunder paused at the owner's request (card kept, pages unticked); saved sitemap and robots.txt list vibesave.xyz. Live phone check passed for the pages and guide; the pop-under no longer loads.
+- [ ] vibesave.xyz/sitemap.xml still answers with the Pellux AI sitemap until Pellux AI is published (the fix is in the custom-domain handler).
+- [ ] Switch the Adsterra Popunder back on after Google's review: owner's call, in Admin → Ads.
