@@ -123,6 +123,17 @@ describe('LuxMail list-only domain removal', () => {
       expect(rows.some(row => row.config_key==='mail_domain_removed:custom.example')).toBe(true);
     } finally {globalThis.fetch=original;}
   });
+  test('adding a removed domain again restores the list entry', async () => {
+    const {manageMail}=await import('./luxmail-management.server');
+    const {db}=domainDb([row('project-one','custom.example')]);
+    const original=globalThis.fetch;
+    try {
+      globalThis.fetch=async input=>Response.json(new URL(String(input)).pathname==='/domains' ? {data:[{id:'domain-test',name:'custom.example'}]} : {status:'verified',records:[]});
+      await manageMail(db,'project-one','mail-domain-delete',{domain:'custom.example'},null);
+      expect((await manageMail(db,'project-one','mail-domain-save',{domain:'custom.example'},'test-key')).ok).toBe(true);
+      expect(await manageMail(db,'project-one','mail-domain-list',{},null)).toEqual({domains:['custom.example']});
+    } finally {globalThis.fetch=original;}
+  });
   test('invalid names and failed writes never announce removal', async () => {
     const {removeDomainFromList}=await import('./luxmail-management.server');
     const {db,rows}=domainDb([row('account-one','custom.example')],[],true);
