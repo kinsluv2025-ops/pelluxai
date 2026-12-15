@@ -2,7 +2,7 @@
 
 ## Fresh HilltopAds scripts
 - [x] Replace only the first HilltopAds card with the owner-supplied complete script; confirmed served by vibesave.xyz and loaded using its published monitor with a normal browser identity and real provider responses.
-- [ ] Replace the second card when the owner supplies its fresh complete code.
+- [x] Replace the second card with the owner-supplied complete code; both fresh scripts are served by vibesave.xyz and the second published monitor reports Loaded with real provider responses and a normal browser identity.
 - [ ] Verify the owner’s signed-in Admin and full visitor flow; direct automated site check encountered Cloudflare challenge errors. HTTP 404 with automated identities alone does not prove broken HilltopAds code; both prior scripts returned 200 with a normal browser identity. Loading does not prove paid impressions or revenue.
 
 ## VibeSave Adsterra monitoring
