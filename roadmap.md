@@ -445,3 +445,7 @@
 - [x] Add description generation in General and Banner controls.
 - [x] Apply saved descriptions and public banner images to shared-link metadata.
 - [x] Verify real AI description drafts, General/Banner save/readback on desktop/phone, public metadata and PNG delivery with a temporary test user; five metadata/image regression tests pass. WhatsApp itself was not checked.
+
+## VibeSave ad card live status
+- [x] Every Admin → Ads network card shows a Live status, the pages it runs on, Check if live and Open live site; unsaved edits show Not live yet. 14 tests pass; phone/desktop checked with an isolated adapter and stubbed providers.
+- [ ] Owner check in the signed-in VibeSave Admin with the real saved networks: needs the owner's Admin session.

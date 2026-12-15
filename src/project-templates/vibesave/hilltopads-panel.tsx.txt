@@ -42,6 +42,30 @@ export function adsterraMonitorDocument(network: Pick<Network, 'snippet'>, check
   return `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><script>(()=>{const checkId=${JSON.stringify(checkId)};let settled=false;const send=status=>{if(settled)return;settled=true;parent.postMessage({type:'vibesave-adsterra-load',checkId,status},'*')};window.addEventListener('error',event=>{const target=event.target;if(target&&target.tagName==='SCRIPT')send('failed')},true);window.addEventListener('load',()=>send('loaded'));})();<\/script>${network.snippet}</body></html>`;
 }
 
+export type AdLiveState = 'live' | 'checking' | 'unsaved' | 'off' | 'nocode' | 'failed' | 'timeout' | 'unchecked';
+
+function adLiveSignature(network: Pick<Network, 'snippet' | 'display' | 'placements' | 'frequencyHours'>): string {
+  return [network.snippet, network.display || 'background', [...network.placements].sort().join(','), network.frequencyHours ?? 0].join('\n');
+}
+
+/** Live needs the saved copy, a selected page, ad code and a finished load check; it never means a paid ad was shown. */
+export function adLiveState(network: Network, saved: Network | undefined, load: string | undefined): AdLiveState {
+  if (!saved || adLiveSignature(saved) !== adLiveSignature(network)) return 'unsaved';
+  if (!network.placements.length) return 'off';
+  if (!network.snippet.trim()) return 'nocode';
+  if (load === 'checking') return 'checking';
+  if (load === 'loaded') return 'live';
+  if (load === 'failed') return 'failed';
+  if (load === 'timeout') return 'timeout';
+  return 'unchecked';
+}
+
+/** Script networks reuse the script monitor; image banners pass only when every image really displays, after one wait for a fallback image. */
+export function adLiveMonitorDocument(network: Pick<Network, 'snippet'>, checkId: string): string {
+  if (/<script[\s>]/i.test(network.snippet)) return adsterraMonitorDocument(network, checkId);
+  return `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><script>(()=>{const checkId=${JSON.stringify(checkId)};let settled=false;const send=status=>{if(settled)return;settled=true;parent.postMessage({type:'vibesave-adsterra-load',checkId,status},'*')};const shown=()=>{const images=Array.from(document.images);return images.length>0&&images.every(image=>image.complete&&image.naturalWidth>0)};window.addEventListener('load',()=>{if(shown())send('loaded');else setTimeout(()=>send(shown()?'loaded':'failed'),3000)});})();<\/script>${network.snippet}</body></html>`;
+}
+
 /** Format samples are inert; separate load checks use opaque frames without popup access. */
 function AdFormatPreview({ network, format, onClose }: { network: Network; format: Format; onClose: () => void }) {
   const [device, setDevice] = useState<PreviewDevice>('phone');
@@ -296,6 +320,39 @@ function AdsterraDashboard({ networks, statuses, onCheck, onCheckAll }: {
   </section>;
 }
 
+const adLiveLabels: Record<AdLiveState, string> = {
+  live: 'Live', checking: 'Checking…', unsaved: 'Not live yet', off: 'Off', nocode: 'No ad code', failed: 'Not loading', timeout: 'Timed out', unchecked: 'Not checked',
+};
+const adLiveDetails: Record<AdLiveState, string> = {
+  live: 'Saved, switched on, and its ad code loaded in this browser.',
+  checking: 'Loading the saved ad code in a hidden test frame…',
+  unsaved: 'This card has changes that are not saved, so visitors do not get them yet. Use “Validate & save networks”, then check again.',
+  off: 'No page is selected, so visitors do not get this ad.',
+  nocode: 'There is no ad code on this card yet.',
+  failed: 'The ad code did not load. Check the code, the ad network’s status and any ad blocker in this browser, then check again.',
+  timeout: 'The ad code did not finish loading within 15 seconds. Check again, or check the ad network.',
+  unchecked: 'Not checked yet. Use “Check if live”.',
+};
+
+function AdLiveStatus({ network, state, checkedAt, onCheck }: { network: Network; state: AdLiveState; checkedAt?: number; onCheck: () => void }) {
+  const tone = state === 'live' ? 'border-emerald-700 bg-emerald-950 text-emerald-300' : state === 'failed' || state === 'timeout' ? 'border-red-800 bg-red-950 text-red-300' : state === 'unsaved' ? 'border-amber-700 bg-amber-950 text-amber-300' : state === 'checking' ? 'border-sky-800 bg-sky-950 text-sky-300' : 'border-zinc-700 bg-zinc-900 text-zinc-400';
+  const pages = placementLabels.filter((placement) => network.placements.includes(placement.id)).map((placement) => placement.label);
+  const blocked = state === 'checking' || state === 'unsaved' || state === 'off' || state === 'nocode';
+  return <div className="mb-4 rounded-xl border border-zinc-800 bg-zinc-950 p-3" data-testid={`ad-live-${network.id}`}>
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="text-xs font-semibold text-zinc-300">Live status</div>
+      <span role="status" data-testid={`ad-live-status-${network.id}`} className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${tone}`}>{state === 'live' && <span aria-hidden="true">● </span>}{adLiveLabels[state]}</span>
+    </div>
+    <p className="mt-2 text-xs leading-relaxed text-zinc-400">{adLiveDetails[state]}</p>
+    <p className="mt-1 text-xs text-zinc-500">Runs on: {pages.length ? pages.join(' · ') : 'no pages'}{checkedAt && (state === 'live' || state === 'failed' || state === 'timeout') ? ` · Last checked ${new Date(checkedAt).toLocaleTimeString()}` : ''}</p>
+    <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+      <button type="button" onClick={onCheck} disabled={blocked} aria-label={`Check if ${network.name} is live`} className="min-h-11 rounded-xl border border-zinc-700 bg-zinc-900 px-3 text-xs text-zinc-200 disabled:opacity-50">{state === 'checking' ? 'Checking…' : state === 'unchecked' ? 'Check if live' : 'Check again'}</button>
+      <a href="/" target="_blank" rel="noreferrer" aria-label={`Open the live site to see ${network.name}`} className="flex min-h-11 items-center justify-center rounded-xl border border-zinc-700 bg-zinc-900 px-3 text-center text-xs text-primary-light underline">Open live site</a>
+    </div>
+    <p className="mt-2 text-[11px] leading-relaxed text-zinc-500">Live means the saved ad code is switched on and loads. It does not confirm that a paid ad was shown or that money was earned; the ad network’s own reports show that.</p>
+  </div>;
+}
+
 const HilltopAdsPanel: React.FC = () => {
   const [meta, setMeta] = useState('');
   const [networks, setNetworks] = useState<Network[]>([]);
@@ -311,6 +368,7 @@ const HilltopAdsPanel: React.FC = () => {
   const [busy, setBusy] = useState('');
   const [loaded, setLoaded] = useState(false);
   const [adsterraStatuses, setAdsterraStatuses] = useState<Record<string, AdsterraStatus>>({});
+  const [savedNetworks, setSavedNetworks] = useState<Network[]>([]);
   const adsterraMonitors = useRef(new Map<string, AdsterraMonitor>());
   const adsterraAutoChecks = useRef(new Map<string, string>());
   const adsterraCheckSequence = useRef(0);
@@ -319,6 +377,7 @@ const HilltopAdsPanel: React.FC = () => {
     const saved = Array.isArray(d.networks) ? d.networks : [];
     setMeta(d.verification || '');
     setNetworks(saved);
+    setSavedNetworks(saved);
     setFiles(d.files || []);
     setAdsTxt(d.adsTxt || '');
     setChecks(d.checks || []);
@@ -375,19 +434,20 @@ const HilltopAdsPanel: React.FC = () => {
     adsterraMonitors.current.set(network.id, { frame, timer, checkId, receive });
     window.addEventListener('message', receive);
     setAdsterraStatuses((current) => ({ ...current, [network.id]: { state: 'checking' } }));
-    frame.src = 'data:text/html;charset=utf-8,' + encodeURIComponent(adsterraMonitorDocument(network, checkId));
+    frame.src = 'data:text/html;charset=utf-8,' + encodeURIComponent(adLiveMonitorDocument(network, checkId));
     document.body.appendChild(frame);
   }, [finishAdsterraCheck]);
 
   useEffect(() => {
     if (!loaded) return;
-    for (const network of networks.filter(isAdsterraNetwork)) {
+    for (const network of networks) {
+      if (!isAdsterraNetwork(network) && adLiveState(network, savedNetworks.find((item) => item.id === network.id), undefined) === 'unsaved') continue;
       const signature = `${network.snippet}\n${network.display || 'background'}\n${network.placements.join(',')}`;
       if (adsterraAutoChecks.current.get(network.id) === signature) continue;
       adsterraAutoChecks.current.set(network.id, signature);
       checkAdsterra(network);
     }
-  }, [loaded, networks, checkAdsterra]);
+  }, [loaded, networks, savedNetworks, checkAdsterra]);
 
   useEffect(() => {
     const monitors = adsterraMonitors.current;
@@ -496,6 +556,7 @@ const HilltopAdsPanel: React.FC = () => {
               <div className="text-sm font-semibold text-white">{network.name}</div>
               <button type="button" disabled={!!busy} onClick={() => { setNetworks((current) => current.filter((item) => item.id !== network.id)); setChecks([]); }} className="text-xs text-red-400 underline">Remove network</button>
             </div>
+            <AdLiveStatus network={network} state={adLiveState(network, savedNetworks.find((item) => item.id === network.id), adsterraStatuses[network.id]?.state)} checkedAt={adsterraStatuses[network.id]?.checkedAt} onCheck={() => checkAdsterra(network)} />
             <label className="block text-xs text-zinc-500 mb-1.5" htmlFor={`name-${network.id}`}>Network name</label>
             <input id={`name-${network.id}`} value={network.name} onChange={(e) => update(network.id, { name: e.target.value })} className={field + ' mb-3'} />
             <label className="block text-xs text-zinc-500 mb-1.5" htmlFor={`publisher-${network.id}`}>Publisher / account ID (if supplied)</label>
