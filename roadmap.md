@@ -1,5 +1,9 @@
 # Pellux AI roadmap
 
+## VibeSave empty image banners
+- [x] Hide the slot until an image loads and remove it after the hosted image and fallback both fail; synced saved VibeSave code.
+- [x] Verified hosted success, fallback success, total failure and isolated-frame message checks in Chromium; live vibesave.xyz removes the full slot when both image requests are blocked.
+
 ## VibeSave same-domain referral image
 - [x] Store an unchanged hosted GIF copy, preserving the referral link and six-hour cap.
 - [x] Verify the unchanged 728×90 image through the local domain and the actual live fallback in Chromium; six-hour rules remain unchanged.
