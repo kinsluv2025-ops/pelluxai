@@ -1,5 +1,9 @@
 # Pellux AI roadmap
 
+## VibeSave Adsterra
+- [x] Saved both owner-supplied scripts on home, results and download views; preserved all four existing networks.
+- [x] Live Chromium confirmed both scripts return 200, the Popunder frame stays hidden and the Social Bar surface can be dismissed; 39 related tests pass. No advertiser creative or paid impression was confirmed; the owner must check Adsterra reports with real traffic.
+
 ## VibeSave empty image banners
 - [x] Hide the slot until an image loads and remove it after the hosted image and fallback both fail; synced saved VibeSave code.
 - [x] Verified hosted success, fallback success, total failure and isolated-frame message checks in Chromium; live vibesave.xyz removes the full slot when both image requests are blocked.
