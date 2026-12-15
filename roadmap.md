@@ -449,3 +449,8 @@
 ## VibeSave ad card live status
 - [x] Every Admin → Ads network card shows a Live status, the pages it runs on, Check if live and Open live site; unsaved edits show Not live yet. 14 tests pass; phone/desktop checked with an isolated adapter and stubbed providers.
 - [ ] Owner check in the signed-in VibeSave Admin with the real saved networks: needs the owner's Admin session.
+
+## VibeSave ad card check repair
+- [x] Reproduce missing HTTPS base for relative images and protocol-relative ad scripts; preserve opaque-frame isolation.
+- [x] 43 ad regression tests pass; browser checks exercise all six cards, retries, saved/unsaved changes and independent blocked-script failures at 390px and 1280px with stubbed provider responses. Actual owner Admin and paid delivery remain unverified.
+- [ ] Sync the repaired Admin page to saved VibeSave files once Lovable Cloud scheduled maintenance ends; current database reads return maintenance 503.

@@ -37,9 +37,18 @@ export function isAdsterraNetwork(network: Pick<Network, 'name' | 'snippet'>): b
   return /adsterra/i.test(network.name) || /(?:accountut\.com|bellnewyork\.org)\//i.test(network.snippet);
 }
 
+/** Resolve relative URLs over HTTPS even though the test frame has an opaque data: origin. */
+export function adMonitorBase(pageUrl = 'https://vibesave.xyz/'): string {
+  try {
+    const url = new URL(pageUrl);
+    if (url.protocol === 'https:') return new URL('/', url).href;
+  } catch { /* Fall back to the public VibeSave address, never a data: or null origin. */ }
+  return 'https://vibesave.xyz/';
+}
+
 /** The monitor runs in an opaque sandbox without popup or top-navigation permission. */
-export function adsterraMonitorDocument(network: Pick<Network, 'snippet'>, checkId: string): string {
-  return `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><script>(()=>{const checkId=${JSON.stringify(checkId)};let settled=false;const send=status=>{if(settled)return;settled=true;parent.postMessage({type:'vibesave-adsterra-load',checkId,status},'*')};window.addEventListener('error',event=>{const target=event.target;if(target&&target.tagName==='SCRIPT')send('failed')},true);window.addEventListener('load',()=>send('loaded'));})();<\/script>${network.snippet}</body></html>`;
+export function adsterraMonitorDocument(network: Pick<Network, 'snippet'>, checkId: string, pageUrl = 'https://vibesave.xyz/'): string {
+  return `<!doctype html><html><head><base href="${adMonitorBase(pageUrl)}"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><script>(()=>{const checkId=${JSON.stringify(checkId)};let settled=false;const send=status=>{if(settled)return;settled=true;parent.postMessage({type:'vibesave-adsterra-load',checkId,status},'*')};window.addEventListener('error',event=>{const target=event.target;if(target&&target.tagName==='SCRIPT')send('failed')},true);window.addEventListener('load',()=>send('loaded'));})();<\/script>${network.snippet}</body></html>`;
 }
 
 export type AdLiveState = 'live' | 'checking' | 'unsaved' | 'off' | 'nocode' | 'failed' | 'timeout' | 'unchecked';
@@ -61,9 +70,9 @@ export function adLiveState(network: Network, saved: Network | undefined, load: 
 }
 
 /** Script networks reuse the script monitor; image banners pass only when every image really displays, after one wait for a fallback image. */
-export function adLiveMonitorDocument(network: Pick<Network, 'snippet'>, checkId: string): string {
-  if (/<script[\s>]/i.test(network.snippet)) return adsterraMonitorDocument(network, checkId);
-  return `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><script>(()=>{const checkId=${JSON.stringify(checkId)};let settled=false;const send=status=>{if(settled)return;settled=true;parent.postMessage({type:'vibesave-adsterra-load',checkId,status},'*')};const shown=()=>{const images=Array.from(document.images);return images.length>0&&images.every(image=>image.complete&&image.naturalWidth>0)};window.addEventListener('load',()=>{if(shown())send('loaded');else setTimeout(()=>send(shown()?'loaded':'failed'),3000)});})();<\/script>${network.snippet}</body></html>`;
+export function adLiveMonitorDocument(network: Pick<Network, 'snippet'>, checkId: string, pageUrl = 'https://vibesave.xyz/'): string {
+  if (/<script[\s>]/i.test(network.snippet)) return adsterraMonitorDocument(network, checkId, pageUrl);
+  return `<!doctype html><html><head><base href="${adMonitorBase(pageUrl)}"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><script>(()=>{const checkId=${JSON.stringify(checkId)};let settled=false;const send=status=>{if(settled)return;settled=true;parent.postMessage({type:'vibesave-adsterra-load',checkId,status},'*')};const shown=()=>{const images=Array.from(document.images);return images.length>0&&images.every(image=>image.complete&&image.naturalWidth>0)};window.addEventListener('load',()=>{if(shown())send('loaded');else setTimeout(()=>send(shown()?'loaded':'failed'),3000)});})();<\/script>${network.snippet}</body></html>`;
 }
 
 /** Format samples are inert; separate load checks use opaque frames without popup access. */
@@ -378,6 +387,8 @@ const HilltopAdsPanel: React.FC = () => {
     setMeta(d.verification || '');
     setNetworks(saved);
     setSavedNetworks(saved);
+    adsterraAutoChecks.current.clear();
+    setAdsterraStatuses({});
     setFiles(d.files || []);
     setAdsTxt(d.adsTxt || '');
     setChecks(d.checks || []);
@@ -434,15 +445,15 @@ const HilltopAdsPanel: React.FC = () => {
     adsterraMonitors.current.set(network.id, { frame, timer, checkId, receive });
     window.addEventListener('message', receive);
     setAdsterraStatuses((current) => ({ ...current, [network.id]: { state: 'checking' } }));
-    frame.src = 'data:text/html;charset=utf-8,' + encodeURIComponent(adLiveMonitorDocument(network, checkId));
+    frame.src = 'data:text/html;charset=utf-8,' + encodeURIComponent(adLiveMonitorDocument(network, checkId, location.href));
     document.body.appendChild(frame);
   }, [finishAdsterraCheck]);
 
   useEffect(() => {
     if (!loaded) return;
     for (const network of networks) {
-      if (!isAdsterraNetwork(network) && adLiveState(network, savedNetworks.find((item) => item.id === network.id), undefined) === 'unsaved') continue;
-      const signature = `${network.snippet}\n${network.display || 'background'}\n${network.placements.join(',')}`;
+      if (adLiveState(network, savedNetworks.find((item) => item.id === network.id), undefined) === 'unsaved') continue;
+      const signature = adLiveSignature(network);
       if (adsterraAutoChecks.current.get(network.id) === signature) continue;
       adsterraAutoChecks.current.set(network.id, signature);
       checkAdsterra(network);

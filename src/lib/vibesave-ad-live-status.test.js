@@ -9,7 +9,7 @@ const helpers = source.slice(source.indexOf('type Placement ='), source.indexOf(
 const code = ts.transpileModule(helpers, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
 const exports = {};
 new Function('exports', 'require', code)(exports, createRequire(import.meta.url));
-const { adLiveState, adLiveMonitorDocument, adsterraMonitorDocument } = exports;
+const { adMonitorBase, adLiveState, adLiveMonitorDocument, adsterraMonitorDocument } = exports;
 
 const script = {
   id: 'network-3', name: 'In-Page Push', publisherId: '', verificationTag: '',
@@ -31,11 +31,19 @@ function runBannerBridge(images) {
     parent: { postMessage },
     setTimeout: (fn, ms) => { timers.push({ fn, ms }); },
     Array,
+    URL,
   });
   return { listeners, timers, postMessage };
 }
 
 describe('VibeSave Admin ad card live status', () => {
+  it('gives scripts and image banners an HTTPS base for relative URLs', () => {
+    expect(adMonitorBase('https://vibesave.xyz/admin')).toBe('https://vibesave.xyz/');
+    expect(adMonitorBase('data:text/html,test')).toBe('https://vibesave.xyz/');
+    expect(adMonitorBase('null')).toBe('https://vibesave.xyz/');
+    expect(adLiveMonitorDocument(script, 'c')).toContain('<base href="https://vibesave.xyz/">');
+    expect(adLiveMonitorDocument(banner, 'c')).toContain('<base href="https://vibesave.xyz/">');
+  });
   it('is live only when the saved card is switched on, has code and its load check passed', () => {
     expect(adLiveState(script, { ...script }, 'loaded')).toBe('live');
     expect(adLiveState(script, { ...script }, undefined)).toBe('unchecked');

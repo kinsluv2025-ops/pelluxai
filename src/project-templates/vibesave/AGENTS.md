@@ -10,3 +10,5 @@
 
 - Ad frequency uses anonymous per-network browser timestamps only, failing closed when storage is blocked; saved Admin frequency is normalized server-side so reloads cannot bypass the configured interval.
 - VibeSave Admin ad cards derive Live from the saved copy, a selected page, ad code and a passed sandboxed load check (image banners: every image displayed); unsaved edits are never Live, and Live never means paid delivery.
+
+- Admin card monitors include an HTTPS base for relative resources and refresh after saved settings load, preventing data-frame URL failures and stale readiness statuses.
