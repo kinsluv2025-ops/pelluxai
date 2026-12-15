@@ -1,5 +1,10 @@
 # Pellux AI roadmap
 
+## Fresh HilltopAds scripts
+- [x] Replace only the first HilltopAds card with the owner-supplied complete script; confirmed served by vibesave.xyz and loaded using its published monitor with a normal browser identity and real provider responses.
+- [ ] Replace the second card when the owner supplies its fresh complete code.
+- [ ] Verify the owner’s signed-in Admin and full visitor flow; direct automated site check encountered Cloudflare challenge errors. HTTP 404 with automated identities alone does not prove broken HilltopAds code; both prior scripts returned 200 with a normal browser identity. Loading does not prove paid impressions or revenue.
+
 ## VibeSave Adsterra monitoring
 - [x] Add Admin → Ads cards for each Adsterra Placement ID with automatic isolated load checks, retry, Off/Failed/Timed out states, and impressions/earnings Statistics links.
 - [x] Sync the saved VibeSave Admin page; 45 related tests pass, phone/desktop checks cover success/failure/retry/Off/report links, and both real provider scripts return 200 with no popups or page errors. Loaded does not claim ad delivery or revenue.
