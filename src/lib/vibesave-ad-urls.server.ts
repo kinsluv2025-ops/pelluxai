@@ -114,7 +114,8 @@ async function probe(raw: string, pageUrl: unknown): Promise<{ check: Omit<AdChe
       target = new URL(location, url).href;
       continue;
     }
-    if (!response.ok) return { body, check: { level: "error", code: "ad-url-unreachable", message: `The ad script at ${url.hostname} returned HTTP ${response.status}. Replace it with the current provider code.` } };
+    // Ad providers often refuse automated checks (403/404) for code that works in a visitor's browser, so a refusal warns instead of blocking the save.
+    if (!response.ok) return { body, check: { level: "warning", code: "ad-url-refused", message: `The ad script at ${url.hostname} answered our automated check with HTTP ${response.status}. Ad providers often refuse automated checks, so this can still work for visitors. Use “Check if live” on the card to confirm in your browser, or paste fresh code if it stays Failed.` } };
     body = await boundedText(response);
     if (/<!doctype\s+html|<html\b/i.test(body) && /text\/html/i.test(response.headers.get("content-type") ?? "")) {
       return { body, check: { level: "error", code: "ad-url-invalid-content", message: `The ad script at ${url.hostname} returned a web page instead of JavaScript.` } };
@@ -142,12 +143,12 @@ export async function checkAdConfigurationOnlineDetailed(input: OnlineAdConfigur
     const name = network.name || network.id;
     const urls = extractAdScriptUrls(network.snippet);
     totalUrls += urls.length;
-    if (urls.length > MAX_URLS_PER_NETWORK) urlChecks.push({ level: "error", code: "ad-url-too-many", network: name, message: `Use no more than ${MAX_URLS_PER_NETWORK} literal script URLs per network.` });
+    if (urls.length > MAX_URLS_PER_NETWORK) urlChecks.push({ level: "error", code: "ad-url-too-many", network: name, networkId: network.id, message: `Use no more than ${MAX_URLS_PER_NETWORK} literal script URLs per network.` });
     const bodies: string[] = [];
     for (const url of urls.slice(0, MAX_URLS_PER_NETWORK)) {
       const result = await probe(url, input.pageUrl);
       bodies.push(result.body);
-      urlChecks.push({ ...result.check, network: name });
+      urlChecks.push({ ...result.check, network: name, networkId: network.id });
     }
     formats[network.id] = detectAdFormat(network.snippet, ...bodies);
   }));

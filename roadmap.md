@@ -466,3 +466,7 @@
 - [x] Synced the repair to the saved VibeSave Admin page after access recovered; published commit 773bd84 confirmed. Live page returns 200 and serves the repair. Actual exported live monitor checked all six real saved units: AdSense, referral banner and both Adsterra units pass; both HilltopAds script URLs return 404 and correctly fail. No provider responses were mocked.
 - [ ] Replace the two expired HilltopAds script URLs: requires fresh complete snippets from the owner’s HilltopAds dashboard.
 - [ ] Verify cards inside the owner’s signed-in Admin screen: the owner’s separate VibeSave session is unavailable; live exported card logic and actual provider responses were verified instead.
+
+## VibeSave Admin ad saving
+- [x] Reproduced with the real saved cards: a provider refusing the automated check (Adsterra HTTP 403) on an untouched card blocked every save. Now only changed cards can block, and provider refusals warn. Real saved cards pass; a changed card with a non-existent address is still rejected. 91 ad tests pass, including warnings clearing after edit/removal.
+- [ ] Takes effect on vibesave.xyz after Pellux AI is published; owner's signed-in Admin save not exercised.

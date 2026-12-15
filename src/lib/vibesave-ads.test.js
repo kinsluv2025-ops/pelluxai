@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import {
   adSaveBlocker,
+  changedAdNetworkIds,
   detectAdFormat,
   checkAdConfiguration,
   combineVerificationTags,
@@ -69,6 +70,24 @@ describe("VibeSave ad configuration checker", () => {
     expect(adSaveBlocker([{ level: "error", code: "ad-url-unreachable", network: "HilltopAds", message: "HTTP 404" }])).toEqual(expect.objectContaining({ code: "ad-url-unreachable" }));
     expect(adSaveBlocker([{ level: "error", code: "ad-format-mismatch", network: "HilltopAds", message: "Wrong display" }])).toEqual(expect.objectContaining({ code: "ad-format-mismatch" }));
     expect(adSaveBlocker([{ level: "warning", code: "missing-verification", network: "HilltopAds", message: "Add tag" }])).toBeUndefined();
+  });
+
+  it("lets an edit save when the only problem is on a card that was not changed", () => {
+    const card = (id, snippet, display = "background") => ({ id, name: id, publisherId: "", verificationTag: "", snippet, placements: ["home"], display });
+    const saved = [card("old-card", "<script src=\"https://a.example/1.js\"></script>"), card("edited", "<script src=\"https://b.example/1.js\"></script>")];
+    const next = [saved[0], card("edited", "<script src=\"https://b.example/2.js\"></script>"), card("new-card", "<script src=\"https://c.example/1.js\"></script>")];
+    expect(changedAdNetworkIds(saved, next)).toEqual(["edited", "new-card"]);
+    expect(changedAdNetworkIds(saved, [card("old-card", saved[0].snippet, "inpage"), saved[1]])).toEqual(["old-card"]);
+    expect(changedAdNetworkIds(saved, [{ ...saved[0], name: "Renamed", placements: [] }, saved[1]])).toEqual([]);
+
+    const staleProblem = { level: "error", code: "ad-url-unreachable", network: "old-card", networkId: "old-card", message: "No public DNS address" };
+    expect(adSaveBlocker([staleProblem], changedAdNetworkIds(saved, next))).toBeUndefined();
+    const editedProblem = { ...staleProblem, network: "edited", networkId: "edited" };
+    expect(adSaveBlocker([staleProblem, editedProblem], changedAdNetworkIds(saved, next))).toEqual(editedProblem);
+    const mismatch = { level: "error", code: "ad-format-mismatch", network: "new-card", networkId: "new-card", message: "Wrong display" };
+    expect(adSaveBlocker([mismatch], changedAdNetworkIds(saved, next))).toEqual(mismatch);
+    const overall = { level: "error", code: "ad-url-too-many", network: "Ad networks", message: "Too many" };
+    expect(adSaveBlocker([overall], [])).toEqual(overall);
   });
 
   it("accepts a complete AdSense setup", () => {

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { checkAdConfigurationOnline, checkAdConfigurationOnlineDetailed } from "./vibesave-ad-urls.server";
+import { adSaveBlocker } from "./vibesave-ads";
 
 const base = {
   id: "hilltopads",
@@ -54,10 +55,14 @@ describe("VibeSave online ad script checks", () => {
     expect(checks.some((check) => check.code === "ad-format-mismatch")).toBe(false);
   });
 
-  it("flags an unreachable ad URL with the provider status", async () => {
-    mockNetwork("missing", 404);
-    const checks = await checkAdConfigurationOnline({ networks: [base], verification: "", adsTxt: "" });
-    expect(checks).toContainEqual(expect.objectContaining({ code: "ad-url-unreachable", level: "error", message: expect.stringContaining("HTTP 404") }));
+  it("warns with the provider status when a provider refuses the automated check, without blocking the save", async () => {
+    for (const status of [403, 404]) {
+      mockNetwork("refused", status);
+      const checks = await checkAdConfigurationOnline({ networks: [base], verification: "", adsTxt: "" });
+      expect(checks).toContainEqual(expect.objectContaining({ code: "ad-url-refused", level: "warning", networkId: "hilltopads", message: expect.stringContaining(`HTTP ${status}`) }));
+      expect(adSaveBlocker(checks, ["hilltopads"])).toBeUndefined();
+      expect(checks.some((check) => check.code === "configuration-valid")).toBe(false);
+    }
   });
 
   it("does not fetch a hostname resolving to a private address", async () => {

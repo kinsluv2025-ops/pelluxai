@@ -62,4 +62,57 @@ describe('VibeSave duplicate ad and verification code warnings', () => {
     expect(adSaveBlocker(duplicates)).toBeUndefined();
     expect(checks.some((item) => item.code === 'configuration-valid')).toBe(false);
   });
+
+  // Regression: the Admin cards recompute warnings from the current draft, so fixing one card must clear both.
+  describe('warnings clear once the repeated code is edited or removed', () => {
+    const adCode = '<script src="https://cdn.example/ad.js"></script>';
+    const tag = '<meta name="site-check" content="token-123" />';
+    const codes = (checks) => checks.map((item) => `${item.code}:${item.networkId}`).sort();
+
+    for (const [label, check] of [['saved-settings checker', checkDuplicateAdCodes], ['Admin card checker', checkTemplateDuplicates]]) {
+      it(`${label}: editing a repeated ad snippet clears the warning on both cards`, () => {
+        const draft = [card('first', adCode), card('second', adCode), card('third', '<script src="https://cdn.example/other.js"></script>')];
+        expect(codes(check(draft))).toEqual(['duplicate-ad-code:first', 'duplicate-ad-code:second']);
+        const edited = draft.map((item) => item.id === 'second' ? { ...item, snippet: '<script src="https://cdn.example/new-zone.js"></script>' } : item);
+        expect(check(edited)).toEqual([]);
+      });
+
+      it(`${label}: emptying a repeated ad snippet or deleting its card clears the warning`, () => {
+        const draft = [card('first', adCode), card('second', adCode)];
+        expect(check(draft)).toHaveLength(2);
+        expect(check(draft.map((item) => item.id === 'second' ? { ...item, snippet: '' } : item))).toEqual([]);
+        expect(check(draft.filter((item) => item.id !== 'second'))).toEqual([]);
+      });
+
+      it(`${label}: editing or removing a repeated verification tag clears only that warning`, () => {
+        const draft = [card('first', adCode, tag), card('second', adCode, tag)];
+        expect(codes(check(draft))).toEqual(['duplicate-ad-code:first', 'duplicate-ad-code:second', 'duplicate-verification-code:first', 'duplicate-verification-code:second']);
+        const tagRemoved = draft.map((item) => item.id === 'second' ? { ...item, verificationTag: '' } : item);
+        expect(codes(check(tagRemoved))).toEqual(['duplicate-ad-code:first', 'duplicate-ad-code:second']);
+        const tagEdited = draft.map((item) => item.id === 'second' ? { ...item, verificationTag: '<meta name="site-check" content="token-456" />' } : item);
+        expect(codes(check(tagEdited))).toEqual(['duplicate-ad-code:first', 'duplicate-ad-code:second']);
+      });
+
+      it(`${label}: with three copies, the warning stays on the two cards that still repeat`, () => {
+        const draft = [card('first', adCode), card('second', adCode), card('third', adCode)];
+        expect(new Set(check(draft).map((item) => item.networkId))).toEqual(new Set(['first', 'second', 'third']));
+        const remaining = check(draft.map((item) => item.id === 'third' ? { ...item, snippet: '' } : item));
+        expect(codes(remaining)).toEqual(['duplicate-ad-code:first', 'duplicate-ad-code:second']);
+      });
+    }
+
+    it('the full configuration check reports no duplicate once the repeat is fixed', () => {
+      const draft = [card('first', adCode, tag), card('second', adCode)];
+      const before = checkAdConfiguration({ networks: draft, verification: tag, adsTxt: '' });
+      expect(before.some((item) => item.code === 'duplicate-ad-code')).toBe(true);
+      const fixed = [draft[0], { ...draft[1], snippet: '<script src="https://cdn.example/second.js"></script>' }];
+      const after = checkAdConfiguration({ networks: fixed, verification: tag, adsTxt: '' });
+      expect(after.some((item) => item.code.startsWith('duplicate-'))).toBe(false);
+    });
+
+    it('the Admin cards and summary read their warnings from the current draft, not from a stored result', () => {
+      expect(source).toContain('const duplicateChecks = checkDuplicateAdCodes(networks);');
+      expect(source).not.toMatch(/setDuplicateChecks|useState[^\n]*duplicateChecks/);
+    });
+  });
 });

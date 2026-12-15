@@ -143,8 +143,19 @@ export function combineVerificationTags(otherTags: string, networks: AdNetwork[]
   return [...new Set(tags)].join("\n");
 }
 
-export function adSaveBlocker(checks: AdCheck[]): AdCheck | undefined {
-  return checks.find((check) => check.level === "error" && (check.code.startsWith("ad-url-") || check.code === "ad-format-mismatch"));
+/** Cards whose ad code or display differs from the saved copy; only these may block a save. */
+export function changedAdNetworkIds(saved: AdNetwork[], next: AdNetwork[]): string[] {
+  return next.filter((network) => {
+    const before = saved.find((item) => item.id === network.id);
+    return !before || before.snippet !== network.snippet || (before.display ?? "background") !== (network.display ?? "background");
+  }).map((network) => network.id);
+}
+
+/** With `changedIds`, a problem on an untouched card stays a visible finding instead of blocking edits to other cards. */
+export function adSaveBlocker(checks: AdCheck[], changedIds?: string[]): AdCheck | undefined {
+  return checks.find((check) => check.level === "error"
+    && (check.code.startsWith("ad-url-") || check.code === "ad-format-mismatch")
+    && (!changedIds || !check.networkId || changedIds.includes(check.networkId)));
 }
 
 function isAdsense(network: AdNetwork): boolean {
@@ -201,7 +212,7 @@ export function checkDuplicateAdCodes(networks: AdNetwork[]): AdCheck[] {
 
 export function checkAdConfiguration(input: { networks: AdNetwork[]; verification: string; adsTxt: string; formats?: Record<string, AdFormat> }): AdCheck[] {
   const checks: AdCheck[] = checkDuplicateAdCodes(input.networks);
-  const add = (level: AdCheck["level"], code: string, network: string, message: string) => checks.push({ level, code, network, message });
+  const add = (level: AdCheck["level"], code: string, network: string, message: string, networkId?: string) => checks.push({ level, code, network, message, ...networkId ? { networkId } : {} });
   const lines = input.adsTxt.split(/\r?\n/).map((line) => line.trim()).filter((line) => line && !line.startsWith("#"));
   const seen = new Map<string, number>();
   const duplicateReported = new Set<string>();
@@ -227,7 +238,7 @@ export function checkAdConfiguration(input: { networks: AdNetwork[]; verificatio
         add("pass", "ad-format-detected", name, `Detected ${AD_FORMAT_LABELS[format]} script.`);
         const display = network.display ?? "background";
         const matches = display === "background" ? format === "popunder" : display === format;
-        if (!matches) add("error", "ad-format-mismatch", name, `This is ${AD_FORMAT_LABELS[format]} code, but Ad display is set to ${display === "background" ? "Background / Popunder" : AD_FORMAT_LABELS[display]}. Choose the matching display option.`);
+        if (!matches) add("error", "ad-format-mismatch", name, `This is ${AD_FORMAT_LABELS[format]} code, but Ad display is set to ${display === "background" ? "Background / Popunder" : AD_FORMAT_LABELS[display]}. Choose the matching display option.`, network.id);
       }
     }
     if (!network.placements.length) add("warning", "no-placement", name, "No placement is selected, so this network will not run.");
