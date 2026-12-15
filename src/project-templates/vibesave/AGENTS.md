@@ -12,3 +12,4 @@
 - VibeSave Admin ad cards derive Live from the saved copy, a selected page, ad code and a passed sandboxed load check (image banners: every image displayed); unsaved edits are never Live, and Live never means paid delivery.
 
 - Admin card monitors include an HTTPS base for relative resources and refresh after saved settings load, preventing data-frame URL failures and stale readiness statuses.
+- Duplicate-code warnings use normalized full code, script addresses and meta tags in both the saved Admin draft and server checker; they never block saving or remove an ad card.

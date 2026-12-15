@@ -12,7 +12,7 @@ type Network = {
   display?: 'background' | 'inpage' | 'banner';
   frequencyHours?: number;
 };
-type Check = { level: 'error' | 'warning' | 'pass'; code: string; network: string; message: string };
+type Check = { level: 'error' | 'warning' | 'pass'; code: string; network: string; message: string; networkId?: string };
 type Format = 'popunder' | 'inpage' | 'banner' | 'unknown';
 type PresetDevice = 'phone' | 'tablet' | 'desktop';
 type PreviewDevice = PresetDevice | 'custom';
@@ -73,6 +73,56 @@ export function adLiveState(network: Network, saved: Network | undefined, load: 
 export function adLiveMonitorDocument(network: Pick<Network, 'snippet'>, checkId: string, pageUrl = 'https://vibesave.xyz/'): string {
   if (/<script[\s>]/i.test(network.snippet)) return adsterraMonitorDocument(network, checkId, pageUrl);
   return `<!doctype html><html><head><base href="${adMonitorBase(pageUrl)}"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><script>(()=>{const checkId=${JSON.stringify(checkId)};let settled=false;const send=status=>{if(settled)return;settled=true;parent.postMessage({type:'vibesave-adsterra-load',checkId,status},'*')};const shown=()=>{const images=Array.from(document.images);return images.length>0&&images.every(image=>image.complete&&image.naturalWidth>0)};window.addEventListener('load',()=>{if(shown())send('loaded');else setTimeout(()=>send(shown()?'loaded':'failed'),3000)});})();<\/script>${network.snippet}</body></html>`;
+}
+
+function duplicateCodeIdentities(value: string, kind: 'ad' | 'verification'): string[] {
+  const normalized = value.replace(/\\\//g, '/').replace(/\s+/g, ' ').trim();
+  if (!normalized) return [];
+  const identities = [`code:${normalized}`];
+  if (kind === 'ad') {
+    for (const match of normalized.matchAll(/(?:<script\b[^>]*\bsrc\s*=\s*|\.src\s*=\s*)["']([^"']+)["']/gi)) {
+      try {
+        const url = new URL((match[1] || '').trim(), 'https://ad-script.invalid');
+        if (url.hostname !== 'ad-script.invalid' && ['http:', 'https:'].includes(url.protocol)) identities.push(`script:${url.href}`);
+      } catch { /* The script URL checker reports malformed addresses separately. */ }
+    }
+  } else {
+    for (const match of normalized.matchAll(/<meta\b[^>]*>/gi)) {
+      const tag = match[0];
+      const name = tag.match(/\bname\s*=\s*["']([^"']+)["']/i)?.[1]?.trim().toLowerCase();
+      const content = tag.match(/\bcontent\s*=\s*["']([^"']+)["']/i)?.[1]?.trim();
+      if (name && content) identities.push(`meta:${name}:${content}`);
+    }
+  }
+  return [...new Set(identities)];
+}
+
+/** Draft warnings mirror the server checker and never remove a card or block an intentional save. */
+export function checkDuplicateAdCodes(networks: Network[]): Check[] {
+  const checks: Check[] = [];
+  for (const kind of ['ad', 'verification'] as const) {
+    for (let leftIndex = 0; leftIndex < networks.length; leftIndex += 1) {
+      const left = networks[leftIndex];
+      if (!left) continue;
+      const leftIdentities = duplicateCodeIdentities(kind === 'ad' ? left.snippet : left.verificationTag, kind);
+      if (!leftIdentities.length) continue;
+      for (let rightIndex = leftIndex + 1; rightIndex < networks.length; rightIndex += 1) {
+        const right = networks[rightIndex];
+        if (!right) continue;
+        const rightIdentities = duplicateCodeIdentities(kind === 'ad' ? right.snippet : right.verificationTag, kind);
+        if (!leftIdentities.some((identity) => rightIdentities.includes(identity))) continue;
+        const code = kind === 'ad' ? 'duplicate-ad-code' : 'duplicate-verification-code';
+        const detail = kind === 'ad' ? 'ad code or its script address' : 'verification tag';
+        for (const [network, other] of [[left, right], [right, left]] as const) {
+          checks.push({
+            level: 'warning', code, network: network.name || network.id, networkId: network.id,
+            message: `This ${detail} is also on ${other.name || other.id}. Review it and keep the code only where it belongs. You can still save after reviewing this warning.`,
+          });
+        }
+      }
+    }
+  }
+  return checks;
 }
 
 /** Format samples are inert; separate load checks use opaque frames without popup access. */
@@ -518,6 +568,13 @@ const HilltopAdsPanel: React.FC = () => {
       placements: existing?.placements || ['home', 'results', 'download'],
     };
     const next = existing ? networks.map((network) => network === existing ? nextNetwork : network) : [...networks, nextNetwork];
+    const duplicates = checkDuplicateAdCodes(next);
+    if (duplicates.length) {
+      setNetworks(next);
+      setChecks(duplicates);
+      setPub(id);
+      throw new Error('Duplicate code found. The AdSense changes are in the cards but are not saved. Review the highlighted warnings, then use “Validate & save networks” if you want to keep them.');
+    }
     const lines = adsTxt.split(/\r?\n/).filter((line) => line.trim() && !/^google\.com\s*,/i.test(line.trim()));
     lines.push(`google.com, ${id}, DIRECT, f08c47fec0942fa0`);
     await saveNetworks(next, lines.join('\n') + '\n');
@@ -535,6 +592,8 @@ const HilltopAdsPanel: React.FC = () => {
   const field = 'w-full bg-zinc-800 border border-zinc-700 rounded-2xl px-4 py-2.5 text-sm text-white outline-none';
   const errors = checks.filter((check) => check.level === 'error').length;
   const warnings = checks.filter((check) => check.level === 'warning').length;
+  const duplicateChecks = checkDuplicateAdCodes(networks);
+  const duplicateFor = (networkId: string, code: string) => duplicateChecks.find((check) => check.networkId === networkId && check.code === code);
 
   return (
     <section className="mb-8 border-b border-zinc-800 pb-8" data-testid="hilltopads-panel">
@@ -599,14 +658,17 @@ const HilltopAdsPanel: React.FC = () => {
 
             <label className="block text-xs text-zinc-500 mb-1.5" htmlFor={`verification-${network.id}`}>Verification meta tag</label>
             <textarea id={`verification-${network.id}`} value={network.verificationTag} onChange={(e) => update(network.id, { verificationTag: e.target.value })} className={box + ' mb-3'} placeholder='<meta name="..." content="..." />' />
+            {duplicateFor(network.id, 'duplicate-verification-code') && <p role="alert" data-testid={`duplicate-verification-${network.id}`} className="mb-3 rounded-xl border border-amber-700 bg-amber-950 p-3 text-xs leading-relaxed text-amber-200"><strong>Duplicate verification code.</strong> {duplicateFor(network.id, 'duplicate-verification-code')?.message}</p>}
             <label className="block text-xs text-zinc-500 mb-1.5" htmlFor={`snippet-${network.id}`}>Ad script or snippet</label>
             <textarea id={`snippet-${network.id}`} value={network.snippet} onChange={(e) => update(network.id, { snippet: e.target.value })} className={box + ' min-h-[140px]'} placeholder={network.display === 'banner' ? 'Paste your linked image banner code: <a href="https://..."><img src="https://..."></a>' : "Paste this network's ad code"} />
+            {duplicateFor(network.id, 'duplicate-ad-code') && <p role="alert" data-testid={`duplicate-ad-${network.id}`} className="mt-2 rounded-xl border border-amber-700 bg-amber-950 p-3 text-xs leading-relaxed text-amber-200"><strong>Duplicate ad code.</strong> {duplicateFor(network.id, 'duplicate-ad-code')?.message}</p>}
             <p className="mt-2 text-xs text-zinc-500">The checker identifies the format from your code and the provider's downloaded script. Dead, non-HTTPS and private script addresses are rejected when you save.</p>
             <button type="button" disabled={!!busy || !network.snippet.trim()} onClick={() => run(`preview:${network.id}`, async () => { await checkDraft(); setPreviewId(network.id); }, 'Preview updated from the detected provider script. No settings were saved.')} className={secondary + ' mt-3'}>{busy === `preview:${network.id}` ? 'Detecting format…' : 'Check & preview'}</button>
             {previewId === network.id && <AdFormatPreview network={network} format={formats[network.id] || 'unknown'} onClose={() => setPreviewId('')} />}
           </article>
         ))}
       </div>
+      {duplicateChecks.length > 0 && <div role="status" data-testid="duplicate-code-summary" className="mb-4 rounded-2xl border border-amber-700 bg-amber-950 p-4 text-xs leading-relaxed text-amber-200"><strong className="block text-sm text-amber-100">Duplicate code needs review</strong><span className="mt-1 block">The highlighted cards repeat an ad snippet, script address or verification tag on another card. Remove the repeated code if it was pasted by mistake. Saving remains available after you review it.</span></div>}
       <div className="flex flex-wrap gap-2 mb-7">
         <button type="button" disabled={!!busy || !loaded} onClick={() => addNetwork()} className={secondary}>Add ad network</button>
         <button type="button" disabled={!!busy || !loaded} onClick={() => addNetwork(true)} className={secondary}>Add image banner</button>
@@ -617,7 +679,7 @@ const HilltopAdsPanel: React.FC = () => {
         <div className="flex flex-wrap items-center justify-between gap-3 mb-2">
           <div>
             <div className="text-sm font-semibold text-white">Ad configuration checker</div>
-            <p className="text-xs text-zinc-500 mt-1">Detects Popunder, In-Page Push and Banner code, tests script URLs, and checks your edits without saving.</p>
+            <p className="text-xs text-zinc-500 mt-1">Detects duplicate ad and verification code, identifies Popunder, In-Page Push and Banner formats, tests script URLs, and checks your edits without saving.</p>
           </div>
           <button type="button" disabled={!!busy || !loaded} onClick={() => run('check', checkDraft, 'Finished checking formats, script URLs and your current edits.')} className={secondary}>{busy === 'check' ? 'Checking scripts…' : 'Check formats & script URLs'}</button>
         </div>

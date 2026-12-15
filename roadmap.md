@@ -1,5 +1,10 @@
 # Pellux AI roadmap
 
+## VibeSave duplicate-code warnings
+- [x] Warn both cards about repeated ad snippets, script addresses and verification meta tags, including formatting and attribute-order differences; keep intentional saves available and pause duplicate AdSense quick setup for review.
+- [x] Sync the saved VibeSave Admin without changing its ad list; 55 related tests and phone/desktop browser checks pass, and the live vibesave.xyz module serves every new warning and the quick-setup safeguard.
+- [ ] Verify the owner's signed-in VibeSave Admin session; that session is unavailable here.
+
 ## Fresh HilltopAds scripts
 - [x] Replace only the first HilltopAds card with the owner-supplied complete script; confirmed served by vibesave.xyz and loaded using its published monitor with a normal browser identity and real provider responses.
 - [x] Replace the second card with the owner-supplied complete code; both fresh scripts are served by vibesave.xyz and the second published monitor reports Loaded with real provider responses and a normal browser identity.

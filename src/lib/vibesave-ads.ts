@@ -17,6 +17,7 @@ export type AdCheck = {
   code: string;
   network: string;
   message: string;
+  networkId?: string;
 };
 
 export type AdFormat = "popunder" | "inpage" | "banner" | "unknown";
@@ -150,8 +151,56 @@ function isAdsense(network: AdNetwork): boolean {
   return network.id === "adsense" || /adsense/i.test(network.name) || /adsbygoogle\.js|google-adsense-account/i.test(`${network.snippet}\n${network.verificationTag}`);
 }
 
-export function checkAdConfiguration(input: { networks: AdNetwork[]; verification: string; adsTxt: string; formats?: Record<string, AdFormat> }): AdCheck[] {
+function duplicateCodeIdentities(value: string, kind: "ad" | "verification"): string[] {
+  const normalized = value.replace(/\\\//g, "/").replace(/\s+/g, " ").trim();
+  if (!normalized) return [];
+  const identities = [`code:${normalized}`];
+  if (kind === "ad") {
+    for (const url of extractAdScriptUrls(normalized)) identities.push(`script:${url}`);
+  } else {
+    for (const match of normalized.matchAll(/<meta\b[^>]*>/gi)) {
+      const tag = match[0];
+      const name = tag.match(/\bname\s*=\s*["']([^"']+)["']/i)?.[1]?.trim().toLowerCase();
+      const content = tag.match(/\bcontent\s*=\s*["']([^"']+)["']/i)?.[1]?.trim();
+      if (name && content) identities.push(`meta:${name}:${content}`);
+    }
+  }
+  return [...new Set(identities)];
+}
+
+/** Warn on both cards, including reused script URLs and meta tags with different formatting. */
+export function checkDuplicateAdCodes(networks: AdNetwork[]): AdCheck[] {
   const checks: AdCheck[] = [];
+  for (const kind of ["ad", "verification"] as const) {
+    for (let leftIndex = 0; leftIndex < networks.length; leftIndex += 1) {
+      const left = networks[leftIndex];
+      if (!left) continue;
+      const leftIdentities = duplicateCodeIdentities(kind === "ad" ? left.snippet : left.verificationTag, kind);
+      if (!leftIdentities.length) continue;
+      for (let rightIndex = leftIndex + 1; rightIndex < networks.length; rightIndex += 1) {
+        const right = networks[rightIndex];
+        if (!right) continue;
+        const rightIdentities = duplicateCodeIdentities(kind === "ad" ? right.snippet : right.verificationTag, kind);
+        if (!leftIdentities.some((identity) => rightIdentities.includes(identity))) continue;
+        const code = kind === "ad" ? "duplicate-ad-code" : "duplicate-verification-code";
+        const detail = kind === "ad" ? "ad code or its script address" : "verification tag";
+        for (const [network, other] of [[left, right], [right, left]] as const) {
+          checks.push({
+            level: "warning",
+            code,
+            network: network.name || network.id,
+            networkId: network.id,
+            message: `This ${detail} is also on ${other.name || other.id}. Review it and keep the code only where it belongs. You can still save after reviewing this warning.`,
+          });
+        }
+      }
+    }
+  }
+  return checks;
+}
+
+export function checkAdConfiguration(input: { networks: AdNetwork[]; verification: string; adsTxt: string; formats?: Record<string, AdFormat> }): AdCheck[] {
+  const checks: AdCheck[] = checkDuplicateAdCodes(input.networks);
   const add = (level: AdCheck["level"], code: string, network: string, message: string) => checks.push({ level, code, network, message });
   const lines = input.adsTxt.split(/\r?\n/).map((line) => line.trim()).filter((line) => line && !line.startsWith("#"));
   const seen = new Map<string, number>();
