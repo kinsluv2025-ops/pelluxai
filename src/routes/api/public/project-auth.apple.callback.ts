@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { projectGoogleOrigin } from "@/lib/project-google-origin";
 
 const page = (msg: string, ok: boolean) =>
   new Response(
@@ -39,6 +40,9 @@ export const Route = createFileRoute("/api/public/project-auth/apple/callback")(
     handlers: {
       POST: async ({ request }) => {
         const url = new URL(request.url);
+        let origin: string;
+        try { origin = projectGoogleOrigin(url.origin, import.meta.env.DEV); }
+        catch { return page("Invalid sign-in address.", false); }
         const form = await request.formData().catch(() => null);
         const code = form?.get("code");
         const state = form?.get("state");
@@ -56,7 +60,7 @@ export const Route = createFileRoute("/api/public/project-auth/apple/callback")(
               code,
               client_id: row.apple_services_id,
               client_secret: await auth.appleClientSecret(row),
-              redirect_uri: `${url.origin}/api/public/project-auth/apple/callback`,
+              redirect_uri: `${origin}/api/public/project-auth/apple/callback`,
               grant_type: "authorization_code",
             }),
           });

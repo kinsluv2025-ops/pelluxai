@@ -25,4 +25,29 @@ describe('selected security protections', () => {
     expect(verify).toMatch(/if \(verified\) \{\s*try \{ await .*ensureCustomHostname\(domain\)/);
     expect(verify).toContain('.eq("custom_domain", domain)');
   });
+
+  it('keeps closing a removed admin\'s live rooms until every earlier pass has expired', async () => {
+    const { closeUserLiveKitRoomsUntilPassesExpire, MAX_ROOM_TTL } = await import('./livekit.server');
+    let clock = 0;
+    const closedAt = [];
+    await closeUserLiveKitRoomsUntilPassesExpire('user-1', {
+      now: () => clock,
+      wait: async (ms) => { clock += ms; },
+      close: async () => { closedAt.push(clock); },
+    });
+    expect(closedAt[0]).toBe(0);
+    expect(closedAt.at(-1)).toBeGreaterThan(MAX_ROOM_TTL * 1000);
+    for (let i = 1; i < closedAt.length; i++) expect(closedAt[i] - closedAt[i - 1]).toBeLessThanOrEqual(1000);
+    const admin = readFileSync('src/lib/admin.functions.ts', 'utf8');
+    expect(admin).toContain('closeUserLiveKitRoomsUntilPassesExpire(data.userId)');
+  });
+
+  it('never sends Apple a return address taken from the request host', () => {
+    for (const f of ['start', 'callback']) {
+      const src = readFileSync(`src/routes/api/public/project-auth.apple.${f}.ts`, 'utf8');
+      expect(src).toContain('projectGoogleOrigin(url.origin');
+      expect(src).not.toContain('${url.origin}/api/public');
+    }
+    expect(() => projectGoogleOrigin('https://myndely.live')).toThrow();
+  });
 });

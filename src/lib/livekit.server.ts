@@ -132,3 +132,23 @@ export async function closeUserLiveKitRooms(userId: string) {
     if (r.name?.startsWith(prefix)) await call("DeleteRoom", { room: r.name }, r.name);
   }
 }
+
+/**
+ * Closes a user's live rooms now and keeps closing them every second until every pass issued before
+ * the call has expired. Passes cannot be recalled once issued, so this is what ends access after a
+ * plan, key or role is taken away: a late join with an old pass is disconnected within a second.
+ */
+export async function closeUserLiveKitRoomsUntilPassesExpire(
+  userId: string,
+  opts: { close?: (userId: string) => Promise<void>; wait?: (ms: number) => Promise<void>; now?: () => number } = {},
+) {
+  const close = opts.close ?? closeUserLiveKitRooms;
+  const wait = opts.wait ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  const now = opts.now ?? Date.now;
+  await close(userId);
+  const until = now() + (MAX_ROOM_TTL + 1) * 1000;
+  while (now() < until) {
+    await wait(1000);
+    await close(userId).catch(() => undefined);
+  }
+}
