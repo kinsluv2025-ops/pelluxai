@@ -11,3 +11,5 @@
 - LuxMail buy-button checkouts are re-fetched from Stripe and must match the Admin price/currency and an existing account before the subscription is tagged and linked, so client references alone never grant access.
 
 - LuxMail domain removal uses account-scoped exclusion rows so provider/mailbox-derived entries stay removed after reload; never delete shared provider domains or mailbox data.
+- LuxMail mailboxes live in service-role-only `app_mailboxes`/`app_mailbox_messages` via `mailboxes.server.ts`: hashed passwords, hashed 7-day mailbox sessions, admin-only create/delete, inbound filed by address, so mailbox logins never reuse project accounts.
+- Non-admin LuxMail users manage only their own sending domains (account-scoped mail_domain rows, one owner per domain), so they can't see or claim others'.

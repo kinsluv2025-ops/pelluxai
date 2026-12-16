@@ -9,8 +9,6 @@
 - Video pages/tools share video-jobs.server.ts for charging and owner-scoped reads; the existing authenticated cron polls only, never resubmits failed or slow jobs, preventing duplicate billing.
 - Completed videos are archived under owner-scoped private storage keys before completion is saved; signed playback rechecks the generation and streams stored bytes so provider expiry cannot break new results.
 - Media starts use synchronous event guards; video status reads have a shared cooldown and long-video playback requires consecutive completed parts, preventing duplicate requests, realtime feedback loops and skipped clips.
-- VibeSave resolves public X video posts through a project-session-authenticated function and a fixed provider endpoint; only HTTPS video.twimg.com MP4 outputs are accepted, preventing arbitrary server fetches and fake sample downloads.
-- VibeSave opaque previews send project session tokens in bounded request bodies to avoid dev preflight interception; published apps retain bearer headers for compatibility, and both paths verify the same project session.
 - Annual domain billing snapshots prices at reservation, discounts only the first yearly invoice and reads current Stripe state for signed events; registrar renewal remains separate and automatic ownership transfer is skipped, preventing stale billing updates and duplicate renewal responsibilities.
 - Custom-domain verification requires configured hosting proof and matching routing; empty proof lists must fail closed to protect authenticated origins.
 - GetDomain auth recovery replaces only its marked script section from the shared template; preserve other customer code and reject missing markers to avoid destructive repairs.
@@ -22,11 +20,8 @@
 - Inline classic deferred project scripts at the end of the document in global scope, not inside ready callbacks, so HTML handlers and cross-file state work and nested startup listeners still run.
 - Backend setup runs via owner-only `runBackendSetup`: each step is verified, new tables default to owner-only rules, and only secret names/presence are read, so setup never opens data or exposes keys.
 - App admins are the verified project owner plus server-side EXTRA_APP_ADMINS per project; never browser-granted.
-- LuxMail mailboxes live in service-role-only `app_mailboxes`/`app_mailbox_messages` via `mailboxes.server.ts`: hashed passwords, hashed 7-day mailbox sessions, admin-only create/delete, inbound filed by address, so mailbox logins never reuse project accounts.
 
-- Admin "Other API keys" are stored as provider_credentials kind `apikey:<NAME>` (super-admin writes, masked previews only), separate from `custom:` AI gateways so generic keys never enter build failover.
 - Project domain resale (`domain-resale.server.ts`) stores settings/orders in service-role-only `project_secrets`; checkout re-quotes server-side, the signed webhook re-reads the Stripe session, claims the order by compare-and-swap, re-checks availability, registers once with the owner's Namecheap and auto-refunds only on a clear refusal, so payments never double-register or silently keep money.
-- YDM subdomain plans run through `subdomain-plans.server.ts`: settings/plans/names in service-role-only `project_secrets`, names unique by primary key, plans activate only from the signed webhook after re-fetching the Stripe session/subscription and matching the saved checkout amount, so browsers can never grant plans or slots.
 - Cloudflare for SaaS uses provider_credentials kind `cloudflare_saas` (token in api_key, zone id in base_url, super-admin writes, verified against the zone before saving); hostname creation happens only after Check DNS confirms ownership and routing, never on domain save, so arbitrary domains cannot consume hosting resources.
 - Admin access requires a user_roles row plus the owner email in `admin-owner.ts`, checked server-side in lookupRoles, so stray role rows cannot open Admin.
 - Admin Visitors reads service-role-only `site_visits`, filled by the anonymous `/api/public/visit` beacon (country from edge header), so no third-party analytics key is needed.
@@ -34,20 +29,13 @@
 - Only verified server output writes assistant messages with the service client; caller saves and database writes allow user messages only, so forged model history cannot be persisted.
 - Project Google start and callback share the exact platform-origin allowlist, so request hosts cannot redirect authorization codes elsewhere.
 - Domain checks use owner-saved hosts, bounded HTTPS probes and project response headers; no off-host redirects or DNS changes.
-- Custom-domain A records use the Cloudflare edge IPs behind fallback.pelluxai.com, never the origin IP, since only Cloudflare for SaaS serves customer certificates.
 - Builder reply ratings persist in `reply_feedback` (owner-only RLS, one row per user+reply key) and are reviewed via admin-checked `adminReplyFeedback`; usage analytics use `window.__lovableEvents.track` at the handler, never a DB table.
 - Creating shared-organization cloud backends requires the verified platform admin (owner email + ADMIN/SUPER_ADMIN role), not just project ownership, so users can't spend shared resources.
-- VibeSave download analytics are recorded server-side in service-only `vibesave_download_events` (platform, outcome, short reason; no links or visitor data) by `runVibesaveLookup`, so ad blockers and hosted-app sandboxes can't hide attempts.
 
-- VibeSave APK metadata is service-only in project_secrets, bytes use project Storage API keys outside the public bucket, and project-apk verifies the project admin on every mutation; only the active APK is publicly downloadable.
-- Non-admin LuxMail users manage only their own sending domains (account-scoped mail_domain rows, one owner per domain), so they can't see or claim others'.
 - Customer domains go live through one zone-wide `*/*` Worker route to `pellux-custom-domains` (re-ensured on every hostname check), never per-domain routes, so new domains serve as soon as Cloudflare activates them.
 
 - Published project share metadata is applied only in renderPublishedHtml; public share images require is_published and expose saved banners/icons only, so private generation media stays private.
 - General and Banner controls share ProjectDescriptionEditor; owner-triggered description drafts use the typed AI Gateway SDK and require explicit saving, avoiding automatic inference or page content changes.
-- TikTok resolution tries fixed Tikmate, Tikwm and Cobalt endpoints in order; short-link expansion validates every redirect remains HTTPS on TikTok, preventing arbitrary server fetching.
-- VibeSave install analytics go to service-only `vibesave_install_events` (event click/instructions/installed + browser guide name only) via the anonymous, IP-limited `vibesave-install-event` project function; Admin totals ride on owner-only `install-get`, so no new admin route or visitor data is needed.
-- Email sending domains request provider verification only after public DNS shows `_pelluxai.<domain>` = `pellux_verify=<projectId>`, so owners cannot trigger verification for domains they do not control.
 - App HTTP jobs re-resolve their host before each run, require only public addresses and never follow redirects, so saved targets cannot reach private services.
 - On a project's own address, sitemap.xml and robots.txt come from the project via `project-sitemap.ts`: a saved sitemap is served only when every page is on that address, and foreign Sitemap lines are re-pointed, so search engines never see the platform's pages there.
 

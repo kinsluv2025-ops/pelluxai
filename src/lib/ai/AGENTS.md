@@ -1,3 +1,4 @@
 - `anthropic/` models use the Admin Anthropic key and are excluded from text failover so Claude runs only when chosen.
 - Custom AI platforms: provider_credentials kind `custom:<slug>`, base_url `<endpoint>#model=<id>`, tried last in build failover.
 - Grok builder requests select a text model from the saved credential's live catalogue instead of inventing IDs, preventing unavailable-model build failures.
+- Admin "Other API keys" are stored as provider_credentials kind `apikey:<NAME>` (super-admin writes, masked previews only), separate from `custom:` AI gateways so generic keys never enter build failover.
