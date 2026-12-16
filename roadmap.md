@@ -483,3 +483,10 @@
 - [x] The five open items for vibesave.xyz: Google advertising wording added to the saved Privacy Policy; About and Contact Us open at /about and /contact; "How it works" and common questions on the home page; Adsterra Popunder paused at the owner's request (card kept, pages unticked); saved sitemap and robots.txt list vibesave.xyz. Live phone check passed for the pages and guide; the pop-under no longer loads.
 - [ ] vibesave.xyz/sitemap.xml still answers with the Pellux AI sitemap until Pellux AI is published (the fix is in the custom-domain handler).
 - [ ] Switch the Adsterra Popunder back on after Google's review: owner's call, in Admin → Ads.
+
+## Myndely Live migration
+- [x] Imported all 303 source files plus two browser entry files into existing Myndely Live; transferred ten media files, preserving the original project.
+- [x] All 305 prepared files match stored rows exactly; editor landing page and real logo verified. Public /p/myndely returns 200 and renders on a 390px browser.
+- [ ] Full server-feature migration (live broadcasts, payments, AI and private account data): needs original service settings/secrets and source-project data exports; browser compilation cannot deploy TanStack server functions.
+- [ ] Connect myndely.live: public DNS still has A 185.158.133.1 and no _pelluxai ownership TXT; requires owner DNS changes. Current domain remains unverified.
+- [ ] Publish Pellux AI media compiler improvements so transferred video pointers/HTTPS assets work in public compilation; latest imported page is already public at /p/myndely.

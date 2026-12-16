@@ -63,3 +63,5 @@
 
 - VibeSave image-banner slots stay hidden until image readiness; authenticated frame failure messages remove failed slots after snippet fallbacks finish, without altering frequency caps.
 - VibeSave Adsterra Admin checks use opaque no-popup frames, source/ID verification and 15-second cleanup; Loaded means script download only, while per-unit links open Adsterra Statistics for placement filtering.
+
+- Browser compilation preserves imported HTTPS media and asset-pointer objects to prevent missing transferred images/videos.

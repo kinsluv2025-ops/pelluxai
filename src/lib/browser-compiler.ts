@@ -135,10 +135,18 @@ export function compileProject(files: File[], options?: { storage?: PreviewStora
       /(\bimport\s*(?:[^'"()]*?\bfrom\s*)?|\bexport\s+[^'"()]*?\bfrom\s*|\bimport\s*\(\s*)(['"])([^'"]+)\2/g,
       (all, head: string, q: string, spec: string) => {
         if (/\.(svg|png|jpe?g|gif|webp|ico|avif|mp3|mp4|webm|woff2?|asset\.json)(\?\w+)?$/i.test(spec) && (spec.startsWith(".") || spec.startsWith("@/") || spec.startsWith("/"))) {
-          // Images saved as data URLs are inlined; other binary media shows nothing rather than failing the preview.
+          // Imported media can be inline data or an HTTPS asset transferred to this project.
           const media = resolveLocal(spec, from, paths);
           const stored = media ? byPath.get(media) : undefined;
-          if (stored?.startsWith("data:")) return `${head}${q}${toDataUrl(`export default ${JSON.stringify(stored)};`)}${q}`;
+          if (spec.endsWith(".asset.json") && stored) {
+            try {
+              const pointer = JSON.parse(stored);
+              if (typeof pointer.url === "string" && /^(https:\/\/|\/__l5e\/assets-v1\/)/.test(pointer.url)) {
+                return `${head}${q}${toDataUrl(`export default ${JSON.stringify(pointer)};`)}${q}`;
+              }
+            } catch { /* Invalid pointers must not break the whole app. */ }
+          }
+          if (stored && /^(data:|https:\/\/)/.test(stored)) return `${head}${q}${toDataUrl(`export default ${JSON.stringify(stored)};`)}${q}`;
           return `${head}${q}data:text/javascript,export%20default%20%22%22${q}`;
         }
         const local = resolveLocal(spec, from, paths);

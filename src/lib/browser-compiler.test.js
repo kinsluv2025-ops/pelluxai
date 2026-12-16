@@ -1,6 +1,28 @@
 import { describe, expect, it } from "vitest";
 import { compileProject } from "./browser-compiler";
 
+describe("transferred project media", () => {
+  function mediaModule(path, content) {
+    const result = compileProject([
+      { path: "src/main.tsx", content: `import media from "./${path}"; console.log(media);` },
+      { path: `src/${path}`, content },
+    ]);
+    if ("error" in result) throw new Error(result.error);
+    const imports = JSON.parse(result.html.match(/<script type="importmap">(.*?)<\/script>/)[1]).imports;
+    return decodeURIComponent(imports["@pellux-src/src/main.tsx"].split(",").slice(1).join(","));
+  }
+  it("keeps transferred HTTPS image addresses instead of replacing them with empty images", () => {
+    const url = "https://pelluxai.com/__l5e/assets-v1/example/logo.png";
+    const module = mediaModule("logo.png", url);
+    expect(decodeURIComponent(module)).toContain(url);
+  });
+  it("retains pointer objects so video imports can read their url", () => {
+    const pointer = { version: 1, url: "https://pelluxai.com/__l5e/assets-v1/example/clip.mp4" };
+    const module = mediaModule("clip.mp4.asset.json", JSON.stringify(pointer));
+    expect(decodeURIComponent(module)).toContain(JSON.stringify(pointer));
+  });
+});
+
 function compileCss(css, dependencies = {}) {
   const result = compileProject([
     { path: "index.html", content: '<html><head></head><body><script type="module" src="/src/main.tsx"></script></body></html>' },
