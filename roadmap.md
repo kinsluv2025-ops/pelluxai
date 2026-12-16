@@ -1,5 +1,10 @@
 # Pellux AI roadmap
 
+## Myndely live video
+- [x] Myndely's Go Live, watching, private calls and guest seats ask Pellux Live for passes after the member's Myndely sign-in and room rights are checked; Myndely republished.
+- [x] Real test broadcast to Pellux Live with a simulated camera and microphone: a second browser received picture and sound, and a watch-only pass could not broadcast.
+- [ ] Go Live from a signed-in Myndely account on myndely.live; needs the owner's sign-in or permission to create a test member.
+
 ## LuxMail domain removal
 - [x] Add confirmed, account-scoped domain-list removal without deleting DNS, mailboxes or provider setup.
 - [x] Test verification, copy, cancel, successful removal, failures and reload on 390/1280px isolated real controls; sync saved LuxMail controls with a hash-guarded update.

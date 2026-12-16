@@ -52,3 +52,4 @@
 - On a project's own address, sitemap.xml and robots.txt come from the project via `project-sitemap.ts`: a saved sitemap is served only when every page is on that address, and foreign Sitemap lines are re-pointed, so search engines never see the platform's pages there.
 
 - Project security check skips admin-role mentions only in `.sql`, `*.server.*` and `supabase/functions/` files; key patterns are flagged everywhere. Service-only tables carry a restrictive "No direct client access" policy.
+- Hosted apps with their own accounts backend get live passes from `/api/public/project-live/$projectId` (`project-live.server.ts`): the member's session and room rights are checked with that backend using the member's own token, so pages never hold a developer key and cannot self-grant broadcast rights.
