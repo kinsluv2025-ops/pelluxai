@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { rejectProtectedProjectFields } from "@/lib/project-fields";
 import { z } from "zod";
 import { chatMessageInput } from './chat-message-input';
 
@@ -539,7 +540,7 @@ export const createProject = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
   .validator((input: { name: string; description?: string; starter?: boolean }) =>
     z.object({ name: z.string().min(1).max(80), description: z.string().max(500).optional(), starter: z.boolean().optional() }).parse(
-      input,
+      rejectProtectedProjectFields(input),
     ),
   )
   .handler(async ({ data, context }) => {
@@ -585,7 +586,7 @@ export const updateProject = createServerFn({ method: "POST" })
           .nullable()
           .optional(),
       })
-      .parse(input),
+      .parse(rejectProtectedProjectFields(input)),
   )
   .handler(async ({ data, context }) => {
     const { data: row, error } = await context.supabase
