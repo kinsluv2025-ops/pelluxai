@@ -41,3 +41,6 @@
 
 - Project security check skips admin-role mentions only in `.sql`, `*.server.*` and `supabase/functions/` files; key patterns are flagged everywhere. Service-only tables carry a restrictive "No direct client access" policy.
 - Hosted apps with their own accounts backend get live passes from `/api/public/project-live/$projectId` (`project-live.server.ts`): the member's session and room rights are checked with that backend using the member's own token, so pages never hold a developer key and cannot self-grant broadcast rights.
+
+- `projects.supabase_url/supabase_anon_key/sandbox_id/preview_url/published_url` are mirrors filled only by database triggers (from `project_secrets`, `sandboxes` and publish state); app code never writes them and `project_secrets` stays the source of truth, so browsers cannot spoof them.
+- Only the "Create empty project" path passes `starter: true` to seed `starter-template.ts`; imports and AI generation bring their own files, so starter files never mix into moved projects. Text for generated apps spells `import.meta` + `.env` in parts, because this app's build replaces the literal with Pellux's own values.

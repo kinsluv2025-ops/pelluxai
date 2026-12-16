@@ -87,7 +87,7 @@ function ProjectsPage() {
   const onErr = (e: unknown) => toast.error(e instanceof Error ? e.message : "Something went wrong.");
 
   const blank = useMutation({
-    mutationFn: () => createProject({ data: { name: name || "Untitled project" } }),
+    mutationFn: () => createProject({ data: { name: name || "Untitled project", starter: true } }),
     onSuccess: (p) => open(p.id),
     onError: onErr,
   });

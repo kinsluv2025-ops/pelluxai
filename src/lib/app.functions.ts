@@ -537,8 +537,8 @@ export const getProject = createServerFn({ method: "GET" })
 
 export const createProject = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
-  .validator((input: { name: string; description?: string }) =>
-    z.object({ name: z.string().min(1).max(80), description: z.string().max(500).optional() }).parse(
+  .validator((input: { name: string; description?: string; starter?: boolean }) =>
+    z.object({ name: z.string().min(1).max(80), description: z.string().max(500).optional(), starter: z.boolean().optional() }).parse(
       input,
     ),
   )
@@ -553,6 +553,14 @@ export const createProject = createServerFn({ method: "POST" })
       .select("id, name, description, updated_at")
       .single();
     fail(error);
+    // Blank projects start from the standard starter; imports and AI generation bring their own files.
+    if (data.starter) {
+      const { starterFiles } = await import("@/lib/starter-template");
+      const { error: seedError } = await context.supabase.from("project_files").insert(
+        starterFiles(row!.id, data.name).map((f) => ({ project_id: row!.id, user_id: context.userId, path: f.path, content: f.content })),
+      );
+      fail(seedError);
+    }
     return row!;
   });
 
@@ -683,7 +691,7 @@ export const generateProject = createServerFn({ method: "POST" })
       {
         role: "system",
         content:
-          `You build complete, working, polished web apps. The NAME is a short human title (2-4 words, Title Case, no dashes). Build a Vite + React + TypeScript + Tailwind project with these files: package.json (dependencies react, react-dom, lucide-react, @supabase/supabase-js; devDependencies vite, @vitejs/plugin-react, typescript, tailwindcss@3, postcss, autoprefixer; scripts dev/build/preview; "engines": {"node": ">=22"}), .nvmrc (the single line 22), vite.config.ts (react plugin, alias "@" -> ./src), tailwind.config.js (content ./index.html and ./src/**/*.{ts,tsx}), postcss.config.js, tsconfig.json, index.html (a <div id="root"> and <script type="module" src="/src/main.tsx">), src/main.tsx, src/index.css (starting with @tailwind base; @tailwind components; @tailwind utilities;), src/App.tsx, and src/lib/supabase.ts which exports a client created with createClient(import.meta.env.VITE_SUPABASE_URL ?? "", import.meta.env.VITE_SUPABASE_ANON_KEY ?? "") and an isSupabaseConfigured flag; when it is false, save data in localStorage so the app still works. Split the UI into small reusable components under src/components (and src/components/ui for Button, Card, Input, Badge, Dialog in a clean shadcn/ui style built with Tailwind classes), with pages under src/pages when there are several screens (use react-router-dom only when you need multiple pages). Import with relative paths or "@/". Every button and form must actually work, the layout must be responsive on phones, and every file must be COMPLETE - never "..." placeholders. Never include shell commands, binaries, secrets, real keys, .env files or absolute paths.\n\n${NEW_PROJECT_BLOCK_FORMAT}`,
+          `You build complete, working, polished web apps. The NAME is a short human title (2-4 words, Title Case, no dashes). Build a Vite + React + TypeScript + Tailwind project with these files: package.json (name "pellux-app", "type": "module"; dependencies react ^18.3.1, react-dom ^18.3.1, react-router-dom ^6.26.2, @supabase/supabase-js ^2.45.4, lucide-react; devDependencies @types/react ^18.3.5, @types/react-dom ^18.3.0, @vitejs/plugin-react ^4.3.1, autoprefixer ^10.4.20, postcss ^8.4.45, tailwindcss ^3.4.10, typescript ^5.5.3, vite ^5.4.2; scripts dev "vite", build "tsc -b && vite build", preview "vite preview"; "engines": {"node": ">=22"}), .nvmrc (the single line 22), vite.config.ts (react plugin, alias "@" -> ./src, server: { host: "0.0.0.0", port: 5173, strictPort: true }), tailwind.config.js (content ./index.html and ./src/**/*.{ts,tsx}), postcss.config.js, tsconfig.json, index.html (a <div id="root"> and <script type="module" src="/src/main.tsx">), src/main.tsx, src/index.css (starting with @tailwind base; @tailwind components; @tailwind utilities;), src/App.tsx, and src/lib/supabase.ts which exports a client created with createClient(${"import.meta"}.env.VITE_SUPABASE_URL ?? "", ${"import.meta"}.env.VITE_SUPABASE_ANON_KEY ?? "") and an isSupabaseConfigured flag; when it is false, save data in localStorage so the app still works. Split the UI into small reusable components under src/components (and src/components/ui for Button, Card, Input, Badge, Dialog in a clean shadcn/ui style built with Tailwind classes), with pages under src/pages when there are several screens (use react-router-dom only when you need multiple pages). Import with relative paths or "@/". Every button and form must actually work, the layout must be responsive on phones, and every file must be COMPLETE - never "..." placeholders. Never include shell commands, binaries, secrets, real keys, .env files or absolute paths.\n\n${NEW_PROJECT_BLOCK_FORMAT}`,
       },
       { role: "user", content: data.prompt },
     ], "google/gemini-3.8-flash", undefined, onText);

@@ -1662,8 +1662,13 @@ export type Database = {
           marketplace_price_cents: number | null
           marketplace_tags: string[]
           name: string
+          preview_url: string | null
           published_at: string | null
           published_slug: string | null
+          published_url: string | null
+          sandbox_id: string | null
+          supabase_anon_key: string | null
+          supabase_url: string | null
           updated_at: string
           user_id: string
         }
@@ -1689,8 +1694,13 @@ export type Database = {
           marketplace_price_cents?: number | null
           marketplace_tags?: string[]
           name: string
+          preview_url?: string | null
           published_at?: string | null
           published_slug?: string | null
+          published_url?: string | null
+          sandbox_id?: string | null
+          supabase_anon_key?: string | null
+          supabase_url?: string | null
           updated_at?: string
           user_id: string
         }
@@ -1715,8 +1725,13 @@ export type Database = {
           marketplace_price_cents?: number | null
           marketplace_tags?: string[]
           name?: string
+          preview_url?: string | null
           published_at?: string | null
           published_slug?: string | null
+          published_url?: string | null
+          sandbox_id?: string | null
+          supabase_anon_key?: string | null
+          supabase_url?: string | null
           updated_at?: string
           user_id?: string
         }

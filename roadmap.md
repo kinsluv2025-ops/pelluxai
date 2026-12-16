@@ -506,3 +506,12 @@
 - [x] Imported all 471 original files and four branding assets into owner-verified Giftedhands (d50523a3-f079-42ef-af9f-1121fd43bf90), plus two hosting entry files; all 473 saved files match readback. Original app and contracts unchanged.
 - [ ] Launch blocked: browser test reaches the imported project, but server-only crypto imports fail (esm.sh/crypto returns 404). Static Pellux project compilation stubs createServerFn, so publishing now would not run wallet services. Requires full server hosting or service migration; left unpublished.
 - [ ] Private accounts/records, wallet swaps, staking, games and Admin remain unverified; require source-project record exports and working server services. No private source records read, no funds moved and no contracts deployed.
+
+## Builder spec check (items 1–6 from the owner's list)
+- [x] 1. Project fields (backend address/key, sandbox id, preview address, published address) added and kept filled in by the database.
+- [x] 2. Standard Vite starter: "Create empty project" now saves the 12 starter files; a new project's preview opened with the starter page (4 tests pass). AI-generated projects are asked for the same package list and server settings.
+- [x] 3. Live preview with E2B: already present (sandbox runner with E2B, Daytona and Fly.io on the Run page; the build page previews instantly in the browser). The e2b package is not installed because the hosting runtime calls E2B directly.
+- [x] 4. Chat modes + agent loop: already present (Chat, Plan, Build on the build page).
+- [x] 5. Owner-connected backend: already present (Backend hub → connect with address and public key, validated server-side).
+- [x] 6. One-click Publish: already present (Publish control); the published address is now saved on the project.
+- [ ] Not built: pushing each build's changed files into a running sandbox (updatePreview) and publishing from a sandbox build — the browser preview and current publish cover these today; owner's call.
