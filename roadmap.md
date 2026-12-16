@@ -495,3 +495,9 @@
 - [ ] Full server-feature migration (live broadcasts, payments, AI and private account data): needs original service settings/secrets and source-project data exports; browser compilation cannot deploy TanStack server functions.
 - [ ] Connect myndely.live: public DNS still has A 185.158.133.1 and no _pelluxai ownership TXT; requires owner DNS changes. Current domain remains unverified.
 - [ ] Publish Pellux AI media compiler improvements so transferred video pointers/HTTPS assets work in public compilation; latest imported page is already public at /p/myndely.
+
+## Ghdtrade one migration
+- [x] Created project Ghdtrade one under the owner's account and imported 133 of 134 files (binary bun.lockb left out; package-lock.json kept); stored rows match the source exactly; icon transferred.
+- [x] Published at pelluxai.com/p/giftedone; sign-in screen renders in the editor and on the public page (390px).
+- [ ] Signed-in dashboard, Admin and bot controls on the Pellux copy: needs the owner's sign-in; not exercised.
+- [ ] Bot functions, accounts and trade data still run on the original service; moving them needs the owner's exchange keys and a data export, and must not run two bots at once.
