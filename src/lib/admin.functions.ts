@@ -314,6 +314,12 @@ export const adminSetSuspended = createServerFn({ method: "POST" })
       .update({ suspended: data.suspended })
       .eq("id", data.userId);
     if (error) throw new Error(error.message);
+    if (data.suspended) {
+      // Passes issued before the suspension cannot be recalled: keep closing the account's live
+      // rooms until every one of them has expired.
+      const lk = await import("@/lib/livekit.server");
+      await lk.closeUserLiveKitRoomsUntilPassesExpire(data.userId).catch(() => {});
+    }
     await audit(
       context.userId,
       data.suspended ? "USER_SUSPENDED" : "USER_UNSUSPENDED",

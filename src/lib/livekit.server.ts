@@ -84,8 +84,11 @@ export async function isWorkspaceAdmin(userId: string) {
 
 /** True when the user is an admin or has a paid, unexpired developer subscription. */
 export async function hasActiveDevSubscription(userId: string) {
-  if (await isWorkspaceAdmin(userId)) return true;
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  // A suspended account gets no live access on any path, including apps it owns.
+  const { data: profile } = await supabaseAdmin.from("profiles").select("suspended").eq("id", userId).maybeSingle();
+  if (profile?.suspended) return false;
+  if (await isWorkspaceAdmin(userId)) return true;
   const { data } = await supabaseAdmin
     .from("developer_subscriptions")
     .select("status, current_period_end")

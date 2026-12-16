@@ -42,6 +42,16 @@ describe('selected security protections', () => {
     expect(admin).toContain('closeUserLiveKitRoomsUntilPassesExpire(data.userId)');
   });
 
+  it('ends live-room access as soon as an account is suspended', () => {
+    const admin = readFileSync('src/lib/admin.functions.ts', 'utf8');
+    const suspend = admin.split('export const adminSetSuspended')[1].split('export const adminListTable')[0];
+    expect(suspend).toMatch(/if \(data\.suspended\) \{[\s\S]*closeUserLiveKitRoomsUntilPassesExpire\(data\.userId\)/);
+    const live = readFileSync('src/lib/livekit.server.ts', 'utf8');
+    const gate = live.split('export async function hasActiveDevSubscription')[1].split('export async function issueRoomToken')[0];
+    expect(gate.indexOf('profile?.suspended) return false')).toBeGreaterThan(-1);
+    expect(gate.indexOf('profile?.suspended) return false')).toBeLessThan(gate.indexOf('isWorkspaceAdmin(userId)'));
+  });
+
   it('never sends Apple a return address taken from the request host', () => {
     for (const f of ['start', 'callback']) {
       const src = readFileSync(`src/routes/api/public/project-auth.apple.${f}.ts`, 'utf8');
