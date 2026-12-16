@@ -86,15 +86,21 @@ export function isSafeHtmlAssignment(lines: string[], i: number): boolean {
   return false;
 }
 
+/** Database scripts and server-only files never reach the browser, so naming the admin role there is expected. */
+export function isServerOnlyPath(path: string): boolean {
+  return /\.sql$/i.test(path) || /\.server\.[cm]?[jt]sx?$/.test(path) || path.startsWith("supabase/functions/");
+}
+
 export function securityScan(files: HealthFile[], deep = false): SecurityIssue[] {
   const rules = deep ? SECRET_RULES : SECRET_RULES.filter((r) => r.severity === "high");
   const issues: SecurityIssue[] = [];
   for (const f of files) {
     if (f.path.endsWith(".lock") || f.path.includes("node_modules/")) continue;
     const lines = f.content.split("\n");
+    const serverOnly = isServerOnlyPath(f.path);
     lines.forEach((text, i) => {
       for (const r of rules)
-        if (r.re.test(text) && !(r.id === "html" && isSafeHtmlAssignment(lines, i)))
+        if (r.re.test(text) && !(r.id === "service" && serverOnly) && !(r.id === "html" && isSafeHtmlAssignment(lines, i)))
           issues.push({ path: f.path, line: i + 1, label: r.label, severity: r.severity, explain: r.explain, excerpt: maskSecrets(text.trim()).slice(0, 160) });
     });
   }
