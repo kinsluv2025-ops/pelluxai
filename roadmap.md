@@ -3,7 +3,7 @@
 ## Myndely live video
 - [x] Myndely's Go Live, watching, private calls and guest seats ask Pellux Live for passes after the member's Myndely sign-in and room rights are checked; Myndely republished.
 - [x] Real test broadcast to Pellux Live with a simulated camera and microphone: a second browser received picture and sound, and a watch-only pass could not broadcast.
-- [ ] Go Live from a signed-in test member on myndely.live: owner approved account creation, but the hosted form stalls on typing and the accounts service rejects reserved email addresses and myndely.live (no mail server). Await an owner-supplied receiving test email; no test member was created.
+- [ ] Go Live from a signed-in member on myndely.live: approved normal registration with the owner-supplied receiving address returned no session and no linked identity. No password reset or confirmation bypass. Await a separate usable test-member sign-in or owner-performed broadcast/playback; account creation was not confirmed.
 
 ## LuxMail domain removal
 - [x] Add confirmed, account-scoped domain-list removal without deleting DNS, mailboxes or provider setup.
