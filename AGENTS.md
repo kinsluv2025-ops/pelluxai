@@ -65,4 +65,3 @@
 - VibeSave Adsterra Admin checks use opaque no-popup frames, source/ID verification and 15-second cleanup; Loaded means script download only, while per-unit links open Adsterra Statistics for placement filtering.
 
 - Browser compilation preserves imported HTTPS media and asset-pointer objects to prevent missing transferred images/videos.
-- The project security check skips admin-role mentions only in `.sql`, `*.server.*` and `supabase/functions/` files (never sent to browsers); real key patterns are still flagged everywhere, and internal service-only tables carry an explicit restrictive "No direct client access" policy.

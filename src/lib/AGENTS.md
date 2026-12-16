@@ -50,3 +50,5 @@
 - Email sending domains request provider verification only after public DNS shows `_pelluxai.<domain>` = `pellux_verify=<projectId>`, so owners cannot trigger verification for domains they do not control.
 - App HTTP jobs re-resolve their host before each run, require only public addresses and never follow redirects, so saved targets cannot reach private services.
 - On a project's own address, sitemap.xml and robots.txt come from the project via `project-sitemap.ts`: a saved sitemap is served only when every page is on that address, and foreign Sitemap lines are re-pointed, so search engines never see the platform's pages there.
+
+- Project security check skips admin-role mentions only in `.sql`, `*.server.*` and `supabase/functions/` files; key patterns are flagged everywhere. Service-only tables carry a restrictive "No direct client access" policy.
