@@ -18,11 +18,13 @@ export const Route = createFileRoute("/api/public/bot-cron")({
           .from("project_fn_config").select("project_id, account_id")
           .eq("config_key", "is_running").eq("config_value", "true");
         const summary: any[] = [];
+        const runningCfg = new Map<string, Record<string, string>>();
         for (const scope of (running ?? []).slice(0, 50)) {
           try {
             const { data } = await (db as any).from("project_fn_config").select("config_key, config_value").match(scope);
             const cfg: Record<string, string> = {};
             (data ?? []).forEach((r: any) => (cfg[r.config_key] = r.config_value));
+            runningCfg.set(`${scope.project_id}:${scope.account_id}`, cfg);
             const t: any = await runTick(db, lb, scope, cfg, false);
             await (db as any).from("project_fn_config").upsert(
               { ...scope, config_key: "last_cloud_tick", config_value: new Date().toISOString(), updated_at: new Date().toISOString() },
@@ -37,15 +39,24 @@ export const Route = createFileRoute("/api/public/bot-cron")({
         // Bots that were switched off may still have their own orders open on LBank: cancel those too.
         const { data: pending } = await (db as any)
           .from("project_fn_config").select("project_id, account_id")
-          .eq("config_key", "open_orders").neq("config_value", "[]").limit(50);
+          .eq("config_key", "open_orders").neq("config_value", "[]").order("updated_at", { ascending: true }).limit(1000);
         let cleaned = 0;
+        let looked = 0;
         for (const scope of pending ?? []) {
+          // Bots that are trading clean up inside their own run; they must not use up the stopped bots' turns.
+          const live = runningCfg.get(`${scope.project_id}:${scope.account_id}`);
+          if (live && live["live_trading_enabled"] !== "false") continue;
+          if (++looked > 50) break;
           try {
             const { data } = await (db as any).from("project_fn_config").select("config_key, config_value").match(scope);
             const cfg: Record<string, string> = {};
             (data ?? []).forEach((r: any) => (cfg[r.config_key] = r.config_value));
             const r: any = await runStoppedCleanup(db, lb, scope, cfg);
             if (r.cleanup) cleaned++;
+            // An account that cannot be cleaned (no keys, or cancelling switched off) goes to the back of the queue.
+            if (r.skipped === "missing_api_keys" || r.skipped === "auto_cancel_off") {
+              await (db as any).from("project_fn_config").update({ updated_at: new Date().toISOString() }).match({ ...scope, config_key: "open_orders" });
+            }
           } catch (e) {
             console.error("[bot-cron] cleanup", e instanceof Error ? e.name : "error");
           }

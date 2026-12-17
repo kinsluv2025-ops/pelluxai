@@ -59,6 +59,7 @@ function world({ open = [], price = 0.000001, refPrice = 50000, klines = null, c
     from: (table) => ({
       insert: async (row) => { if (table === "project_fn_stats") w.stats.push(row); return {}; },
       upsert: async (rows) => { for (const r of rows) w.saved[r.config_key] = r.config_value; return {}; },
+      select: () => ({ match: () => ({ maybeSingle: async () => ({ data: w.stored === undefined ? null : { config_value: w.stored } }) }) }),
     }),
   };
   w.lb = {
@@ -125,6 +126,14 @@ describe("older open orders are checked and cancelled", () => {
     expect(r.left).toBe(0);
     expect(w.saved.open_orders).toBe("[]");
     expect(w.stats[0].kind).toBe("cleanup");
+  });
+
+  it("keeps an order another overlapping run placed meanwhile", async () => {
+    const w = world({ open: ["old", "other"] });
+    w.stored = tracked(["old", 6], ["other", 0]);
+    await runTick(w.db, w.lb, scope, { ...running, open_orders: tracked(["old", 6]) }, false, NOW);
+    expect(w.cancelled).toEqual(["old"]);
+    expect(JSON.parse(w.saved.open_orders).map((o) => o.id)).toEqual(["other", "100", "101"]);
   });
 
   it("a test run changes nothing on LBank", async () => {
@@ -219,8 +228,10 @@ describe("price range protection", () => {
     const w = world({ price: 0.000001 });
     await runTick(w.db, w.lb, scope, { ...running, auto_price_range: "true", auto_price_band_pct: "25", min_price: "5", max_price: "9" }, false, NOW);
     expect(w.orders.length).toBe(2);
-    expect(Number(w.saved.min_price)).toBeCloseTo(0.00000075, 12);
-    expect(Number(w.saved.max_price)).toBeCloseTo(0.00000125, 12);
+    expect(Number(w.saved.auto_min_price)).toBeCloseTo(0.00000075, 12);
+    expect(Number(w.saved.auto_max_price)).toBeCloseTo(0.00000125, 12);
+    // The owner's typed limits are left as they were.
+    expect(w.saved.min_price).toBeUndefined();
   });
 
   it("a band narrower than the spread keeps orders inside the band", () => {

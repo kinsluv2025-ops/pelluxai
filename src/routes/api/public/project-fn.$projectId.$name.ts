@@ -657,7 +657,7 @@ export const Route = createFileRoute("/api/public/project-fn/$projectId/$name")(
               return json({ hours, summary: summary ?? {}, events, openOrders: bt.parseTracked(cfg.open_orders).length });
             }
             if (action === "set-config") {
-              const vals = Object.fromEntries(Object.entries((input.config ?? {}) as Record<string, string>).filter(([k]) => !bt.RUNNER_KEYS.has(k)));
+              const vals = Object.fromEntries(Object.entries((input.config ?? {}) as Record<string, string>).filter(([k]) => !bt.CLIENT_LOCKED_KEYS.has(k)));
               await setCfg(vals);
               await logRunChange(vals["is_running"]);
               return json({ ok: true });

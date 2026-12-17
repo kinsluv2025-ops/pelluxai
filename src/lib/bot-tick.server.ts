@@ -12,6 +12,10 @@ const DAY = 24 * 60 * MINUTE;
 const MAX_TRACKED = 300;
 /** Settings the runner itself keeps; the Admin page can neither read nor overwrite them. */
 export const RUNNER_KEYS = new Set(["open_orders", "follow_coin_baseline_price", "follow_coin_baseline_ts"]);
+/** Everything the runner writes: the Admin page may read the status values but can never save any of these. */
+export const CLIENT_LOCKED_KEYS = new Set([...RUNNER_KEYS, "last_signal", "last_signal_meta", "last_trade_at", "last_cloud_tick", "auto_min_price", "auto_max_price"]);
+/** Cancelling stops once a run has spent this long, so a slow connection cannot stretch a run into the next minute. */
+const CLEANUP_BUDGET_MS = 20_000;
 
 export function decimalsFor(price: number, configured?: string) {
   const n = parseInt(configured ?? "", 10);
@@ -156,12 +160,13 @@ export async function cleanupOrders(lb: Lb, cfg: Cfg, symbol: string, tracked: T
   try { proxy = lb.proxyFromConfig(cfg); } catch { return { ...out, keep: tracked }; }
   const open = await lb.lbankOpenOrders(key, secret, symbol, proxy);
   let attempts = 0;
+  const started = Date.now();
   for (const t of tracked) {
     const sameSymbol = (t.s || symbol) === symbol;
     const listed = !!open && sameSymbol && open.ids.has(t.id);
     // LBank no longer lists it: it was filled or already cancelled.
     if (open && open.complete && sameSymbol && !listed) { out.closed++; continue; }
-    if (o.now - t.at < o.maxAgeMs || attempts >= o.limit) { out.keep.push(t); continue; }
+    if (o.now - t.at < o.maxAgeMs || attempts >= o.limit || Date.now() - started > CLEANUP_BUDGET_MS) { out.keep.push(t); continue; }
     attempts++;
     if (await lb.lbankCancelOrder(key, secret, t.s || symbol, t.id, proxy)) { out.cancelled++; continue; }
     out.failed++;
@@ -175,6 +180,24 @@ async function saveCfg(db: any, scope: Scope, vals: Record<string, string>) {
   const at = new Date().toISOString();
   const rows = Object.entries(vals).map(([config_key, config_value]) => ({ ...scope, config_key, config_value, updated_at: at }));
   if (rows.length) await db.from("project_fn_config").upsert(rows, { onConflict: "project_id,account_id,config_key" });
+}
+
+/**
+ * Saves this run's changes to the tracked orders on top of the list as it is stored now, not the copy
+ * read at the start, so a run that overlaps another cannot drop the other's newly placed orders.
+ */
+async function saveTracked(db: any, scope: Scope, before: Tracked[], after: Tracked[], extra: Record<string, string> = {}) {
+  let current = before;
+  try {
+    const { data } = await db.from("project_fn_config").select("config_value").match({ ...scope, config_key: "open_orders" }).maybeSingle();
+    if (data && typeof data.config_value === "string") current = parseTracked(data.config_value);
+  } catch { /* keep the copy from the start of the run */ }
+  const kept = new Set(after.map((t) => t.id));
+  const removed = new Set(before.filter((t) => !kept.has(t.id)).map((t) => t.id));
+  const known = new Set(before.map((t) => t.id));
+  const merged = [...current.filter((t) => !removed.has(t.id)), ...after.filter((t) => !known.has(t.id) && !current.some((c) => c.id === t.id))];
+  await saveCfg(db, scope, { ...extra, open_orders: JSON.stringify(merged.slice(-MAX_TRACKED)) });
+  return merged;
 }
 
 const claim = async (db: any, scope: Scope) => {
@@ -191,7 +214,8 @@ export async function runTick(db: any, lb: Lb, scope: Scope, cfg: any, dryRun: b
 
   const symbol = (cfg.symbol || "ghd_usdt").toLowerCase();
   const patch: Record<string, string> = {};
-  let tracked = parseTracked(cfg.open_orders);
+  const before = parseTracked(cfg.open_orders);
+  let tracked = [...before];
   let cleanup: { cancelled: number; failed: number; closed: number } | null = null;
   if (!dryRun && cfg.auto_cancel_orders !== "false" && tracked.length) {
     const c = await cleanupOrders(lb, cfg, symbol, tracked, { now, maxAgeMs: maxOrderAgeMs(cfg), limit: 6 });
@@ -200,8 +224,7 @@ export async function runTick(db: any, lb: Lb, scope: Scope, cfg: any, dryRun: b
   }
   const finish = async (data: Record<string, unknown>) => {
     if (dryRun) return;
-    patch["open_orders"] = JSON.stringify(tracked.slice(-MAX_TRACKED));
-    await saveCfg(db, scope, patch);
+    await saveTracked(db, scope, before, tracked, patch);
     await db.from("project_fn_stats").insert({ ...scope, kind: "tick", data: { symbol, ...data, ...(cleanup ? { cleanup } : {}) } });
   };
 
@@ -215,9 +238,9 @@ export async function runTick(db: any, lb: Lb, scope: Scope, cfg: any, dryRun: b
 
   const range = priceRange(price, cfg);
   if (range.auto) {
-    // Shown on the Admin page as the current range.
-    patch["min_price"] = String(Number(range.lo.toPrecision(6)));
-    patch["max_price"] = String(Number(range.hi.toPrecision(6)));
+    // Shown on the Admin page as the current range; the owner's typed limits stay as they were.
+    patch["auto_min_price"] = String(Number(range.lo.toPrecision(6)));
+    patch["auto_max_price"] = String(Number(range.hi.toPrecision(6)));
   } else if ((range.lo > 0 && price < range.lo) || (range.hi > 0 && price > range.hi)) {
     // Never quote at a clamped price when the market has left the owner's safe range.
     const results = [{ skipped: "price_outside_safe_range", symbol }];
@@ -294,10 +317,10 @@ export async function runStoppedCleanup(db: any, lb: Lb, scope: Scope, cfg: any,
   if (!(await claim(db, scope))) return { skipped: "already_ran_this_minute" };
   const symbol = (cfg.symbol || "ghd_usdt").toLowerCase();
   const c = await cleanupOrders(lb, cfg, symbol, tracked, { now, maxAgeMs: 0, limit: 20 });
-  await saveCfg(db, scope, { open_orders: JSON.stringify(c.keep) });
+  const left = await saveTracked(db, scope, tracked, c.keep);
   const cleanup = { cancelled: c.cancelled, failed: c.failed, closed: c.closed };
   if (c.cancelled || c.failed || c.closed) await db.from("project_fn_stats").insert({ ...scope, kind: "cleanup", data: { symbol, cleanup } });
-  return { cleanup, left: c.keep.length };
+  return { cleanup, left: left.length };
 }
 
 /** What the Admin page may show of a saved key: its first and last four characters. */

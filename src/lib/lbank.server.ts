@@ -76,7 +76,9 @@ export async function lbankOpenOrders(apiKey: string, secretKey: string, symbol:
   try {
     const r = await lbankSignedPost("/v2/orders_info_no_deal.do", apiKey, secretKey, { symbol, current_page: "1", page_length: "100" }, proxy);
     if (!lbOk(r)) return null;
-    const list = r?.orders ?? r?.data?.orders ?? r?.data ?? [];
+    let list = r?.orders ?? r?.data?.orders ?? r?.data ?? [];
+    // A successful answer with no order list (for example only a total) means nothing is open.
+    if (!Array.isArray(list)) list = list && typeof list === "object" && !Number(list.total) ? [] : null;
     if (!Array.isArray(list)) return null;
     const ids = new Set<string>();
     for (const o of list) {
