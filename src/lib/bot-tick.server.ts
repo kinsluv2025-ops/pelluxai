@@ -329,3 +329,46 @@ export function keyPreview(key: string | undefined) {
   if (!k) return null;
   return k.length >= 12 ? `${k.slice(0, 4)}…${k.slice(-4)}` : "••••";
 }
+
+/** LBank refusals that mean the key itself is not allowed (bad key, signature, address limit or permission). */
+const KEY_REFUSALS = new Set([10004, 10005, 10006, 10007, 10022, 10023, 10024]);
+const keyRefused = (r: any) => KEY_REFUSALS.has(Number(r?.error_code)) || /permission|invalid ip|signature|api ?key/i.test(String(r?.msg ?? ""));
+const lbMsg = (r: any) => `LBank error ${r?.error_code ?? "unknown"}${r?.msg ? `: ${String(r.msg).slice(0, 160)}` : ""}`;
+
+/** Reads LBank's answer to an open-orders request. */
+export function listVerdict(r: any) {
+  if (r?.result === true || r?.result === "true") return { ok: true, detail: "LBank returned your open orders." };
+  return { ok: false, detail: keyRefused(r) ? `LBank refused this key for reading orders (${lbMsg(r)}).` : `LBank could not list orders (${lbMsg(r)}).` };
+}
+
+/**
+ * Reads LBank's answer to a cancel request for an order id that does not exist. Nothing can be cancelled by it:
+ * a refusal about the order proves the key may cancel, a refusal about the key proves it may not.
+ */
+export function cancelProbeVerdict(r: any) {
+  if (r?.result === true || r?.result === "true") return { ok: false, detail: "LBank gave an unexpected answer to the cancel check." };
+  if (r?.error_code === undefined || r?.error_code === null || Number(r.error_code) >= 100 && Number(r.error_code) < 600) return { ok: false, detail: `LBank did not answer the cancel check (${lbMsg(r)}).` };
+  if (keyRefused(r)) return { ok: false, detail: `LBank refused this key for cancelling orders (${lbMsg(r)}).` };
+  return { ok: true, detail: `LBank accepted the cancel request and found no such order, as expected (${lbMsg(r)}).` };
+}
+
+/** Owner-triggered check of order listing and cancelling. Places no order and can cancel none. */
+export async function checkOrderTools(lb: Lb, cfg: Cfg) {
+  const symbol = (cfg["symbol"] || "ghd_usdt").toLowerCase();
+  const key = cfg["lbank_api_key"] ?? "";
+  const secret = cfg["lbank_secret_key"] ?? "";
+  const proxy = lb.proxyFromConfig(cfg);
+  const post = async (path: string, biz: Record<string, string>) => {
+    try { return await lb.lbankSignedPost(path, key, secret, biz, proxy); } catch (e: any) { return { msg: String(e?.name === "TimeoutError" ? "request timed out" : e?.message ?? "network error").slice(0, 160) }; }
+  };
+  const listed = await post("/v2/orders_info_no_deal.do", { symbol, current_page: "1", page_length: "100" });
+  const list = listVerdict(listed);
+  const open = list.ok ? await lb.lbankOpenOrders(key, secret, symbol, proxy) : null;
+  const mine = parseTracked(cfg["open_orders"]);
+  const cancel = cancelProbeVerdict(await post("/v2/cancel_order.do", { symbol, order_id: "pellux-check-no-such-order" }));
+  return {
+    ok: list.ok && cancel.ok, symbol, list, cancel,
+    openOrders: open ? open.ids.size : null,
+    botOrders: open ? mine.filter((t) => open.ids.has(t.id)).length : null,
+  };
+}

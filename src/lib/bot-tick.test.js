@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { allowedSides, cleanupOrders, followDirection, keyPreview, orderQty, priceRange, quotePrices, runStoppedCleanup, runTick, signalFromKlines } from "./bot-tick.server.ts";
+import { allowedSides, cancelProbeVerdict, checkOrderTools, cleanupOrders, listVerdict, followDirection, keyPreview, orderQty, priceRange, quotePrices, runStoppedCleanup, runTick, signalFromKlines } from "./bot-tick.server.ts";
 
 describe("bot uses Admin page settings", () => {
   it("raises the target spread to the admin's min spread", () => {
@@ -263,5 +263,32 @@ describe("monitoring records", () => {
     expect(keyPreview("abcd1234efgh5678")).toBe("abcd…5678");
     expect(keyPreview("short")).toBe("••••");
     expect(keyPreview("")).toBe(null);
+  });
+});
+
+describe("order listing and cancelling check", () => {
+  it("passes when LBank lists orders and says the made-up order does not exist", async () => {
+    const calls = [];
+    const lb = {
+      proxyFromConfig: () => null,
+      lbankSignedPost: async (path, _k, _s, body) => { calls.push([path, body]); return path.includes("cancel") ? { result: false, error_code: 10025, msg: "Order does not exist" } : { result: true, data: { orders: [{ order_id: "7" }] } }; },
+      lbankOpenOrders: async () => ({ ids: new Set(["7", "9"]), complete: true }),
+    };
+    const r = await checkOrderTools(lb, { lbank_api_key: "k", lbank_secret_key: "s", open_orders: JSON.stringify([{ id: "7", at: 1 }]) });
+    expect(r).toMatchObject({ ok: true, openOrders: 2, botOrders: 1 });
+    // No order is ever created, and the only cancel names an order that cannot exist.
+    expect(calls.map(([p]) => p)).toEqual(["/v2/orders_info_no_deal.do", "/v2/cancel_order.do"]);
+    expect(calls[1][1].order_id).toBe("pellux-check-no-such-order");
+  });
+
+  it("fails when the key is refused for its address or permission", () => {
+    const refused = { result: false, error_code: 10022, msg: "API Key permission denied, Invalid IP or permissions" };
+    expect(listVerdict(refused).ok).toBe(false);
+    expect(cancelProbeVerdict(refused).ok).toBe(false);
+  });
+
+  it("fails when LBank cannot be reached", () => {
+    expect(cancelProbeVerdict({ msg: "request timed out" }).ok).toBe(false);
+    expect(cancelProbeVerdict({ error_code: 502 }).ok).toBe(false);
   });
 });

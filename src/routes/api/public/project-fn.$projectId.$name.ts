@@ -14,7 +14,7 @@ const NAMES = ["bot-control", "bot-tick", "lbank-balance", "mail-store", "app-ad
 const SECRET_KEYS = new Set(["lbank_api_key", "lbank_secret_key", "api_key", "secret_key", "supabase_key", "vps_api_key"]);
 const body = z
   .object({
-    action: z.enum(["status", "start", "stop", "balance", "get-config", "set-config", "get-stats", "flow-stats", "test-keys", "volume-hourly", "get-state", "set-state", "whoami", "visits", "tags-get", "tags-stats", "tags-check", "tags-networks-save", "tags-save", "tags-file", "socials-get", "socials-save", "pages-get", "pages-save", "adsense-readiness", "install-get", "install-save", "apps-get", "apps-save", "list-users", "get-payments", "set-payments", "set-password", "query", "get-plan", "resend-status", "resend-save", "resend-clear", "resend-test", "resend-verify", "mail-send", "mail-list", "mbx-create", "mbx-list", "mbx-delete", "mbx-password", "mbx-login", "mbx-logout", "mbx-messages", "mbx-send", "mail-alias-list", "mail-alias-save", "mail-alias-delete", "mail-logs", "mail-domain-list", "mail-domain-save", "mail-domain-check", "mail-domain-delete", "account-settings", "account-save", "mail-billing", "mail-checkout", "mail-portal", "mbx-settings", "mbx-settings-save", "mbx-recovery", "mbx-forgot", "mbx-reset", "mbx-change-password"]).optional(),
+    action: z.enum(["status", "start", "stop", "balance", "get-config", "set-config", "get-stats", "flow-stats", "test-keys", "order-check", "volume-hourly", "get-state", "set-state", "whoami", "visits", "tags-get", "tags-stats", "tags-check", "tags-networks-save", "tags-save", "tags-file", "socials-get", "socials-save", "pages-get", "pages-save", "adsense-readiness", "install-get", "install-save", "apps-get", "apps-save", "list-users", "get-payments", "set-payments", "set-password", "query", "get-plan", "resend-status", "resend-save", "resend-clear", "resend-test", "resend-verify", "mail-send", "mail-list", "mbx-create", "mbx-list", "mbx-delete", "mbx-password", "mbx-login", "mbx-logout", "mbx-messages", "mbx-send", "mail-alias-list", "mail-alias-save", "mail-alias-delete", "mail-logs", "mail-domain-list", "mail-domain-save", "mail-domain-check", "mail-domain-delete", "account-settings", "account-save", "mail-billing", "mail-checkout", "mail-portal", "mbx-settings", "mbx-settings-save", "mbx-recovery", "mbx-forgot", "mbx-reset", "mbx-change-password"]).optional(),
     state: z.string().max(1_500_000).optional(),
     hours: z.number().int().min(1).max(720).optional(),
     filled: z.boolean().optional(),
@@ -647,7 +647,7 @@ export const Route = createFileRoute("/api/public/project-fn/$projectId/$name")(
                 ...(ev.data ?? []).map((r: any) => ({
                   id: r.id, at: r.created_at, kind: r.kind,
                   ok: r.kind === "check" ? r.data?.ok === true : r.kind === "cleanup" ? !(r.data?.cleanup?.failed > 0) : true,
-                  detail: r.kind === "check" ? (r.data?.ok === true ? "LBank accepted the key" : String(r.data?.error ?? "LBank refused the key").slice(0, 200))
+                  detail: r.kind === "check" ? (r.data?.ok === true ? (r.data?.what === "orders" ? "Order listing and cancelling work" : "LBank accepted the key") : String(r.data?.error ?? "LBank refused the key").slice(0, 200))
                     : r.kind === "cleanup" ? `Cancelled ${Number(r.data?.cleanup?.cancelled) || 0}, could not cancel ${Number(r.data?.cleanup?.failed) || 0}` : "",
                 })),
                 ...(rej.data ?? []).flatMap((r: any) => (Array.isArray(r.data?.results) ? r.data.results : [])
@@ -681,6 +681,14 @@ export const Route = createFileRoute("/api/public/project-fn/$projectId/$name")(
                 await logEvent("check", { ok: false, error });
                 return json({ ok: false, error });
               }
+            }
+            if (action === "order-check") {
+              if (!hasKeys) return json({ ok: false, error: "No LBank API key and secret are saved yet." });
+              if (limited(`${projectId}:${user.id}:order-check`, 4)) return json({ ok: false, error: "Too many checks. Wait a minute and try again." }, 429);
+              let r;
+              try { r = await bt.checkOrderTools(lb, cfg); } catch (e: any) { return json({ ok: false, error: String(e?.message ?? "Could not run the check.").slice(0, 200) }); }
+              await logEvent("check", { ok: r.ok, what: "orders", ...(r.ok ? {} : { error: [r.list, r.cancel].filter((v) => !v.ok).map((v) => v.detail).join(" ").slice(0, 300) }) });
+              return json(r);
             }
             if (action === "balance") return hasKeys ? json(await balances(cfg)) : json({ error: "missing_api_keys" }, 400);
             if (action !== "start" && action !== "stop") return json({ error: "unknown_action" }, 400);
