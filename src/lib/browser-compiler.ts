@@ -303,7 +303,12 @@ export function compileProject(files: File[], options?: { storage?: PreviewStora
     const url = `https://esm.sh/@tanstack/react-router${ver}?external=${extList}`;
     imports["@tanstack/react-router"] = toDataUrl(
       `import * as R from ${JSON.stringify(url)};export * from ${JSON.stringify(url)};` +
-        `export function createRouter(o){return R.createRouter({history:R.createMemoryHistory({initialEntries:["/"]}),...o});}`,
+        `export function createRouter(o){return R.createRouter({history:R.createMemoryHistory({initialEntries:["/"]}),...o});}` +
+        // The preview document already has its own html/body; a page shell rendered inside the app root makes React
+        // take over <body> and freeze on the first text selection (typing in any field), so the shell is left out here.
+        `const noShell=(o)=>{if(!o||!o.shellComponent)return o;const {shellComponent:_s,...rest}=o;return rest;};` +
+        `export function createRootRoute(o){return R.createRootRoute(noShell(o));}` +
+        `export function createRootRouteWithContext(){const make=R.createRootRouteWithContext();return (o)=>make(noShell(o));}`,
     );
   }
 
