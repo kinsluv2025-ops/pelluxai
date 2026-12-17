@@ -67,7 +67,7 @@ export const supabase={from,functions:{invoke},channel:()=>channel,removeChannel
   onAuthStateChange(cb){let off,active=true;sdk().then(async api=>{await api.ready;if(!active)return;off=api.onChange(value=>{const user=stableUser(value);cb(user?"SIGNED_IN":"SIGNED_OUT",user?{user}:null)});const user=stableUser(await api.getUser());if(active)cb("INITIAL_SESSION",user?{user}:null)}).catch(()=>{if(active)cb("SIGNED_OUT",null)});return {data:{subscription:{unsubscribe(){active=false;off?.()}}}}},
   signInWithPassword:values=>authenticate("signIn",values),signUp:values=>authenticate("signUp",values),
   signOut:async()=>{await (await sdk()).signOut();return {error:null}},
-  resetPasswordForEmail:async email=>{try{await (await sdk()).requestPasswordReset(email);return {error:null}}catch(error){return {error}}},
+  resetPasswordForEmail:async email=>{try{const api=await sdk();await api.requestPasswordReset(email);if(typeof api.resetPassword!=="function")return {error:null};const code=window.prompt("Enter the 6-digit reset code sent to "+email);if(!code)return {error:new Error("Password not changed. Request a new code when you are ready.")};const password=window.prompt("Enter your new password (at least 8 characters)");if(!password)return {error:new Error("Password not changed.")};await api.resetPassword(email,code,password);return {error:null}}catch(error){return {error}}},
   updateUser:async()=>({error:new Error("Use the emailed Pellux reset code to reset your password.")})
  }};
 `;

@@ -77,11 +77,22 @@ export async function findAccount(projectId: string, by: { email?: string | unde
   return data as any | null;
 }
 
+/** Owner-run apps (e.g. a trading dashboard) accept a new account only for the Pellux project owner's own email. */
+async function assertSignupAllowed(projectId: string, email: string | null | undefined) {
+  const rules = await import("./project-signup-closed");
+  if (!rules.OWNER_ONLY_SIGNUP_PROJECTS.has(projectId)) return;
+  const db = await admin();
+  const { data: project } = await db.from("projects").select("user_id").eq("id", projectId).maybeSingle();
+  const owner = project?.user_id ? await db.auth.admin.getUserById(project.user_id) : null;
+  if (!rules.signupAllowedFor(projectId, email, owner?.data?.user?.email)) throw new Error("Only the app owner's email can create an account here.");
+}
+
 export async function signUp(
   projectId: string,
   input: { email?: string | undefined; phone?: string | undefined; password: string; displayName?: string | undefined },
 ) {
   const db = await admin();
+  await assertSignupAllowed(projectId, input.email);
   const mustVerify = Boolean(input.email) && (await requiresEmailVerification(projectId));
   const mustVerifyPhone = Boolean(input.phone) && !input.email;
   if (await findAccount(projectId, input)) {
@@ -156,6 +167,7 @@ export async function linkSocial(
   const db = await admin();
   let acct = await findAccount(projectId, { email });
   if (!acct) {
+    await assertSignupAllowed(projectId, email);
     const { data, error } = await db
       .from("project_accounts")
       .insert({ project_id: projectId, email, provider, display_name: displayName })

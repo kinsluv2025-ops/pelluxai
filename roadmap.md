@@ -501,6 +501,10 @@
 - [x] Published at pelluxai.com/p/giftedone; sign-in screen renders in the editor and on the public page (390px).
 - [ ] Signed-in dashboard, Admin and bot controls on the Pellux copy: needs the owner's sign-in; not exercised.
 - [ ] Bot functions, accounts and trade data still run on the original service; moving them needs the owner's exchange keys and a data export, and must not run two bots at once.
+- [x] 17 Dec: owner chose the Pellux runner. Saved frontend now uses the Pellux connection (original client and sign-in page kept under backup/), Admin has a Trading card (Start/Stop, order size, spread, LBank check), only the owner's email can create an account, editor preview uses the demo.
+- [ ] Waiting on the owner: publish Pellux, switch off the original bot, create the account at pelluxai.com/p/giftedone, save a new LBank key without an address limit, press Check LBank connection, then Start. Signed-in pages and a real accepted order are not verified.
+- [ ] Follow Coin, auto price range and signal settings are saved but not acted on by the Pellux runner; it places one buy and one sell a minute and does not cancel older orders.
+- [ ] An older bot (deleted project e01370de) is still switched on and refused by LBank every minute since 3 Dec; owner has not said whether to turn it off.
 
 ## Giftedhands migration
 - [x] Imported all 471 original files and four branding assets into owner-verified Giftedhands (d50523a3-f079-42ef-af9f-1121fd43bf90), plus two hosting entry files; all 473 saved files match readback. Original app and contracts unchanged.
