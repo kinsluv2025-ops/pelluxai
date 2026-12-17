@@ -1,5 +1,10 @@
 # Pellux AI roadmap
 
+## VibeSave iPhone social saves
+- [x] Add bounded CDN attachment support and social identifiers; preserve no-blob iPhone saves and original page.
+- [x] Saved saver matches template by hash; 94 regression tests and simulated phone/desktop social downloads pass. Real X attachment bytes verified.
+- [ ] Physical iPhone Photos/Files confirmation requires the owner's device; platform server changes require publishing Pellux AI.
+
 ## Combined domain publishing
 - [x] Put publish/republish and combined Save domain & publish in Settings → Domains; explain project .app addresses and retain separate DNS/SSL readiness.
 - [x] Verified 19 tests covering combined success, save rejection, partial failure and shared-host isolation; owner-signed-in settings checked at 390px and 1280px without live writes. Build OK.

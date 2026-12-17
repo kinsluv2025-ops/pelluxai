@@ -44,3 +44,18 @@ describe("public Tikmate file delivery", () => {
   it.each(["https://tikmate.app/other.mp4","https://wrath.nowmvideo.com:8443/download/safe-token/7717725464789372193.bin","https://tikmate.app/download/../123.mp4"])("rejects unsafe initial target %s",async(url)=>{let calls=0;expect((await handleVibeSaveFile(request(url),async()=>{calls++;return new Response()})).status).toBe(400);expect(calls).toBe(0)});
   it.each(["https://127.0.0.1/video.bin","https://evil.nowmvideo.com:8443/download/safe-token/7717725464789372193.bin","https://wrath.nowmvideo.com:8443/download/other/7717725464789372193.bin","https://wrath.nowmvideo.com:8443/download/safe-token/999.bin","https://video.twimg.com/video.mp4"])("rejects redirect %s",async(url)=>{let calls=0;expect((await handleVibeSaveFile(request(media),async()=>{calls++;return new Response(null,{status:302,headers:{Location:url}})})).status).toBe(503);expect(calls).toBe(1)});
 });
+
+describe("social video attachment safeguards", () => {
+  it.each(["https://v16.tiktokcdn.com/video.mp4", "https://v16m.tiktokcdn-us.com/video.mp4", "https://scontent.cdninstagram.com/video.mp4", "https://video.fbcdn.net/video.mp4", "https://cdn.instasave.website/?token=abc.def-ghi"])("streams approved media %s with social identifiers", async url => {
+    const r = await handleVibeSaveFile(request(url, "h3k19a"), async () => new Response("video", { headers: { "Content-Type": "video/mp4" } }));
+    expect(r.status).toBe(200); expect(r.headers.get("Content-Disposition")).toBe('attachment; filename="vibesave-h3k19a.mp4"'); expect(await r.text()).toBe("video");
+  });
+  it.each(["https://tiktokcdn.com.evil.test/video.mp4", "https://evilfbcdn.net/video.mp4", "https://127.0.0.1/video.mp4", "https://video.fbcdn.net:8443/video.mp4", "http://video.fbcdn.net/video.mp4", "https://user:pass@video.fbcdn.net/video.mp4", "https://video.fbcdn.net/settings", "https://cdn.instasave.website/?token=abc&url=https://localhost"])("rejects unsafe social address %s before fetching", async url => {
+    let calls = 0; const r = await handleVibeSaveFile(request(url, "abc"), async () => { calls++; return new Response("private"); });
+    expect(r.status).toBe(400); expect(calls).toBe(0);
+  });
+  it("refuses a social CDN redirect to another host", async () => {
+    let calls = 0; const r = await handleVibeSaveFile(request("https://video.fbcdn.net/video.mp4", "abc"), async () => { calls++; return new Response(null, { status: 302, headers: { Location: "https://127.0.0.1/video.mp4" } }); });
+    expect(r.status).toBe(503); expect(calls).toBe(1);
+  });
+});

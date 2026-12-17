@@ -1,3 +1,4 @@
+import { supportedSocialAttachment } from "./vibesave-file.server";
 import { describe, expect, it } from "vitest";
 import vm from "node:vm";
 import { readFileSync } from "node:fs";
@@ -116,4 +117,15 @@ it("retries Tikmate CORS failures through the restricted attachment service",asy
  const media="https://tikmate.app/download/token/123.mp4", seen=[];
  const file=await saver.fetchVideoFile(media,"123",()=>{},async(url)=>{seen.push(url);if(seen.length===1)throw new TypeError("CORS blocked");return stream(["complete video"],{"content-type":"application/octet-stream"})});
  expect(seen[1]).toBe("/api/public/vibesave-file?url="+encodeURIComponent(media)+"&id=123");expect(file.size).toBe(14);expect(file.type).toBe("video/mp4");
+});
+
+it.each(["https://v16.tiktokcdn.com/video.mp4", "https://video.fbcdn.net/video.mp4", "https://scontent.cdninstagram.com/video.mp4", "https://cdn.instasave.website/?token=abc.def", "https://tiktokcdn.com.evil.test/video.mp4", "https://video.fbcdn.net:8443/video.mp4", "http://video.fbcdn.net/video.mp4"])("matches browser save availability to server permission for %s", url => {
+  const permitted = supportedSocialAttachment(new URL(url));
+  expect(saver.supportedSocialAttachment(new URL(url))).toBe(permitted);
+  expect(saver.videoSources(url, "abc")).toHaveLength(permitted ? 2 : 1);
+});
+it("retries Facebook CORS failures through its attachment without changing the social id", async () => {
+  const seen = []; const url = "https://video.fbcdn.net/video.mp4";
+  const file = await saver.fetchVideoFile(url, "h3k19a", () => {}, async u => { seen.push(u); if (seen.length === 1) throw new TypeError("CORS"); return stream(["complete video"]); });
+  expect(seen[1]).toBe("/api/public/vibesave-file?url=" + encodeURIComponent(url) + "&id=h3k19a"); expect(file.size).toBe(14);
 });

@@ -1,9 +1,16 @@
 import { z } from "zod";
 
-const input = z.object({ url: z.string().max(2048).url(), id: z.string().regex(/^\d{1,25}$/) });
+const input = z.object({ url: z.string().max(2048).url(), id: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/) });
+// Only provider-controlled video addresses, never an arbitrary URL proxy.
+export function supportedSocialAttachment(url: URL) {
+  if (url.protocol !== "https:" || url.username || url.password || url.port || url.hash) return false;
+  if (url.hostname === "cdn.instasave.website") return url.pathname === "/" && /^[A-Za-z0-9._-]{1,1800}$/.test(url.searchParams.get("token") ?? "") && [...url.searchParams.keys()].every(k => k === "token");
+  return ["tiktokcdn.com", "tiktokcdn-us.com", "cdninstagram.com", "fbcdn.net"].some(host => url.hostname === host || url.hostname.endsWith("." + host)) && /\.mp4$/i.test(url.pathname);
+}
 function allowed(value: string, initial?: URL) {
   const url = new URL(value);
-  if (url.protocol !== "https:" || url.username || url.password) return false;
+  if (url.protocol !== "https:" || url.username || url.password || url.hash) return false;
+  if (supportedSocialAttachment(initial ?? url)) return supportedSocialAttachment(url) && (!initial || url.hostname === initial.hostname);
   if (!initial || initial.hostname === "video.twimg.com") {
     if (url.hostname === "video.twimg.com" && !url.port && url.pathname.endsWith(".mp4")) return true;
     if (initial) return false;
@@ -16,7 +23,7 @@ function allowed(value: string, initial?: URL) {
     || (url.hostname === "wrath.nowmvideo.com" && url.port === "8443" && url.pathname === `/download/${match[1]}/${match[2]}.bin`));
 }
 
-// Public X and fixed Tikmate media only: never a general URL proxy or a private-file endpoint.
+// Public provider video media only; redirects cannot switch providers or reach private hosts.
 export async function handleVibeSaveFile(request: Request, fetcher: typeof fetch = fetch) {
   const params = new URL(request.url).searchParams;
   const parsed = input.safeParse({ url: params.get("url"), id: params.get("id") });
