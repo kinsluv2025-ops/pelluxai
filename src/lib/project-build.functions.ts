@@ -80,42 +80,26 @@ export const publishProject = createServerFn({ method: "POST" })
     z.object({ projectId: z.string().uuid(), slug: slugSchema }).parse(input),
   )
   .handler(async ({ data, context }) => {
-    const { error } = await (context.supabase as any)
-      .from("projects")
-      .update({ is_published: true, published_slug: data.slug, published_at: new Date().toISOString() })
-      .eq("id", data.projectId)
-      .eq("user_id", context.userId);
-    if (error) {
-      if (String(error.code) === "23505") throw new Error("That link name is taken. Try another.");
-      throw new Error("Could not publish the project.");
-    }
+    const { publishOwnedProject } = await import("@/lib/project-publish.server");
+    const result = await publishOwnedProject(context.supabase, context.userId, data);
     try { await (await import("@/lib/notify.server")).sendPendingNotificationEmails(context.userId); } catch { /* alert email is best-effort */ }
-    return { slug: data.slug };
+    return result;
   });
 
 export const unpublishProject = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
   .validator((input: { projectId: string }) => z.object({ projectId: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
-    const { error } = await (context.supabase as any)
-      .from("projects")
-      .update({ is_published: false })
-      .eq("id", data.projectId)
-      .eq("user_id", context.userId);
-    if (error) throw new Error("Could not unpublish.");
-    return { ok: true };
+    const { unpublishOwnedProject } = await import("@/lib/project-publish.server");
+    return unpublishOwnedProject(context.supabase, context.userId, data.projectId);
   });
 
 export const getPublishState = createServerFn({ method: "GET" })
   .middleware([requireActiveUser])
   .validator((input: { projectId: string }) => z.object({ projectId: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
-    const { data: row } = await (context.supabase as any)
-      .from("projects")
-      .select("is_published, published_slug, published_at, custom_domain, custom_domain_verified")
-      .eq("id", data.projectId)
-      .maybeSingle();
-    const { data: owned } = await context.supabase.from("projects").select("id").eq("id", data.projectId).eq("user_id", context.userId).maybeSingle();
+    const { readPublishAccess } = await import("@/lib/project-publish.server");
+    const { row, owned } = await readPublishAccess(context.supabase, context.userId, data.projectId);
     const domain = row?.custom_domain as string | null | undefined;
     const { pelluxDnsRecords } = await import("@/lib/project-domain-dns.server");
     const dnsRecords = owned && domain ? pelluxDnsRecords(domain, data.projectId) : [];
@@ -156,20 +140,8 @@ export const setProjectDomain = createServerFn({ method: "POST" })
     z.object({ projectId: z.string().uuid(), domain: domainSchema.nullable() }).parse(input),
   )
   .handler(async ({ data, context }) => {
-    const { data: saved, error } = await (context.supabase as any)
-      .from("projects")
-      .update({ custom_domain: data.domain, custom_domain_verified: false })
-      .eq("id", data.projectId)
-      .eq("user_id", context.userId)
-      .select("id");
-    if (error) {
-      if (String(error.code) === "23505") throw new Error("That domain is already used by another project.");
-      throw new Error("Could not save the domain.");
-    }
-    if (!saved?.length) throw new Error("Only the project owner can change its domain.");
-    // Saving a domain is not proof of ownership; Check DNS starts hosting.
-    const hostingNote = data.domain ? "Check DNS to verify ownership before secure hosting starts." : null;
-    return { ok: true, hostingNote };
+    const { saveOwnedProjectDomain } = await import("@/lib/project-publish.server");
+    return saveOwnedProjectDomain(context.supabase, context.userId, data);
   });
 
 export const verifyProjectDomain = createServerFn({ method: "POST" })
@@ -189,13 +161,16 @@ export const verifyProjectDomain = createServerFn({ method: "POST" })
     const result = await verifyStoredProjectDns(supabaseAdmin, data.projectId, domain);
     if (!result.available) throw new Error(result.message);
     const verified = result.verified;
-    const { error } = await (context.supabase as any)
+    const { data: marked, error } = await (context.supabase as any)
       .from("projects")
       .update({ custom_domain_verified: verified })
       .eq("id", data.projectId)
       .eq("user_id", context.userId)
-      .eq("custom_domain", domain);
+      .eq("custom_domain", domain)
+      .select("id");
     if (error) throw new Error("Could not save domain verification");
+    // The address changed (or access was lost) during the check: never start hosting for the discarded one.
+    if (!marked?.length) throw new Error("The domain changed while it was being checked. Check DNS again.");
     let companionNote: string | null = null;
     if (verified) {
       try {

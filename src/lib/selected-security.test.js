@@ -22,7 +22,7 @@ describe('selected security protections', () => {
     const save = source.split('export const setProjectDomain')[1].split('export const verifyProjectDomain')[0];
     const verify = source.split('export const verifyProjectDomain')[1].split('/** Chat mode:')[0];
     expect(save).not.toContain('ensureCustomHostname');
-    expect(verify).toMatch(/if \(verified\) \{\s*try \{ await .*ensureCustomHostname\(domain\)/);
+    expect(verify).toMatch(/if \(verified\) \{\s*try \{\s*const pair = await .*ensureCustomHostnamePair\(domain\)/);
     expect(verify).toContain('.eq("custom_domain", domain)');
   });
 
