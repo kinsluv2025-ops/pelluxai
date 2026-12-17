@@ -8,7 +8,7 @@ const script = PREVIEW_BROWSER_COMPAT.slice(8, -9);
 describe("isolated preview compatibility", () => {
   it("retains blocked storage writes after a new preview instance loads", () => {
     const makeWindow = () => {
-      const window = { origin: "null", parent: { postMessage(data) { updatePreviewStorage("reload-test", data); } } };
+      const window = { origin: "null", parent: { postMessage(data) { updatePreviewStorage("reload-test", data, "null"); } } };
       for (const name of ["localStorage", "sessionStorage"]) Object.defineProperty(window, name, { configurable: true, get() { throw new Error("blocked"); } });
       return window;
     };
@@ -67,5 +67,18 @@ describe("isolated preview compatibility", () => {
     window.localStorage.setItem("theme", "dark");
     expect(window.localStorage.getItem("theme")).toBe("dark");
     expect(window.sessionStorage.getItem("theme")).toBeNull();
+  });
+});
+describe("preview storage message origin", () => {
+  const message = { type: "pellux-preview-storage", storage: "localStorage", action: "set", key: "k", value: "v" };
+  it("refuses storage changes from any real web origin", () => {
+    for (const origin of ["https://pelluxai.com", "https://evil.example", "", undefined, null]) {
+      expect(updatePreviewStorage("origin-test", message, origin)).toBe(false);
+    }
+    expect(readPreviewStorage("origin-test").localStorage.k).toBeUndefined();
+  });
+  it("accepts storage changes from the isolated preview frame", () => {
+    expect(updatePreviewStorage("origin-test", message, "null")).toBe(true);
+    expect(readPreviewStorage("origin-test").localStorage.k).toBe("v");
   });
 });

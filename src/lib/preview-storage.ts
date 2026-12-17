@@ -10,7 +10,11 @@ export function readPreviewStorage(projectId: string): PreviewStorageSnapshot {
   }
   return snapshots.get(projectId) ?? { localStorage: {}, sessionStorage: {} };
 }
-export function updatePreviewStorage(projectId: string, data: unknown): boolean {
+/** The preview frame is sandboxed without same-origin, so its messages always carry the opaque origin "null". */
+export const isIsolatedPreviewOrigin = (origin: unknown): boolean => origin === "null";
+/** Applies one storage change sent by the isolated preview frame; anything from a real web origin is refused. */
+export function updatePreviewStorage(projectId: string, data: unknown, origin: unknown): boolean {
+  if (!isIsolatedPreviewOrigin(origin)) return false;
   if (!data || typeof data !== "object") return false;
   const d = data as { type?: unknown; storage?: unknown; action?: unknown; key?: unknown; value?: unknown };
   if (d.type !== "pellux-preview-storage" || !["localStorage", "sessionStorage"].includes(String(d.storage))) return false;

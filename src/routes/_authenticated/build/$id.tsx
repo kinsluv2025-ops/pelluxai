@@ -6,7 +6,7 @@ import { detectBuildProject } from "@/lib/project-build-detect";
 import { inlineLocalAssets } from "@/lib/inline-assets";
 import { compileProject } from "@/lib/browser-compiler";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { readPreviewStorage, updatePreviewStorage } from "@/lib/preview-storage";
+import { isIsolatedPreviewOrigin, readPreviewStorage, updatePreviewStorage } from "@/lib/preview-storage";
 import { DEMO_PREVIEW_PROJECT_IDS } from "@/lib/ghd-preview-demo";
 import { MYNDELY_PREVIEW_PROJECT_ID } from "@/lib/myndely-preview";
 import { VIBESAVE_PREVIEW_PROJECT_ID } from "@/lib/vibesave-preview";
@@ -263,7 +263,9 @@ function ProjectWorkspace() {
   useEffect(() => {
     const onMsg = (e: MessageEvent) => {
       if (e.source !== previewRef.current?.contentWindow) return;
-      if (updatePreviewStorage(id, e.data)) return;
+      // Only the isolated (opaque-origin) preview frame may talk to the workspace.
+      if (!isIsolatedPreviewOrigin(e.origin)) return;
+      if (updatePreviewStorage(id, e.data, e.origin)) return;
       const d = e.data as { type?: string; message?: string; level?: ConsoleLine["level"]; text?: string } | null;
       if (d?.type === "pellux-console" && typeof d.text === "string") {
         const line: ConsoleLine = { level: d.level ?? "log", text: d.text, at: Date.now() };
