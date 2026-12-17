@@ -521,5 +521,6 @@
 ## KinsVerse migration
 - [x] Imported 647 of 648 KinsVerse files into the owner's existing project Kinsvesre (f8ef750a-31fc-4bf9-951c-65a558954dac); binary bun.lockb left out, original index.html kept as backup/index.original.html; 51 images transferred. All 648 saved rows match readback; original app unchanged.
 - [x] Compiled the saved files and opened them in Chromium at 390px: home, sign-in and the feed's sign-in redirect render with the real logo and no page errors.
-- [ ] Not checked: pages behind sign-in (needs the owner's KinsVerse account) and the project inside the signed-in editor.
+- [x] Checked all 31 protected addresses while signed out at 390px: each returns to the KinsVerse sign-in form without page errors; the opening splash clears and email/password controls are visible and usable.
+- [ ] Waiting for the owner to sign into the Kinsvesre preview with their KinsVerse account, then verify Feed, Profile, Wallet, Settings, Notifications, Market and Admin (where permitted). The owner's Pellux editor session could not be restored in the sandbox.
 - [ ] Not published and kinsverse.org still points at the original app; publishing and moving the address are the owner's call. Install-app manifest and offline support from the original build are not reproduced.
