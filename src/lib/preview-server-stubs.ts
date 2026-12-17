@@ -40,7 +40,7 @@ function stubModule(src: string) {
 }
 
 /** True when every runtime export of a server-functions file is a server function declaration. */
-function onlyServerFns(src: string) {
+export function onlyServerFns(src: string) {
   const { names, hasDefault } = runtimeExportNames(src);
   if (hasDefault || !names.length) return false;
   if (/^\s*export\s*(\{|\*)/m.test(src)) return false;

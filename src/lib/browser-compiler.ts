@@ -6,6 +6,7 @@ import { myndelyPreviewModules } from "./myndely-preview";
 import { createVibeSavePreview } from "./vibesave-preview";
 import { hasVibeSaveCloud } from "./vibesave-cloud";
 import { NODE_BUILTINS, serverOnlyReplacement } from "./preview-server-stubs";
+import { giftedhandsPreviewModules, giftedhandsServerFnSource } from "./giftedhands-preview";
 
 type File = { path: string; content: string };
 export type CompileResult = { html: string } | { error: string };
@@ -79,11 +80,14 @@ export default {};
 const toDataUrl = (code: string) => "data:text/javascript;charset=utf-8," + encodeURIComponent(code);
 
 /** Compile a React/TS source project fully in the browser into a single runnable HTML page. */
-export function compileProject(files: File[], options?: { storage?: PreviewStorageSnapshot; ghdDemo?: boolean; myndelyDemo?: boolean; vibesaveDemo?: boolean; cloudOrigin?: string }): CompileResult {
+export function compileProject(files: File[], options?: { storage?: PreviewStorageSnapshot; ghdDemo?: boolean; myndelyDemo?: boolean; giftedhandsDemo?: boolean; vibesaveDemo?: boolean; cloudOrigin?: string }): CompileResult {
   const cloudConnected = hasVibeSaveCloud(files);
   const vibesaveDemo = options?.vibesaveDemo && !cloudConnected;
-  const virtualModules = options?.myndelyDemo ? myndelyPreviewModules() : {};
+  const giftedhandsDemo = options?.giftedhandsDemo === true;
+  const virtualModules = options?.myndelyDemo ? myndelyPreviewModules() : giftedhandsDemo ? giftedhandsPreviewModules(files) : {};
   const paths = new Set(files.map((f) => f.path));
+  // Preview-only helper modules have no saved file, so imports of them must still resolve.
+  for (const p of Object.keys(virtualModules)) paths.add(p);
   const byPath = new Map(files.map((f) => [f.path, f.content]));
   const index = byPath.get("index.html") ?? '<!doctype html><html><head></head><body><div id="root"></div></body></html>';
 
@@ -186,7 +190,8 @@ export function compileProject(files: File[], options?: { storage?: PreviewStora
     let src = virtualModules[p] ?? (options?.ghdDemo && p === "src/integrations/supabase/client.ts" ? GHD_PREVIEW_CLIENT : byPath.get(p) ?? "");
     if (startProject && !(p in virtualModules)) {
       // A real build strips server-only code from the browser bundle; do the same so server packages never load here.
-      src = serverOnlyReplacement(p, src) ?? src;
+      // The Giftedhands editor preview answers server requests from labelled sample data instead of failing.
+      src = (giftedhandsDemo ? giftedhandsServerFnSource(p, src) : null) ?? serverOnlyReplacement(p, src) ?? src;
     }
     if (vibesaveDemo && p === "src/components/SignupPage.tsx") {
       src = src

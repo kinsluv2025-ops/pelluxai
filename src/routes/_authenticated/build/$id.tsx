@@ -9,6 +9,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { isIsolatedPreviewOrigin, readPreviewStorage, updatePreviewStorage } from "@/lib/preview-storage";
 import { DEMO_PREVIEW_PROJECT_IDS } from "@/lib/ghd-preview-demo";
 import { MYNDELY_PREVIEW_PROJECT_ID } from "@/lib/myndely-preview";
+import { GIFTEDHANDS_PREVIEW_PROJECT_ID, GIFTEDHANDS_PREVIEW_NOTE } from "@/lib/giftedhands-preview";
 import { VIBESAVE_PREVIEW_PROJECT_ID } from "@/lib/vibesave-preview";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { parseShortProjectId, shortProjectIdRange } from "@/lib/short-project-id";
@@ -671,7 +672,7 @@ ${t}` : t);
   const indexHtml = files.find((f) => f.path === "index.html");
   const needsBuild = detectBuildProject(files);
   const compiled = useMemo(
-    () => (needsBuild === "React" ? compileProject(files, { storage: readPreviewStorage(id), ghdDemo: DEMO_PREVIEW_PROJECT_IDS.has(id), myndelyDemo: id === MYNDELY_PREVIEW_PROJECT_ID, vibesaveDemo: id === VIBESAVE_PREVIEW_PROJECT_ID, ...(typeof window !== "undefined" ? { cloudOrigin: window.location.origin } : {}) }) : null),
+    () => (needsBuild === "React" ? compileProject(files, { storage: readPreviewStorage(id), ghdDemo: DEMO_PREVIEW_PROJECT_IDS.has(id), myndelyDemo: id === MYNDELY_PREVIEW_PROJECT_ID, giftedhandsDemo: id === GIFTEDHANDS_PREVIEW_PROJECT_ID, vibesaveDemo: id === VIBESAVE_PREVIEW_PROJECT_ID, ...(typeof window !== "undefined" ? { cloudOrigin: window.location.origin } : {}) }) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [id, needsBuild, files, reloadKey],
   );
@@ -917,7 +918,7 @@ ${t}` : t);
               </div>
               {needsBuild && (compiled && "html" in compiled ? (
                 <div role="status" className="flex items-center gap-2 rounded-full border border-primary/30 bg-primary/5 px-3 py-1.5 text-[11px] text-muted-foreground"><span className="size-1.5 shrink-0 rounded-full bg-primary" />
-                  {id === MYNDELY_PREVIEW_PROJECT_ID ? "Myndely preview · Temporary profile and messages · No real broadcasts or payments" : DEMO_PREVIEW_PROJECT_IDS.has(id) ? "Demo preview · Sample balances only · No real trades" : "Compiled in your browser by Pellux — no build step needed."}
+                  {id === GIFTEDHANDS_PREVIEW_PROJECT_ID ? GIFTEDHANDS_PREVIEW_NOTE : id === MYNDELY_PREVIEW_PROJECT_ID ? "Myndely preview · Temporary profile and messages · No real broadcasts or payments" : DEMO_PREVIEW_PROJECT_IDS.has(id) ? "Demo preview · Sample balances only · No real trades" : "Compiled in your browser by Pellux — no build step needed."}
                 </div>
               ) : (
                 <div role="status" className="rounded-lg border border-primary/40 bg-primary/10 p-3 text-sm">
