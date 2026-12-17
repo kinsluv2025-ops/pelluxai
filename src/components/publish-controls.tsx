@@ -6,13 +6,14 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { getPublishState, publishProject, unpublishProject } from "@/lib/project-build.functions";
 import { PUBLISH_DOMAIN, PUBLISH_DOMAIN_LIVE, SITE_URL, publishedAppUrl } from "@/lib/site";
+import { publishWithDomain } from "@/lib/domain-publish";
 
 function toSlug(name: string) {
   return name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "my-app";
 }
 
 /** Publish / Republish / Unpublish panel for Project Settings → General. */
-export function PublishControls({ projectId, projectName }: { projectId: string; projectName: string }) {
+export function PublishControls({ projectId, projectName, saveDomain, disabled = false, onBusyChange }: { projectId: string; projectName: string; saveDomain?: (() => Promise<unknown>) | undefined; disabled?: boolean; onBusyChange?: (busy: boolean) => void }) {
   const queryClient = useQueryClient();
   const state = useQuery({ queryKey: ["publish-state", projectId], queryFn: () => getPublishState({ data: { projectId } }) });
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["publish-state", projectId] });
@@ -24,9 +25,11 @@ export function PublishControls({ projectId, projectName }: { projectId: string;
   const changed = slug !== savedSlug;
 
   const publish = useMutation({
-    mutationFn: () => publishProject({ data: { projectId, slug } }),
-    onSuccess: async () => { toast.success(changed ? "Link name saved" : live ? "Republished — your live site is updated" : "Your project is live"); await refresh(); },
+    mutationFn: () => publishWithDomain(saveDomain, () => publishProject({ data: { projectId, slug } })),
+    onMutate: () => { onBusyChange?.(true); },
+    onSuccess: async () => { toast.success(saveDomain ? "Domain saved and project published. Check DNS and SSL below." : changed ? "Link name saved" : live ? "Republished — your live site is updated" : "Your project is live"); },
     onError: (e) => toast.error(e instanceof Error ? e.message : "Could not publish."),
+    onSettled: async () => { await refresh(); onBusyChange?.(false); },
   });
   const unpublish = useMutation({
     mutationFn: () => unpublishProject({ data: { projectId } }),
@@ -55,18 +58,18 @@ export function PublishControls({ projectId, projectName }: { projectId: string;
         <span className="text-xs text-muted-foreground">Link name</span>
         <div className="flex items-center gap-1 text-xs">
           {!PUBLISH_DOMAIN_LIVE && <span className="shrink-0 text-muted-foreground">{SITE_URL.replace("https://", "")}/p/</span>}
-          <Input aria-label="Link name" value={slug} maxLength={48} className="h-8" onChange={(e) => setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))} />
+          <Input aria-label="Link name" value={slug} disabled={publish.isPending} maxLength={48} className="h-8 min-w-0" onChange={(e) => setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))} />
           {PUBLISH_DOMAIN_LIVE && <span className="shrink-0 text-muted-foreground">.{PUBLISH_DOMAIN}</span>}
         </div>
       </label>
       {live && when && <p className="text-xs text-muted-foreground">Last published {when}</p>}
       <div className="flex flex-wrap gap-2">
-        <Button size="sm" onClick={() => publish.mutate()} disabled={publish.isPending || state.isLoading || slug.length < 2}>
+        <Button size="sm" onClick={() => publish.mutate()} disabled={disabled || publish.isPending || unpublish.isPending || state.isLoading || state.isError || slug.length < 2}>
           {publish.isPending ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
-          {changed && live ? "Save link & republish" : live ? "Republish" : "Publish"}
+          {saveDomain ? "Save domain & publish" : changed && live ? "Save link & republish" : live ? "Republish" : "Publish"}
         </Button>
         {live && (
-          <Button size="sm" variant="outline" onClick={() => unpublish.mutate()} disabled={unpublish.isPending}>
+          <Button size="sm" variant="outline" onClick={() => unpublish.mutate()} disabled={disabled || publish.isPending || unpublish.isPending}>
             {unpublish.isPending && <Loader2 className="size-4 animate-spin" />}Unpublish
           </Button>
         )}

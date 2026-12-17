@@ -1,5 +1,10 @@
 # Pellux AI roadmap
 
+## Combined domain publishing
+- [x] Put publish/republish and combined Save domain & publish in Settings → Domains; explain project .app addresses and retain separate DNS/SSL readiness.
+- [x] Verified 19 tests covering combined success, save rejection, partial failure and shared-host isolation; owner-signed-in settings checked at 390px and 1280px without live writes. Build OK.
+- [ ] Enable .app links only after wildcard hosting is verified; public my.pelluxai.app currently returns HTTP 403.
+
 ## Ghdtrade one automatic range
 - [x] Set account-initialization defaults to Auto Price Range on with a 2% band for Ghdtrade one only; preserve manual limits, explicit saved settings and the older bot.
 - [x] Verified 37 trading tests, including 2% persistence, concurrent saves, preserved manual limits and unchanged older bots; build OK. No real orders or bot starts.

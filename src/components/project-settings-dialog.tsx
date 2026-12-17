@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { getPublishState, setProjectDomain, verifyProjectDomain } from "@/lib/project-build.functions";
-import { SITE_URL } from "@/lib/site";
+import { PUBLISH_DOMAIN, PUBLISH_DOMAIN_LIVE, SITE_URL } from "@/lib/site";
 import { SupabaseConnect } from "@/components/supabase-connect";
 import { ProjectAuthSettings } from "@/components/project-auth-settings";
 import { ProjectAiKeySettings } from "@/components/project-ai-key-settings";
@@ -97,9 +97,10 @@ export function ProjectSettingsDialog({
     refetchOnMount: "always",
   });
   const [domain, setDomain] = useState("");
+  const [publishingDomain, setPublishingDomain] = useState(false);
   useEffect(() => {
     if (state.data) setDomain(state.data.customDomain ?? "");
-  }, [state.data]);
+  }, [state.data?.customDomain]);
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["publish-state", projectId] });
 
   const saveDomain = useMutation({
@@ -256,13 +257,23 @@ export function ProjectSettingsDialog({
           </TabsContent>
 
           <TabsContent value="domains" className="space-y-3 pt-3">
-            <p className="text-xs text-muted-foreground">Pellux AI hosts your project at pelluxai.com. Connect your own address below.</p>
-            <div className="flex gap-2">
-              <Input value={domain} placeholder="app.yoursite.com" onChange={(e) => setDomain(e.target.value.toLowerCase().trim())} aria-label="Custom domain" />
-              <Button size="sm" onClick={() => saveDomain.mutate(domain || null)} disabled={saveDomain.isPending || domain === (saved ?? "")}>
+            <div className="space-y-2 rounded-md border border-border p-3 text-xs text-muted-foreground">
+              <p>Manage your projects and publish from pelluxai.com. Each project gets its own unique link name.</p>
+              <p>For example, the link name “my” gives the published address my.{PUBLISH_DOMAIN}. This is a project address, not a separate account dashboard.</p>
+              <p>{PUBLISH_DOMAIN_LIVE ? "Published projects use pelluxai.app. Your own verified domain can serve the same project." : "pelluxai.app addresses are not enabled yet. Use the working pelluxai.com/p/ link shown below until wildcard hosting is verified."}</p>
+              <p>Only the project owner can save a domain or publish. Publishing does not verify DNS or activate an SSL certificate.</p>
+            </div>
+            <div className="flex min-w-0 gap-2">
+              <Input className="min-w-0" value={domain} disabled={publishingDomain || saveDomain.isPending} placeholder="app.yoursite.com" onChange={(e) => setDomain(e.target.value.toLowerCase().trim())} aria-label="Custom domain" />
+              <Button size="sm" onClick={() => saveDomain.mutate(domain || null)} disabled={publishingDomain || state.isLoading || state.isError || saveDomain.isPending || domain === (saved ?? "")}>
                 {saveDomain.isPending && <Loader2 className="size-4 animate-spin" />}Save
               </Button>
             </div>
+            <PublishControls projectId={projectId} projectName={projectName}
+              disabled={saveDomain.isPending || verify.isPending || (domain !== (saved ?? "") && !domain)}
+              onBusyChange={setPublishingDomain}
+              saveDomain={domain && domain !== (saved ?? "") ? () => setProjectDomain({ data: { projectId, domain } }) : undefined}
+            />
 
             {!saved && <p className="rounded-md border border-dashed border-border p-3 text-xs text-muted-foreground">No domain connected yet.</p>}
 
@@ -319,10 +330,10 @@ export function ProjectSettingsDialog({
                 <p className="text-muted-foreground">Keep your email records unchanged.</p>
                 {!live && <p className="text-muted-foreground">The project must be published to show on this domain.</p>}
                 <div className="flex flex-wrap gap-2">
-                  <Button size="sm" variant="outline" onClick={() => verify.mutate()} disabled={verify.isPending}>
+                  <Button size="sm" variant="outline" onClick={() => verify.mutate()} disabled={publishingDomain || saveDomain.isPending || verify.isPending}>
                     {verify.isPending && <Loader2 className="size-4 animate-spin" />}Check DNS
                   </Button>
-                  <Button size="sm" variant="destructive" onClick={() => { if (window.confirm(`Disconnect ${saved} from this project? Visitors will no longer reach it at this address.`)) { setDomain(""); saveDomain.mutate(null); } }} disabled={saveDomain.isPending}>
+                  <Button size="sm" variant="destructive" onClick={() => { if (window.confirm(`Disconnect ${saved} from this project? Visitors will no longer reach it at this address.`)) { setDomain(""); saveDomain.mutate(null); } }} disabled={publishingDomain || verify.isPending || saveDomain.isPending}>
                     {saveDomain.isPending && <Loader2 className="size-4 animate-spin" />}Disconnect domain
                   </Button>
                 </div>
