@@ -5,6 +5,7 @@ import { GHD_PREVIEW_CLIENT } from "./ghd-preview-demo";
 import { myndelyPreviewModules } from "./myndely-preview";
 import { createVibeSavePreview } from "./vibesave-preview";
 import { hasVibeSaveCloud } from "./vibesave-cloud";
+import { NODE_BUILTINS, serverOnlyReplacement } from "./preview-server-stubs";
 
 type File = { path: string; content: string };
 export type CompileResult = { html: string } | { error: string };
@@ -121,6 +122,7 @@ export function compileProject(files: File[], options?: { storage?: PreviewStora
     // Older saved adapters also need a public host: preview gateways reject project-account requests.
     viteEnv["VITE_PELLUX_CLOUD_ORIGIN"] = new URL(options.cloudOrigin).hostname.endsWith(".lovable.app") ? "https://pelluxai.com" : options.cloudOrigin;
   }
+  const startProject = "@tanstack/react-start" in deps;
   const tailwindMajor = Number((deps["tailwindcss"] ?? "").match(/\d+/)?.[0] ?? 0);
   const reactVer = pkgVersion(deps, "react") || "@18";
   const tailwindConfig = ["tailwind.config.ts", "tailwind.config.js"].find((p) => paths.has(p));
@@ -149,6 +151,15 @@ export function compileProject(files: File[], options?: { storage?: PreviewStora
           if (stored && /^(data:|https:\/\/)/.test(stored)) return `${head}${q}${toDataUrl(`export default ${JSON.stringify(stored)};`)}${q}`;
           return `${head}${q}data:text/javascript,export%20default%20%22%22${q}`;
         }
+        if (/\.css\?url$/.test(spec)) {
+          // A stylesheet address has no file to point at in the preview: apply the styles directly and hand back an empty address.
+          const sheet = resolveLocal(spec, from, paths);
+          if (sheet) {
+            queue.push(sheet);
+            (graph[from] ??= []).push(sheet);
+            return `${head}${q}${toDataUrl(`import ${JSON.stringify(PREFIX + sheet)};export default "";`)}${q}`;
+          }
+        }
         const local = resolveLocal(spec, from, paths);
         if (local === undefined) {
           if (/\.(svg|png|jpe?g|gif|webp|ico)$/i.test(spec)) return `${head}${q}data:text/javascript,export%20default%20%22%22${q}`;
@@ -173,6 +184,10 @@ export function compileProject(files: File[], options?: { storage?: PreviewStora
     if (visited.has(p)) continue;
     visited.add(p);
     let src = virtualModules[p] ?? (options?.ghdDemo && p === "src/integrations/supabase/client.ts" ? GHD_PREVIEW_CLIENT : byPath.get(p) ?? "");
+    if (startProject && !(p in virtualModules)) {
+      // A real build strips server-only code from the browser bundle; do the same so server packages never load here.
+      src = serverOnlyReplacement(p, src) ?? src;
+    }
     if (vibesaveDemo && p === "src/components/SignupPage.tsx") {
       src = src
         .replace(/\{\/\* Header \*\/\}[\s\S]*?(?=<div className="bg-zinc-900)/, "")
@@ -242,9 +257,9 @@ export function compileProject(files: File[], options?: { storage?: PreviewStora
   external.add("react");
   const extList = "react,react-dom";
   for (const name of external) {
-    if (name.startsWith("node:")) {
+    if (name.startsWith("node:") || (NODE_BUILTINS.has(name) && !(name in deps))) {
       // Node built-ins (pulled in by server-only files) load esm.sh's browser polyfills instead of failing the whole preview.
-      imports[name] = `https://esm.sh/node/${name.slice(5)}.mjs`;
+      imports[name] = `https://esm.sh/node/${name.replace(/^node:/, "")}.mjs`;
       continue;
     }
     const ver = name === "react" || name === "react-dom" ? reactVer : pkgVersion(deps, name);

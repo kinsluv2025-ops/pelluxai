@@ -56,3 +56,51 @@ describe("preview stylesheet delivery", () => {
     expect(module).toContain('setAttribute("type","text/tailwindcss")');
   });
 });
+describe("server-only code in full-stack projects", () => {
+  function modules(files, dependencies = { "@tanstack/react-start": "1.0.0" }) {
+    const result = compileProject([{ path: "package.json", content: JSON.stringify({ dependencies }) }, ...files]);
+    if ("error" in result) throw new Error(result.error);
+    const imports = JSON.parse(result.html.match(/<script type="importmap">(.*?)<\/script>/)[1]).imports;
+    const read = (path) => decodeURIComponent(imports["@pellux-src/" + path].split(",").slice(1).join(","));
+    return { imports, read };
+  }
+  const main = { path: "src/main.tsx", content: 'import { play } from "./lib/game.functions"; import { Route } from "./routes/mcp"; import { deal } from "./lib/cards.server"; console.log(play, Route, deal);' };
+  const files = [
+    main,
+    { path: "src/lib/game.functions.ts", content: 'import { createServerFn } from "@tanstack/react-start";\nimport crypto from "crypto";\nimport { deal } from "./cards.server";\nexport const play = createServerFn({ method: "POST" }).handler(async () => deal(crypto.randomUUID()));' },
+    { path: "src/lib/cards.server.ts", content: 'import postgres from "postgres";\nexport type Card = string;\nexport async function deal(id: string) { return postgres(id); }\nexport default deal;' },
+    { path: "src/routes/mcp.ts", content: 'import { createFileRoute } from "@tanstack/react-router";\nimport mcp from "@lovable.dev/mcp-js";\nexport const Route = createFileRoute("/mcp")({ server: { handlers: { ANY: mcp } } });' },
+  ];
+  it("keeps server packages out of the preview while keeping every imported name", () => {
+    const { imports, read } = modules(files);
+    expect(Object.keys(imports)).not.toContain("postgres");
+    expect(Object.keys(imports)).not.toContain("crypto");
+    expect(Object.keys(imports)).not.toContain("@lovable.dev/mcp-js");
+    expect(read("src/lib/game.functions.ts")).toContain("export const play =");
+    expect(read("src/lib/cards.server.ts")).toContain("export const deal =");
+    expect(read("src/lib/cards.server.ts")).toContain("export default");
+    expect(read("src/routes/mcp.ts")).toContain('createFileRoute("/mcp")({})');
+  });
+  it("leaves page routes and mixed helper files untouched", () => {
+    const { read } = modules([
+      { path: "src/main.tsx", content: 'import "./routes/index"; import "./lib/mixed.functions";' },
+      { path: "src/routes/index.tsx", content: 'import { createFileRoute } from "@tanstack/react-router";\nexport const Route = createFileRoute("/")({ component: () => <p>Home page</p> });' },
+      { path: "src/lib/mixed.functions.ts", content: 'import { createServerFn } from "@tanstack/react-start";\nexport const LIMIT = 5;\nexport const load = createServerFn().handler(async () => 1);' },
+    ]);
+    expect(read("src/routes/index.tsx")).toContain("Home page");
+    expect(read("src/lib/mixed.functions.ts")).toContain("LIMIT = 5");
+  });
+  it("does not change projects without a server", () => {
+    const { imports, read } = modules(files, { react: "18.3.1" });
+    expect(read("src/lib/cards.server.ts")).toContain("postgres(id)");
+    expect(imports["crypto"]).toBe("https://esm.sh/node/crypto.mjs");
+  });
+  it("applies a stylesheet imported as an address instead of linking to a missing file", () => {
+    const { read } = modules([
+      { path: "src/main.tsx", content: 'import css from "./styles.css?url"; console.log(css);' },
+      { path: "src/styles.css", content: "body{color:red}" },
+    ]);
+    expect(decodeURIComponent(read("src/main.tsx"))).toContain('export default "";');
+    expect(read("src/styles.css")).toContain("color:red");
+  });
+});

@@ -505,7 +505,8 @@
 ## Giftedhands migration
 - [x] Imported all 471 original files and four branding assets into owner-verified Giftedhands (d50523a3-f079-42ef-af9f-1121fd43bf90), plus two hosting entry files; all 473 saved files match readback. Original app and contracts unchanged.
 - [x] Security check on the Pellux copy: 10 flagged lines cleared (chart styles and theme start-up no longer use raw HTML; server-side reads of the admin key name are no longer counted). Shield count not viewed in the signed-in editor.
-- [ ] Launch blocked: browser test reaches the imported project, but server-only crypto imports fail (esm.sh/crypto returns 404). Static Pellux project compilation stubs createServerFn, so publishing now would not run wallet services. Requires full server hosting or service migration; left unpublished.
+- [x] Editor preview fixed: server-only parts are left out of the preview as a real build would; home, Swap, Staking, Games, Terms and Sign in pages render in the editor.
+- [ ] Launch still blocked: wallet services, games and other server features need the project's own server, which Pellux static hosting does not run; left unpublished.
 - [ ] Private accounts/records, wallet swaps, staking, games and Admin remain unverified; require source-project record exports and working server services. No private source records read, no funds moved and no contracts deployed.
 
 ## Builder spec check (items 1–6 from the owner's list)
