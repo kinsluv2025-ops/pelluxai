@@ -19,11 +19,21 @@ describe("admin database key check", () => {
   });
   it("still flags the admin key in files that reach the browser", () => {
     expect(service("src/lib/client.ts", "const k = import.meta.env.VITE_SUPABASE_SERVICE_ROLE_KEY;")).toBe(1);
+    expect(service("src/routes/api/hook.ts", "const k = process.env.SUPABASE_SERVICE_ROLE_KEY; const role = 'service_role';")).toBe(1);
     expect(service("src/server.config.ts", "const role = 'service_role';")).toBe(1);
     expect(service("index.html", "<script>var service_role = 'x'</script>")).toBe(1);
   });
   it("still flags real secret keys inside server-only files", () => {
     const hits = securityScan([{ path: "src/lib/pay.server.ts", content: "const k = 'sk_live_" + "a".repeat(24) + "';" }], true);
     expect(hits.map((i) => i.label)).toEqual(["Stripe secret key"]);
+  });
+});
+
+describe("server environment reads of the admin key name", () => {
+  it("are not counted, in any file", () => {
+    expect(service("src/routes/email/unsubscribe.ts", "const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY")).toBe(0);
+    expect(service("src/routes/lovable/email/queue/process.ts", "const k = process.env['SUPABASE_SERVICE_ROLE_KEY']")).toBe(0);
+    expect(service("src/routes/api/public/hooks/x.ts", 'const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";')).toBe(0);
+    expect(service("src/routes/api/x.ts", "const a = process.env.SUPABASE_SERVICE_ROLE_KEY, b = process.env.SUPABASE_SERVICE_ROLE_KEY;")).toBe(0);
   });
 });

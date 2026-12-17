@@ -91,6 +91,13 @@ export function isServerOnlyPath(path: string): boolean {
   return /\.sql$/i.test(path) || /\.server\.[cm]?[jt]sx?$/.test(path) || path.startsWith("supabase/functions/");
 }
 
+/** Reading the admin key's name from the server environment exposes nothing: browsers have no such value. */
+const SERVER_ENV_READ = /process\.env(?:\.[A-Z0-9_]+|\[["'][A-Z0-9_]+["']\])|Deno\.env\.get\(["'][A-Z0-9_]+["']\)/g;
+export function isServerEnvRead(text: string): boolean {
+  const rest = text.replace(SERVER_ENV_READ, "");
+  return rest !== text && !/service_role/i.test(rest);
+}
+
 export function securityScan(files: HealthFile[], deep = false): SecurityIssue[] {
   const rules = deep ? SECRET_RULES : SECRET_RULES.filter((r) => r.severity === "high");
   const issues: SecurityIssue[] = [];
@@ -100,7 +107,7 @@ export function securityScan(files: HealthFile[], deep = false): SecurityIssue[]
     const serverOnly = isServerOnlyPath(f.path);
     lines.forEach((text, i) => {
       for (const r of rules)
-        if (r.re.test(text) && !(r.id === "service" && serverOnly) && !(r.id === "html" && isSafeHtmlAssignment(lines, i)))
+        if (r.re.test(text) && !(r.id === "service" && (serverOnly || isServerEnvRead(text))) && !(r.id === "html" && isSafeHtmlAssignment(lines, i)))
           issues.push({ path: f.path, line: i + 1, label: r.label, severity: r.severity, explain: r.explain, excerpt: maskSecrets(text.trim()).slice(0, 160) });
     });
   }
