@@ -20,7 +20,7 @@ import {
   unpublishProject,
   verifyProjectDomain,
 } from "@/lib/project-build.functions";
-import { SITE_URL } from "@/lib/site";
+import { PUBLISH_DOMAIN, PUBLISH_DOMAIN_LIVE, SITE_URL, publishedAppUrl } from "@/lib/site";
 
 function toSlug(name: string) {
   return (
@@ -49,8 +49,9 @@ export function PublishProjectDialog({ projectId, projectName }: { projectId: st
 
   const live = state.data?.isPublished;
   const shownSlug = state.data?.slug ?? slug;
-  const url = `https://${shownSlug}.pelluxai.app`;
-  const fallbackUrl = `${SITE_URL}/p/${shownSlug}`;
+  const url = publishedAppUrl(shownSlug);
+  // The other address for the same project; shown only once pelluxai.app is switched on.
+  const fallbackUrl = PUBLISH_DOMAIN_LIVE ? `${SITE_URL}/p/${shownSlug}` : null;
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["publish-state", projectId] });
 
   const publish = useMutation({
@@ -107,14 +108,14 @@ export function PublishProjectDialog({ projectId, projectName }: { projectId: st
           <label className="block text-xs text-muted-foreground">
             Website address
             <div className="mt-1 flex items-center overflow-hidden rounded-md border border-input bg-background focus-within:ring-1 focus-within:ring-ring">
-              <span className="pl-3 text-xs text-muted-foreground">https://</span>
+              <span className="pl-3 text-xs text-muted-foreground">{PUBLISH_DOMAIN_LIVE ? "https://" : `${SITE_URL.replace("https://", "")}/p/`}</span>
               <input
                 value={slug}
                 onChange={(e) => setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))}
                 aria-label="Website address"
                 className="min-w-0 flex-1 bg-transparent px-1 py-2 text-sm text-foreground outline-none"
               />
-              <span className="pr-3 text-xs text-muted-foreground">.pelluxai.app</span>
+              {PUBLISH_DOMAIN_LIVE && <span className="pr-3 text-xs text-muted-foreground">.{PUBLISH_DOMAIN}</span>}
             </div>
           </label>
           {live && (
@@ -138,9 +139,11 @@ export function PublishProjectDialog({ projectId, projectName }: { projectId: st
                 <a href={url} target="_blank" rel="noreferrer">Visit</a>
               </Button>
             </div>
-            <p className="text-[11px] text-muted-foreground">
-              Also works at <a href={fallbackUrl} target="_blank" rel="noreferrer" className="underline">{fallbackUrl.replace("https://", "")}</a>
-            </p>
+            {fallbackUrl && (
+              <p className="text-[11px] text-muted-foreground">
+                Also works at <a href={fallbackUrl} target="_blank" rel="noreferrer" className="underline">{fallbackUrl.replace("https://", "")}</a>
+              </p>
+            )}
             </div>
           )}
           <div className="flex gap-2">

@@ -61,7 +61,16 @@ export default {
       // because the hosting edge strips forwarding headers. Restore the path and
       // carry the host as the usual (still untrusted) forwarding header.
       const cd = /^\/__cd\/([a-z0-9.-]{1,253})(\/.*)?$/i.exec(u.pathname);
-      if (cd && /^(www\.)?pelluxai\.com$/.test(u.hostname)) {
+      // The main site and builder live on pelluxai.com only: the bare publish
+      // domain (pelluxai.app / www) sends visitors there, however it arrives.
+      const { publishDomainRedirect } = await import("./lib/site");
+      const cdOnMain = cd && /^(www\.)?pelluxai\.com$/.test(u.hostname);
+      const toMain = publishDomainRedirect(u.hostname, u.pathname + u.search)
+        ?? (cdOnMain ? publishDomainRedirect(cd[1] ?? "", (cd[2] || "/") + u.search) : null);
+      if (toMain) {
+        return new Response(null, { status: request.method === "GET" || request.method === "HEAD" ? 301 : 308, headers: { location: toMain, "cache-control": "no-store" } });
+      }
+      if (cdOnMain) {
         u.pathname = cd[2] || "/";
         const headers = new Headers(request.headers);
         headers.set("x-custom-domain", (cd[1] ?? "").toLowerCase());

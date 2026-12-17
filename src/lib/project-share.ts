@@ -1,3 +1,4 @@
+import { publishedAppUrl } from "./site";
 export type ShareProject = { id: string; name: string; description: string | null; banner_url: string | null; icon_url: string | null; published_slug: string | null; custom_domain: string | null; custom_domain_verified: boolean | null };
 const escape = (value: string) => value.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c);
 
@@ -7,7 +8,7 @@ export function applyProjectShare(html: string, project: ShareProject): string {
   const image = project.banner_url || project.icon_url;
   if (!description && !image) return html;
   const url = project.custom_domain && project.custom_domain_verified
-    ? `https://${project.custom_domain}/` : `https://pelluxai.com/p/${project.published_slug}`;
+    ? `https://${project.custom_domain}/` : publishedAppUrl(project.published_slug ?? "");
   const imageUrl = image ? `https://pelluxai.com/api/public/project-share-image/${project.id}` : null;
   const tags: [string, string, string][] = [
     ['property', 'og:title', project.name], ['property', 'og:type', 'website'],

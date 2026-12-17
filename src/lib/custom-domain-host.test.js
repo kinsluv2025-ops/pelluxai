@@ -30,6 +30,17 @@ describe("Cloudflare custom-domain forwarding", () => {
       expect(customDomainTarget(new Request("https://pelluxai.com/", { headers: { "x-custom-domain": host } }))).toBeNull();
     }
   });
+  it("accepts a forwarded published-app address under pelluxai.app and refuses other Pellux names", () => {
+    const forwardedTo = (host) => customDomainTarget(new Request("https://pelluxai.com/", { headers: { "x-custom-domain": host } }));
+    expect(forwardedTo("myapp.pelluxai.app")).toEqual({ host: "myapp.pelluxai.app", forwarded: true });
+    for (const host of ["pelluxai.app", "www.pelluxai.app", "a.b.pelluxai.app", "ai.gateway.pelluxai.app", "myapp.pelluxai.com"]) expect(forwardedTo(host)).toBeNull();
+  });
+  it("serves a published app on its pelluxai.app address in an isolated sandbox", async () => {
+    const res = await serveCustomDomain(new Request("https://pelluxai.com/", { headers: { "x-custom-domain": "myapp.pelluxai.app" } }));
+    expect(res.status).toBe(200);
+    expect(mocks.eq).toHaveBeenCalledWith("published_slug", "myapp");
+    expect(res.headers.get("content-security-policy")).not.toContain("allow-same-origin");
+  });
   it("ignores forwarding headers on a real custom domain", () => {
     expect(customDomainTarget(new Request("https://vibesave.xyz/", { headers: { "x-custom-domain": "nameydm.com" } }))).toEqual({ host: "vibesave.xyz", forwarded: false });
   });

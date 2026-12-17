@@ -5,7 +5,7 @@ import { Copy, ExternalLink, Globe, Loader2, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { getPublishState, publishProject, unpublishProject } from "@/lib/project-build.functions";
-import { SITE_URL } from "@/lib/site";
+import { PUBLISH_DOMAIN, PUBLISH_DOMAIN_LIVE, SITE_URL, publishedAppUrl } from "@/lib/site";
 
 function toSlug(name: string) {
   return name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "my-app";
@@ -20,7 +20,7 @@ export function PublishControls({ projectId, projectName }: { projectId: string;
   const savedSlug = state.data?.slug ?? toSlug(projectName);
   const [slug, setSlug] = useState(savedSlug);
   useEffect(() => setSlug(savedSlug), [savedSlug]);
-  const url = `${SITE_URL}/p/${savedSlug}`;
+  const url = publishedAppUrl(savedSlug);
   const changed = slug !== savedSlug;
 
   const publish = useMutation({
@@ -54,8 +54,9 @@ export function PublishControls({ projectId, projectName }: { projectId: string;
       <label className="block space-y-1">
         <span className="text-xs text-muted-foreground">Link name</span>
         <div className="flex items-center gap-1 text-xs">
-          <span className="shrink-0 text-muted-foreground">{SITE_URL.replace("https://", "")}/p/</span>
+          {!PUBLISH_DOMAIN_LIVE && <span className="shrink-0 text-muted-foreground">{SITE_URL.replace("https://", "")}/p/</span>}
           <Input aria-label="Link name" value={slug} maxLength={48} className="h-8" onChange={(e) => setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))} />
+          {PUBLISH_DOMAIN_LIVE && <span className="shrink-0 text-muted-foreground">.{PUBLISH_DOMAIN}</span>}
         </div>
       </label>
       {live && when && <p className="text-xs text-muted-foreground">Last published {when}</p>}

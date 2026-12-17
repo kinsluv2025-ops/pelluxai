@@ -1,5 +1,6 @@
 import { publishedSandbox } from "./published-sandbox";
 import { canonicalRedirect } from "./domain-canonical";
+import { publishSubdomain } from "./site";
 const OWN_HOSTS = /(^|\.)(lovable\.app|lovable\.dev|lovableproject\.com)$|^(www\.)?pelluxai\.(com|app)$|^localhost$|^127\./;
 const RESERVED_SUBS = new Set(["www", "api", "app", "admin", "mail", "docs"]);
 const dnsCheckTimes = new Map<string, number>();
@@ -34,7 +35,8 @@ export function customDomainTarget(request: Request): { host: string; forwarded:
   const host = (custom ?? forwarded ?? "").toLowerCase();
   if (custom !== null && forwarded !== null && custom.toLowerCase() !== forwarded.toLowerCase()) return null;
   if (host.length > 253 || !/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(host)) return null;
-  if (OWN_HOSTS.test(host) || /\.pelluxai\.(com|app)$/.test(host)) return null;
+  // Published apps arrive forwarded as <link-name>.pelluxai.app; every other Pellux name is refused.
+  if (OWN_HOSTS.test(host) || (/\.pelluxai\.(com|app)$/.test(host) && !publishSubdomain(host))) return null;
   return { host, forwarded: true };
 }
 

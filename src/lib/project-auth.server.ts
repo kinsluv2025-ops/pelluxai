@@ -286,8 +286,8 @@ export async function sendProjectWelcome(projectId: string, acct: any) {
       .select("name, published_slug, is_published")
       .eq("id", projectId)
       .maybeSingle();
-    const { SITE_URL } = await import("@/lib/site");
-    const appUrl = p?.is_published && p?.published_slug ? `${SITE_URL}/p/${p.published_slug}` : undefined;
+    const { publishedAppUrl } = await import("@/lib/site");
+    const appUrl = p?.is_published && p?.published_slug ? publishedAppUrl(p.published_slug) : undefined;
     const name = typeof acct.display_name === "string" && acct.display_name ? acct.display_name.split(" ")[0] : undefined;
     const { sendTemplateEmail } = await import("@/lib/email-templates/send-email");
     await sendTemplateEmail("project-welcome", acct.email, {

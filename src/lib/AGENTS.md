@@ -47,3 +47,4 @@
 - Only the "Create empty project" path passes `starter: true` to seed `starter-template.ts`; imports and AI generation bring their own files, so starter files never mix into moved projects. Text for generated apps spells `import.meta` + `.env` in parts, because this app's build replaces the literal with Pellux's own values.
 
 - Start-project previews swap server-only files, pure server-function files and handler-only routes for same-named stand-ins (preview-server-stubs.ts), mirroring what a real build strips; project files stay unchanged.
+- Published-app addresses come only from `publishedAppUrl` in `site.ts` (`PUBLISH_DOMAIN`, gated by `PUBLISH_DOMAIN_LIVE`); forwarded hosts accept just single-level `<link-name>.pelluxai.app`, and bare/www pelluxai.app redirect to pelluxai.com, so the main site and sign-in stay on one origin.
