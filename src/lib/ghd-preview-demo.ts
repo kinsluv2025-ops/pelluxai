@@ -32,6 +32,10 @@ export const supabase={from,channel:()=>channel,removeChannel(){},rpc:async()=>(
  const state=read();
  if(name.endsWith("/start")||name.endsWith("/stop")){state.config={...state.config,is_running:String(name.endsWith("/start"))};write(state)}
  if(name==="proxy-ip-check")return {data:{ok:false,error:"No live proxy in demo preview"},error:null};
+ const action=options?.body?.action;
+ if(name==="bot-control"&&action==="get-config")return {data:{config:state.config,hasKeys:true,keys:{apiKey:"demo…demo",secretSaved:true,savedAt:null},openOrders:2},error:null};
+ if(name==="bot-control"&&action==="test-keys")return {data:{ok:true,message:"Demo preview — LBank is not contacted"},error:null};
+ if(name==="bot-control"&&action==="flow-stats")return {data:{sample:true,hours:options.body.hours||24,openOrders:2,summary:{checks_ok:3,checks_failed:1,starts:2,stops:1,runs:120,orders_accepted:214,orders_rejected:26,orders_cancelled:190,cancel_failed:2,orders_closed:22,reasons:[{reason:"Sample: insufficient balance",count:21},{reason:"Sample: price out of range",count:5}]},events:[{id:"s1",at:new Date(Date.now()-120000).toISOString(),kind:"rejected",ok:false,detail:"Sample: sell at 0.01002: insufficient balance"},{id:"s2",at:new Date(Date.now()-900000).toISOString(),kind:"start",ok:true,detail:""},{id:"s3",at:new Date(Date.now()-960000).toISOString(),kind:"check",ok:true,detail:"Sample: LBank accepted the key"},{id:"s4",at:new Date(Date.now()-3600000).toISOString(),kind:"stop",ok:true,detail:""}]},error:null};
  if(name==="bot-tick")return {data:{results:[{skipped:"Demo preview — no live orders placed"}]},error:null};
  if(name==="lbank-balance")return {data:options?.body?.health?{status:"ok"}:{ok:true,symbol:state.config.symbol,base:"GHD",quote:"USDT",price:0.01,bid:0.00998,ask:0.01002,qty:10,baseFree:10000,quoteFree:1000,canBuy:true,canSell:true,priceSource:"demo"},error:null};
  return {data:{success:true,is_running:state.config.is_running==="true",running:state.config.is_running==="true",balances:{USDT:1000,GHD:10000},status:"demo",symbol:state.config.symbol},error:null};

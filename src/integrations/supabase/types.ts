@@ -2126,6 +2126,10 @@ export type Database = {
         Args: { _amount: number; _user_id: string }
         Returns: number
       }
+      project_fn_flow_summary: {
+        Args: { _account_id: string; _hours?: number; _project_id: string }
+        Returns: Json
+      }
       project_fn_volume_hourly: {
         Args: {
           _account_id: string

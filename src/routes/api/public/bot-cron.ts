@@ -13,7 +13,7 @@ export const Route = createFileRoute("/api/public/bot-cron")({
         if (!k?.token || k.token !== key) return Response.json({ error: "unauthorized" }, { status: 401 });
 
         const lb = await import("@/lib/lbank.server");
-        const { runTick } = await import("@/lib/bot-tick.server");
+        const { runTick, runStoppedCleanup } = await import("@/lib/bot-tick.server");
         const { data: running } = await (db as any)
           .from("project_fn_config").select("project_id, account_id")
           .eq("config_key", "is_running").eq("config_value", "true");
@@ -34,13 +34,29 @@ export const Route = createFileRoute("/api/public/bot-cron")({
             summary.push({ project: scope.project_id, ok: false });
           }
         }
+        // Bots that were switched off may still have their own orders open on LBank: cancel those too.
+        const { data: pending } = await (db as any)
+          .from("project_fn_config").select("project_id, account_id")
+          .eq("config_key", "open_orders").neq("config_value", "[]").limit(50);
+        let cleaned = 0;
+        for (const scope of pending ?? []) {
+          try {
+            const { data } = await (db as any).from("project_fn_config").select("config_key, config_value").match(scope);
+            const cfg: Record<string, string> = {};
+            (data ?? []).forEach((r: any) => (cfg[r.config_key] = r.config_value));
+            const r: any = await runStoppedCleanup(db, lb, scope, cfg);
+            if (r.cleanup) cleaned++;
+          } catch (e) {
+            console.error("[bot-cron] cleanup", e instanceof Error ? e.name : "error");
+          }
+        }
         let jobs = 0;
         try { jobs = await (await import("@/lib/app-cron.server")).runDueAppJobs(db); } catch { console.error("[app-cron] failed"); }
         let alertEmails = 0;
         try { alertEmails = await (await import("@/lib/notify.server")).sendPendingNotificationEmails(); } catch { console.error("[notify-cron] failed"); }
         let videos = 0;
         try { videos = await (await import('@/lib/video-jobs.server')).refreshPendingVideos(db); } catch { console.error('[video-cron] failed'); }
-        return Response.json({ ran: summary.length, summary, jobs, alertEmails, videos });
+        return Response.json({ ran: summary.length, summary, cleaned, jobs, alertEmails, videos });
       },
     },
   },

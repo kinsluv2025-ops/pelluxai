@@ -14,7 +14,7 @@ const NAMES = ["bot-control", "bot-tick", "lbank-balance", "mail-store", "app-ad
 const SECRET_KEYS = new Set(["lbank_api_key", "lbank_secret_key", "api_key", "secret_key", "supabase_key", "vps_api_key"]);
 const body = z
   .object({
-    action: z.enum(["status", "start", "stop", "balance", "get-config", "set-config", "get-stats", "test-keys", "volume-hourly", "get-state", "set-state", "whoami", "visits", "tags-get", "tags-stats", "tags-check", "tags-networks-save", "tags-save", "tags-file", "socials-get", "socials-save", "pages-get", "pages-save", "adsense-readiness", "install-get", "install-save", "apps-get", "apps-save", "list-users", "get-payments", "set-payments", "set-password", "query", "get-plan", "resend-status", "resend-save", "resend-clear", "resend-test", "resend-verify", "mail-send", "mail-list", "mbx-create", "mbx-list", "mbx-delete", "mbx-password", "mbx-login", "mbx-logout", "mbx-messages", "mbx-send", "mail-alias-list", "mail-alias-save", "mail-alias-delete", "mail-logs", "mail-domain-list", "mail-domain-save", "mail-domain-check", "mail-domain-delete", "account-settings", "account-save", "mail-billing", "mail-checkout", "mail-portal", "mbx-settings", "mbx-settings-save", "mbx-recovery", "mbx-forgot", "mbx-reset", "mbx-change-password"]).optional(),
+    action: z.enum(["status", "start", "stop", "balance", "get-config", "set-config", "get-stats", "flow-stats", "test-keys", "volume-hourly", "get-state", "set-state", "whoami", "visits", "tags-get", "tags-stats", "tags-check", "tags-networks-save", "tags-save", "tags-file", "socials-get", "socials-save", "pages-get", "pages-save", "adsense-readiness", "install-get", "install-save", "apps-get", "apps-save", "list-users", "get-payments", "set-payments", "set-password", "query", "get-plan", "resend-status", "resend-save", "resend-clear", "resend-test", "resend-verify", "mail-send", "mail-list", "mbx-create", "mbx-list", "mbx-delete", "mbx-password", "mbx-login", "mbx-logout", "mbx-messages", "mbx-send", "mail-alias-list", "mail-alias-save", "mail-alias-delete", "mail-logs", "mail-domain-list", "mail-domain-save", "mail-domain-check", "mail-domain-delete", "account-settings", "account-save", "mail-billing", "mail-checkout", "mail-portal", "mbx-settings", "mbx-settings-save", "mbx-recovery", "mbx-forgot", "mbx-reset", "mbx-change-password"]).optional(),
     state: z.string().max(1_500_000).optional(),
     hours: z.number().int().min(1).max(720).optional(),
     filled: z.boolean().optional(),
@@ -599,13 +599,27 @@ export const Route = createFileRoute("/api/public/project-fn/$projectId/$name")(
 
           if (name === "bot-control") {
             const action = input.action ?? "status";
+            const bt = await import("@/lib/bot-tick.server");
+            // Monitoring trail for the Admin page: connection checks, starts and stops. Never holds keys.
+            const logEvent = async (kind: "check" | "start" | "stop", data: Record<string, unknown> = {}) => {
+              const { error } = await (db as any).from("project_fn_stats").insert({ ...scope, kind, data });
+              if (error) console.error("[project-fn] event log failed", kind);
+            };
+            const logRunChange = async (next: string | undefined) => {
+              if (next !== "true" && next !== "false") return;
+              if ((cfg.is_running === "true") === (next === "true")) return;
+              await logEvent(next === "true" ? "start" : "stop", { symbol });
+            };
             if (action === "status") return json({ running: cfg.is_running === "true", cloudRunner: true, lastCloudTick: cfg.last_cloud_tick ?? null });
             if (action === "get-config") {
-              const safe = Object.fromEntries(Object.entries(cfg).filter(([k]) => !SECRET_KEYS.has(k)));
-              return json({ config: safe, hasKeys });
+              const safe = Object.fromEntries(Object.entries(cfg).filter(([k]) => !SECRET_KEYS.has(k) && !bt.RUNNER_KEYS.has(k)));
+              const { data: saved } = await (db as any).from("project_fn_config").select("updated_at").match({ ...scope, config_key: "lbank_api_key" }).maybeSingle();
+              // Only a short preview of the key ever leaves the server; the secret is reported as saved or not.
+              const keys = { apiKey: bt.keyPreview(cfg.lbank_api_key), secretSaved: !!cfg.lbank_secret_key, savedAt: cfg.lbank_api_key ? saved?.updated_at ?? null : null };
+              return json({ config: safe, hasKeys, keys, openOrders: bt.parseTracked(cfg.open_orders).length });
             }
             if (action === "get-stats") {
-              const { data, error } = await (db as any).from("project_fn_stats").select("id, created_at, data").match(scope).order("created_at", { ascending: false }).limit(100);
+              const { data, error } = await (db as any).from("project_fn_stats").select("id, created_at, data").match(scope).eq("kind", "tick").order("created_at", { ascending: false }).limit(100);
               if (error) throw error;
               return json({ stats: (data ?? []).map((row: any) => ({ id: row.id, timestamp: row.created_at, position: 0, pnl: 0, spread: 0, status: "tick", buy_price: Number(row.data?.results?.find((r: any) => r.type === "buy")?.price) || null, sell_price: Number(row.data?.results?.find((r: any) => r.type === "sell")?.price) || null })) });
             }
@@ -617,26 +631,61 @@ export const Route = createFileRoute("/api/public/project-fn/$projectId/$name")(
               if (error) throw error;
               return json({ rows: (data ?? []).map((r: any) => ({ hour: r.hour, side: r.side, qty: Number(r.qty), notional: Number(r.notional), trade_count: Number(r.trade_count) })) });
             }
+            if (action === "flow-stats") {
+              const hours = Math.max(1, Math.min(720, Number((input as any).hours) || 24));
+              const { data: summary, error } = await (db as any).rpc("project_fn_flow_summary", { _project_id: scope.project_id, _account_id: scope.account_id, _hours: hours });
+              if (error) throw error;
+              const since = new Date(Date.now() - hours * 3_600_000).toISOString();
+              const base = () => (db as any).from("project_fn_stats").select("id, created_at, kind, data").match(scope).gte("created_at", since).order("created_at", { ascending: false });
+              const [ev, rej] = await Promise.all([
+                base().in("kind", ["check", "start", "stop", "cleanup"]).limit(20),
+                base().eq("kind", "tick").contains("data", { results: [{ ok: false }] }).limit(10),
+              ]);
+              if (ev.error) throw ev.error;
+              if (rej.error) throw rej.error;
+              const events = [
+                ...(ev.data ?? []).map((r: any) => ({
+                  id: r.id, at: r.created_at, kind: r.kind,
+                  ok: r.kind === "check" ? r.data?.ok === true : r.kind === "cleanup" ? !(r.data?.cleanup?.failed > 0) : true,
+                  detail: r.kind === "check" ? (r.data?.ok === true ? "LBank accepted the key" : String(r.data?.error ?? "LBank refused the key").slice(0, 200))
+                    : r.kind === "cleanup" ? `Cancelled ${Number(r.data?.cleanup?.cancelled) || 0}, could not cancel ${Number(r.data?.cleanup?.failed) || 0}` : "",
+                })),
+                ...(rej.data ?? []).flatMap((r: any) => (Array.isArray(r.data?.results) ? r.data.results : [])
+                  .filter((x: any) => x?.type && x.ok === false)
+                  .map((x: any, i: number) => ({ id: `${r.id}:${i}`, at: r.created_at, kind: "rejected", ok: false, detail: `${String(x.type)} at ${String(x.price)}: ${String(x.msg || `LBank error ${x.code ?? "unknown"}`).slice(0, 160)}` }))),
+              ].sort((a, b) => (a.at < b.at ? 1 : -1)).slice(0, 25);
+              return json({ hours, summary: summary ?? {}, events, openOrders: bt.parseTracked(cfg.open_orders).length });
+            }
             if (action === "set-config") {
-              await setCfg((input.config ?? {}) as Record<string, string>);
+              const vals = Object.fromEntries(Object.entries((input.config ?? {}) as Record<string, string>).filter(([k]) => !bt.RUNNER_KEYS.has(k)));
+              await setCfg(vals);
+              await logRunChange(vals["is_running"]);
               return json({ ok: true });
             }
             if (action === "test-keys") {
               if (!hasKeys) return json({ ok: false, error: "No LBank API key and secret are saved yet." });
+              if (limited(`${projectId}:${user.id}:test-keys`, 6)) return json({ ok: false, error: "Too many checks. Wait a minute and try again." }, 429);
               try {
                 const r = await lb.lbankSignedPost("/v2/user_info.do", cfg.lbank_api_key, cfg.lbank_secret_key, {}, lb.proxyFromConfig(cfg));
                 if (r?.result === false || r?.error_code) {
                   const code = r?.error_code ?? null;
                   const msg = String(r?.msg ?? r?.message ?? "").slice(0, 200);
-                  return json({ ok: false, code, error: `LBank rejected the keys (error ${code ?? "unknown"})${msg ? `: ${msg}` : ""}` });
+                  const error = `LBank rejected the keys (error ${code ?? "unknown"})${msg ? `: ${msg}` : ""}`;
+                  await logEvent("check", { ok: false, code, error });
+                  return json({ ok: false, code, error });
                 }
+                await logEvent("check", { ok: true });
                 return json({ ok: true, message: "Connected" });
               } catch (e: any) {
-                return json({ ok: false, error: `Could not reach LBank: ${String(e?.name === "TimeoutError" ? "request timed out" : e?.message ?? "network error").slice(0, 200)}` });
+                const error = `Could not reach LBank: ${String(e?.name === "TimeoutError" ? "request timed out" : e?.message ?? "network error").slice(0, 200)}`;
+                await logEvent("check", { ok: false, error });
+                return json({ ok: false, error });
               }
             }
             if (action === "balance") return hasKeys ? json(await balances(cfg)) : json({ error: "missing_api_keys" }, 400);
+            if (action !== "start" && action !== "stop") return json({ error: "unknown_action" }, 400);
             await setCfg({ is_running: action === "start" ? "true" : "false" });
+            await logRunChange(action === "start" ? "true" : "false");
             return json({ running: action === "start", message: `Bot ${action === "start" ? "started" : "stopped"}.` });
           }
 

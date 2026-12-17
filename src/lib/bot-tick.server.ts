@@ -1,6 +1,17 @@
 // One market-making step for a single project account. Shared by the bot-tick route and the cron runner.
 type Scope = { project_id: string; account_id: string };
 type Lb = typeof import("@/lib/lbank.server");
+type Cfg = Record<string, string | undefined>;
+
+/** An order this bot placed and has not yet seen closed: id, pair, side, price and when it was placed. */
+export type Tracked = { id: string; s: string; t: string; p: string; at: number };
+type Side = "buy" | "sell";
+
+const MINUTE = 60_000;
+const DAY = 24 * 60 * MINUTE;
+const MAX_TRACKED = 300;
+/** Settings the runner itself keeps; the Admin page can neither read nor overwrite them. */
+export const RUNNER_KEYS = new Set(["open_orders", "follow_coin_baseline_price", "follow_coin_baseline_ts"]);
 
 export function decimalsFor(price: number, configured?: string) {
   const n = parseInt(configured ?? "", 10);
@@ -21,6 +32,20 @@ export function orderQty(cfg: any, rand = Math.random) {
   return 0;
 }
 
+/**
+ * Safe price range. With "Auto-follow Market Price" on it is the live price ± the band percent;
+ * otherwise the Minimum/Maximum Safe Price the owner typed (0 = no limit on that side).
+ */
+export function priceRange(price: number, cfg: Cfg) {
+  if (cfg["auto_price_range"] === "true") {
+    const band = Math.max(1, Math.min(90, parseFloat(cfg["auto_price_band_pct"] || "25") || 25));
+    return { lo: price * (1 - band / 100), hi: price * (1 + band / 100), auto: true };
+  }
+  const lo = parseFloat(cfg["min_price"] || "");
+  const hi = parseFloat(cfg["max_price"] || "");
+  return { lo: lo > 0 ? lo : 0, hi: hi > 0 ? hi : 0, auto: false };
+}
+
 export function quotePrices(price: number, cfg: any) {
   // Target spread stays inside the admin's min/max spread (all in percent), then a hard safety range.
   let pct = parseFloat(cfg.spread_pct || "0.2");
@@ -31,8 +56,7 @@ export function quotePrices(price: number, cfg: any) {
   if (maxPct > 0) pct = Math.min(pct, maxPct);
   const spread = Math.min(Math.max(pct / 100, 0.0005), 0.05);
   const dp = decimalsFor(price, cfg.price_decimals);
-  const lo = parseFloat(cfg.min_price || "");
-  const hi = parseFloat(cfg.max_price || "");
+  const { lo, hi } = priceRange(price, cfg);
   const clamp = (p: number) => {
     let v = p;
     if (lo > 0) v = Math.max(v, lo);
@@ -46,28 +70,192 @@ export function quotePrices(price: number, cfg: any) {
   };
 }
 
-export async function runTick(db: any, lb: Lb, scope: Scope, cfg: any, dryRun: boolean) {
+/**
+ * Volume + moving-average signal from one-minute candles [time, open, high, low, close, volume]:
+ * a volume spike above the long average means buy only, below it sell only, otherwise both sides.
+ */
+export function signalFromKlines(rows: number[][] | null, cfg: Cfg): { signal: Side | "none"; meta: Record<string, unknown> } {
+  const volMult = parseFloat(cfg["signal_vol_mult"] || "2") || 2;
+  const shortLen = Math.max(2, parseInt(cfg["signal_ma_short"] || "20", 10) || 20);
+  const longLen = Math.max(2, parseInt(cfg["signal_ma_long"] || "50", 10) || 50);
+  if (!rows) return { signal: "none", meta: { error: "Price history unavailable" } };
+  if (rows.length < longLen + 1) return { signal: "none", meta: { reason: `Only ${rows.length} minutes of price history` } };
+  const closes = rows.map((r) => r[4] || 0);
+  const vols = rows.map((r) => r[5] || 0);
+  const price = closes[closes.length - 1] ?? 0;
+  const ma = closes.slice(-longLen).reduce((a, b) => a + b, 0) / longLen;
+  const currentVol = vols[vols.length - 1] ?? 0;
+  const avgVol = vols.slice(-shortLen).reduce((a, b) => a + b, 0) / shortLen;
+  let signal: Side | "none" = "none";
+  if (avgVol > 0 && currentVol > avgVol * volMult && price > ma) signal = "buy";
+  else if (avgVol > 0 && currentVol > avgVol * volMult && price < ma) signal = "sell";
+  return { signal, meta: { price, ma, currentVol, avgVol } };
+}
+
+export function signalCandles(cfg: Cfg) {
+  return Math.max((Math.max(2, parseInt(cfg["signal_ma_long"] || "50", 10) || 50)) + 2, 60);
+}
+
+/**
+ * Follow Coin: compares the reference coin with the price remembered at the start of the window.
+ * Up → buys only, down → sells only, a move smaller than the flat threshold → both sides.
+ */
+export function followDirection(refNow: number, cfg: Cfg, now: number) {
+  const winSec = Math.max(5, parseInt(cfg["follow_coin_window_sec"] || "30", 10) || 30);
+  const flat = Math.max(0, parseFloat(cfg["follow_coin_flat_pct"] || "0.0005") || 0.0005);
+  const basePrice = parseFloat(cfg["follow_coin_baseline_price"] || "0");
+  const baseTs = parseInt(cfg["follow_coin_baseline_ts"] || "0", 10) || 0;
+  const hasBase = basePrice > 0 && baseTs > 0;
+  // A remembered price older than ten windows (bot was stopped) says nothing about the current move.
+  const stale = hasBase && now - baseTs > Math.max(10 * winSec * 1000, 10 * MINUTE);
+  const change = hasBase && !stale ? (refNow - basePrice) / basePrice : 0;
+  let direction: "up" | "down" | "flat" = "flat";
+  if (Math.abs(change) >= flat && change !== 0) direction = change > 0 ? "up" : "down";
+  const refresh = !hasBase || stale || (now - baseTs) / 1000 >= winSec;
+  return { direction, change, refresh };
+}
+
+export function allowedSides(signal: Side | "none", direction: "up" | "down" | "flat") {
+  let buy = true;
+  let sell = true;
+  if (signal === "buy") sell = false;
+  if (signal === "sell") buy = false;
+  if (direction === "up") sell = false;
+  if (direction === "down") buy = false;
+  return { buy, sell };
+}
+
+export function parseTracked(raw: string | undefined): Tracked[] {
+  try {
+    const v = JSON.parse(raw || "[]");
+    if (!Array.isArray(v)) return [];
+    return v.filter((o) => o && typeof o.id === "string" && o.id && typeof o.at === "number").slice(-MAX_TRACKED);
+  } catch {
+    return [];
+  }
+}
+
+/** Minutes an unfilled order may stay open before the bot cancels it (1–60, default 5). */
+export function maxOrderAgeMs(cfg: Cfg) {
+  const m = parseFloat(cfg["order_max_age_min"] || "5");
+  return Math.max(1, Math.min(60, Number.isFinite(m) ? m : 5)) * MINUTE;
+}
+
+const tradingOn = (cfg: Cfg) => cfg["is_running"] === "true" && cfg["live_trading_enabled"] !== "false";
+
+/**
+ * Checks the bot's own orders with LBank and cancels the ones past `maxAgeMs`. Only orders the bot
+ * placed are ever touched, so orders the owner placed by hand stay as they are.
+ */
+export async function cleanupOrders(lb: Lb, cfg: Cfg, symbol: string, tracked: Tracked[], o: { now: number; maxAgeMs: number; limit: number }) {
+  const out = { keep: [] as Tracked[], cancelled: 0, failed: 0, closed: 0 };
+  if (!tracked.length) return out;
+  const key = cfg["lbank_api_key"] ?? "";
+  const secret = cfg["lbank_secret_key"] ?? "";
+  let proxy: ReturnType<Lb["proxyFromConfig"]> = null;
+  try { proxy = lb.proxyFromConfig(cfg); } catch { return { ...out, keep: tracked }; }
+  const open = await lb.lbankOpenOrders(key, secret, symbol, proxy);
+  let attempts = 0;
+  for (const t of tracked) {
+    const sameSymbol = (t.s || symbol) === symbol;
+    const listed = !!open && sameSymbol && open.ids.has(t.id);
+    // LBank no longer lists it: it was filled or already cancelled.
+    if (open && open.complete && sameSymbol && !listed) { out.closed++; continue; }
+    if (o.now - t.at < o.maxAgeMs || attempts >= o.limit) { out.keep.push(t); continue; }
+    attempts++;
+    if (await lb.lbankCancelOrder(key, secret, t.s || symbol, t.id, proxy)) { out.cancelled++; continue; }
+    out.failed++;
+    // Keep trying while LBank still lists it; give up on an unconfirmed one after a day.
+    if (listed || o.now - t.at < DAY) out.keep.push(t);
+  }
+  return out;
+}
+
+async function saveCfg(db: any, scope: Scope, vals: Record<string, string>) {
+  const at = new Date().toISOString();
+  const rows = Object.entries(vals).map(([config_key, config_value]) => ({ ...scope, config_key, config_value, updated_at: at }));
+  if (rows.length) await db.from("project_fn_config").upsert(rows, { onConflict: "project_id,account_id,config_key" });
+}
+
+const claim = async (db: any, scope: Scope) => {
+  const { data, error } = await db.rpc("claim_bot_tick", { _project_id: scope.project_id, _account_id: scope.account_id, _window_seconds: 50 });
+  return !error && data === true;
+};
+
+export async function runTick(db: any, lb: Lb, scope: Scope, cfg: any, dryRun: boolean, now = Date.now()) {
   if (cfg.is_running !== "true") return { results: [{ skipped: "bot_not_running" }] };
   if (cfg.live_trading_enabled === "false") return { results: [{ skipped: "live_trading_disabled" }] };
   if (!(cfg.lbank_api_key && cfg.lbank_secret_key)) return { results: [{ skipped: "missing_api_keys" }] };
   // Only one real trading step per account per minute, no matter how many callers fire at once.
-  if (!dryRun) {
-    const { data: claimed, error } = await db.rpc("claim_bot_tick", {
-      _project_id: scope.project_id, _account_id: scope.account_id, _window_seconds: 50,
-    });
-    if (error || claimed !== true) return { results: [{ skipped: "already_ran_this_minute" }] };
-  }
+  if (!dryRun && !(await claim(db, scope))) return { results: [{ skipped: "already_ran_this_minute" }] };
+
   const symbol = (cfg.symbol || "ghd_usdt").toLowerCase();
+  const patch: Record<string, string> = {};
+  let tracked = parseTracked(cfg.open_orders);
+  let cleanup: { cancelled: number; failed: number; closed: number } | null = null;
+  if (!dryRun && cfg.auto_cancel_orders !== "false" && tracked.length) {
+    const c = await cleanupOrders(lb, cfg, symbol, tracked, { now, maxAgeMs: maxOrderAgeMs(cfg), limit: 6 });
+    tracked = c.keep;
+    cleanup = { cancelled: c.cancelled, failed: c.failed, closed: c.closed };
+  }
+  const finish = async (data: Record<string, unknown>) => {
+    if (dryRun) return;
+    patch["open_orders"] = JSON.stringify(tracked.slice(-MAX_TRACKED));
+    await saveCfg(db, scope, patch);
+    await db.from("project_fn_stats").insert({ ...scope, kind: "tick", data: { symbol, ...data, ...(cleanup ? { cleanup } : {}) } });
+  };
+
   const price = await lb.lbankPrice(symbol);
   const qty = orderQty(cfg);
   if (!price || !(qty > 0)) {
     const results = [{ skipped: !price ? "no_price" : "no_qty", symbol }];
-    await db.from("project_fn_stats").insert({ ...scope, kind: "tick", data: { symbol, price, results } });
+    await finish({ price, results });
     return { results };
   }
+
+  const range = priceRange(price, cfg);
+  if (range.auto) {
+    // Shown on the Admin page as the current range.
+    patch["min_price"] = String(Number(range.lo.toPrecision(6)));
+    patch["max_price"] = String(Number(range.hi.toPrecision(6)));
+  } else if ((range.lo > 0 && price < range.lo) || (range.hi > 0 && price > range.hi)) {
+    // Never quote at a clamped price when the market has left the owner's safe range.
+    const results = [{ skipped: "price_outside_safe_range", symbol }];
+    await finish({ price, results });
+    return { symbol, price, results };
+  }
+
+  let signal: Side | "none" = "none";
+  if (cfg.signal_enabled === "true") {
+    const s = signalFromKlines(await lb.lbankKlines(symbol, signalCandles(cfg)), cfg);
+    signal = s.signal;
+    patch["last_signal"] = s.signal;
+    patch["last_signal_meta"] = JSON.stringify(s.meta).slice(0, 500);
+  } else if (cfg.last_signal && cfg.last_signal !== "none") {
+    patch["last_signal"] = "none";
+  }
+  let follow: { coin: string; direction: string; change: number } | null = null;
+  if (cfg.follow_coin_enabled === "true") {
+    const coin = (cfg.follow_coin_symbol || "btc_usdt").toLowerCase();
+    const refNow = await lb.lbankPrice(coin);
+    if (refNow) {
+      const f = followDirection(refNow, cfg, now);
+      follow = { coin, direction: f.direction, change: Number(f.change.toFixed(6)) };
+      if (f.refresh) {
+        patch["follow_coin_baseline_price"] = String(refNow);
+        patch["follow_coin_baseline_ts"] = String(now);
+      }
+    } else {
+      follow = { coin, direction: "unavailable", change: 0 };
+    }
+  }
+  const sides = allowedSides(signal, follow?.direction === "up" || follow?.direction === "down" ? follow.direction : "flat");
+  const bias = { signal, follow, buy: sides.buy, sell: sides.sell };
+
   const q = quotePrices(price, cfg);
   const results: any[] = [];
-  for (const o of [{ type: "buy", price: q.buy }, { type: "sell", price: q.sell }]) {
+  for (const o of [{ type: "buy" as Side, price: q.buy }, { type: "sell" as Side, price: q.sell }]) {
+    if (!sides[o.type]) continue;
     let r: any = { dryRun: true };
     if (!dryRun) {
       try {
@@ -78,13 +266,43 @@ export async function runTick(db: any, lb: Lb, scope: Scope, cfg: any, dryRun: b
         r = { result: false, msg: String(e?.message ?? "network error").slice(0, 200) };
       }
     }
+    const ok = dryRun || r?.result === true || r?.result === "true";
+    const id = dryRun ? "" : lb.lbankOrderId(r);
+    if (!dryRun && ok && id) tracked.push({ id, s: symbol, t: o.type, p: o.price, at: now });
     results.push({
-      ...o, amount: qty, dryRun,
-      ok: dryRun || r?.result === true || r?.result === "true",
+      ...o, amount: qty, dryRun, ok,
       code: r?.error_code ?? null,
-      msg: r?.result === true || r?.result === "true" ? null : String(r?.msg ?? r?.message ?? "").slice(0, 200) || null,
+      msg: ok ? null : String(r?.msg ?? r?.message ?? "").slice(0, 200) || null,
     });
   }
-  if (!dryRun) await db.from("project_fn_stats").insert({ ...scope, kind: "tick", data: { symbol, price, results } });
-  return { symbol, price, results };
+  if (!results.length) results.push({ skipped: "signal_and_follow_coin_disagree", symbol });
+  if (results.some((r) => r.ok && !r.dryRun)) patch["last_trade_at"] = new Date(now).toISOString();
+  await finish({ price, results, bias });
+  return { symbol, price, results, bias, cleanup };
+}
+
+/**
+ * For a bot that is switched off: cancels every order it still has open, a batch per minute,
+ * under the same per-account lock as trading so the list of tracked orders has one writer.
+ */
+export async function runStoppedCleanup(db: any, lb: Lb, scope: Scope, cfg: any, now = Date.now()) {
+  if (tradingOn(cfg)) return { skipped: "bot_running" };
+  const tracked = parseTracked(cfg.open_orders);
+  if (!tracked.length) return { skipped: "nothing_open" };
+  if (cfg.auto_cancel_orders === "false") return { skipped: "auto_cancel_off" };
+  if (!(cfg.lbank_api_key && cfg.lbank_secret_key)) return { skipped: "missing_api_keys" };
+  if (!(await claim(db, scope))) return { skipped: "already_ran_this_minute" };
+  const symbol = (cfg.symbol || "ghd_usdt").toLowerCase();
+  const c = await cleanupOrders(lb, cfg, symbol, tracked, { now, maxAgeMs: 0, limit: 20 });
+  await saveCfg(db, scope, { open_orders: JSON.stringify(c.keep) });
+  const cleanup = { cancelled: c.cancelled, failed: c.failed, closed: c.closed };
+  if (c.cancelled || c.failed || c.closed) await db.from("project_fn_stats").insert({ ...scope, kind: "cleanup", data: { symbol, cleanup } });
+  return { cleanup, left: c.keep.length };
+}
+
+/** What the Admin page may show of a saved key: its first and last four characters. */
+export function keyPreview(key: string | undefined) {
+  const k = String(key ?? "").trim();
+  if (!k) return null;
+  return k.length >= 12 ? `${k.slice(0, 4)}…${k.slice(-4)}` : "••••";
 }

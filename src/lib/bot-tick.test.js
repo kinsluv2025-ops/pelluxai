@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { orderQty, quotePrices, runTick } from "./bot-tick.server.ts";
+import { allowedSides, cleanupOrders, followDirection, keyPreview, orderQty, priceRange, quotePrices, runStoppedCleanup, runTick, signalFromKlines } from "./bot-tick.server.ts";
 
 describe("bot uses Admin page settings", () => {
   it("raises the target spread to the admin's min spread", () => {
@@ -31,11 +31,12 @@ describe("bot uses Admin page settings", () => {
     const orders = [];
     const db = {
       rpc: async () => { const ok = lockFree; lockFree = false; return { data: ok, error: null }; },
-      from: () => ({ insert: async () => ({}) }),
+      from: () => ({ insert: async () => ({}), upsert: async () => ({}) }),
     };
     const lb = {
       lbankPrice: async () => 0.000001,
       lbankSignedPost: async (_p, _k, _s, body) => { orders.push(body); return { result: true }; },
+      lbankOrderId: () => "",
       proxyFromConfig: () => undefined,
     };
     const cfg = { is_running: "true", lbank_api_key: "k", lbank_secret_key: "s", min_order: "2000000", max_order: "2000000" };
@@ -43,5 +44,213 @@ describe("bot uses Admin page settings", () => {
     const [a, b] = await Promise.all([runTick(db, lb, scope, cfg, false), runTick(db, lb, scope, cfg, false)]);
     expect(orders.length).toBe(2); // one buy + one sell, not four
     expect([a, b].filter((r) => r.results[0].skipped === "already_ran_this_minute").length).toBe(1);
+  });
+});
+
+const MIN = 60_000;
+const NOW = 1_800_000_000_000;
+const scope = { project_id: "p", account_id: "a" };
+
+/** A fake LBank and settings store that record what the runner did. */
+function world({ open = [], price = 0.000001, refPrice = 50000, klines = null, cancelOk = true } = {}) {
+  const w = { orders: [], cancelled: [], saved: {}, stats: [], nextId: 100 };
+  w.db = {
+    rpc: async () => ({ data: true, error: null }),
+    from: (table) => ({
+      insert: async (row) => { if (table === "project_fn_stats") w.stats.push(row); return {}; },
+      upsert: async (rows) => { for (const r of rows) w.saved[r.config_key] = r.config_value; return {}; },
+    }),
+  };
+  w.lb = {
+    lbankPrice: async (symbol) => (symbol === "ghd_usdt" ? price : refPrice),
+    lbankKlines: async () => klines,
+    lbankSignedPost: async (_p, _k, _s, body) => { w.orders.push(body); return { result: true, data: { order_id: String(w.nextId++) } }; },
+    lbankOrderId: (r) => String(r?.data?.order_id ?? ""),
+    lbankOpenOrders: async () => (open === null ? null : { ids: new Set(open), complete: true }),
+    lbankCancelOrder: async (_k, _s, _sym, id) => { w.cancelled.push(id); return cancelOk; },
+    proxyFromConfig: () => null,
+  };
+  return w;
+}
+const running = { is_running: "true", lbank_api_key: "k", lbank_secret_key: "s", qty: "1000000", price_decimals: "10" };
+const tracked = (...list) => JSON.stringify(list.map(([id, ageMin]) => ({ id, s: "ghd_usdt", t: "buy", p: "0.000001", at: NOW - ageMin * MIN })));
+
+describe("older open orders are checked and cancelled", () => {
+  it("cancels the bot's unfilled orders once they pass the time limit and keeps newer ones", async () => {
+    const w = world({ open: ["old", "new"] });
+    const r = await runTick(w.db, w.lb, scope, { ...running, order_max_age_min: "5", open_orders: tracked(["old", 6], ["new", 2]) }, false, NOW);
+    expect(w.cancelled).toEqual(["old"]);
+    expect(r.cleanup).toEqual({ cancelled: 1, failed: 0, closed: 0 });
+    // Still tracked: the newer order plus the buy and sell just placed.
+    expect(JSON.parse(w.saved.open_orders).map((o) => o.id)).toEqual(["new", "100", "101"]);
+  });
+
+  it("uses five minutes when no limit is set", async () => {
+    const w = world({ open: ["a", "b"] });
+    await runTick(w.db, w.lb, scope, { ...running, open_orders: tracked(["a", 5], ["b", 4]) }, false, NOW);
+    expect(w.cancelled).toEqual(["a"]);
+  });
+
+  it("stops tracking an order LBank no longer lists, without cancelling it", async () => {
+    const w = world({ open: [] });
+    const r = await runTick(w.db, w.lb, scope, { ...running, open_orders: tracked(["filled", 30]) }, false, NOW);
+    expect(w.cancelled).toEqual([]);
+    expect(r.cleanup.closed).toBe(1);
+  });
+
+  it("keeps an order whose cancel failed so the next run tries again", async () => {
+    const w = world({ open: ["stuck"], cancelOk: false });
+    const c = await cleanupOrders(w.lb, running, "ghd_usdt", JSON.parse(tracked(["stuck", 10])), { now: NOW, maxAgeMs: 5 * MIN, limit: 6 });
+    expect(c.failed).toBe(1);
+    expect(c.keep.map((o) => o.id)).toEqual(["stuck"]);
+  });
+
+  it("never cancels an order the bot did not place", async () => {
+    const w = world({ open: ["mine", "placed-by-hand"] });
+    await runTick(w.db, w.lb, scope, { ...running, open_orders: tracked(["mine", 9]) }, false, NOW);
+    expect(w.cancelled).toEqual(["mine"]);
+  });
+
+  it("leaves orders alone when automatic cancelling is switched off", async () => {
+    const w = world({ open: ["old"] });
+    await runTick(w.db, w.lb, scope, { ...running, auto_cancel_orders: "false", open_orders: tracked(["old", 600]) }, false, NOW);
+    expect(w.cancelled).toEqual([]);
+  });
+
+  it("after Stop, cancels every order the bot still has open and places none", async () => {
+    const w = world({ open: ["a", "b"] });
+    const r = await runStoppedCleanup(w.db, w.lb, scope, { ...running, is_running: "false", open_orders: tracked(["a", 1], ["b", 0]) }, NOW);
+    expect(w.cancelled).toEqual(["a", "b"]);
+    expect(w.orders).toEqual([]);
+    expect(r.left).toBe(0);
+    expect(w.saved.open_orders).toBe("[]");
+    expect(w.stats[0].kind).toBe("cleanup");
+  });
+
+  it("a test run changes nothing on LBank", async () => {
+    const w = world({ open: ["old"] });
+    await runTick(w.db, w.lb, scope, { ...running, open_orders: tracked(["old", 60]) }, true, NOW);
+    expect(w.cancelled).toEqual([]);
+    expect(w.orders).toEqual([]);
+    expect(w.saved).toEqual({});
+  });
+});
+
+describe("Follow Coin decides which side trades", () => {
+  const base = { follow_coin_baseline_price: "50000", follow_coin_baseline_ts: String(NOW - MIN), follow_coin_flat_pct: "0.0005" };
+  it("reference coin up means buys only, down means sells only, flat means both", () => {
+    expect(followDirection(50100, base, NOW).direction).toBe("up");
+    expect(followDirection(49900, base, NOW).direction).toBe("down");
+    expect(followDirection(50010, base, NOW).direction).toBe("flat");
+    expect(allowedSides("none", "up")).toEqual({ buy: true, sell: false });
+    expect(allowedSides("none", "down")).toEqual({ buy: false, sell: true });
+    expect(allowedSides("none", "flat")).toEqual({ buy: true, sell: true });
+  });
+
+  it("places only a buy when the followed coin rose", async () => {
+    const w = world({ refPrice: 50100 });
+    await runTick(w.db, w.lb, scope, { ...running, ...base, follow_coin_enabled: "true", follow_coin_symbol: "btc_usdt" }, false, NOW);
+    expect(w.orders.map((o) => o.type)).toEqual(["buy"]);
+    expect(w.saved.follow_coin_baseline_price).toBe("50100");
+  });
+
+  it("places only a sell when the followed coin fell", async () => {
+    const w = world({ refPrice: 49900 });
+    await runTick(w.db, w.lb, scope, { ...running, ...base, follow_coin_enabled: "true" }, false, NOW);
+    expect(w.orders.map((o) => o.type)).toEqual(["sell"]);
+  });
+
+  it("is ignored while switched off", async () => {
+    const w = world({ refPrice: 49900 });
+    await runTick(w.db, w.lb, scope, { ...running, ...base }, false, NOW);
+    expect(w.orders.map((o) => o.type)).toEqual(["buy", "sell"]);
+  });
+
+  it("does not judge direction from a price remembered before a long stop", () => {
+    const old = { ...base, follow_coin_baseline_ts: String(NOW - 120 * MIN) };
+    expect(followDirection(60000, old, NOW)).toMatchObject({ direction: "flat", refresh: true });
+  });
+});
+
+describe("signal settings decide which side trades", () => {
+  // 60 quiet minutes at price 1, then one minute with the given close and volume.
+  const candles = (close, vol) => [...Array.from({ length: 60 }, (_, i) => [i, 1, 1, 1, 1, 10]), [60, 1, 1, 1, close, vol]];
+  const cfg = { signal_vol_mult: "2", signal_ma_short: "20", signal_ma_long: "50" };
+
+  it("volume spike above the average price is buy, below is sell, no spike is both sides", () => {
+    expect(signalFromKlines(candles(1.2, 100), cfg).signal).toBe("buy");
+    expect(signalFromKlines(candles(0.8, 100), cfg).signal).toBe("sell");
+    expect(signalFromKlines(candles(1.2, 10), cfg).signal).toBe("none");
+  });
+
+  it("a higher volume multiplier needs a bigger spike", () => {
+    expect(signalFromKlines(candles(1.2, 100), { ...cfg, signal_vol_mult: "10" }).signal).toBe("none");
+  });
+
+  it("places only a sell on a sell signal and saves it for the Admin page", async () => {
+    const w = world({ klines: candles(0.8, 100) });
+    await runTick(w.db, w.lb, scope, { ...running, ...cfg, signal_enabled: "true" }, false, NOW);
+    expect(w.orders.map((o) => o.type)).toEqual(["sell"]);
+    expect(w.saved.last_signal).toBe("sell");
+  });
+
+  it("trades both sides when signals are off", async () => {
+    const w = world({ klines: candles(0.8, 100) });
+    await runTick(w.db, w.lb, scope, { ...running, ...cfg }, false, NOW);
+    expect(w.orders.map((o) => o.type)).toEqual(["buy", "sell"]);
+  });
+
+  it("places nothing when the signal and Follow Coin point opposite ways", async () => {
+    const w = world({ klines: candles(1.2, 100), refPrice: 49900 });
+    const r = await runTick(w.db, w.lb, scope, { ...running, ...cfg, signal_enabled: "true", follow_coin_enabled: "true", follow_coin_baseline_price: "50000", follow_coin_baseline_ts: String(NOW - MIN) }, false, NOW);
+    expect(w.orders).toEqual([]);
+    expect(r.results[0].skipped).toBe("signal_and_follow_coin_disagree");
+  });
+});
+
+describe("price range protection", () => {
+  it("auto range is the live price plus and minus the band", () => {
+    const r = priceRange(100, { auto_price_range: "true", auto_price_band_pct: "25", min_price: "1", max_price: "2" });
+    expect(r.lo).toBe(75);
+    expect(r.hi).toBe(125);
+  });
+
+  it("auto range replaces stale typed limits and saves the new range", async () => {
+    const w = world({ price: 0.000001 });
+    await runTick(w.db, w.lb, scope, { ...running, auto_price_range: "true", auto_price_band_pct: "25", min_price: "5", max_price: "9" }, false, NOW);
+    expect(w.orders.length).toBe(2);
+    expect(Number(w.saved.min_price)).toBeCloseTo(0.00000075, 12);
+    expect(Number(w.saved.max_price)).toBeCloseTo(0.00000125, 12);
+  });
+
+  it("a band narrower than the spread keeps orders inside the band", () => {
+    const q = quotePrices(100, { auto_price_range: "true", auto_price_band_pct: "1", spread_pct: "5", price_decimals: "2" });
+    expect(q.buy).toBe("99.00");
+    expect(q.sell).toBe("101.00");
+  });
+
+  it("places no orders when the live price is outside the typed safe range", async () => {
+    const w = world({ price: 0.000001 });
+    const r = await runTick(w.db, w.lb, scope, { ...running, min_price: "0.000002", max_price: "0.000003" }, false, NOW);
+    expect(w.orders).toEqual([]);
+    expect(r.results[0].skipped).toBe("price_outside_safe_range");
+  });
+});
+
+describe("monitoring records", () => {
+  it("records each order as accepted or rejected with LBank's reason", async () => {
+    const w = world();
+    w.lb.lbankSignedPost = async (_p, _k, _s, body) => (body.type === "buy" ? { result: true, data: { order_id: "1" } } : { result: false, error_code: 10016, msg: "Insufficient balance" });
+    await runTick(w.db, w.lb, scope, running, false, NOW);
+    const results = w.stats[0].data.results;
+    expect(results.map((x) => [x.type, x.ok, x.msg])).toEqual([["buy", true, null], ["sell", false, "Insufficient balance"]]);
+    // Only the accepted order is tracked for later cancelling.
+    expect(JSON.parse(w.saved.open_orders).map((o) => o.id)).toEqual(["1"]);
+  });
+
+  it("shows only the ends of a saved key", () => {
+    expect(keyPreview("abcd1234efgh5678")).toBe("abcd…5678");
+    expect(keyPreview("short")).toBe("••••");
+    expect(keyPreview("")).toBe(null);
   });
 });

@@ -60,3 +60,53 @@ export async function lbankPrice(symbol: string): Promise<number | null> {
     return null;
   }
 }
+
+const lbOk = (r: any) => r?.result === true || r?.result === "true";
+
+/** Order id LBank returns for a newly placed order, or "" when it gave none. */
+export function lbankOrderId(r: any): string {
+  return String(r?.order_id ?? r?.data?.order_id ?? r?.data?.orderId ?? r?.orderId ?? "");
+}
+
+/**
+ * Ids of the account's unfilled orders for one pair. `complete` is false when the first page was full,
+ * so an order missing from the list cannot be assumed closed. Null when LBank could not be read.
+ */
+export async function lbankOpenOrders(apiKey: string, secretKey: string, symbol: string, proxy: ProxyConfig | null = null): Promise<{ ids: Set<string>; complete: boolean } | null> {
+  try {
+    const r = await lbankSignedPost("/v2/orders_info_no_deal.do", apiKey, secretKey, { symbol, current_page: "1", page_length: "100" }, proxy);
+    if (!lbOk(r)) return null;
+    const list = r?.orders ?? r?.data?.orders ?? r?.data ?? [];
+    if (!Array.isArray(list)) return null;
+    const ids = new Set<string>();
+    for (const o of list) {
+      const id = String(o?.order_id ?? o?.orderId ?? o?.id ?? "");
+      if (id) ids.add(id);
+    }
+    return { ids, complete: list.length < 100 };
+  } catch {
+    return null;
+  }
+}
+
+export async function lbankCancelOrder(apiKey: string, secretKey: string, symbol: string, orderId: string, proxy: ProxyConfig | null = null): Promise<boolean> {
+  try {
+    return lbOk(await lbankSignedPost("/v2/cancel_order.do", apiKey, secretKey, { symbol, order_id: orderId }, proxy));
+  } catch {
+    return false;
+  }
+}
+
+/** Recent one-minute candles, oldest first: [time, open, high, low, close, volume]. Null when unavailable. */
+export async function lbankKlines(symbol: string, size: number): Promise<number[][] | null> {
+  try {
+    const n = Math.max(2, Math.min(500, Math.floor(size)));
+    const since = Math.floor(Date.now() / 1000) - n * 60;
+    const res = await fetch(`${LBANK_BASE}/v2/kline.do?symbol=${encodeURIComponent(symbol)}&size=${n}&type=minute1&time=${since}`, { signal: AbortSignal.timeout(8_000) });
+    const j: any = await res.json();
+    if (!Array.isArray(j?.data)) return null;
+    return j.data.map((row: unknown[]) => row.map((v) => Number(v)));
+  } catch {
+    return null;
+  }
+}

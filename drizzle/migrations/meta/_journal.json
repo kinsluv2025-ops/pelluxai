@@ -484,6 +484,13 @@
       "when": 1797460472084,
       "tag": "0068_lock_project_runtime_fields",
       "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1797532044689,
+      "tag": "0069_project_fn_flow_summary",
+      "breakpoints": true
     }
   ]
 }
