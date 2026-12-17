@@ -1,5 +1,10 @@
 # Pellux AI roadmap
 
+## Ghdtrade one automatic range
+- [x] Set account-initialization defaults to Auto Price Range on with a 2% band for Ghdtrade one only; preserve manual limits, explicit saved settings and the older bot.
+- [x] Verified 37 trading tests, including 2% persistence, concurrent saves, preserved manual limits and unchanged older bots; build OK. No real orders or bot starts.
+- [ ] Activate in the owner's live account after Pellux AI publication and owner sign-in; no account exists in this project yet.
+
 ## Myndely live video
 - [x] Myndely's Go Live, watching, private calls and guest seats ask Pellux Live for passes after the member's Myndely sign-in and room rights are checked; Myndely republished.
 - [x] Real test broadcast to Pellux Live with a simulated camera and microphone: a second browser received picture and sound, and a watch-only pass could not broadcast.

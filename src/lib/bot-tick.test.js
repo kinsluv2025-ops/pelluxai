@@ -1,5 +1,51 @@
 import { describe, expect, it } from "vitest";
-import { allowedSides, cancelProbeVerdict, checkOrderTools, cleanupOrders, listVerdict, followDirection, keyPreview, orderQty, priceRange, quotePrices, runStoppedCleanup, runTick, signalFromKlines } from "./bot-tick.server.ts";
+import { allowedSides, cancelProbeVerdict, checkOrderTools, cleanupOrders, initializeTradingRange, listVerdict, followDirection, keyPreview, orderQty, priceRange, quotePrices, runStoppedCleanup, runTick, signalFromKlines } from "./bot-tick.server.ts";
+
+describe("owner-selected Ghdtrade one range", () => {
+  const scope = { project_id: "251ad423-3c6b-4c0d-9bb1-20a19ad38453", account_id: "owner" };
+  function store(saved = {}) {
+    const values = { ...saved };
+    const writes = [];
+    const db = { from: () => ({
+      upsert: async (rows, options) => {
+        expect(options.ignoreDuplicates).toBe(true);
+        writes.push(...rows);
+        for (const row of rows) if (!(row.config_key in values)) values[row.config_key] = row.config_value;
+        return {};
+      },
+      select: () => ({ match: async () => ({ data: Object.entries(values).map(([config_key, config_value]) => ({ config_key, config_value })) }) }),
+    }) };
+    return { db, values, writes };
+  }
+  it("persists a 2% automatic range without starting trading or changing manual limits", async () => {
+    const cfg = { min_price: "0.000001", max_price: "0.000002" };
+    const w = store(cfg);
+    const result = await initializeTradingRange(w.db, scope, cfg);
+    expect(result).toEqual({ ...cfg, auto_price_range: "true", auto_price_band_pct: "2" });
+    expect(w.writes.map(r => r.config_key)).toEqual(["auto_price_range", "auto_price_band_pct"]);
+    const range = priceRange(0.0000009071, result);
+    expect(range.auto).toBe(true);
+    expect(range.lo).toBeCloseTo(0.0000009071 * 0.98, 14);
+    expect(range.hi).toBeCloseTo(0.0000009071 * 1.02, 14);
+  });
+  it("leaves the older bot unchanged", async () => {
+    const cfg = { min_price: "0.000001" };
+    const w = store(cfg);
+    expect(await initializeTradingRange(w.db, { ...scope, project_id: "e01370de-6b40-423a-beb6-d769c367e91a" }, cfg)).toEqual(cfg);
+    expect(w.writes).toEqual([]);
+  });
+  it("preserves saved settings, including an explicit manual range", async () => {
+    const cfg = { auto_price_range: "false", auto_price_band_pct: "5" };
+    const w = store(cfg);
+    expect(await initializeTradingRange(w.db, scope, cfg)).toEqual(cfg);
+    expect(w.writes).toEqual([]);
+  });
+  it("keeps a concurrent owner save rather than returning stale defaults", async () => {
+    const w = store({ auto_price_range: "false", auto_price_band_pct: "3" });
+    expect(await initializeTradingRange(w.db, scope, {})).toEqual(w.values);
+    expect(w.values.auto_price_range).toBe("false");
+  });
+});
 
 describe("bot uses Admin page settings", () => {
   it("raises the target spread to the admin's min spread", () => {

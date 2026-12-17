@@ -17,6 +17,25 @@ export const CLIENT_LOCKED_KEYS = new Set([...RUNNER_KEYS, "last_signal", "last_
 /** Cancelling stops once a run has spent this long, so a slow connection cannot stretch a run into the next minute. */
 const CLEANUP_BUDGET_MS = 20_000;
 
+/** Owner-selected defaults for Ghdtrade one only; never overwrite an account's saved controls. */
+export async function initializeTradingRange(db: any, scope: Scope, cfg: Cfg): Promise<Cfg> {
+  if (scope.project_id !== "251ad423-3c6b-4c0d-9bb1-20a19ad38453") return cfg;
+  const defaults = { auto_price_range: "true", auto_price_band_pct: "2" };
+  const rows = Object.entries(defaults)
+    .filter(([key]) => cfg[key] === undefined)
+    .map(([config_key, config_value]) => ({ ...scope, config_key, config_value, updated_at: new Date().toISOString() }));
+  if (!rows.length) return cfg;
+  const { error } = await db.from("project_fn_config").upsert(rows, {
+    onConflict: "project_id,account_id,config_key", ignoreDuplicates: true,
+  });
+  if (error) throw error;
+  // Read back the winner if an owner saved a different value during initialization.
+  const { data, error: readError } = await db.from("project_fn_config")
+    .select("config_key, config_value").match(scope);
+  if (readError) throw readError;
+  return Object.fromEntries((data ?? []).map((row: any) => [row.config_key, row.config_value]));
+}
+
 export function decimalsFor(price: number, configured?: string) {
   const n = parseInt(configured ?? "", 10);
   if (Number.isFinite(n) && n > 0) return Math.min(12, n);

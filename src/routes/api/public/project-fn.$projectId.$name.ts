@@ -214,9 +214,14 @@ export const Route = createFileRoute("/api/public/project-fn/$projectId/$name")(
         const scope = { project_id: projectId, account_id: user.id as string };
 
         const loadCfg = async () => {
-          const { data } = await (db as any).from("project_fn_config").select("config_key, config_value").match(scope);
+          const { data, error } = await (db as any).from("project_fn_config").select("config_key, config_value").match(scope);
+          if (error) throw error;
           const cfg: any = {};
           (data ?? []).forEach((r: any) => (cfg[r.config_key] = r.config_value));
+          if (["bot-control", "bot-tick", "lbank-balance"].includes(name)) {
+            const { initializeTradingRange } = await import("@/lib/bot-tick.server");
+            return initializeTradingRange(db, scope, cfg);
+          }
           return cfg;
         };
         const setCfg = async (vals: Record<string, string>) => {
