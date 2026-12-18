@@ -1,5 +1,10 @@
 # Pellux AI roadmap
 
+## Giftedone Webshare proxy
+- [x] Add masked account-scoped proxy setup and no-order LBank connection check; keep saved passwords server-only and reject private endpoints.
+- [x] 12 proxy tests and 37 runner tests pass; phone/desktop controls cover masking, save/reload, rejection, disabling and no-order checks with simulated responses. Saved card matches the tested template; unsigned API reads return 401.
+- [ ] Owner stops bot, saves fresh proxy credentials and checks LBank after Pellux AI publication; no credentials or trading actions supplied by this change.
+
 ## VibeSave iPhone social saves
 - [x] Add bounded CDN attachment support and social identifiers; preserve no-blob iPhone saves and original page.
 - [x] Saved saver matches template by hash; 94 regression tests and simulated phone/desktop social downloads pass. Real X attachment bytes verified.

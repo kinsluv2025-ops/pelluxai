@@ -11,7 +11,7 @@ const CORS = {
 const json = (b: unknown, status = 200) => Response.json(b, { status, headers: CORS });
 
 const NAMES = ["bot-control", "bot-tick", "lbank-balance", "mail-store", "app-admin", "app-data", "send-email", "app-db", "vibesave-video", "vibesave-install-event", "vibesave-banner-event", "mailbox"] as const;
-const SECRET_KEYS = new Set(["lbank_api_key", "lbank_secret_key", "api_key", "secret_key", "supabase_key", "vps_api_key"]);
+const SECRET_KEYS = new Set(["lbank_api_key", "lbank_secret_key", "api_key", "secret_key", "supabase_key", "vps_api_key", "proxy_ip", "node_proxy"]);
 const body = z
   .object({
     action: z.enum(["status", "start", "stop", "balance", "get-config", "set-config", "get-stats", "flow-stats", "test-keys", "order-check", "volume-hourly", "get-state", "set-state", "whoami", "visits", "tags-get", "tags-stats", "tags-check", "tags-networks-save", "tags-save", "tags-file", "socials-get", "socials-save", "pages-get", "pages-save", "adsense-readiness", "install-get", "install-save", "apps-get", "apps-save", "list-users", "get-payments", "set-payments", "set-password", "query", "get-plan", "resend-status", "resend-save", "resend-clear", "resend-test", "resend-verify", "mail-send", "mail-list", "mbx-create", "mbx-list", "mbx-delete", "mbx-password", "mbx-login", "mbx-logout", "mbx-messages", "mbx-send", "mail-alias-list", "mail-alias-save", "mail-alias-delete", "mail-logs", "mail-domain-list", "mail-domain-save", "mail-domain-check", "mail-domain-delete", "account-settings", "account-save", "mail-billing", "mail-checkout", "mail-portal", "mbx-settings", "mbx-settings-save", "mbx-recovery", "mbx-forgot", "mbx-reset", "mbx-change-password"]).optional(),
@@ -621,7 +621,8 @@ export const Route = createFileRoute("/api/public/project-fn/$projectId/$name")(
               const { data: saved } = await (db as any).from("project_fn_config").select("updated_at").match({ ...scope, config_key: "lbank_api_key" }).maybeSingle();
               // Only a short preview of the key ever leaves the server; the secret is reported as saved or not.
               const keys = { apiKey: bt.keyPreview(cfg.lbank_api_key), secretSaved: !!cfg.lbank_secret_key, savedAt: cfg.lbank_api_key ? saved?.updated_at ?? null : null };
-              return json({ config: safe, hasKeys, keys, openOrders: bt.parseTracked(cfg.open_orders).length });
+              const { tradingProxyStatus } = await import("@/lib/trading-proxy.server");
+              return json({ config: safe, hasKeys, keys, proxy: tradingProxyStatus(cfg), running: cfg.is_running === "true", openOrders: bt.parseTracked(cfg.open_orders).length });
             }
             if (action === "get-stats") {
               const { data, error } = await (db as any).from("project_fn_stats").select("id, created_at, data").match(scope).eq("kind", "tick").order("created_at", { ascending: false }).limit(100);
@@ -663,6 +664,14 @@ export const Route = createFileRoute("/api/public/project-fn/$projectId/$name")(
             }
             if (action === "set-config") {
               const vals = Object.fromEntries(Object.entries((input.config ?? {}) as Record<string, string>).filter(([k]) => !bt.CLIENT_LOCKED_KEYS.has(k)));
+              const { PROXY_KEYS, prepareTradingProxy } = await import("@/lib/trading-proxy.server");
+              if (Object.keys(vals).some((k) => PROXY_KEYS.has(k))) {
+                if (vals["is_running"] !== undefined) return json({ error: "Save proxy settings separately from trading controls." }, 400);
+                try {
+                  const enabled = vals["proxy_enabled"] !== undefined ? vals["proxy_enabled"] === "true" : cfg.proxy_enabled === "true" || !!vals["node_proxy"];
+                  Object.assign(vals, prepareTradingProxy(cfg, enabled, vals["proxy_ip"] || vals["node_proxy"] || ""));
+                } catch (e) { return json({ error: e instanceof Error ? e.message : "Could not save the proxy." }, 400); }
+              }
               await setCfg(vals);
               await logRunChange(vals["is_running"]);
               return json({ ok: true });

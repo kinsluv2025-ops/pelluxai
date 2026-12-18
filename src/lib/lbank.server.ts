@@ -22,7 +22,8 @@ export function proxyFromConfig(cfg: Record<string, string | undefined>) {
   // Admin's "Custom Node Proxy" box: use it when it is a full proxy address (bare IPs mean direct).
   const node = cfg["node_proxy"]?.trim();
   if (cfg["proxy_enabled"] !== "true" && node) return parseProxy(node);
-  if (cfg["proxy_enabled"] !== "true" || !cfg["proxy_ip"]?.trim()) return null;
+  if (cfg["proxy_enabled"] !== "true") return null;
+  if (!cfg["proxy_ip"]?.trim()) throw new Error("The enabled proxy has no saved address.");
   const p = parseProxy(cfg["proxy_ip"]);
   if (!p) throw new Error("Proxy needs the full address, e.g. http://username:password@host:port");
   return p;

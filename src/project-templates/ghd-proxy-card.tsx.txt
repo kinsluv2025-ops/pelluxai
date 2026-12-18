@@ -1,0 +1,52 @@
+import { useEffect, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+
+type ProxyStatus = { enabled: boolean; configured: boolean; address: string | null; valid: boolean };
+export default function WebshareProxyCard() {
+  const [saved, setSaved] = useState<ProxyStatus | null>(null);
+  const [enabled, setEnabled] = useState(false);
+  const [address, setAddress] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const load = async () => {
+    const { data, error } = await supabase.functions.invoke("bot-control", { body: { action: "get-config" } });
+    if (error || !data?.proxy) throw new Error("Proxy settings are unavailable. Publish Pellux AI, then reload this page.");
+    setSaved(data.proxy); setEnabled(data.proxy.enabled);
+  };
+  useEffect(() => { load().catch((e) => setMessage(e.message)); }, []);
+  const save = async () => {
+    setBusy(true); setMessage("");
+    try {
+      const { data, error } = await supabase.functions.invoke("bot-control", { body: { action: "set-config", config: { proxy_enabled: String(enabled), proxy_ip: address.trim() } } });
+      if (error || !data?.ok) throw new Error(data?.error || "Could not save the proxy.");
+      setAddress(""); await load(); setMessage(enabled ? "Proxy saved. Check the LBank connection before starting the bot." : "Proxy disabled. LBank calls will connect directly.");
+    } catch (e) { setMessage(e instanceof Error ? e.message : "Could not save the proxy."); }
+    finally { setBusy(false); }
+  };
+  const check = async () => {
+    setBusy(true); setMessage("");
+    try {
+      const { data, error } = await supabase.functions.invoke("bot-control", { body: { action: "test-keys" } });
+      if (error) throw new Error("The connection check could not finish.");
+      setMessage(data?.ok ? (data.message || "LBank accepted your API key through the saved proxy. No test order was placed.") : data?.error || "LBank refused the connection.");
+    } catch (e) { setMessage(e instanceof Error ? e.message : "The connection check failed."); }
+    finally { setBusy(false); }
+  };
+  return <Card>
+    <CardHeader><CardTitle>Webshare Proxy</CardTitle><CardDescription>Route LBank connection checks, balances and orders through your static proxy. Stop the bot before changing these settings.</CardDescription></CardHeader>
+    <CardContent className="space-y-4">
+      <div className="flex items-center justify-between gap-3"><Label htmlFor="webshare-enabled">Use Webshare proxy</Label><Switch id="webshare-enabled" checked={enabled} disabled={busy || !saved} onCheckedChange={(v) => { setEnabled(v); setMessage(""); }} /></div>
+      <p className="text-sm break-all">Saved connection: {saved ? saved.enabled ? saved.address || "Invalid proxy — update it before trading" : "Direct (proxy off)" : "Not loaded"}</p>
+      <div className="space-y-2"><Label htmlFor="webshare-address">Full proxy address</Label><Input id="webshare-address" type="password" autoComplete="new-password" value={address} disabled={busy || !enabled || !saved} onChange={(e) => { setAddress(e.target.value); setMessage(""); }} placeholder="http://username:password@IP:port" />
+      <p className="text-xs text-muted-foreground">Use the full HTTP address from Webshare with its public IPv4 address and port. Leave blank to keep the saved proxy. Saved passwords are never displayed.</p></div>
+      <p className="text-xs text-muted-foreground">Your LBank key must allow the actual proxy exit IP and the required Read / Spot Trading permissions. Saving does not start the bot.</p>
+      <div className="flex flex-wrap gap-2"><Button disabled={busy || !saved} onClick={save}>Save proxy</Button><Button variant="outline" disabled={busy || !saved?.enabled || !saved.valid || address.trim() !== "" || enabled !== saved.enabled} onClick={check}>Check LBank through proxy</Button></div>
+      {message && <p role="status" className="text-sm break-words">{message}</p>}
+    </CardContent>
+  </Card>;
+}
