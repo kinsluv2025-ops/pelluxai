@@ -1,6 +1,8 @@
 # Pellux AI roadmap
 
 ## Giftedone Webshare proxy
+- [x] Add dedicated masked proxy rotation without re-saving LBank keys; keep stopped-bot enforcement.
+- [ ] Verify rotation, sync the saved Giftedone card and publish Pellux AI; live connection awaits fresh owner credentials.
 - [x] Add masked account-scoped proxy setup and no-order LBank connection check; keep saved passwords server-only and reject private endpoints.
 - [x] 12 proxy tests and 37 runner tests pass; phone/desktop controls cover masking, save/reload, rejection, disabling and no-order checks with simulated responses. Saved card matches the tested template; unsigned API reads return 401.
 - [ ] Owner stops bot, saves fresh proxy credentials and checks LBank after Pellux AI publication; no credentials or trading actions supplied by this change.

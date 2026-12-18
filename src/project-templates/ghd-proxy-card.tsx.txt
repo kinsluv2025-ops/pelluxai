@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 type ProxyStatus = { enabled: boolean; configured: boolean; address: string | null; valid: boolean };
 export default function WebshareProxyCard() {
@@ -13,20 +14,33 @@ export default function WebshareProxyCard() {
   const [address, setAddress] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [rotating, setRotating] = useState(false);
+  const [replacement, setReplacement] = useState("");
+  const [rotationError, setRotationError] = useState("");
+  const inFlight = useRef(false);
   const load = async () => {
     const { data, error } = await supabase.functions.invoke("bot-control", { body: { action: "get-config" } });
     if (error || !data?.proxy) throw new Error("Proxy settings are unavailable. Publish Pellux AI, then reload this page.");
     setSaved(data.proxy); setEnabled(data.proxy.enabled);
   };
   useEffect(() => { load().catch((e) => setMessage(e.message)); }, []);
-  const save = async () => {
+  const save = async (rotate = false) => {
+    if (inFlight.current) return;
+    if (rotate && !replacement.trim()) { setRotationError("Enter your new full Webshare proxy address."); return; }
+    inFlight.current = true;
     setBusy(true); setMessage("");
+    setRotationError("");
     try {
-      const { data, error } = await supabase.functions.invoke("bot-control", { body: { action: "set-config", config: { proxy_enabled: String(enabled), proxy_ip: address.trim() } } });
+      const { data, error } = await supabase.functions.invoke("bot-control", { body: { action: "set-config", config: { proxy_enabled: String(rotate ? true : enabled), proxy_ip: rotate ? replacement.trim() : address.trim() } } });
       if (error || !data?.ok) throw new Error(data?.error || "Could not save the proxy.");
-      setAddress(""); await load(); setMessage(enabled ? "Proxy saved. Check the LBank connection before starting the bot." : "Proxy disabled. LBank calls will connect directly.");
-    } catch (e) { setMessage(e instanceof Error ? e.message : "Could not save the proxy."); }
-    finally { setBusy(false); }
+      setAddress(""); setReplacement("");
+      if (rotate) setRotating(false);
+      await load(); setMessage(rotate ? "Proxy rotated. Your LBank API key and secret are unchanged. Check LBank through proxy before starting the bot." : enabled ? "Proxy saved. Check the LBank connection before starting the bot." : "Proxy disabled. LBank calls will connect directly.");
+    } catch (e) {
+      const text = e instanceof Error ? e.message : "Could not save the proxy.";
+      if (rotate) setRotationError(text); else setMessage(text);
+    }
+    finally { inFlight.current = false; setBusy(false); }
   };
   const check = async () => {
     setBusy(true); setMessage("");
@@ -45,7 +59,16 @@ export default function WebshareProxyCard() {
       <div className="space-y-2"><Label htmlFor="webshare-address">Full proxy address</Label><Input id="webshare-address" type="password" autoComplete="new-password" value={address} disabled={busy || !enabled || !saved} onChange={(e) => { setAddress(e.target.value); setMessage(""); }} placeholder="http://username:password@IP:port" />
       <p className="text-xs text-muted-foreground">Use the full HTTP address from Webshare with its public IPv4 address and port. Leave blank to keep the saved proxy. Saved passwords are never displayed.</p></div>
       <p className="text-xs text-muted-foreground">Your LBank key must allow the actual proxy exit IP and the required Read / Spot Trading permissions. Saving does not start the bot.</p>
-      <div className="flex flex-wrap gap-2"><Button disabled={busy || !saved} onClick={save}>Save proxy</Button><Button variant="outline" disabled={busy || !saved?.enabled || !saved.valid || address.trim() !== "" || enabled !== saved.enabled} onClick={check}>Check LBank through proxy</Button></div>
+      <div className="flex flex-wrap gap-2"><Button disabled={busy || !saved} onClick={() => save()}>Save proxy</Button><Button variant="outline" disabled={busy || !saved?.configured} onClick={() => { setReplacement(""); setRotationError(""); setRotating(true); }}>Rotate proxy</Button><Button variant="outline" disabled={busy || !saved?.enabled || !saved.valid || address.trim() !== "" || enabled !== saved.enabled} onClick={check}>Check LBank through proxy</Button></div>
+      <Dialog open={rotating} onOpenChange={(open) => { if (!busy) { setRotating(open); setReplacement(""); setRotationError(""); } }}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Rotate Webshare proxy</DialogTitle><DialogDescription>Stop the bot first. Replace only your Webshare connection; your saved LBank API key and secret stay unchanged. This enables the new proxy but never starts the bot.</DialogDescription></DialogHeader>
+          <div className="space-y-2"><Label htmlFor="webshare-replacement">New full proxy address</Label><Input id="webshare-replacement" type="password" autoComplete="new-password" value={replacement} disabled={busy} onChange={(e) => { setReplacement(e.target.value); setRotationError(""); }} placeholder="http://username:password@IP:port" /></div>
+          <p className="text-xs text-muted-foreground">Your LBank allowed IP must match the new proxy exit IP. Run the connection check after rotating.</p>
+          <div className="flex flex-wrap gap-2"><Button disabled={busy || !replacement.trim()} onClick={() => save(true)}>Replace proxy</Button><Button variant="outline" disabled={busy} onClick={() => { setRotating(false); setReplacement(""); setRotationError(""); }}>Cancel</Button></div>
+          {rotationError && <p role="alert" className="text-sm break-words">{rotationError}</p>}
+        </DialogContent>
+      </Dialog>
       {message && <p role="status" className="text-sm break-words">{message}</p>}
     </CardContent>
   </Card>;

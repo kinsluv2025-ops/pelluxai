@@ -16,6 +16,20 @@ test("blank editing retains saved credentials and disabling clears both legacy a
 test("proxy editing cannot change an active bot", () => {
   expect(() => prepareTradingProxy({ is_running: "true" }, true, address)).toThrow("Stop the bot");
 });
+test("rotation replaces only proxy settings and retains LBank keys and stopped state", () => {
+  const original = { proxy_enabled: "true", proxy_ip: address, node_proxy: address, lbank_api_key: "sample-key", lbank_secret_key: "sample-secret", is_running: "false", qty: "100" };
+  const replacement = "http://replacement:new-fictional-password@46.203.30.108:6108/";
+  const patch = prepareTradingProxy(original, true, replacement);
+  expect(Object.keys(patch).sort()).toEqual(["node_proxy", "proxy_enabled", "proxy_ip"]);
+  const updated = { ...original, ...patch };
+  expect(updated.lbank_api_key).toBe(original.lbank_api_key);
+  expect(updated.lbank_secret_key).toBe(original.lbank_secret_key);
+  expect(updated.is_running).toBe("false");
+  expect(updated.qty).toBe("100");
+  expect(updated.proxy_ip).toBe(replacement);
+  expect(updated.node_proxy).toBe("");
+  expect(tradingProxyStatus(updated).address).toBe("46.203.30.108:6108");
+});
 test("enabled missing proxy fails closed instead of direct trading", () => {
   expect(() => proxyFromConfig({ proxy_enabled: "true" })).toThrow();
   expect(tradingProxyStatus({ proxy_enabled: "true" }).valid).toBe(false);
