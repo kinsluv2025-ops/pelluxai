@@ -8,14 +8,43 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 type ProxyStatus = { enabled: boolean; configured: boolean; address: string | null; valid: boolean };
+type ProxyDraft = { mode: "url" | "fields"; address: string; host: string; port: string; user: string; pass: string };
+
+const emptyDraft: ProxyDraft = { mode: "url", address: "", host: "", port: "", user: "", pass: "" };
+
+const draftIsEmpty = (d: ProxyDraft) => (d.mode === "url" ? !d.address.trim() : !d.host.trim() && !d.port.trim());
+
+const draftBody = (d: ProxyDraft) => (d.mode === "url"
+  ? { proxy_ip: d.address.trim() }
+  : { proxy_host: d.host.trim(), proxy_port: d.port.trim(), proxy_user: d.user.trim(), proxy_pass: d.pass });
+
+function ProxyDraftFields({ idPrefix, disabled, draft, onChange }: { idPrefix: string; disabled: boolean; draft: ProxyDraft; onChange: (d: ProxyDraft) => void }) {
+  const set = (patch: Partial<ProxyDraft>) => onChange({ ...draft, ...patch });
+  return <div className="space-y-3">
+    <div className="flex flex-wrap gap-2">
+      <Button type="button" size="sm" variant={draft.mode === "url" ? "default" : "outline"} disabled={disabled} onClick={() => set({ mode: "url" })}>Paste full address</Button>
+      <Button type="button" size="sm" variant={draft.mode === "fields" ? "default" : "outline"} disabled={disabled} onClick={() => set({ mode: "fields" })}>Webshare fields</Button>
+    </div>
+    {draft.mode === "url" ? <div className="space-y-2">
+      <Label htmlFor={`${idPrefix}-address`}>Full proxy address</Label>
+      <Input id={`${idPrefix}-address`} type="password" autoComplete="new-password" value={draft.address} disabled={disabled} onChange={(e) => set({ address: e.target.value })} placeholder="http://username:password@IP:port" />
+    </div> : <div className="grid gap-3 sm:grid-cols-2">
+      <div className="space-y-2"><Label htmlFor={`${idPrefix}-host`}>Proxy host</Label><Input id={`${idPrefix}-host`} type="password" autoComplete="new-password" value={draft.host} disabled={disabled} onChange={(e) => set({ host: e.target.value })} placeholder="46.203.30.107" /></div>
+      <div className="space-y-2"><Label htmlFor={`${idPrefix}-port`}>Port</Label><Input id={`${idPrefix}-port`} type="password" autoComplete="new-password" value={draft.port} disabled={disabled} onChange={(e) => set({ port: e.target.value })} placeholder="6108" /></div>
+      <div className="space-y-2"><Label htmlFor={`${idPrefix}-user`}>Username</Label><Input id={`${idPrefix}-user`} type="password" autoComplete="new-password" value={draft.user} disabled={disabled} onChange={(e) => set({ user: e.target.value })} placeholder="your Webshare username" /></div>
+      <div className="space-y-2"><Label htmlFor={`${idPrefix}-pass`}>Password</Label><Input id={`${idPrefix}-pass`} type="password" autoComplete="new-password" value={draft.pass} disabled={disabled} onChange={(e) => set({ pass: e.target.value })} placeholder="your Webshare password" /></div>
+    </div>}
+  </div>;
+}
+
 export default function WebshareProxyCard() {
   const [saved, setSaved] = useState<ProxyStatus | null>(null);
   const [enabled, setEnabled] = useState(false);
-  const [address, setAddress] = useState("");
+  const [draft, setDraft] = useState<ProxyDraft>(emptyDraft);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [rotating, setRotating] = useState(false);
-  const [replacement, setReplacement] = useState("");
+  const [rotation, setRotation] = useState<ProxyDraft>(emptyDraft);
   const [rotationError, setRotationError] = useState("");
   const inFlight = useRef(false);
   const load = async () => {
@@ -26,14 +55,15 @@ export default function WebshareProxyCard() {
   useEffect(() => { load().catch((e) => setMessage(e.message)); }, []);
   const save = async (rotate = false) => {
     if (inFlight.current) return;
-    if (rotate && !replacement.trim()) { setRotationError("Enter your new full Webshare proxy address."); return; }
+    const d = rotate ? rotation : draft;
+    if (rotate && draftIsEmpty(d)) { setRotationError("Enter your new Webshare proxy details."); return; }
     inFlight.current = true;
     setBusy(true); setMessage("");
     setRotationError("");
     try {
-      const { data, error } = await supabase.functions.invoke("bot-control", { body: { action: "set-config", config: { proxy_enabled: String(rotate ? true : enabled), proxy_ip: rotate ? replacement.trim() : address.trim() } } });
+      const { data, error } = await supabase.functions.invoke("bot-control", { body: { action: "set-config", config: { proxy_enabled: String(rotate ? true : enabled), ...draftBody(d) } } });
       if (error || !data?.ok) throw new Error(data?.error || "Could not save the proxy.");
-      setAddress(""); setReplacement("");
+      setDraft(emptyDraft); setRotation(emptyDraft);
       if (rotate) setRotating(false);
       await load(); setMessage(rotate ? "Proxy rotated. Your LBank API key and secret are unchanged. Check LBank through proxy before starting the bot." : enabled ? "Proxy saved. Check the LBank connection before starting the bot." : "Proxy disabled. LBank calls will connect directly.");
     } catch (e) {
@@ -56,16 +86,18 @@ export default function WebshareProxyCard() {
     <CardContent className="space-y-4">
       <div className="flex items-center justify-between gap-3"><Label htmlFor="webshare-enabled">Use Webshare proxy</Label><Switch id="webshare-enabled" checked={enabled} disabled={busy || !saved} onCheckedChange={(v) => { setEnabled(v); setMessage(""); }} /></div>
       <p className="text-sm break-all">Saved connection: {saved ? saved.enabled ? saved.address || "Invalid proxy — update it before trading" : "Direct (proxy off)" : "Not loaded"}</p>
-      <div className="space-y-2"><Label htmlFor="webshare-address">Full proxy address</Label><Input id="webshare-address" type="password" autoComplete="new-password" value={address} disabled={busy || !enabled || !saved} onChange={(e) => { setAddress(e.target.value); setMessage(""); }} placeholder="http://username:password@IP:port" />
-      <p className="text-xs text-muted-foreground">Use the full HTTP address from Webshare with its public IPv4 address and port. Leave blank to keep the saved proxy. Saved passwords are never displayed.</p></div>
+      <div className="space-y-2">
+        <ProxyDraftFields idPrefix="webshare" disabled={busy || !enabled || !saved} draft={draft} onChange={(d) => { setDraft(d); setMessage(""); }} />
+        <p className="text-xs text-muted-foreground">Use the details from your Webshare dashboard. Leave the fields blank to keep the saved proxy. Saved passwords are never displayed.</p>
+      </div>
       <p className="text-xs text-muted-foreground">Your LBank key must allow the actual proxy exit IP and the required Read / Spot Trading permissions. Saving does not start the bot.</p>
-      <div className="flex flex-wrap gap-2"><Button disabled={busy || !saved} onClick={() => save()}>Save proxy</Button><Button variant="outline" disabled={busy || !saved?.configured} onClick={() => { setReplacement(""); setRotationError(""); setRotating(true); }}>Rotate proxy</Button><Button variant="outline" disabled={busy || !saved?.enabled || !saved.valid || address.trim() !== "" || enabled !== saved.enabled} onClick={check}>Check LBank through proxy</Button></div>
-      <Dialog open={rotating} onOpenChange={(open) => { if (!busy) { setRotating(open); setReplacement(""); setRotationError(""); } }}>
+      <div className="flex flex-wrap gap-2"><Button disabled={busy || !saved} onClick={() => save()}>Save proxy</Button><Button variant="outline" disabled={busy || !saved?.configured} onClick={() => { setRotation(emptyDraft); setRotationError(""); setRotating(true); }}>Rotate proxy</Button><Button variant="outline" disabled={busy || !saved?.enabled || !saved.valid || !draftIsEmpty(draft) || enabled !== saved.enabled} onClick={check}>Check LBank through proxy</Button></div>
+      <Dialog open={rotating} onOpenChange={(open) => { if (!busy) { setRotating(open); setRotation(emptyDraft); setRotationError(""); } }}>
         <DialogContent>
           <DialogHeader><DialogTitle>Rotate Webshare proxy</DialogTitle><DialogDescription>Stop the bot first. Replace only your Webshare connection; your saved LBank API key and secret stay unchanged. This enables the new proxy but never starts the bot.</DialogDescription></DialogHeader>
-          <div className="space-y-2"><Label htmlFor="webshare-replacement">New full proxy address</Label><Input id="webshare-replacement" type="password" autoComplete="new-password" value={replacement} disabled={busy} onChange={(e) => { setReplacement(e.target.value); setRotationError(""); }} placeholder="http://username:password@IP:port" /></div>
+          <ProxyDraftFields idPrefix="webshare-rotate" disabled={busy} draft={rotation} onChange={setRotation} />
           <p className="text-xs text-muted-foreground">Your LBank allowed IP must match the new proxy exit IP. Run the connection check after rotating.</p>
-          <div className="flex flex-wrap gap-2"><Button disabled={busy || !replacement.trim()} onClick={() => save(true)}>Replace proxy</Button><Button variant="outline" disabled={busy} onClick={() => { setRotating(false); setReplacement(""); setRotationError(""); }}>Cancel</Button></div>
+          <div className="flex flex-wrap gap-2"><Button disabled={busy || draftIsEmpty(rotation)} onClick={() => save(true)}>Replace proxy</Button><Button variant="outline" disabled={busy} onClick={() => { setRotating(false); setRotation(emptyDraft); setRotationError(""); }}>Cancel</Button></div>
           {rotationError && <p role="alert" className="text-sm break-words">{rotationError}</p>}
         </DialogContent>
       </Dialog>

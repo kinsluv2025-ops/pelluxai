@@ -664,13 +664,16 @@ export const Route = createFileRoute("/api/public/project-fn/$projectId/$name")(
             }
             if (action === "set-config") {
               const vals = Object.fromEntries(Object.entries((input.config ?? {}) as Record<string, string>).filter(([k]) => !bt.CLIENT_LOCKED_KEYS.has(k)));
-              const { PROXY_KEYS, prepareTradingProxy } = await import("@/lib/trading-proxy.server");
-              if (Object.keys(vals).some((k) => PROXY_KEYS.has(k))) {
+              const { PROXY_KEYS, PROXY_FIELD_KEYS, prepareTradingProxy } = await import("@/lib/trading-proxy.server");
+              if (Object.keys(vals).some((k) => PROXY_KEYS.has(k) || PROXY_FIELD_KEYS.has(k))) {
                 if (vals["is_running"] !== undefined) return json({ error: "Save proxy settings separately from trading controls." }, 400);
                 try {
-                  const enabled = vals["proxy_enabled"] !== undefined ? vals["proxy_enabled"] === "true" : cfg.proxy_enabled === "true" || !!vals["node_proxy"];
-                  Object.assign(vals, prepareTradingProxy(cfg, enabled, vals["proxy_ip"] || vals["node_proxy"] || ""));
+                  const wantsProxy = vals["proxy_enabled"] !== undefined
+                    ? vals["proxy_enabled"] === "true"
+                    : cfg.proxy_enabled === "true" || !!vals["node_proxy"] || vals["proxy_host"] !== undefined || vals["proxy_port"] !== undefined;
+                  Object.assign(vals, prepareTradingProxy(cfg, wantsProxy, vals["proxy_ip"] || vals["node_proxy"] || { host: vals["proxy_host"], port: vals["proxy_port"], user: vals["proxy_user"], pass: vals["proxy_pass"] }));
                 } catch (e) { return json({ error: e instanceof Error ? e.message : "Could not save the proxy." }, 400); }
+                for (const k of PROXY_FIELD_KEYS) delete vals[k];
               }
               await setCfg(vals);
               await logRunChange(vals["is_running"]);
