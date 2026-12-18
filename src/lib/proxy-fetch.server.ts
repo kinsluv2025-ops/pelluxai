@@ -110,7 +110,8 @@ async function readHead(d: Duplex, buf: Uint8Array) {
 
 function connectRequest(p: ProxyConfig, host: string, port: number) {
   const auth = p.user ? `Proxy-Authorization: Basic ${btoa(`${p.user}:${p.pass ?? ""}`)}\r\n` : "";
-  return enc.encode(`CONNECT ${host}:${port} HTTP/1.1\r\nHost: ${host}:${port}\r\n${auth}\r\n`);
+  // Same tunnel request as the original Giftedone runner, keep-alive header included.
+  return enc.encode(`CONNECT ${host}:${port} HTTP/1.1\r\nHost: ${host}:${port}\r\n${auth}Proxy-Connection: keep-alive\r\n\r\n`);
 }
 
 function checkConnect(head: string) {
@@ -126,6 +127,9 @@ async function openTunnel(p: ProxyConfig, host: string, port: number): Promise<D
   } catch { /* not on workerd */ }
   if (cf?.connect) {
     const sock = cf.connect({ hostname: p.host, port: p.port }, { secureTransport: "starttls" });
+    // Tell "the proxy server never answered" apart from "it answered and hung up".
+    const unreachable = () => { try { sock.close(); } catch { /* ignore */ } throw new Error("could not reach the proxy server"); };
+    if (sock.opened) await Promise.race([sock.opened, new Promise((_, rej) => setTimeout(rej, 8000))]).catch(unreachable);
     const plain = fromStreams(sock.readable, sock.writable, () => {});
     await plain.write(connectRequest(p, host, port));
     const { head } = await readHead(plain, new Uint8Array());
@@ -137,7 +141,7 @@ async function openTunnel(p: ProxyConfig, host: string, port: number): Promise<D
   const net: any = await import("node:net");
   const tlsMod: any = await import("node:tls");
   const raw = net.connect({ host: p.host, port: p.port });
-  await new Promise<void>((res, rej) => { raw.once("connect", res); raw.once("error", rej); });
+  await new Promise<void>((res, rej) => { raw.once("connect", res); raw.once("error", rej); setTimeout(rej, 8000); }).catch(() => { raw.destroy(); throw new Error("could not reach the proxy server"); });
   let buf = new Uint8Array();
   raw.write(connectRequest(p, host, port));
   while (headerEnd(buf) < 0) {
