@@ -27,8 +27,8 @@ export const Route = createFileRoute("/api/public/project-runner-guard/$projectI
           if (!token) return json({ error: "Sign in first" }, 401);
 
           const { enforceRateLimit } = await import("@/lib/api-guard.server");
-          const caller = `${request.headers.get("cf-connecting-ip") ?? "anon"}:${token.slice(-16)}`;
-          try { enforceRateLimit("chat", `runner-guard:${projectId}:${caller}`); } catch { return json({ error: "Too many tries. Wait a minute." }, 429); }
+          // Keyed on the caller's address only, so changing the token cannot dodge the limit.
+          try { enforceRateLimit("chat", `runner-guard:${projectId}:${request.headers.get("cf-connecting-ip") ?? "anon"}`); } catch { return json({ error: "Too many tries. Wait a minute." }, 429); }
 
           const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
           const guard = await import("@/lib/bot-delegation.server");
