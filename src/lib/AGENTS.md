@@ -6,13 +6,6 @@
 - Builds save streamed AI text to project_build_runs.live_text (~1s throttle); the chat polls it, so progress survives leaving the page.
 - New projects generate as Vite+React+TS+Tailwind with src/lib/supabase.ts (localStorage fallback), since preview and publish compile React.
 - Generated apps get a real Cloud backend only on demand (owner clicks Enable) via the Management API; ref/url/key live in project_secrets and the client file is rewritten when healthy, so idle projects cost nothing.
-- Video pages/tools share video-jobs.server.ts for charging and owner-scoped reads; the existing authenticated cron polls only, never resubmits failed or slow jobs, preventing duplicate billing.
-- Completed videos are archived under owner-scoped private storage keys before completion is saved; signed playback rechecks the generation and streams stored bytes so provider expiry cannot break new results.
-- Media starts use synchronous event guards; video status reads have a shared cooldown and long-video playback requires consecutive completed parts, preventing duplicate requests, realtime feedback loops and skipped clips.
-- Annual domain billing snapshots prices at reservation, discounts only the first yearly invoice and reads current Stripe state for signed events; registrar renewal remains separate and automatic ownership transfer is skipped, preventing stale billing updates and duplicate renewal responsibilities.
-- Custom-domain verification requires configured hosting proof and matching routing; empty proof lists must fail closed to protect authenticated origins.
-- GetDomain auth recovery replaces only its marked script section from the shared template; preserve other customer code and reject missing markers to avoid destructive repairs.
-- Domain transfer-request notices derive the recipient from the marketplace owner and contact details from the authenticated account; fixed-template sends use request-ID deduplication and cannot invalidate the saved request.
 - Use the current server-function validator API without changing validation schemas; Vite native path resolution replaces only the deprecated paths plugin and preserves hosting/security plugins.
 - GitHub authorization and token exchange share an exact app-origin allowlist; local port 8080 is development-only, so shared hosting suffixes cannot receive authorization codes.
 - Custom-domain records are derived per project (CNAME apex/www → fallback.pelluxai.com, since A records to Cloudflare IPs hit Error 1000 on Cloudflare-run registrar DNS, + _pelluxai TXT = pellux_verify=<projectId>) by pelluxDnsRecords; verification requires both, so no stored hosting records are needed and unowned domains can't be claimed.
@@ -21,18 +14,13 @@
 - Backend setup runs via owner-only `runBackendSetup`: each step is verified, new tables default to owner-only rules, and only secret names/presence are read, so setup never opens data or exposes keys.
 - App admins are the verified project owner plus server-side EXTRA_APP_ADMINS per project; never browser-granted.
 
-- Project domain resale (`domain-resale.server.ts`) stores settings/orders in service-role-only `project_secrets`; checkout re-quotes server-side, the signed webhook re-reads the Stripe session, claims the order by compare-and-swap, re-checks availability, registers once with the owner's Namecheap and auto-refunds only on a clear refusal, so payments never double-register or silently keep money.
-- Cloudflare for SaaS uses provider_credentials kind `cloudflare_saas` (token in api_key, zone id in base_url, super-admin writes, verified against the zone before saving); hostname creation happens only after Check DNS confirms ownership and routing, never on domain save, so arbitrary domains cannot consume hosting resources.
 - Admin access requires a user_roles row plus the owner email in `admin-owner.ts`, checked server-side in lookupRoles, so stray role rows cannot open Admin.
 - Admin Visitors reads service-role-only `site_visits`, filled by the anonymous `/api/public/visit` beacon (country from edge header), so no third-party analytics key is needed.
 - Browser UI and visitor correlation IDs use `createClientId` only inside effects or handlers, so older Safari works without randomUUID; credential generation stays cryptographic and server-side.
 - Only verified server output writes assistant messages with the service client; caller saves and database writes allow user messages only, so forged model history cannot be persisted.
 - Project Google start and callback share the exact platform-origin allowlist, so request hosts cannot redirect authorization codes elsewhere.
-- Domain checks use owner-saved hosts, bounded HTTPS probes and project response headers; no off-host redirects or DNS changes.
 - Builder reply ratings persist in `reply_feedback` (owner-only RLS, one row per user+reply key) and are reviewed via admin-checked `adminReplyFeedback`; usage analytics use `window.__lovableEvents.track` at the handler, never a DB table.
 - Creating shared-organization cloud backends requires the verified platform admin (owner email + ADMIN/SUPER_ADMIN role), not just project ownership, so users can't spend shared resources.
-
-- Customer domains go live through one zone-wide `*/*` Worker route to `pellux-custom-domains` (re-ensured on every hostname check), never per-domain routes, so new domains serve as soon as Cloudflare activates them.
 
 - Published project share metadata is applied only in renderPublishedHtml; public share images require is_published and expose saved banners/icons only, so private generation media stays private.
 - General and Banner controls share ProjectDescriptionEditor; owner-triggered description drafts use the typed AI Gateway SDK and require explicit saving, avoiding automatic inference or page content changes.
