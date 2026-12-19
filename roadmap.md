@@ -1,5 +1,11 @@
 # Pellux AI roadmap
 
+## Giftedone original-service reconnection
+- [x] Owner selected Option A. Restore the original account/client connection; retain saved Pellux credentials privately and stop its separate runner.
+- [x] Replace incompatible Pellux-only Admin controls with original-service status/start/stop controls, requiring confirmation before real trading starts.
+- [x] Saved client/controls match templates (apart from final newline); five safety tests pass, original sign-in opens on localhost and the public Pellux address, and the original status endpoint rejects unsigned requests. Pellux runner verified stopped.
+- [ ] Original-account sign-in and live trading confirmation require the owner's original Giftedone account; no original bot was started here.
+
 ## Giftedone Webshare proxy
 - [x] Add dedicated masked proxy rotation without re-saving LBank keys; keep stopped-bot enforcement.
 - [x] 50 safety tests and phone/desktop isolated rotation checks pass; saved Giftedone card matches the tested template. Pellux AI publication requested; site returns HTTP 200, deployed version unconfirmed.
