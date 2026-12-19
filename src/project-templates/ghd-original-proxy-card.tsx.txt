@@ -1,0 +1,29 @@
+import { useRef, useState } from 'react';
+import { supabase } from '@/integrations/supabase/client';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+
+export default function OriginalProxyCard() {
+  const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const guard = useRef(false);
+  const check = async () => {
+    if (guard.current) return;
+    guard.current = true; setBusy(true); setResult(null);
+    try {
+      const { data, error } = await supabase.functions.invoke('proxy-ip-check');
+      const ip = typeof data?.exit_ip === 'string' && /^[0-9a-fA-F.:]{3,45}$/.test(data.exit_ip) ? data.exit_ip : '';
+      if (error || data?.ok !== true || !ip) setResult({ ok: false, text: 'The original service could not connect through its Webshare proxy. Check the proxy in your Webshare account.' });
+      else setResult({ ok: true, text: `Proxy is working. Orders leave from ${ip} — this is the address your LBank key must allow.` });
+    } catch { setResult({ ok: false, text: 'Could not reach the original service. Check your sign-in and try again.' }); }
+    finally { guard.current = false; setBusy(false); }
+  };
+  return <Card>
+    <CardHeader><CardTitle>Webshare Proxy</CardTitle><CardDescription>The proxy the original Giftedone bot uses to reach LBank.</CardDescription></CardHeader>
+    <CardContent className="space-y-4">
+      <p className="text-sm text-muted-foreground">The proxy username and password are saved on the original service and are never shown here. To change them, update the proxy on the original service; the check below sends no orders.</p>
+      {result && <p role={result.ok ? 'status' : 'alert'} className={result.ok ? 'text-sm' : 'text-sm text-destructive'}>{result.text}</p>}
+      <Button variant="outline" disabled={busy} onClick={check}>{busy ? 'Checking…' : 'Check proxy connection'}</Button>
+    </CardContent>
+  </Card>;
+}

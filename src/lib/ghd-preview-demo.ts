@@ -24,7 +24,7 @@ function from(table){
  }catch(error){return Promise.reject(error).then(resolve,reject)}}};return q;
 }
 const channel={on(){return channel},subscribe(){return channel},unsubscribe(){}};
-export const supabase={from,channel:()=>channel,removeChannel(){},rpc:async()=>({data:[],error:null}),auth:{
+export const supabase={demoPreview:true,from,channel:()=>channel,removeChannel(){},rpc:async()=>({data:[],error:null}),auth:{
  getSession:async()=>({data:{session},error:null}),getUser:async()=>({data:{user},error:null}),
  onAuthStateChange(cb){queueMicrotask(()=>cb("SIGNED_IN",session));return {data:{subscription:{unsubscribe(){}}}}},
  signOut:async()=>({error:null})

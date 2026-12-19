@@ -3,6 +3,8 @@ import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 
+const PELLUX_GUARD = 'https://pelluxai.com/api/public/project-runner-guard/251ad423-3c6b-4c0d-9bb1-20a19ad38453';
+
 export default function OriginalBotControls() {
   const [running, setRunning] = useState<boolean | null>(null);
   const [error, setError] = useState('');
@@ -13,14 +15,39 @@ export default function OriginalBotControls() {
     if (error || typeof data?.running !== 'boolean') throw new Error('Could not read the original bot status. Check your original Giftedone sign-in and retry.');
     setRunning(data.running);
   };
-  useEffect(() => { readStatus().catch(e => setError(e.message)); }, []);
+  const [pellux, setPellux] = useState<'unknown' | 'stopped' | 'running' | 'sample'>('unknown');
+  const [checkedAt, setCheckedAt] = useState('');
+  // Asks Pellux to confirm its own bot is off (it switches it off first if it was left on). Throws unless confirmed.
+  const confirmPellux = async () => {
+    if ((supabase as any).demoPreview) { setPellux('sample'); return; }
+    const { data } = await supabase.auth.getSession();
+    const token = data.session?.access_token;
+    let body: any = null;
+    if (token) {
+      try {
+        const res = await fetch(PELLUX_GUARD, { method: 'POST', body: JSON.stringify({ token }) });
+        body = res.ok ? await res.json() : null;
+      } catch { body = null; }
+    }
+    if (body?.stopped !== true) {
+      setPellux(body?.stopped === false ? 'running' : 'unknown');
+      throw new Error('Could not confirm the Pellux bot is stopped. Starting is blocked until this check passes.');
+    }
+    setPellux('stopped'); setCheckedAt(new Date().toLocaleTimeString());
+  };
+  useEffect(() => { readStatus().catch(e => setError(e.message)); confirmPellux().catch(e => setError(e.message)); }, []);
   const act = async (action: 'status' | 'start' | 'stop') => {
     if (guard.current) return;
     if (action === 'start' && !window.confirm('Start the original Giftedone bot? This can place real LBank orders.')) return;
     guard.current = true; setBusy(true); setError('');
     try {
-      if (action === 'status') await readStatus();
+      if (action === 'status') {
+        const done = await Promise.allSettled([readStatus(), confirmPellux()]);
+        const failed = done.find(d => d.status === 'rejected');
+        if (failed && failed.status === 'rejected') throw failed.reason;
+      }
       else {
+        if (action === 'start') await confirmPellux();
         const { data, error } = await supabase.functions.invoke('bot-control/' + action);
         if (error || data?.error || typeof data?.running !== 'boolean') throw new Error('The original service did not confirm this change. Refresh status before trying again.');
         setRunning(data.running);
@@ -29,13 +56,14 @@ export default function OriginalBotControls() {
     finally { guard.current = false; setBusy(false); }
   };
   return <Card>
-    <CardHeader><CardTitle>Original Giftedone Bot</CardTitle><CardDescription>This page and giftedone.lovable.app control the same bot. The separate Pellux runner is stopped. No keys or settings were copied.</CardDescription></CardHeader>
+    <CardHeader><CardTitle>Original Giftedone Bot</CardTitle><CardDescription>This page and giftedone.lovable.app control the same bot. The separate Pellux bot is locked off while this connection is used. No keys or settings were copied.</CardDescription></CardHeader>
     <CardContent className="space-y-4">
       <p role="status">Original bot: {running === null ? 'Not verified' : running ? 'Running' : 'Stopped'}</p>
+      <p role="status">Pellux bot: {pellux === 'stopped' ? `Stopped and locked — confirmed ${checkedAt}` : pellux === 'sample' ? 'Stopped and locked (sample — demo preview)' : pellux === 'running' ? 'Still on — starting is blocked' : 'Not confirmed — starting is blocked'}</p>
       <p className="text-sm text-muted-foreground">Your original account, LBank keys, proxy and trading history stay on the original service. Manage Webshare there; Pellux-only proxy rotation and trading analytics are not used with this connection.</p>
       {error && <p role="alert" className="text-destructive">{error}</p>}
       <div className="flex flex-wrap gap-2">
-        <Button variant="outline" disabled={busy} onClick={() => act('status')}>Refresh original status</Button>
+        <Button variant="outline" disabled={busy} onClick={() => act('status')}>Refresh status</Button>
         <Button disabled={busy || running === null || running} onClick={() => act('start')}>Start original bot</Button>
         <Button variant="destructive" disabled={busy || running !== true} onClick={() => act('stop')}>Stop original bot</Button>
       </div>
