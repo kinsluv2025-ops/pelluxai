@@ -8,7 +8,7 @@ import { ProjectAuthSettings } from "@/components/project-auth-settings";
 import { GithubExportDialog } from "@/components/github-export-dialog";
 import { ProjectConnectionSection } from "@/components/project-menu-sheet";
 import { SupabaseConnect } from "@/components/supabase-connect";
-import { StoragePanel } from "@/components/project-health-panels";
+import { DatabaseStatus, StoragePanel } from "@/components/project-health-panels";
 import { ProjectSecretsButton } from "@/components/project-secrets-button";
 import { AppDataExplorerButton } from "@/components/app-data-explorer-button";
 import { AppDatabaseButton } from "@/components/app-database-button";
@@ -86,6 +86,7 @@ export function ProjectIntegrationsHub({ projectId, projectName, open, onOpenCha
           <AppDatabaseButton projectId={projectId} />
           <CloudBackendButton projectId={projectId} />
         </div>
+        <DatabaseStatus projectId={projectId} />
         <StoragePanel projectId={projectId} />
         <details className="rounded-lg border border-border p-3">
           <summary className="cursor-pointer text-sm font-medium">Connect an existing external database</summary>
