@@ -51,7 +51,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { ErrorState } from "@/components/app-shell";
 import { ProjectSettingsDialog } from "@/components/project-settings-dialog";
-import { BackendHub } from "@/components/backend-hub";
+import { ProjectIntegrationsHub } from "@/components/backend-hub";
 import { ProjectUsersButton } from "@/components/project-users-button";
 import { ProjectSecurityButton } from "@/components/project-security-button";
 import { PreviewErrorsPanel } from "@/components/preview-errors-panel";
@@ -215,6 +215,7 @@ function ProjectWorkspace() {
   const [filesExpanded, setFilesExpanded] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [integrationsOpen, setIntegrationsOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState("general");
   const [editorDraft, setEditorDraft] = useState<EditorDraft>({ path: null, content: "", baseline: "" });
   const draft = editorDraft.path === activePath ? editorDraft.content : "";
@@ -701,7 +702,7 @@ ${t}` : t);
 
   return (
     <div className="mx-auto max-w-[1600px] px-2 pb-20 pt-[max(0.25rem,env(safe-area-inset-top))] sm:p-3 sm:pb-20 lg:p-4 lg:pb-20">
-      <div className="sticky top-0 z-30 mb-3 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 bg-background/80 py-1 backdrop-blur-md">
+      <div className="sticky top-0 z-30 mb-3 grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-2 bg-background/80 py-1 backdrop-blur-md">
         <Link to="/projects" aria-label="Close project" title="Close project"
           className="flex size-10 shrink-0 items-center justify-center rounded-full border border-border bg-card shadow-sm sm:size-11 transition-colors hover:bg-accent">
           <X className="size-5" />
@@ -711,6 +712,7 @@ ${t}` : t);
           <span className="truncate text-sm font-semibold tracking-tight sm:text-base">{project.data?.project.name ?? "Project"}</span>
           <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
         </button>
+        <ProjectIntegrationsHub projectId={id} projectName={project.data?.project.name ?? "project"} open={integrationsOpen} onOpenChange={setIntegrationsOpen} />
         <button type="button"
           aria-label={mobileTab === "chat" ? "Show preview" : "Show chat"}
           title={mobileTab === "chat" ? "Show preview" : "Show chat"}
@@ -811,7 +813,6 @@ ${t}` : t);
             <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto sm:justify-end [&::-webkit-scrollbar]:hidden">
               <ProjectZipButton name={project.data?.project.name ?? "project"} files={files} />
               <ProjectHistoryDialog versions={versions.data ?? []} restoring={restore.isPending} onRestore={(v) => restore.mutate(v)} open={historyOpen} onOpenChange={setHistoryOpen} />
-              <BackendHub projectId={id} />
               <ProjectSettingsDialog
                 showTrigger={false}
                 projectId={id}
@@ -822,6 +823,7 @@ ${t}` : t);
                 onOpenChange={setSettingsOpen}
                 tab={settingsTab}
                 onTabChange={setSettingsTab}
+                onIntegrations={() => { setSettingsOpen(false); setIntegrationsOpen(true); }}
               />
               {indexHtml && (
                 <Button
@@ -1241,6 +1243,7 @@ ${t}` : t);
                   document.getElementById("project-file-list")?.scrollIntoView({ behavior: "smooth", block: "start" });
                 }}
                 onDomains={() => { setSettingsTab("domains"); setSettingsOpen(true); }}
+                onIntegrations={() => setIntegrationsOpen(true)}
               />
           <ProjectUsersButton projectId={id} />
           <ProjectSecurityButton files={files} busy={propose.isPending} freeLeft={freeLeft} projectId={id} onEscalate={(p, n) => { fixWithLovable(p, n); setMobileTab("chat"); }} onFix={(p) => { fixWithAi(p, "security"); setMobileTab("chat"); }} />

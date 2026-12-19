@@ -35,7 +35,7 @@ const MAIN: Item[] = [
   { id: "emails", label: "Emails", icon: Mail },
   { id: "domains", label: "Domains", icon: Globe },
   { id: "tags", label: "HilltopAds · Tags & files", icon: FileText },
-  { id: "connectors", label: "Connectors", icon: Plug },
+  { id: "connectors", label: "Integrations", icon: Plug },
 ];
 
 function CopyRow({ label, value }: { label: string; value: string }) {
@@ -54,7 +54,7 @@ function CopyRow({ label, value }: { label: string; value: string }) {
   );
 }
 
-function SectionBody({ section, projectId }: { section: Section; projectId: string }) {
+export function ProjectConnectionSection({ section, projectId }: { section: Section; projectId: string }) {
   const fnBase = `${SITE_URL}/api/public/project-fn/${projectId}`;
   switch (section) {
     case "tags":
@@ -127,11 +127,13 @@ export function ProjectMenuSheet({
   onDrafts,
   onFiles,
   onDomains,
+  onIntegrations,
 }: {
   projectId: string;
   onDrafts: () => void;
   onFiles: () => void;
   onDomains: () => void;
+  onIntegrations: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [section, setSection] = useState<Section | null>(null);
@@ -143,19 +145,17 @@ export function ProjectMenuSheet({
       setTimeout(() => (id === "drafts" ? onDrafts() : id === "files" ? onFiles() : onDomains()), 150);
       return;
     }
-    if (id === "connectors") return;
+    if (["connectors", "cloud", "database", "users", "storage", "ai", "agents", "payments", "emails"].includes(id)) {
+      setOpen(false);
+      onIntegrations();
+      return;
+    }
     setSection(id as Section);
   };
 
   const row = (i: Item) => {
     const Icon = i.icon;
     const cls = "flex w-full items-center gap-4 rounded-lg px-3 py-3 text-left text-base hover:bg-accent";
-    if (i.id === "connectors")
-      return (
-        <Link key={i.id} to="/build" className={cls} onClick={() => setOpen(false)}>
-          <Icon className="size-5" />{i.label}
-        </Link>
-      );
     return (
       <button key={i.id} type="button" className={cls} onClick={() => pick(i.id)}>
         <Icon className="size-5" />{i.label}
@@ -180,12 +180,12 @@ export function ProjectMenuSheet({
           <SheetTitle>{current ? current.label : "Project"}</SheetTitle>
         </SheetHeader>
         {section ? (
-          <div className="px-4 pb-6"><SectionBody section={section} projectId={projectId} /></div>
+          <div className="px-4 pb-6"><ProjectConnectionSection section={section} projectId={projectId} /></div>
         ) : (
           <nav className="px-2 pb-6">
             {TOP.map(row)}
             <hr className="my-2 border-border" />
-            {MAIN.map(row)}
+            {MAIN.filter((i) => !["cloud", "database", "users", "storage", "ai", "agents", "payments", "emails"].includes(i.id)).map(row)}
           </nav>
         )}
       </SheetContent>

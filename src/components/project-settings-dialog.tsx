@@ -12,8 +12,6 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { getPublishState, setProjectDomain, verifyProjectDomain } from "@/lib/project-build.functions";
 import { PUBLISH_DOMAIN, PUBLISH_DOMAIN_LIVE, SITE_URL } from "@/lib/site";
-import { SupabaseConnect } from "@/components/supabase-connect";
-import { ProjectAuthSettings } from "@/components/project-auth-settings";
 import { ProjectAiKeySettings } from "@/components/project-ai-key-settings";
 import { Textarea } from "@/components/ui/textarea";
 import { updateProject } from "@/lib/app.functions";
@@ -22,7 +20,7 @@ import { ProjectListingSettings } from "@/components/project-listing-settings";
 import { DeleteProjectDialog } from "@/components/delete-project-dialog";
 import { useNavigate } from "@tanstack/react-router";
 import { ProjectCodeProtection } from "@/components/project-code-protection";
-import { BuildPanel, DatabasePanel, DatabaseStatus, SecurityPanel, SeoPanel, StoragePanel } from "@/components/project-health-panels";
+import { BuildPanel, SecurityPanel, SeoPanel } from "@/components/project-health-panels";
 import { DomainRecordList } from "@/components/domain-record-list";
 import { domainReadiness } from "@/lib/domain-readiness";
 import { ProjectCustomTags } from "@/components/project-custom-tags";
@@ -54,7 +52,9 @@ export function ProjectSettingsDialog({
   tab,
   onTabChange,
   showTrigger = true,
+  onIntegrations,
 }: {
+  onIntegrations?: () => void;
   showTrigger?: boolean;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
@@ -153,23 +153,15 @@ export function ProjectSettingsDialog({
           <TabsList className="flex h-auto w-full flex-wrap justify-start">
             <TabsTrigger value="general">General</TabsTrigger>
             <TabsTrigger value="domains">Domains</TabsTrigger>
-            <TabsTrigger value="auth">Sign-in</TabsTrigger>
-            <TabsTrigger value="database">Database</TabsTrigger>
-            <TabsTrigger value="backend">Data</TabsTrigger>
+            {onIntegrations && <TabsTrigger value="integrations">Integrations</TabsTrigger>}
             <TabsTrigger value="checks">Checks</TabsTrigger>
             <TabsTrigger value="tags">Tags & files</TabsTrigger>
             <TabsTrigger value="advanced">Advanced</TabsTrigger>
           </TabsList>
           <TabsContent value="tags"><ProjectCustomTags projectId={projectId} /></TabsContent>
-          <TabsContent value="backend" className="space-y-6">
-            <DatabasePanel projectId={projectId} />
-            <StoragePanel projectId={projectId} />
-          </TabsContent>
-          <TabsContent value="database" className="space-y-4">
-            <DatabaseStatus projectId={projectId} />
-            <div className="rounded-md border border-border p-3">
-              <SupabaseConnect projectId={projectId} />
-            </div>
+          <TabsContent value="integrations" className="space-y-3 pt-3">
+            <p className="text-sm text-muted-foreground">Sign-in, OAuth apps, database, secrets and connected services are together in the project Integrations hub.</p>
+            <Button variant="outline" onClick={onIntegrations}>Open integrations</Button>
           </TabsContent>
           <TabsContent value="checks" className="space-y-6">
             <BuildPanel projectId={projectId} />
@@ -339,10 +331,6 @@ export function ProjectSettingsDialog({
                 </div>
               </div>
             )}
-          </TabsContent>
-
-          <TabsContent value="auth" className="space-y-5 pt-3">
-            <ProjectAuthSettings projectId={projectId} />
           </TabsContent>
 
         </Tabs>

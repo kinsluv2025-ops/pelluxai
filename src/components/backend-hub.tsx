@@ -1,8 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, AlertTriangle, XCircle, MinusCircle, Loader2, RefreshCw, Server } from "lucide-react";
+import { CheckCircle2, AlertTriangle, XCircle, MinusCircle, Loader2, RefreshCw, Plug } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ProjectAuthSettings } from "@/components/project-auth-settings";
+import { GithubExportDialog } from "@/components/github-export-dialog";
+import { ProjectConnectionSection } from "@/components/project-menu-sheet";
+import { SupabaseConnect } from "@/components/supabase-connect";
+import { StoragePanel } from "@/components/project-health-panels";
 import { ProjectSecretsButton } from "@/components/project-secrets-button";
 import { AppDataExplorerButton } from "@/components/app-data-explorer-button";
 import { AppDatabaseButton } from "@/components/app-database-button";
@@ -13,8 +19,8 @@ import { overallStatus, type SetupStep } from "@/lib/backend-setup";
 const ICON = { ok: CheckCircle2, fixed: CheckCircle2, warning: AlertTriangle, failed: XCircle, skipped: MinusCircle };
 const TONE = { ok: "text-primary", fixed: "text-primary", warning: "text-amber-500", failed: "text-destructive", skipped: "text-muted-foreground" };
 
-/** One Backend entry point; the app's database and data storage are switched on automatically. */
-export function BackendHub({ projectId }: { projectId: string }) {
+/** Project connections only; platform credentials remain in the private Admin panel. */
+export function ProjectIntegrationsHub({ projectId, projectName, open, onOpenChange }: { projectId: string; projectName: string; open: boolean; onOpenChange: (open: boolean) => void }) {
   const qc = useQueryClient();
   const done = useRef<string | null>(null);
   const [steps, setSteps] = useState<SetupStep[] | null>(null);
@@ -46,11 +52,23 @@ export function BackendHub({ projectId }: { projectId: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectId]);
   return (
-    <Popover>
-      <PopoverTrigger asChild>
-        <Button variant="outline" size="sm" className="gap-2"><Server className="size-4" /> Backend</Button>
-      </PopoverTrigger>
-      <PopoverContent align="end" className="w-72 space-y-3">
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogTrigger asChild>
+        <Button variant="outline" size="sm" className="shrink-0 gap-2"><Plug className="size-4" /> Integrations</Button>
+      </DialogTrigger>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>Project integrations</DialogTitle>
+          <DialogDescription>Connections for {projectName}. Project secrets stay private; platform-wide setup stays in Admin.</DialogDescription>
+        </DialogHeader>
+        <Tabs defaultValue="cloud">
+          <TabsList className="grid h-auto w-full grid-cols-2 sm:grid-cols-4">
+            <TabsTrigger value="cloud">Cloud & data</TabsTrigger>
+            <TabsTrigger value="auth">Auth & OAuth</TabsTrigger>
+            <TabsTrigger value="secrets">Secrets</TabsTrigger>
+            <TabsTrigger value="services">Services & APIs</TabsTrigger>
+          </TabsList>
+          <TabsContent value="cloud" className="space-y-4">
         <div className="flex items-center justify-between gap-2">
           <p className="flex min-w-0 items-center gap-2 text-sm font-medium"><span className={`size-2 shrink-0 rounded-full ${overall === "failed" ? "bg-destructive" : overall === "attention" ? "bg-amber-500" : "bg-primary"}`} /> {busy ? "Setting up…" : overall === "failed" ? "Setup needs a retry" : overall === "attention" ? "Needs attention" : "Pellux Cloud ready"}</p>
           <Button variant="ghost" size="icon" className="size-8 shrink-0" onClick={run} disabled={busy} aria-label="Run setup check">{busy ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}</Button>
@@ -66,10 +84,33 @@ export function BackendHub({ projectId }: { projectId: string }) {
         <div className="grid gap-2 [&_button]:w-full [&_button]:justify-start">
           <AppDataExplorerButton projectId={projectId} />
           <AppDatabaseButton projectId={projectId} />
-          <ProjectSecretsButton projectId={projectId} />
           <CloudBackendButton projectId={projectId} />
         </div>
-      </PopoverContent>
-    </Popover>
+        <StoragePanel projectId={projectId} />
+        <details className="rounded-lg border border-border p-3">
+          <summary className="cursor-pointer text-sm font-medium">Connect an existing external database</summary>
+          <div className="pt-3"><SupabaseConnect projectId={projectId} /></div>
+        </details>
+          </TabsContent>
+          <TabsContent value="auth"><ProjectAuthSettings projectId={projectId} /></TabsContent>
+          <TabsContent value="secrets" className="space-y-3">
+            <p className="text-sm text-muted-foreground">Manage this project's private API keys and environment settings. Saved secrets are masked, not published to visitors.</p>
+            <ProjectSecretsButton projectId={projectId} />
+          </TabsContent>
+          <TabsContent value="services" className="space-y-3">
+            <section className="flex items-center justify-between gap-3 rounded-lg border border-border p-3">
+              <div className="min-w-0"><h3 className="text-sm font-medium">GitHub</h3><p className="text-xs text-muted-foreground">Connect your account and send this project's files to a repository.</p></div>
+              <GithubExportDialog projectId={projectId} projectName={projectName} />
+            </section>
+            {([['payments', 'Payments'], ['emails', 'Email & sender domain'], ['agents', 'Developer APIs & MCP'], ['ai', 'Pellux AI']] as const).map(([section, label]) => (
+              <details key={section} className="rounded-lg border border-border p-3">
+                <summary className="cursor-pointer text-sm font-medium">{label}</summary>
+                <div className="pt-3"><ProjectConnectionSection section={section} projectId={projectId} /></div>
+              </details>
+            ))}
+          </TabsContent>
+        </Tabs>
+      </DialogContent>
+    </Dialog>
   );
 }

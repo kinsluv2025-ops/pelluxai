@@ -1,5 +1,9 @@
 # Pellux AI roadmap
 
+## Unified project integrations
+- [x] Consolidate project connection controls under Integrations; keep private platform setup in Admin.
+- [x] Owner-signed-in 390px/1280px checks pass for hub tabs, OAuth settings, secrets, GitHub, payments/API help, menu and settings shortcuts; 11 safe permission tests and build pass. No credentials saved or external services connected.
+
 ## Giftedone original-service reconnection
 - [x] Owner selected Option A. Restore the original account/client connection; retain saved Pellux credentials privately and stop its separate runner.
 - [x] Replace incompatible Pellux-only Admin controls with original-service status/start/stop controls, requiring confirmation before real trading starts.

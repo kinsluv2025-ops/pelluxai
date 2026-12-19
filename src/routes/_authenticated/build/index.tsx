@@ -1,6 +1,5 @@
 import { ProjectIcon } from "@/components/project-icon";
 import { useDraft } from "@/hooks/use-draft";
-import { AuthConnectorCard } from "@/components/auth-connector-card";
 import { ImportGuideDialog } from "@/components/import-guide-dialog";
 import { ProjectBannerDialog } from "@/components/project-banner-dialog";
 import { useMemo, useState } from "react";
@@ -343,7 +342,10 @@ function ProjectsPage() {
 
           {tab === "connectors" && (
             <div className="space-y-3">
-            <AuthConnectorCard />
+            <div className="rounded-xl border border-border p-4 text-sm">
+              <p className="font-medium">One place for project integrations</p>
+              <p className="mt-1 text-muted-foreground">Open a project and choose Integrations for OAuth & sign-in, Cloud & data, secrets, GitHub, payments, email and APIs. Platform-wide credentials stay in the private Admin panel.</p>
+            </div>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               {[
                 { icon: Github, title: "GitHub", text: "Push any project to a GitHub repository from its page.", to: "/build" as const, cta: "Open a project" },
@@ -356,7 +358,7 @@ function ProjectsPage() {
                   <div className="font-medium">{c.title}</div>
                   <p className="flex-1 text-sm text-muted-foreground">{c.text}</p>
                   {c.title === "GitHub" ? (
-                    <span className="text-xs text-muted-foreground">Open a project below → GitHub button</span>
+                    <span className="text-xs text-muted-foreground">Open a project below → Integrations → Services & APIs → GitHub</span>
                   ) : (
                     <Button asChild size="sm" variant="outline">
                       <Link to={c.to}>{c.cta}</Link>
