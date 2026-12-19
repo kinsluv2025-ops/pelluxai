@@ -19,8 +19,17 @@ export const Route = createFileRoute("/api/public/bot-cron")({
           .eq("config_key", "is_running").eq("config_value", "true");
         const summary: any[] = [];
         const runningCfg = new Map<string, Record<string, string>>();
+        // A project whose page controls a bot on its own outside service never trades here as well.
+        const guard = await import("@/lib/bot-delegation.server");
+        const delegated = new Map<string, boolean>();
         for (const scope of (running ?? []).slice(0, 50)) {
           try {
+            if (!delegated.has(scope.project_id)) delegated.set(scope.project_id, await guard.isDelegated(db, scope.project_id));
+            if (delegated.get(scope.project_id)) {
+              await guard.confirmRunnerStopped(db, scope.project_id);
+              summary.push({ project: scope.project_id, ok: false, skipped: "original_service_connected" });
+              continue;
+            }
             const { data } = await (db as any).from("project_fn_config").select("config_key, config_value").match(scope);
             const cfg: Record<string, string> = {};
             (data ?? []).forEach((r: any) => (cfg[r.config_key] = r.config_value));

@@ -1,0 +1,53 @@
+// Keeps the Pellux trading runner off for a project whose page signs in to and controls a bot on its own
+// outside service (e.g. Giftedone connected to its original service), so two bots can never trade at once.
+import { liveBackendFromEnv, type LiveBackend } from "@/lib/project-live.server";
+
+export const CLIENT_PATH = "src/integrations/supabase/client.ts";
+export const DELEGATED_MESSAGE = "This app is connected to its original service, so the Pellux bot stays stopped.";
+
+/** True when the saved connection file talks straight to an outside accounts service instead of Pellux. */
+export function connectedToOutsideService(client: string | null | undefined): boolean {
+  if (!client) return false;
+  if (/PelluxAuth|pellux-auth\.js|project-fn\//.test(client)) return false;
+  return /from\s+['"]@supabase\/supabase-js['"]/.test(client) && /createClient\s*(?:<[^>]*>)?\s*\(/.test(client);
+}
+
+export async function isDelegated(db: any, projectId: string): Promise<boolean> {
+  const { data, error } = await db.from("project_files").select("content").match({ project_id: projectId, path: CLIENT_PATH }).maybeSingle();
+  if (error) throw error;
+  return connectedToOutsideService(data?.content);
+}
+
+export type RunnerCheck = { stopped: boolean; stoppedNow: number; lastRun: string | null };
+
+/** Switches off every Pellux runner of the project that is still on, records why, and reports what is true afterwards. */
+export async function confirmRunnerStopped(db: any, projectId: string): Promise<RunnerCheck> {
+  const now = new Date().toISOString();
+  const on = { project_id: projectId, config_key: "is_running", config_value: "true" };
+  const { data: changed, error } = await db.from("project_fn_config").update({ config_value: "false", updated_at: now }).match(on).select("account_id");
+  if (error) throw error;
+  for (const row of changed ?? []) {
+    const { error: logError } = await db.from("project_fn_stats").insert({ project_id: projectId, account_id: row.account_id, kind: "stop", data: { reason: "original_service_connected" } });
+    if (logError) console.error("[bot-delegation] stop log failed");
+  }
+  // Read back rather than trust the update: only an empty result proves nothing is left running.
+  const { data: still, error: readError } = await db.from("project_fn_config").select("account_id").match(on);
+  if (readError) throw readError;
+  const { data: ticks } = await db.from("project_fn_config").select("config_value").match({ project_id: projectId, config_key: "last_cloud_tick" });
+  const lastRun = (ticks ?? []).map((t: any) => String(t.config_value)).sort().pop() ?? null;
+  return { stopped: (still ?? []).length === 0, stoppedNow: (changed ?? []).length, lastRun };
+}
+
+type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
+
+/** Confirms the caller is signed in to the app's own outside service; returns their id there, or null. */
+export async function outsideUserId(backend: LiveBackend, token: string, f: Fetch = (u, i) => fetch(u, i)): Promise<string | null> {
+  if (!token || token.split(".").length !== 3 || token.length > 4000) return null;
+  const res = await f(`${backend.url}/auth/v1/user`, { headers: { apikey: backend.key, authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(8000) });
+  if (!res.ok) return null;
+  const user = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+  const id = typeof user?.["id"] === "string" ? user["id"] : "";
+  return /^[0-9a-f-]{36}$/.test(id) ? id : null;
+}
+
+export { liveBackendFromEnv };

@@ -587,6 +587,11 @@ export const Route = createFileRoute("/api/public/project-fn/$projectId/$name")(
           const hasKeys = !!(cfg.lbank_api_key && cfg.lbank_secret_key);
           const symbol = (cfg.symbol || "ghd_usdt").toLowerCase();
 
+          // While the page is connected to the app's own outside service, the Pellux runner can be stopped but never started.
+          const { isDelegated, confirmRunnerStopped, DELEGATED_MESSAGE } = await import("@/lib/bot-delegation.server");
+          let locked: boolean | undefined;
+          const runnerLocked = async () => (locked ??= await isDelegated(db, projectId));
+
           if (name === "lbank-balance") {
             const [base, quote] = symbol.split("_");
             const price = await lb.lbankPrice(symbol);
@@ -675,6 +680,7 @@ export const Route = createFileRoute("/api/public/project-fn/$projectId/$name")(
                 } catch (e) { return json({ error: e instanceof Error ? e.message : "Could not save the proxy." }, 400); }
                 for (const k of PROXY_FIELD_KEYS) delete vals[k];
               }
+              if (vals["is_running"] === "true" && (await runnerLocked())) return json({ error: DELEGATED_MESSAGE }, 409);
               await setCfg(vals);
               await logRunChange(vals["is_running"]);
               return json({ ok: true });
@@ -709,12 +715,17 @@ export const Route = createFileRoute("/api/public/project-fn/$projectId/$name")(
             }
             if (action === "balance") return hasKeys ? json(await balances(cfg)) : json({ error: "missing_api_keys" }, 400);
             if (action !== "start" && action !== "stop") return json({ error: "unknown_action" }, 400);
+            if (action === "start" && (await runnerLocked())) return json({ error: DELEGATED_MESSAGE }, 409);
             await setCfg({ is_running: action === "start" ? "true" : "false" });
             await logRunChange(action === "start" ? "true" : "false");
             return json({ running: action === "start", message: `Bot ${action === "start" ? "started" : "stopped"}.` });
           }
 
           // bot-tick: one market-making step for this account only.
+          if (await runnerLocked()) {
+            await confirmRunnerStopped(db, projectId);
+            return json({ results: [{ skipped: "original_service_connected" }] });
+          }
           const { runTick } = await import("@/lib/bot-tick.server");
           const tick = await runTick(db, lb, scope, cfg, (input as any).dryRun === true);
           await setCfg({ last_cloud_tick: new Date().toISOString() });
