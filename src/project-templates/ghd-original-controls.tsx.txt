@@ -1,0 +1,44 @@
+import { useEffect, useRef, useState } from 'react';
+import { supabase } from '@/integrations/supabase/client';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+
+export default function OriginalBotControls() {
+  const [running, setRunning] = useState<boolean | null>(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const guard = useRef(false);
+  const readStatus = async () => {
+    const { data, error } = await supabase.functions.invoke('bot-control/status');
+    if (error || typeof data?.running !== 'boolean') throw new Error('Could not read the original bot status. Check your original Giftedone sign-in and retry.');
+    setRunning(data.running);
+  };
+  useEffect(() => { readStatus().catch(e => setError(e.message)); }, []);
+  const act = async (action: 'status' | 'start' | 'stop') => {
+    if (guard.current) return;
+    if (action === 'start' && !window.confirm('Start the original Giftedone bot? This can place real LBank orders.')) return;
+    guard.current = true; setBusy(true); setError('');
+    try {
+      if (action === 'status') await readStatus();
+      else {
+        const { data, error } = await supabase.functions.invoke('bot-control/' + action);
+        if (error || data?.error || typeof data?.running !== 'boolean') throw new Error('The original service did not confirm this change. Refresh status before trying again.');
+        setRunning(data.running);
+      }
+    } catch (e) { setError(e instanceof Error ? e.message : 'Original service unavailable.'); }
+    finally { guard.current = false; setBusy(false); }
+  };
+  return <Card>
+    <CardHeader><CardTitle>Original Giftedone Bot</CardTitle><CardDescription>This page and giftedone.lovable.app control the same bot. The separate Pellux runner is stopped. No keys or settings were copied.</CardDescription></CardHeader>
+    <CardContent className="space-y-4">
+      <p role="status">Original bot: {running === null ? 'Not verified' : running ? 'Running' : 'Stopped'}</p>
+      <p className="text-sm text-muted-foreground">Your original account, LBank keys, proxy and trading history stay on the original service. Manage Webshare there; Pellux-only proxy rotation and trading analytics are not used with this connection.</p>
+      {error && <p role="alert" className="text-destructive">{error}</p>}
+      <div className="flex flex-wrap gap-2">
+        <Button variant="outline" disabled={busy} onClick={() => act('status')}>Refresh original status</Button>
+        <Button disabled={busy || running === null || running} onClick={() => act('start')}>Start original bot</Button>
+        <Button variant="destructive" disabled={busy || running !== true} onClick={() => act('stop')}>Stop original bot</Button>
+      </div>
+    </CardContent>
+  </Card>;
+}
