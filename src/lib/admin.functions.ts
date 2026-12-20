@@ -451,6 +451,8 @@ export const adminSetProviderKey = createServerFn({ method: "POST" })
           "livekit_secret",
           "github_client_id",
           "github_client_secret",
+          "supabase_client_id",
+          "supabase_client_secret",
           "grok",
           "anthropic",
           "lovable",

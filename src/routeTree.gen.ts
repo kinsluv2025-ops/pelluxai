@@ -63,6 +63,7 @@ import { Route as ApiPublicProjectApkProjectIdRouteImport } from './routes/api/p
 import { Route as ApiPublicProjectLiveProjectIdRouteImport } from './routes/api/public/project-live.$projectId'
 import { Route as ApiPublicProjectRunnerGuardProjectIdRouteImport } from './routes/api/public/project-runner-guard.$projectId'
 import { Route as ApiPublicProjectShareImageProjectIdRouteImport } from './routes/api/public/project-share-image.$projectId'
+import { Route as ApiPublicSupabaseCallbackRouteImport } from './routes/api/public/supabase/callback'
 import { Route as ApiPublicV1ImagesRouteImport } from './routes/api/public/v1/images'
 import { Route as ApiPublicV1ModelsRouteImport } from './routes/api/public/v1/models'
 import { Route as ApiPublicVideoJobIdRouteImport } from './routes/api/public/video/$jobId'
@@ -356,6 +357,12 @@ const ApiPublicProjectShareImageProjectIdRoute =
     path: '/api/public/project-share-image/$projectId',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicSupabaseCallbackRoute =
+  ApiPublicSupabaseCallbackRouteImport.update({
+    id: '/api/public/supabase/callback',
+    path: '/api/public/supabase/callback',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicV1ImagesRoute = ApiPublicV1ImagesRouteImport.update({
   id: '/api/public/v1/images',
   path: '/api/public/v1/images',
@@ -495,6 +502,7 @@ export interface FileRoutesByFullPath {
   '/api/public/project-live/$projectId': typeof ApiPublicProjectLiveProjectIdRoute
   '/api/public/project-runner-guard/$projectId': typeof ApiPublicProjectRunnerGuardProjectIdRoute
   '/api/public/project-share-image/$projectId': typeof ApiPublicProjectShareImageProjectIdRoute
+  '/api/public/supabase/callback': typeof ApiPublicSupabaseCallbackRoute
   '/api/public/v1/images': typeof ApiPublicV1ImagesRoute
   '/api/public/v1/models': typeof ApiPublicV1ModelsRoute
   '/api/public/video/$jobId': typeof ApiPublicVideoJobIdRoute
@@ -565,6 +573,7 @@ export interface FileRoutesByTo {
   '/api/public/project-live/$projectId': typeof ApiPublicProjectLiveProjectIdRoute
   '/api/public/project-runner-guard/$projectId': typeof ApiPublicProjectRunnerGuardProjectIdRoute
   '/api/public/project-share-image/$projectId': typeof ApiPublicProjectShareImageProjectIdRoute
+  '/api/public/supabase/callback': typeof ApiPublicSupabaseCallbackRoute
   '/api/public/v1/images': typeof ApiPublicV1ImagesRoute
   '/api/public/v1/models': typeof ApiPublicV1ModelsRoute
   '/api/public/video/$jobId': typeof ApiPublicVideoJobIdRoute
@@ -637,6 +646,7 @@ export interface FileRoutesById {
   '/api/public/project-live/$projectId': typeof ApiPublicProjectLiveProjectIdRoute
   '/api/public/project-runner-guard/$projectId': typeof ApiPublicProjectRunnerGuardProjectIdRoute
   '/api/public/project-share-image/$projectId': typeof ApiPublicProjectShareImageProjectIdRoute
+  '/api/public/supabase/callback': typeof ApiPublicSupabaseCallbackRoute
   '/api/public/v1/images': typeof ApiPublicV1ImagesRoute
   '/api/public/v1/models': typeof ApiPublicV1ModelsRoute
   '/api/public/video/$jobId': typeof ApiPublicVideoJobIdRoute
@@ -709,6 +719,7 @@ export interface FileRouteTypes {
     | '/api/public/project-live/$projectId'
     | '/api/public/project-runner-guard/$projectId'
     | '/api/public/project-share-image/$projectId'
+    | '/api/public/supabase/callback'
     | '/api/public/v1/images'
     | '/api/public/v1/models'
     | '/api/public/video/$jobId'
@@ -779,6 +790,7 @@ export interface FileRouteTypes {
     | '/api/public/project-live/$projectId'
     | '/api/public/project-runner-guard/$projectId'
     | '/api/public/project-share-image/$projectId'
+    | '/api/public/supabase/callback'
     | '/api/public/v1/images'
     | '/api/public/v1/models'
     | '/api/public/video/$jobId'
@@ -850,6 +862,7 @@ export interface FileRouteTypes {
     | '/api/public/project-live/$projectId'
     | '/api/public/project-runner-guard/$projectId'
     | '/api/public/project-share-image/$projectId'
+    | '/api/public/supabase/callback'
     | '/api/public/v1/images'
     | '/api/public/v1/models'
     | '/api/public/video/$jobId'
@@ -907,6 +920,7 @@ export interface RootRouteChildren {
   ApiPublicProjectLiveProjectIdRoute: typeof ApiPublicProjectLiveProjectIdRoute
   ApiPublicProjectRunnerGuardProjectIdRoute: typeof ApiPublicProjectRunnerGuardProjectIdRoute
   ApiPublicProjectShareImageProjectIdRoute: typeof ApiPublicProjectShareImageProjectIdRoute
+  ApiPublicSupabaseCallbackRoute: typeof ApiPublicSupabaseCallbackRoute
   ApiPublicV1ImagesRoute: typeof ApiPublicV1ImagesRoute
   ApiPublicV1ModelsRoute: typeof ApiPublicV1ModelsRoute
   ApiPublicVideoJobIdRoute: typeof ApiPublicVideoJobIdRoute
@@ -1300,6 +1314,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicProjectShareImageProjectIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/supabase/callback': {
+      id: '/api/public/supabase/callback'
+      path: '/api/public/supabase/callback'
+      fullPath: '/api/public/supabase/callback'
+      preLoaderRoute: typeof ApiPublicSupabaseCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/v1/images': {
       id: '/api/public/v1/images'
       path: '/api/public/v1/images'
@@ -1518,6 +1539,7 @@ const rootRouteChildren: RootRouteChildren = {
     ApiPublicProjectRunnerGuardProjectIdRoute,
   ApiPublicProjectShareImageProjectIdRoute:
     ApiPublicProjectShareImageProjectIdRoute,
+  ApiPublicSupabaseCallbackRoute: ApiPublicSupabaseCallbackRoute,
   ApiPublicV1ImagesRoute: ApiPublicV1ImagesRoute,
   ApiPublicV1ModelsRoute: ApiPublicV1ModelsRoute,
   ApiPublicVideoJobIdRoute: ApiPublicVideoJobIdRoute,

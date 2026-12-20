@@ -54,6 +54,8 @@ export type CredentialKind =
   | "livekit_secret"
   | "github_client_id"
   | "github_client_secret"
+  | "supabase_client_id"
+  | "supabase_client_secret"
   | "grok"
   | "anthropic"
   | "lovable"
@@ -660,6 +662,8 @@ const EXTRA_KINDS = {
   livekit_secret: { provider: "livekit", envVar: "LIVEKIT_API_SECRET" },
   github_client_id: { provider: "github", envVar: "GITHUB_CLIENT_ID" },
   github_client_secret: { provider: "github", envVar: "GITHUB_CLIENT_SECRET" },
+  supabase_client_id: { provider: "supabase", envVar: "SUPABASE_OAUTH_CLIENT_ID" },
+  supabase_client_secret: { provider: "supabase", envVar: "SUPABASE_OAUTH_CLIENT_SECRET" },
   grok: { provider: "xai", envVar: "XAI_API_KEY" },
   anthropic: { provider: "anthropic", envVar: "ANTHROPIC_API_KEY" },
   lovable: { provider: "lovable", envVar: "LOVABLE_API_KEY" },
@@ -708,6 +712,8 @@ export async function providerStatusDetailed() {
     "livekit_secret",
     "github_client_id",
     "github_client_secret",
+    "supabase_client_id",
+    "supabase_client_secret",
     "grok",
     "anthropic",
     "lovable",

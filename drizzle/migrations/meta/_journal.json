@@ -491,6 +491,13 @@
       "when": 1797532044689,
       "tag": "0069_project_fn_flow_summary",
       "breakpoints": true
+    },
+    {
+      "idx": 70,
+      "version": "7",
+      "when": 1797771637438,
+      "tag": "0070_supabase_oauth",
+      "breakpoints": true
     }
   ]
 }
