@@ -570,3 +570,7 @@
 - [ ] Waiting on the owner: paste the working Webshare details (or save an LBank key with no IP limit) in Giftedone Admin, then press Check LBank through proxy. The card itself could not be opened in a browser here because the project needs its own sign-in.
 - [x] Giftedone (19 Dec): Pellux bot switched off again (it had been turned back on at 13:35 UTC) and locked while the page uses the original service: the minute runner skips and stops it, Start is refused, and Admin shows "Pellux bot: Stopped and locked". Admin has a Webshare Proxy card again that checks the original service's proxy. Rule tests pass; saved project files updated.
 - [ ] Waiting on the owner: publish Pellux AI so the lock and the confirmation line go live, then sign in at pelluxai.com/p/giftedone → Admin and confirm both lines and the proxy check. The signed-in Admin page could not be opened here (needs the owner's original Giftedone sign-in).
+
+## Supabase account sign-in
+- [x] Sign in to Supabase appears with the Admin keys and opens Supabase; Supabase recognises the saved Client ID.
+- [ ] Supabase answers "redirect_uri not allowed" for https://pelluxai.com/api/public/supabase/callback: the owner must add that exact address to the OAuth app's redirect list in Supabase, then sign in on pelluxai.com. Sign-in completion and project picking unverified until then.
