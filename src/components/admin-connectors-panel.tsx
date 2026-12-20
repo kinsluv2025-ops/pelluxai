@@ -24,7 +24,7 @@ export function AdminConnectorsPanel() {
   const [baseUrl, setBaseUrl] = useState("");
   const [secret, setSecret] = useState("");
 
-  const refresh = () => qc.invalidateQueries({ queryKey: ["admin", "connectors"] });
+  const refresh = () => Promise.all([qc.invalidateQueries({ queryKey: ["admin", "connectors"] }), qc.invalidateQueries({ queryKey: ["connectors", "available"] })]);
   const err = (e: unknown) => toast.error(e instanceof Error ? e.message : "Not permitted.");
 
   const save = useMutation({

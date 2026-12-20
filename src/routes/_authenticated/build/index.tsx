@@ -30,6 +30,7 @@ import { EmptyState, PageHeader } from "@/components/app-shell";
 import { NewProjectBuilder } from "@/components/new-project-builder";
 import { DeleteProjectDialog } from "@/components/delete-project-dialog";
 import { createProject, generateProject, listProjects } from "@/lib/app.functions";
+import { ConnectorsDirectory } from "@/components/connectors-directory";
 import { importGithubRepo, importProjectFiles } from "@/lib/project-import.functions";
 
 export const Route = createFileRoute("/_authenticated/build/")({
@@ -346,27 +347,7 @@ function ProjectsPage() {
               <p className="font-medium">One place for project integrations</p>
               <p className="mt-1 text-muted-foreground">Open a project and choose Integrations for OAuth & sign-in, Cloud & data, secrets, GitHub, payments, email and APIs. Platform-wide credentials stay in the private Admin panel.</p>
             </div>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              {[
-                { icon: Github, title: "GitHub", text: "Push any project to a GitHub repository from its page.", to: "/build" as const, cta: "Open a project" },
-                { icon: KeyRound, title: "Developer API", text: "One key for chat, images and live calls.", to: "/developer" as const, cta: "Manage keys" },
-                { icon: Video, title: "Live voice & video", text: "Real-time calls for your apps.", to: "/developer" as const, cta: "Set up" },
-                { icon: Bot, title: "MCP for AI agents", text: "Connect Claude, Cursor and others at pelluxai.com/mcp.", to: "/docs/api" as const, cta: "View guide" },
-              ].map((c) => (
-                <div key={c.title} className="flex flex-col gap-2 rounded-xl border border-border p-4">
-                  <c.icon className="size-5 text-primary" />
-                  <div className="font-medium">{c.title}</div>
-                  <p className="flex-1 text-sm text-muted-foreground">{c.text}</p>
-                  {c.title === "GitHub" ? (
-                    <span className="text-xs text-muted-foreground">Open a project below → Integrations → Services & APIs → GitHub</span>
-                  ) : (
-                    <Button asChild size="sm" variant="outline">
-                      <Link to={c.to}>{c.cta}</Link>
-                    </Button>
-                  )}
-                </div>
-              ))}
-            </div>
+            <ConnectorsDirectory hint="Open a project and choose Integrations to set a connector up." />
             </div>
           )}
         </div>

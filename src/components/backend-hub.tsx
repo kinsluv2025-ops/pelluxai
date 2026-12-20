@@ -4,6 +4,7 @@ import { CheckCircle2, AlertTriangle, XCircle, MinusCircle, Loader2, RefreshCw, 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ConnectorsDirectory } from "@/components/connectors-directory";
 import { ProjectAuthSettings } from "@/components/project-auth-settings";
 import { GithubExportDialog } from "@/components/github-export-dialog";
 import { ProjectConnectionSection } from "@/components/project-menu-sheet";
@@ -26,6 +27,7 @@ export function ProjectIntegrationsHub({ projectId, projectName, open, onOpenCha
   const [steps, setSteps] = useState<SetupStep[] | null>(null);
   const [overall, setOverall] = useState<string>("");
   const [busy, setBusy] = useState(false);
+  const [tab, setTab] = useState("connectors");
   const run = () => {
     setBusy(true);
     runBackendSetup({ data: { projectId } })
@@ -61,13 +63,17 @@ export function ProjectIntegrationsHub({ projectId, projectName, open, onOpenCha
           <DialogTitle>Project integrations</DialogTitle>
           <DialogDescription>Connections for {projectName}. Project secrets stay private; platform-wide setup stays in Admin.</DialogDescription>
         </DialogHeader>
-        <Tabs defaultValue="cloud">
-          <TabsList className="grid h-auto w-full grid-cols-2 sm:grid-cols-4">
+        <Tabs value={tab} onValueChange={setTab}>
+          <TabsList className="grid h-auto w-full grid-cols-2 sm:grid-cols-5">
+            <TabsTrigger value="connectors" className="col-span-2 sm:col-span-1">Connectors</TabsTrigger>
             <TabsTrigger value="cloud">Cloud & data</TabsTrigger>
             <TabsTrigger value="auth">Auth & OAuth</TabsTrigger>
             <TabsTrigger value="secrets">Secrets</TabsTrigger>
             <TabsTrigger value="services">Services & APIs</TabsTrigger>
           </TabsList>
+          <TabsContent value="connectors">
+            <ConnectorsDirectory onOpen={setTab} hint="Tap a connector to set it up for this project. Connectors marked Added in Admin are managed in the private Admin panel; their keys are never shown here." />
+          </TabsContent>
           <TabsContent value="cloud" className="space-y-4">
         <div className="flex items-center justify-between gap-2">
           <p className="flex min-w-0 items-center gap-2 text-sm font-medium"><span className={`size-2 shrink-0 rounded-full ${overall === "failed" ? "bg-destructive" : overall === "attention" ? "bg-amber-500" : "bg-primary"}`} /> {busy ? "Setting up…" : overall === "failed" ? "Setup needs a retry" : overall === "attention" ? "Needs attention" : "Pellux Cloud ready"}</p>
