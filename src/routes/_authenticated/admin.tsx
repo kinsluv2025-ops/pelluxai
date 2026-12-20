@@ -1151,14 +1151,23 @@ function ApiKeysPanel() {
 
   return (
     <section className="space-y-3">
+      <section className="space-y-3 rounded-xl border border-border p-3" aria-label="Supabase OAuth credentials">
+        <div>
+          <h2 className="text-sm font-semibold">Supabase OAuth credentials</h2>
+          <p className="text-xs text-muted-foreground">Edit your Client ID or Client secret separately. Saved secrets cannot be revealed; Show only reveals your new entry.</p>
+        </div>
+        {(["supabase_client_id", "supabase_client_secret"] as const).map((kind) => (
+          <KeyForm key={kind} kind={kind} status={statusOf(kind)} saving={save.isPending} onSave={(payload) => save.mutateAsync(payload)} />
+        ))}
+      </section>
       <h2 className="text-sm font-semibold">API keys</h2>
-      {KEY_ORDER.map((kind) => (
+      {KEY_ORDER.filter((kind) => kind !== "supabase_client_id" && kind !== "supabase_client_secret").map((kind) => (
         <KeyForm
           key={kind}
           kind={kind}
           status={statusOf(kind)}
           saving={save.isPending}
-          onSave={(payload) => save.mutate(payload)}
+          onSave={(payload) => save.mutateAsync(payload)}
         />
       ))}
       <div className="rounded-xl border border-border bg-card p-4 text-xs text-muted-foreground">
@@ -1193,21 +1202,31 @@ function KeyForm({
     | { configured: boolean; source: string; preview?: string | null; baseUrl: string | null; updatedAt: string | null }
     | undefined;
   saving: boolean;
-  onSave: (input: { kind: string; apiKey?: string; baseUrl?: string; clear?: boolean }) => void;
+  onSave: (input: { kind: string; apiKey?: string; baseUrl?: string; clear?: boolean }) => Promise<unknown>;
 }) {
   const meta = KEY_LABELS[kind];
   const [value, setValue] = useState("");
   const [baseUrl, setBaseUrl] = useState(status?.baseUrl ?? "");
+  const isSupabaseOAuth = kind === "supabase_client_id" || kind === "supabase_client_secret";
+  const [editing, setEditing] = useState(false);
+  const [showEntry, setShowEntry] = useState(false);
+  const inputVisible = !isSupabaseOAuth || !status?.configured || editing;
 
   if (!meta) return null;
 
   return (
     <form
       className="grid gap-3 rounded-xl border border-border bg-card p-4 sm:grid-cols-[1fr_auto] sm:items-end"
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault();
-        onSave({ kind, apiKey: value, ...(meta.withBase && baseUrl ? { baseUrl } : {}) });
-        setValue("");
+        try {
+          await onSave({ kind, apiKey: value, ...(meta.withBase && baseUrl ? { baseUrl } : {}) });
+          setValue("");
+          setEditing(false);
+          setShowEntry(false);
+        } catch {
+          // The mutation displays the error; preserve the draft for retry.
+        }
       }}
     >
       <div className="space-y-2">
@@ -1223,14 +1242,20 @@ function KeyForm({
             <code className="mt-1 inline-block rounded bg-muted px-2 py-0.5 text-xs text-foreground">{status.preview}</code>
           )}
         </div>
-        <Input
-          type="password"
+        {inputVisible && <Input
+          type={isSupabaseOAuth && showEntry ? "text" : "password"}
           autoComplete="off"
+          disabled={saving}
           placeholder={status?.configured ? "Enter a new key to replace" : "Paste API key"}
           value={value}
           onChange={(e) => setValue(e.target.value)}
           aria-label={meta.title}
-        />
+        />}
+        {isSupabaseOAuth && inputVisible && (
+          <Button type="button" size="sm" variant="outline" disabled={saving} aria-label={`${showEntry ? "Hide" : "Show"} new ${meta.title}`} onClick={() => setShowEntry((shown) => !shown)}>
+            {showEntry ? "Hide" : "Show"} new entry
+          </Button>
+        )}
         {meta.withBase && (
           <Input
             type="url"
@@ -1242,16 +1267,26 @@ function KeyForm({
         )}
       </div>
       <div className="flex gap-2">
-        <Button type="submit" size="sm" disabled={value.trim().length < 3 || saving}>
-          Save key
-        </Button>
+        {inputVisible ? <>
+          <Button type="submit" size="sm" disabled={value.trim().length < 3 || saving}>
+            {isSupabaseOAuth ? "Save changes" : "Save key"}
+          </Button>
+          {isSupabaseOAuth && editing && <Button type="button" size="sm" variant="outline" disabled={saving} onClick={() => { setValue(""); setShowEntry(false); setEditing(false); }}>Cancel</Button>}
+        </> : <Button type="button" size="sm" variant="outline" disabled={saving} onClick={() => setEditing(true)}>Edit</Button>}
         {status?.source === "admin" && (
           <Button
             type="button"
             size="sm"
             variant="outline"
             disabled={saving}
-            onClick={() => onSave({ kind, clear: true })}
+            onClick={async () => {
+              try {
+                await onSave({ kind, clear: true });
+                setValue(""); setEditing(false); setShowEntry(false);
+              } catch {
+                // The mutation displays the error.
+              }
+            }}
           >
             Clear
           </Button>
@@ -1377,7 +1412,7 @@ function PaymentsPanel() {
       <section className="space-y-3">
         <h2 className="text-sm font-semibold">Stripe keys</h2>
         {PAYMENT_KEYS.map((kind) => (
-          <KeyForm key={kind} kind={kind} status={statusOf(kind)} saving={save.isPending} onSave={(p) => save.mutate(p)} />
+          <KeyForm key={kind} kind={kind} status={statusOf(kind)} saving={save.isPending} onSave={(p) => save.mutateAsync(p)} />
         ))}
         <div className="rounded-xl border border-border bg-card p-4 text-xs text-muted-foreground">
           <p className="mb-1 font-medium text-foreground">Stripe webhook endpoint</p>
