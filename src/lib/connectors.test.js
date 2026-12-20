@@ -31,6 +31,13 @@ describe("connectors shown to project owners", () => {
     expect(connectorCatalog([]).find((c) => c.id === "github")).toMatchObject({ enabled: false, fromAdmin: false });
   });
 
+  it("keeps one card when two Admin connectors share a built-in name", () => {
+    const twice = [{ id: "a", name: "GitHub", type: "oauth" }, { id: "b", name: "github", type: "api_key" }];
+    expect(connectorCatalog(twice).filter((c) => c.name === "GitHub")).toHaveLength(1);
+    const custom = [{ id: "a", name: "Slack", type: "webhook" }, { id: "b", name: "Slack", type: "webhook" }];
+    expect(connectorCatalog(custom).filter((c) => c.name === "Slack")).toHaveLength(2);
+  });
+
   it("filters by enabled and by search text", () => {
     const cards = connectorCatalog(publicConnectors(stored));
     expect(filterConnectors(cards, "enabled", "").every((c) => c.enabled)).toBe(true);

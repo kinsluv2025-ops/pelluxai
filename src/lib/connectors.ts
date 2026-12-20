@@ -68,7 +68,7 @@ export function connectorCatalog(admin: PublicConnector[]): ConnectorCard[] {
   const cards = BUILT_IN.map((c) => ({ ...c }));
   for (const a of admin) {
     const key = norm(a.name);
-    const match = key ? cards.find((c) => !c.fromAdmin && (norm(c.name) === key || c.id === key)) : undefined;
+    const match = key ? cards.slice(0, BUILT_IN.length).find((c) => norm(c.name) === key || c.id === key) : undefined;
     if (match) {
       match.enabled = true;
       match.fromAdmin = true;
