@@ -6,11 +6,9 @@ import { useMemo, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  Bot,
   FileArchive,
   FolderOpen,
   Github,
-  KeyRound,
   Loader2,
   Plug,
   Plus,
@@ -18,7 +16,6 @@ import {
   Sparkles,
   Trash2,
   Upload,
-  Video,
 } from "lucide-react";
 import { toast } from "sonner";
 

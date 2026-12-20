@@ -1,3 +1,4 @@
 - Each project's own database is created automatically on editor open; project Cloud, data, secrets, OAuth and connected services share the Integrations hub, while platform credentials remain in private Admin.
 - Account navigation uses AccountMenu with the shared server-verified admin query; profile shortcuts never grant permissions.
 - Account DNS options reuse ProjectSettingsDialog for owner-scoped domain connection and verification rather than a second DNS implementation.
+- The Connectors list (`ConnectorsDirectory`) is shared by the Projects page and the editor Integrations hub; Admin connectors reach it only through `publicConnectors` (enabled ones, name and kind), so secrets and addresses never leave Admin.
