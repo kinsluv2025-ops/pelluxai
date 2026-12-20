@@ -31,7 +31,7 @@ const BUILT_IN: ConnectorCard[] = [
   { id: "storage", name: "Pellux Storage", description: "Upload and serve files", category: "data", enabled: true, fromAdmin: false, target: "cloud" },
   { id: "ai", name: "Pellux AI", description: "Generate text, images, audio and video", category: "developer", enabled: true, fromAdmin: false, target: "services" },
   { id: "github", name: "GitHub", description: "Send this project's files to a repository", category: "developer", enabled: false, fromAdmin: false, target: "services" },
-  { id: "supabase", name: "Supabase", description: "Connect a database you already have", category: "data", enabled: false, fromAdmin: false, target: "cloud" },
+  { id: "supabase", name: "Supabase", description: "Sign in to Supabase and connect a database you already have", category: "data", enabled: false, fromAdmin: false, target: "cloud" },
   { id: "stripe", name: "Stripe", description: "Accept one-time payments and subscriptions", category: "payments", enabled: false, fromAdmin: false, target: "services" },
   { id: "email", name: "Email", description: "Send email from your own sender domain", category: "developer", enabled: false, fromAdmin: false, target: "services" },
   { id: "mcp", name: "Developer APIs & MCP", description: "Let AI assistants and bots talk to this project", category: "developer", enabled: false, fromAdmin: false, target: "services" },
