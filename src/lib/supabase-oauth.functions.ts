@@ -61,6 +61,43 @@ export const startSupabaseConnect = createServerFn({ method: "POST" })
     return { url: `https://api.supabase.com/v1/oauth/authorize?${params}` };
   });
 
+/** Finishes a sign-in for the signed-in account that started it; an attempt works once and only for its owner. */
+export const finishSupabaseConnect = createServerFn({ method: "POST" })
+  .middleware([requireActiveUser])
+  .validator((input: unknown) =>
+    z.object({ origin: z.string().url(), code: z.string().min(1).max(2000), state: z.string().min(1).max(100) }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { githubCallbackOrigin } = await import("@/lib/github-origin");
+    let origin: string;
+    try {
+      origin = githubCallbackOrigin(data.origin, process.env["NODE_ENV"] === "development");
+    } catch {
+      throw new Error("Supabase sign-in must return to an approved Pellux AI address.");
+    }
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: rows } = await supabaseAdmin
+      .from("supabase_oauth_states")
+      .delete()
+      .eq("state", data.state)
+      .eq("user_id", context.userId)
+      .select("code_verifier, created_at");
+    const row = rows?.[0];
+    if (!row || Date.now() - new Date(row.created_at).getTime() > 10 * 60_000) {
+      throw new Error("This Supabase sign-in expired or was started from another account. Please try again.");
+    }
+    const { supabaseTokenRequest, saveSupabaseTokens } = await import("@/lib/supabase-oauth.server");
+    const tokens = await supabaseTokenRequest({
+      grant_type: "authorization_code",
+      code: data.code,
+      redirect_uri: `${origin}${SUPABASE_CALLBACK_PATH}`,
+      code_verifier: row.code_verifier,
+    });
+    if (!tokens) throw new Error("Supabase did not approve the connection. Ask the admin to check the Supabase keys and callback address.");
+    if (!(await saveSupabaseTokens(context.userId, tokens))) throw new Error("Could not save the connection.");
+    return { ok: true };
+  });
+
 export const disconnectSupabase = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
   .handler(async ({ context }) => {

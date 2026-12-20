@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Database, Loader2 } from "lucide-react";
 import { toast } from "sonner";
@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { getProject, saveProjectFile } from "@/lib/app.functions";
 import {
   disconnectSupabase,
+  finishSupabaseConnect,
   getSupabaseOAuthStatus,
   getSupabaseProjectConnection,
   listSupabaseProjects,
@@ -52,22 +53,65 @@ export function SupabaseConnect({ projectId }: { projectId: string }) {
     retry: false,
   });
 
+  const finishing = useRef(false);
+  const watcher = useRef<number | null>(null);
+  const stopWatching = useCallback(() => {
+    if (watcher.current !== null) window.clearInterval(watcher.current);
+    watcher.current = null;
+  }, []);
+
+  /** Picks up the one-time code the Supabase window left behind and finishes it as the signed-in account. */
+  const finish = useCallback(async () => {
+    if (finishing.current) return;
+    let pending: { code?: unknown; state?: unknown; at?: unknown } | null = null;
+    try {
+      const raw = localStorage.getItem("pellux-supabase-code");
+      if (!raw) return;
+      localStorage.removeItem("pellux-supabase-code");
+      pending = JSON.parse(raw) as { code?: unknown; state?: unknown; at?: unknown };
+    } catch {
+      return;
+    }
+    const { code, state, at } = pending ?? {};
+    if (typeof code !== "string" || typeof state !== "string" || typeof at !== "number" || Date.now() - at > 10 * 60_000) return;
+    finishing.current = true;
+    stopWatching();
+    setSigningIn(true);
+    try {
+      await finishSupabaseConnect({ data: { origin: window.location.origin, code, state } });
+      toast.success("Supabase connected");
+      await queryClient.invalidateQueries({ queryKey: ["supabase-oauth"] });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Supabase connection failed");
+    } finally {
+      finishing.current = false;
+      setSigningIn(false);
+    }
+  }, [queryClient, stopWatching]);
+
   useEffect(() => {
     function onMessage(e: MessageEvent) {
       if (e.origin !== window.location.origin) return;
       const d = e.data as { type?: string; message?: string };
-      if (d?.type === "pellux-supabase-connected") {
-        setSigningIn(false);
-        toast.success(d.message ?? "Supabase connected");
-        void queryClient.invalidateQueries({ queryKey: ["supabase-oauth"] });
-      } else if (d?.type === "pellux-supabase-failed") {
+      if (d?.type === "pellux-supabase-code") void finish();
+      else if (d?.type === "pellux-supabase-failed") {
+        stopWatching();
         setSigningIn(false);
         toast.error(d.message ?? "Supabase connection failed");
       }
     }
+    function onStorage(e: StorageEvent) {
+      if (e.key === "pellux-supabase-code" && e.newValue) void finish();
+    }
     window.addEventListener("message", onMessage);
-    return () => window.removeEventListener("message", onMessage);
-  }, [queryClient]);
+    window.addEventListener("storage", onStorage);
+    void finish();
+    return () => {
+      window.removeEventListener("message", onMessage);
+      window.removeEventListener("storage", onStorage);
+      stopWatching();
+    };
+  }, [finish, stopWatching]);
 
   async function signIn() {
     if (signingIn) return;
@@ -75,8 +119,19 @@ export function SupabaseConnect({ projectId }: { projectId: string }) {
     setSigningIn(true);
     try {
       const { url: authorizeUrl } = await startSupabaseConnect({ data: { origin: window.location.origin } });
-      if (popup) popup.location.href = authorizeUrl;
-      else window.location.href = authorizeUrl;
+      if (popup) {
+        popup.location.href = authorizeUrl;
+        stopWatching();
+        // A window closed without finishing must not leave the button stuck.
+        watcher.current = window.setInterval(() => {
+          if (!popup.closed) return;
+          stopWatching();
+          window.setTimeout(() => { if (!finishing.current) setSigningIn(false); }, 1500);
+        }, 500);
+      } else {
+        try { sessionStorage.setItem("pellux-supabase-return", window.location.pathname); } catch { /* storage blocked */ }
+        window.location.href = authorizeUrl;
+      }
     } catch (e) {
       popup?.close();
       setSigningIn(false);
