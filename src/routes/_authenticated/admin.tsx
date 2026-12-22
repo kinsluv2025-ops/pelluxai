@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -23,6 +24,7 @@ import {
   adminUpdateProvider,
   adminUsageDashboard,
   adminTestPayments,
+  adminTestSupabaseOAuth,
   adminTestResend,
   adminRecentPayments,
   adminVisitAnalytics,
@@ -1132,6 +1134,18 @@ const KEY_ORDER = [
 
 /** Write-only key management: values are stored server-side and never read back. */
 function ApiKeysPanel() {
+  const [oauthDrafts, setOauthDrafts] = useState<{ clientId?: string; clientSecret?: string }>({});
+  const testOAuth = useServerFn(adminTestSupabaseOAuth);
+  const oauthTest = useMutation({ mutationFn: (draft: { clientId?: string; clientSecret?: string }) => testOAuth({ data: draft }) });
+  const updateOAuthDraft = (field: "clientId" | "clientSecret", value: string | undefined) => {
+    oauthTest.reset();
+    setOauthDrafts((current) => {
+      const next = { ...current };
+      if (value === undefined) delete next[field];
+      else next[field] = value;
+      return next;
+    });
+  };
   const queryClient = useQueryClient();
   const keys = useQuery({ queryKey: ["admin", "provider-keys"], queryFn: () => adminProviderKeys() });
 
@@ -1157,8 +1171,19 @@ function ApiKeysPanel() {
           <p className="text-xs text-muted-foreground">Edit your Client ID or Client secret separately. Saved secrets cannot be revealed; Show only reveals your new entry.</p>
         </div>
         {(["supabase_client_id", "supabase_client_secret"] as const).map((kind) => (
-          <KeyForm key={kind} kind={kind} status={statusOf(kind)} saving={save.isPending} onSave={(payload) => save.mutateAsync(payload)} />
+          <KeyForm key={kind} kind={kind} status={statusOf(kind)} saving={save.isPending || oauthTest.isPending} onSave={(payload) => save.mutateAsync(payload)} onDraftChange={(value) => updateOAuthDraft(kind === "supabase_client_id" ? "clientId" : "clientSecret", value)} />
         ))}
+        <Button type="button" variant="outline" disabled={save.isPending || oauthTest.isPending} onClick={() => oauthTest.mutate(oauthDrafts)}>
+          {oauthTest.isPending ? "Testing credentials…" : "Test credentials"}
+        </Button>
+        <p className="text-xs text-muted-foreground">Tests new entries where you are editing, and saved values for unchanged fields. Testing never saves changes or connects an account.</p>
+        {oauthTest.isError && <p role="alert" className="text-sm text-destructive">Could not run the test. Check your Admin permission, wait a minute if you tested repeatedly, and retry.</p>}
+        {oauthTest.data && <div role="status" className="space-y-2 rounded-lg border border-border p-3 text-sm">
+          {oauthTest.data.checks.map((check) => <p key={check.name} className={check.status === "error" ? "text-destructive" : "text-foreground"}>
+            <strong>{check.name} — {check.status === "pass" ? "Passed" : check.status === "error" ? "Fix needed" : "Check required"}:</strong> {check.message}
+          </p>)}
+          <p className="break-all text-xs text-muted-foreground">Required callback: {oauthTest.data.callback}</p>
+        </div>}
       </section>
       <h2 className="text-sm font-semibold">API keys</h2>
       {KEY_ORDER.filter((kind) => kind !== "supabase_client_id" && kind !== "supabase_client_secret").map((kind) => (
@@ -1196,6 +1221,7 @@ function KeyForm({
   status,
   saving,
   onSave,
+  onDraftChange,
 }: {
   kind: (typeof KEY_ORDER)[number];
   status:
@@ -1203,6 +1229,7 @@ function KeyForm({
     | undefined;
   saving: boolean;
   onSave: (input: { kind: string; apiKey?: string; baseUrl?: string; clear?: boolean }) => Promise<unknown>;
+  onDraftChange?: (value: string | undefined) => void;
 }) {
   const meta = KEY_LABELS[kind];
   const [value, setValue] = useState("");
@@ -1222,6 +1249,7 @@ function KeyForm({
         try {
           await onSave({ kind, apiKey: value, ...(meta.withBase && baseUrl ? { baseUrl } : {}) });
           setValue("");
+          onDraftChange?.(undefined);
           setEditing(false);
           setShowEntry(false);
         } catch {
@@ -1248,7 +1276,7 @@ function KeyForm({
           disabled={saving}
           placeholder={status?.configured ? "Enter a new key to replace" : "Paste API key"}
           value={value}
-          onChange={(e) => setValue(e.target.value)}
+          onChange={(e) => { setValue(e.target.value); onDraftChange?.(e.target.value); }}
           aria-label={meta.title}
         />}
         {isSupabaseOAuth && inputVisible && (
@@ -1271,8 +1299,8 @@ function KeyForm({
           <Button type="submit" size="sm" disabled={value.trim().length < 3 || saving}>
             {isSupabaseOAuth ? "Save changes" : "Save key"}
           </Button>
-          {isSupabaseOAuth && editing && <Button type="button" size="sm" variant="outline" disabled={saving} onClick={() => { setValue(""); setShowEntry(false); setEditing(false); }}>Cancel</Button>}
-        </> : <Button type="button" size="sm" variant="outline" disabled={saving} onClick={() => setEditing(true)}>Edit</Button>}
+          {isSupabaseOAuth && editing && <Button type="button" size="sm" variant="outline" disabled={saving} onClick={() => { setValue(""); onDraftChange?.(undefined); setShowEntry(false); setEditing(false); }}>Cancel</Button>}
+        </> : <Button type="button" size="sm" variant="outline" disabled={saving} onClick={() => { setEditing(true); onDraftChange?.(""); }}>Edit</Button>}
         {status?.source === "admin" && (
           <Button
             type="button"
@@ -1282,7 +1310,7 @@ function KeyForm({
             onClick={async () => {
               try {
                 await onSave({ kind, clear: true });
-                setValue(""); setEditing(false); setShowEntry(false);
+                setValue(""); onDraftChange?.(undefined); setEditing(false); setShowEntry(false);
               } catch {
                 // The mutation displays the error.
               }

@@ -1269,6 +1269,26 @@ export const adminLiveKey = createServerFn({ method: "POST" })
     return liveTestOwnKey(data.kind);
   });
 
+/** Tests unsaved OAuth inputs without writing credentials or linking an account. */
+export const adminTestSupabaseOAuth = createServerFn({ method: "POST" })
+  .middleware([requireActiveUser])
+  .inputValidator((input: unknown) => z.object({
+    clientId: z.string().max(2000).optional(),
+    clientSecret: z.string().max(4000).optional(),
+  }).parse(input))
+  .handler(async ({ context, data }) => {
+    await requireAdmin(context as never, ["SUPER_ADMIN"]);
+    const { checkRateLimit } = await import("@/lib/rate-limit.server");
+    checkRateLimit(`supabase-oauth-test:${context.userId}`, 4);
+    const { supabaseOAuthConfig } = await import("@/lib/supabase-oauth.server");
+    const saved = await supabaseOAuthConfig();
+    const { checkSupabaseOAuth } = await import("@/lib/supabase-oauth-check.server");
+    return checkSupabaseOAuth({
+      clientId: data.clientId ?? saved.clientId,
+      clientSecret: data.clientSecret ?? saved.clientSecret,
+    });
+  });
+
 /** Checks the saved Stripe secret key against Stripe and reports the account mode. */
 export const adminTestPayments = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
