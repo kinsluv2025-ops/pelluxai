@@ -723,7 +723,7 @@ export const Route = createFileRoute("/api/public/project-fn/$projectId/$name")(
 
           // bot-tick: one market-making step for this account only.
           if (await runnerLocked()) {
-            await confirmRunnerStopped(db, projectId);
+            await confirmRunnerStopped(db, projectId, scope.account_id); // the caller's own runner only
             return json({ results: [{ skipped: "original_service_connected" }] });
           }
           const { runTick } = await import("@/lib/bot-tick.server");

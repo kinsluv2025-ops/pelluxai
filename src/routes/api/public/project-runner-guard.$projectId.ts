@@ -9,8 +9,8 @@ const CORS = {
 const json = (b: unknown, status = 200) => Response.json(b, { status, headers: { ...CORS, "cache-control": "no-store" } });
 
 /**
- * For apps whose page controls a bot on their own outside service: confirms the Pellux runner is off, switching it
- * off first if it was left on. The caller must be signed in to that outside service; only stopped/not is returned.
+ * For apps whose page controls a bot on their own outside service: reports whether the Pellux runner is off. It changes
+ * nothing; the per-minute scheduler switches a left-on runner off. The caller must be signed in to that outside service; only stopped/not is returned.
  */
 export const Route = createFileRoute("/api/public/project-runner-guard/$projectId")({
   server: {
@@ -38,7 +38,9 @@ export const Route = createFileRoute("/api/public/project-runner-guard/$projectI
           if (!backend) return json({ error: "not_found" }, 404);
           if (!(await guard.outsideUserId(backend, token))) return json({ error: "Sign in first" }, 401);
 
-          const check = await guard.confirmRunnerStopped(db, projectId);
+          // Read-only: an account at the outside service is not this project's owner, so it may see the state but never
+          // change it. The per-minute scheduler is what switches a runner off.
+          const check = await guard.readRunnerState(db, projectId);
           return json({ connected: true, stopped: check.stopped, stoppedNow: check.stoppedNow > 0, lastRun: check.lastRun });
         } catch (error) {
           console.error("[project-runner-guard]", error instanceof Error ? error.name : "error");

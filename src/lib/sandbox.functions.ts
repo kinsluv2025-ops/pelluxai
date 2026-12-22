@@ -81,6 +81,15 @@ export const startProjectSandbox = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     enforceRateLimit("project", context.userId);
 
+    // Owning a file row is not owning the project: the sandbox row below rewrites the project's preview address.
+    const { data: owned } = await context.supabase
+      .from("projects")
+      .select("id")
+      .eq("id", data.projectId)
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    if (!owned) return { ok: false as const, error: "Only the project owner can run this project." };
+
     const { data: files, error } = await context.supabase
       .from("project_files")
       .select("path, content")

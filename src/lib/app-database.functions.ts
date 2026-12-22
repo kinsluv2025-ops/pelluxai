@@ -101,8 +101,8 @@ export const saveAppJob = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const db = await ownerDb(context, data.projectId);
     if (data.kind === "http") {
-      const { safeJobUrl } = await import("@/lib/app-cron.server");
-      if (!safeJobUrl(data.target)) throw new Error("Use a public https:// address.");
+      const { ownJobUrl } = await import("@/lib/app-cron.server");
+      if (!ownJobUrl(data.target, data.projectId)) throw new Error("Use one of this app's own function addresses on pelluxai.com.");
     }
     const { count } = await db.from("app_cron_jobs").select("id", { count: "exact", head: true }).eq("project_id", data.projectId);
     if ((count ?? 0) >= 20) throw new Error("An app can have up to 20 jobs.");

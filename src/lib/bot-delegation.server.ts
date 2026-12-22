@@ -20,10 +20,22 @@ export async function isDelegated(db: any, projectId: string): Promise<boolean> 
 
 export type RunnerCheck = { stopped: boolean; stoppedNow: number; lastRun: string | null };
 
-/** Switches off every Pellux runner of the project that is still on, records why, and reports what is true afterwards. */
-export async function confirmRunnerStopped(db: any, projectId: string): Promise<RunnerCheck> {
+/** Reads whether any Pellux runner of the project is still on. Changes nothing, so any verified caller may ask. */
+export async function readRunnerState(db: any, projectId: string): Promise<RunnerCheck> {
+  const { data: still, error } = await db.from("project_fn_config").select("account_id").match({ project_id: projectId, config_key: "is_running", config_value: "true" });
+  if (error) throw error;
+  const { data: ticks } = await db.from("project_fn_config").select("config_value").match({ project_id: projectId, config_key: "last_cloud_tick" });
+  const lastRun = (ticks ?? []).map((t: any) => String(t.config_value)).sort().pop() ?? null;
+  return { stopped: (still ?? []).length === 0, stoppedNow: 0, lastRun };
+}
+
+/**
+ * Switches off Pellux runners that are still on and records why. With an accountId only that account's runner is
+ * touched: a signed-in app account must pass its own id. Only the trusted scheduler may omit it to stop the whole project.
+ */
+export async function confirmRunnerStopped(db: any, projectId: string, accountId?: string): Promise<RunnerCheck> {
   const now = new Date().toISOString();
-  const on = { project_id: projectId, config_key: "is_running", config_value: "true" };
+  const on = { project_id: projectId, config_key: "is_running", config_value: "true", ...(accountId ? { account_id: accountId } : {}) };
   const { data: changed, error } = await db.from("project_fn_config").update({ config_value: "false", updated_at: now }).match(on).select("account_id");
   if (error) throw error;
   for (const row of changed ?? []) {
@@ -31,11 +43,7 @@ export async function confirmRunnerStopped(db: any, projectId: string): Promise<
     if (logError) console.error("[bot-delegation] stop log failed");
   }
   // Read back rather than trust the update: only an empty result proves nothing is left running.
-  const { data: still, error: readError } = await db.from("project_fn_config").select("account_id").match(on);
-  if (readError) throw readError;
-  const { data: ticks } = await db.from("project_fn_config").select("config_value").match({ project_id: projectId, config_key: "last_cloud_tick" });
-  const lastRun = (ticks ?? []).map((t: any) => String(t.config_value)).sort().pop() ?? null;
-  return { stopped: (still ?? []).length === 0, stoppedNow: (changed ?? []).length, lastRun };
+  return { ...(await readRunnerState(db, projectId)), stoppedNow: (changed ?? []).length };
 }
 
 type Fetch = (input: string, init?: RequestInit) => Promise<Response>;

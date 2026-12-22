@@ -25,7 +25,7 @@
 
 - Published project share metadata is applied only in renderPublishedHtml; public share images require is_published and expose saved banners/icons only, so private generation media stays private.
 - General and Banner controls share ProjectDescriptionEditor; owner-triggered description drafts use the typed AI Gateway SDK and require explicit saving, avoiding automatic inference or page content changes.
-- App HTTP jobs re-resolve their host before each run, require only public addresses and never follow redirects, so saved targets cannot reach private services.
+- App HTTP jobs may only call their own project's `/api/public/project-fn/<projectId>/` addresses on the Pellux host (`ownJobUrl`, checked on save and on every run) and never follow redirects, so the scheduler cannot be pointed at a host the job creator picks.
 - On a project's own address, sitemap.xml and robots.txt come from the project via `project-sitemap.ts`: a saved sitemap is served only when every page is on that address, and foreign Sitemap lines are re-pointed, so search engines never see the platform's pages there.
 
 - Project security check skips admin-role mentions only in `.sql`, `*.server.*` and `supabase/functions/` files; key patterns are flagged everywhere. Service-only tables carry a restrictive "No direct client access" policy.
@@ -39,4 +39,4 @@
 - Published-app addresses come only from `publishedAppUrl` in `site.ts` (`PUBLISH_DOMAIN`, gated by `PUBLISH_DOMAIN_LIVE`); forwarded hosts accept just single-level `<link-name>.pelluxai.app`, and bare/www pelluxai.app redirect to pelluxai.com, so the main site and sign-in stay on one origin.
 - Owner-run apps in `OWNER_ONLY_SIGNUP_PROJECTS` accept a new project account only for the Pellux owner's email, enforced in `project-auth.server.ts` for password and social sign-up alike and failing closed, so strangers can't run bots on the shared runner.
 - The trading runner cancels and status-checks only order ids it placed itself (tracked in the runner-managed `open_orders` setting, written only under the per-account `claim_bot_tick` lock and never from the browser), so an owner's hand-placed orders are never touched and the tracked list has one writer.
-- A project whose saved connection file talks to its own outside service has its Pellux bot runner locked off (`bot-delegation.server.ts`: cron skips and stops it, start is refused, `/api/public/project-runner-guard` confirms it to a caller that service verifies), so two bots never trade one account.
+- A project whose saved connection file talks to its own outside service has its Pellux bot runner locked off (`bot-delegation.server.ts`: cron skips and stops it, start is refused, `/api/public/project-runner-guard` only reports it to a caller that service verifies; a signed-in app account can stop only its own runner, the project-wide stop belongs to cron), so two bots never trade one account.

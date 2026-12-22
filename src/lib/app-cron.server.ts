@@ -1,5 +1,6 @@
 // Runs due app scheduled jobs. Called from the shared per-minute cron route.
-// SQL jobs run inside the app's own isolated database role; HTTP jobs may only call public https URLs.
+// SQL jobs run inside the app's own isolated database role; HTTP jobs may only call the app's own Pellux functions.
+import { SITE_URL } from "@/lib/site";
 export function nextRun(from: Date, everyMinutes: number) {
   return new Date(from.getTime() + everyMinutes * 60_000);
 }
@@ -24,6 +25,15 @@ export function safeJobUrl(raw: string) {
   } catch {
     return null;
   }
+}
+
+/** An HTTP job may only call its own project's functions on Pellux, never a host the job creator picks. */
+export function ownJobUrl(raw: string, projectId: string) {
+  const u = safeJobUrl(raw);
+  if (!u || !/^[0-9a-f-]{36}$/i.test(projectId)) return null;
+  const site = new URL(SITE_URL).hostname;
+  if (u.hostname.toLowerCase() !== site && u.hostname.toLowerCase() !== `www.${site}`) return null;
+  return u.pathname.toLowerCase().startsWith(`/api/public/project-fn/${projectId.toLowerCase()}/`) ? u : null;
 }
 
 async function dnsAddresses(host: string, type: "A" | "AAAA"): Promise<string[] | null> {
@@ -65,8 +75,9 @@ export async function runDueAppJobs(db: any, limit = 20) {
         if (error) { status = "error"; output = String(error.message ?? "failed"); }
         else output = `${data?.rowCount ?? 0} rows`;
       } else {
-        const u = await publicJobUrl(job.target);
-        if (!u) { status = "error"; output = "Only public https addresses are allowed"; }
+        // Checked again at run time, so a job saved before this rule cannot call another host.
+        const u = ownJobUrl(job.target, job.project_id) ? await publicJobUrl(job.target) : null;
+        if (!u) { status = "error"; output = "Only this app's own Pellux function addresses are allowed"; }
         else {
           const res = await fetch(u, { method: "POST", headers: { "user-agent": "PelluxAI-Cron/1", "x-pellux-job": job.id }, redirect: "manual", signal: AbortSignal.timeout(15_000) });
           // Redirects are never followed, so a public address cannot bounce the job to a private one.

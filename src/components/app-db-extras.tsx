@@ -108,14 +108,14 @@ export function AppDbJobs({ projectId }: { projectId: string }) {
             <Input type="number" min={1} max={10080} className="w-20" value={every} onChange={(e) => setEvery(Number(e.target.value) || 1)} /> min
           </label>
           <select className="rounded-md border border-input bg-background px-2 text-sm" value={kind}
-            onChange={(e) => { const k = e.target.value as "sql" | "http"; setKind(k); setTarget(k === "http" ? "https://" : ""); }}>
+            onChange={(e) => { const k = e.target.value as "sql" | "http"; setKind(k); setTarget(k === "http" ? `https://pelluxai.com/api/public/project-fn/${projectId}/` : ""); }}>
             <option value="sql">Run SQL</option>
-            <option value="http">Call web address</option>
+            <option value="http">Call this app's function</option>
           </select>
         </div>
         {kind === "sql"
           ? <Textarea className="min-h-20 font-mono text-xs" value={target} onChange={(e) => setTarget(e.target.value)} />
-          : <Input placeholder="https://example.com/hook" value={target} onChange={(e) => setTarget(e.target.value)} />}
+          : <Input placeholder={`https://pelluxai.com/api/public/project-fn/${projectId}/your-function`} value={target} onChange={(e) => setTarget(e.target.value)} />}
         <Button size="sm" onClick={() => add.mutate()} disabled={add.isPending}>
           {add.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />} Schedule job
         </Button>

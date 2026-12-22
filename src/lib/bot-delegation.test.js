@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { confirmRunnerStopped, connectedToOutsideService, outsideUserId } from './bot-delegation.server';
+import { confirmRunnerStopped, connectedToOutsideService, outsideUserId, readRunnerState } from './bot-delegation.server';
 
 const original = readFileSync('src/project-templates/ghd-original-client.ts.txt', 'utf8');
 // Minimal stand-in for the two tables the guard touches.
@@ -39,6 +39,20 @@ describe('Pellux bot stays stopped while an app uses its original service', () =
   it('confirms an already stopped runner without logging a new stop', async () => {
     const db = fakeDb([row('p1', 'a1', 'is_running', 'false')]);
     expect(await confirmRunnerStopped(db, 'p1')).toEqual({ stopped: true, stoppedNow: 0, lastRun: null });
+    expect(db.stats).toEqual([]);
+  });
+  it('lets a signed-in account stop only its own runner, never another account\'s', async () => {
+    const db = fakeDb([row('p1', 'a1', 'is_running', 'true'), row('p1', 'a2', 'is_running', 'true')]);
+    const r = await confirmRunnerStopped(db, 'p1', 'a1');
+    expect(r.stoppedNow).toBe(1);
+    expect(r.stopped).toBe(false);
+    expect(db.config.find(c => c.account_id === 'a2').config_value).toBe('true');
+    expect(db.stats.map(s => s.account_id)).toEqual(['a1']);
+  });
+  it('reports the runner state to an outside caller without changing or logging anything', async () => {
+    const db = fakeDb([row('p1', 'a1', 'is_running', 'true')]);
+    expect(await readRunnerState(db, 'p1')).toEqual({ stopped: false, stoppedNow: 0, lastRun: null });
+    expect(db.config[0].config_value).toBe('true');
     expect(db.stats).toEqual([]);
   });
   it('accepts only a sign-in the original service confirms', async () => {
