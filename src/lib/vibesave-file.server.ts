@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isSupportedXVideoUrl } from "./vibesave-video.server";
 
 const input = z.object({ url: z.string().max(2048).url(), id: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/) });
 // Only provider-controlled video addresses, never an arbitrary URL proxy.
@@ -11,8 +12,8 @@ function allowed(value: string, initial?: URL) {
   const url = new URL(value);
   if (url.protocol !== "https:" || url.username || url.password || url.hash) return false;
   if (supportedSocialAttachment(initial ?? url)) return supportedSocialAttachment(url) && (!initial || url.hostname === initial.hostname);
-  if (!initial || initial.hostname === "video.twimg.com") {
-    if (url.hostname === "video.twimg.com" && !url.port && url.pathname.endsWith(".mp4")) return true;
+  if (!initial || isSupportedXVideoUrl(initial)) {
+    if (isSupportedXVideoUrl(url) && (!initial || url.hostname === initial.hostname)) return true;
     if (initial) return false;
   }
   const path = /^\/download\/([A-Za-z0-9_-]{1,4096})\/(\d{1,25})\.mp4$/;

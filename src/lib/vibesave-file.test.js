@@ -34,6 +34,22 @@ describe("public X file delivery", () => {
     expect((await handleVibeSaveFile(request(),async()=>new Response("error",{headers:{"Content-Type":"text/html"}}))).status).toBe(503);
     expect((await handleVibeSaveFile(request(),async()=>{throw new Error("private provider detail");})).status).toBe(503);
   });
+  it("streams approved X Fastly MP4 videos and rejects other paths or cross-host redirects", async () => {
+    const good = "https://fred-x.global.ssl.fastly.net/amplify_video/2135295319470485505/vid/avc1/480x854/KiJc--JEiHVv5PCU.mp4";
+    const ok = await handleVibeSaveFile(request(good, "2135295342811730035"), async () => new Response("mp4bytes", { headers: { "Content-Type": "video/mp4" } }));
+    expect(ok.status).toBe(200);
+    expect(ok.headers.get("Content-Disposition")).toBe('attachment; filename="vibesave-2135295342811730035.mp4"');
+    expect(await ok.text()).toBe("mp4bytes");
+    for (const bad of ["https://fred-x.global.ssl.fastly.net/other/clip.mp4", "https://fred-x.global.ssl.fastly.net/amplify_video/../clip.mp4", "https://fred-x.global.ssl.fastly.net.evil.test/amplify_video/1.mp4"]) {
+      let calls = 0;
+      expect((await handleVibeSaveFile(request(bad), async () => { calls++; return new Response(); })).status).toBe(400);
+      expect(calls).toBe(0);
+    }
+    let hops = 0;
+    const redirected = await handleVibeSaveFile(request(good), async () => { hops++; return new Response(null, { status: 302, headers: { Location: "https://video.twimg.com/clip.mp4" } }); });
+    expect(redirected.status).toBe(503);
+    expect(hops).toBe(1);
+  });
 });
 describe("public Tikmate file delivery", () => {
   const media="https://tikmate.app/download/safe-token/7717725464789372193.mp4";

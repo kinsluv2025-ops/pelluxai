@@ -41,9 +41,16 @@ export function supportedSocialAttachment(url: URL) {
   return ["tiktokcdn.com", "tiktokcdn-us.com", "cdninstagram.com", "fbcdn.net"].some(host => url.hostname === host || url.hostname.endsWith("." + host)) && /\.mp4$/i.test(url.pathname);
 }
 
+export function supportedXAttachment(url: URL) {
+  if (url.protocol !== 'https:' || url.username || url.password || url.port || url.hash) return false;
+  if (url.hostname === 'video.twimg.com') return url.pathname.endsWith('.mp4');
+  return url.hostname === 'fred-x.global.ssl.fastly.net' && /^\/(?:amplify_video|ext_tw_video|tweet_video)\/.+\.mp4$/.test(url.pathname);
+}
+
 export function videoSources(mediaUrl: string, id: string) {
   const sources = [mediaUrl];
-  if (['video.twimg.com', 'tikmate.app'].includes(new URL(mediaUrl).hostname) || supportedSocialAttachment(new URL(mediaUrl))) {
+  const parsed = new URL(mediaUrl);
+  if (supportedXAttachment(parsed) || parsed.hostname === 'tikmate.app' || supportedSocialAttachment(parsed)) {
     sources.push(FILE_ENDPOINT + '?url=' + encodeURIComponent(mediaUrl) + '&id=' + encodeURIComponent(id));
   }
   return sources;

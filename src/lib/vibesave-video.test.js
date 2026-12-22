@@ -26,4 +26,18 @@ describe("VibeSave public X videos", () => {
   it("refuses provider redirects instead of fetching an unapproved address", async () => {
     await expect(resolveXVideo("https://x.com/example/status/123", async () => new Response(null, { status: 302, headers: { Location: "https://localhost/private" } }))).rejects.toThrow("temporarily unavailable");
   });
+  it("accepts X Fastly video URLs under X video folders and rejects other paths on that host", async () => {
+    const good = "https://fred-x.global.ssl.fastly.net/amplify_video/2135295319470485505/vid/avc1/480x854/KiJc--JEiHVv5PCU.mp4";
+    const result = await resolveXVideo("https://x.com/akali45200/status/2135295342811730035?s=46&t=I-T46DX_n7tiwBO5t22UZg", async () =>
+      Response.json({
+        code: 200,
+        tweet: {
+          id: "2135295342811730035", text: "Clip", author: { name: "Ali Ak", screen_name: "akali45200" },
+          media: { videos: [{ url: good }, { url: "https://fred-x.global.ssl.fastly.net/other/clip.mp4" }, { url: "https://fred-x.global.ssl.fastly.net/amplify_video/1/clip.m3u8" }] },
+        },
+      }),
+    );
+    expect(result.media).toEqual([good]);
+    expect(result.id).toBe("2135295342811730035");
+  });
 });

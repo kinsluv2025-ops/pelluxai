@@ -1,6 +1,13 @@
 import { z } from "zod";
 
 const socialUrl = z.string().trim().max(2048).url();
+const X_FASTLY_PATH = /^\/(?:amplify_video|ext_tw_video|tweet_video)\/.+\.mp4$/;
+export function isSupportedXVideoUrl(url: URL) {
+  if (url.protocol !== "https:" || url.username || url.password || url.port || url.hash) return false;
+  if (url.hostname === "video.twimg.com") return url.pathname.endsWith(".mp4");
+  return url.hostname === "fred-x.global.ssl.fastly.net" && X_FASTLY_PATH.test(url.pathname);
+}
+
 export function xVideoId(value: unknown) {
   const parsed = socialUrl.safeParse(value);
   if (!parsed.success) throw new Error("Enter a valid public X or Twitter video link.");
@@ -36,8 +43,7 @@ export async function resolveXVideo(value: unknown, fetcher: typeof fetch = fetc
   if (!parsed.success || parsed.data.code !== 200 || !parsed.data.tweet) throw new Error("This post is unavailable. Use a public post that contains a video.");
   const tweet = parsed.data.tweet;
   const media = (tweet.media?.videos ?? []).filter((v) => {
-    const url = new URL(v.url);
-    return url.protocol === "https:" && url.hostname === "video.twimg.com" && !url.username && !url.password && !url.port && url.pathname.endsWith(".mp4");
+    try { return isSupportedXVideoUrl(new URL(v.url)); } catch { return false; }
   }).map((v) => v.url);
   if (!media.length) throw new Error("No downloadable video was found. Private posts and live streams are not supported.");
   return { id, text: tweet.text, title: tweet.text.slice(0, 100) || "X video", author: tweet.author.name, username: tweet.author.screen_name,

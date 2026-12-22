@@ -129,3 +129,11 @@ it("retries Facebook CORS failures through its attachment without changing the s
   const file = await saver.fetchVideoFile(url, "h3k19a", () => {}, async u => { seen.push(u); if (seen.length === 1) throw new TypeError("CORS"); return stream(["complete video"]); });
   expect(seen[1]).toBe("/api/public/vibesave-file?url=" + encodeURIComponent(url) + "&id=h3k19a"); expect(file.size).toBe(14);
 });
+it("retries X Fastly video URLs through the attachment service and ignores non-video paths", async () => {
+  const good = "https://fred-x.global.ssl.fastly.net/amplify_video/2135295319470485505/vid/avc1/480x854/KiJc--JEiHVv5PCU.mp4";
+  const seen = [];
+  const file = await saver.fetchVideoFile(good, "2135295342811730035", () => {}, async (u) => { seen.push(u); return seen.length === 1 ? new Response("no", { status: 403 }) : stream(["video"]); });
+  expect(seen[1]).toBe("/api/public/vibesave-file?url=" + encodeURIComponent(good) + "&id=2135295342811730035");
+  expect(file.size).toBe(5);
+  expect(saver.videoSources("https://fred-x.global.ssl.fastly.net/other/clip.mp4", "1")).toHaveLength(1);
+});
