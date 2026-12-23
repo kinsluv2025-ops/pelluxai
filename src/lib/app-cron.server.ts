@@ -1,5 +1,5 @@
 // Runs due app scheduled jobs. Called from the shared per-minute cron route.
-// SQL jobs run inside the app's own isolated database role; HTTP jobs may only call the app's own Pellux functions.
+// SQL jobs run inside the app's own isolated database role; HTTP jobs health-check the app's own Pellux functions.
 import { SITE_URL } from "@/lib/site";
 export function nextRun(from: Date, everyMinutes: number) {
   return new Date(from.getTime() + everyMinutes * 60_000);
@@ -33,7 +33,10 @@ export function ownJobUrl(raw: string, projectId: string) {
   if (!u || !/^[0-9a-f-]{36}$/i.test(projectId)) return null;
   const site = new URL(SITE_URL).hostname;
   if (u.hostname.toLowerCase() !== site && u.hostname.toLowerCase() !== `www.${site}`) return null;
-  return u.pathname.toLowerCase().startsWith(`/api/public/project-fn/${projectId.toLowerCase()}/`) ? u : null;
+  const prefix = `/api/public/project-fn/${projectId.toLowerCase()}/`;
+  const path = u.pathname.toLowerCase();
+  if (!path.startsWith(prefix)) return null;
+  return /^[a-z0-9-]+$/.test(path.slice(prefix.length)) ? u : null;
 }
 
 async function dnsAddresses(host: string, type: "A" | "AAAA"): Promise<string[] | null> {
@@ -79,7 +82,13 @@ export async function runDueAppJobs(db: any, limit = 20) {
         const u = ownJobUrl(job.target, job.project_id) ? await publicJobUrl(job.target) : null;
         if (!u) { status = "error"; output = "Only this app's own Pellux function addresses are allowed"; }
         else {
-          const res = await fetch(u, { method: "POST", headers: { "user-agent": "PelluxAI-Cron/1", "x-pellux-job": job.id }, redirect: "manual", signal: AbortSignal.timeout(15_000) });
+          const res = await fetch(u, {
+            method: "POST",
+            headers: { "user-agent": "PelluxAI-Cron/1", "x-pellux-job": job.id, "content-type": "application/json" },
+            body: JSON.stringify({ health: true }),
+            redirect: "manual",
+            signal: AbortSignal.timeout(15_000),
+          });
           // Redirects are never followed, so a public address cannot bounce the job to a private one.
           const redirected = res.type === "opaqueredirect" || (res.status >= 300 && res.status < 400);
           status = res.ok ? "ok" : "error";

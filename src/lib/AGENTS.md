@@ -25,7 +25,7 @@
 
 - Published project share metadata is applied only in renderPublishedHtml; public share images require is_published and expose saved banners/icons only, so private generation media stays private.
 - General and Banner controls share ProjectDescriptionEditor; owner-triggered description drafts use the typed AI Gateway SDK and require explicit saving, avoiding automatic inference or page content changes.
-- App HTTP jobs may only call their own project's `/api/public/project-fn/<projectId>/` addresses on the Pellux host (`ownJobUrl`, checked on save and on every run) and never follow redirects, so the scheduler cannot be pointed at a host the job creator picks.
+- App HTTP jobs only health-check a complete own-project `/api/public/project-fn/<projectId>/<name>` URL; `ownJobUrl` runs on save/run, redirects stay disabled, and outside hosts or account actions are blocked.
 - On a project's own address, sitemap.xml and robots.txt come from the project via `project-sitemap.ts`: a saved sitemap is served only when every page is on that address, and foreign Sitemap lines are re-pointed, so search engines never see the platform's pages there.
 
 - Project security check skips admin-role mentions only in `.sql`, `*.server.*` and `supabase/functions/` files; key patterns are flagged everywhere. Service-only tables carry a restrictive "No direct client access" policy.

@@ -108,14 +108,17 @@ export function AppDbJobs({ projectId }: { projectId: string }) {
             <Input type="number" min={1} max={10080} className="w-20" value={every} onChange={(e) => setEvery(Number(e.target.value) || 1)} /> min
           </label>
           <select className="rounded-md border border-input bg-background px-2 text-sm" value={kind}
-            onChange={(e) => { const k = e.target.value as "sql" | "http"; setKind(k); setTarget(k === "http" ? `https://pelluxai.com/api/public/project-fn/${projectId}/` : ""); }}>
+            onChange={(e) => { const k = e.target.value as "sql" | "http"; setKind(k); setTarget(k === "http" ? `https://pelluxai.com/api/public/project-fn/${projectId}/bot-control` : ""); }}>
             <option value="sql">Run SQL</option>
-            <option value="http">Call this app's function</option>
+            <option value="http">Check app function health</option>
           </select>
         </div>
         {kind === "sql"
           ? <Textarea className="min-h-20 font-mono text-xs" value={target} onChange={(e) => setTarget(e.target.value)} />
-          : <Input placeholder={`https://pelluxai.com/api/public/project-fn/${projectId}/your-function`} value={target} onChange={(e) => setTarget(e.target.value)} />}
+          : <>
+              <Input aria-label="Function health address" placeholder={`https://pelluxai.com/api/public/project-fn/${projectId}/bot-control`} value={target} onChange={(e) => setTarget(e.target.value)} />
+              <p className="text-xs text-muted-foreground">Checks that this function responds. It does not run signed-in actions or call outside web addresses.</p>
+            </>}
         <Button size="sm" onClick={() => add.mutate()} disabled={add.isPending}>
           {add.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />} Schedule job
         </Button>
