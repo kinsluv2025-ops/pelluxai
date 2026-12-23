@@ -4,6 +4,11 @@
 - [x] Consolidate project connection controls under Integrations; keep private platform setup in Admin.
 - [x] Owner-signed-in 390px/1280px checks pass for hub tabs, OAuth settings, secrets, GitHub, payments/API help, menu and settings shortcuts; 11 safe permission tests and build pass. No credentials saved or external services connected.
 
+## Giftedone home page like the Lovable version
+- [x] Home page shows only real bot reports (dashes when none), the original bot's status/start/stop card and a Refresh button; made-up prices, order book and badges removed, and the unused second sign-in script dropped. Restore point saved as version 13.
+- [x] Checked at 390px and 1280px on a private copy with sample reports: real prices shown, empty state shows dashes, opening the page never starts or stops a bot; the live address opens to sign-in without errors.
+- [ ] Owner signs in with the original Giftedone account to confirm live numbers; answers pending on keeping the new look and the unused second database connection.
+
 ## Giftedone original-service reconnection
 - [x] Owner selected Option A. Restore the original account/client connection; retain saved Pellux credentials privately and stop its separate runner.
 - [x] Replace incompatible Pellux-only Admin controls with original-service status/start/stop controls, requiring confirmation before real trading starts.
