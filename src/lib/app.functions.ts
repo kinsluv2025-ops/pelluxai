@@ -929,12 +929,11 @@ export const proposeProjectChanges = createServerFn({ method: "POST" })
       });
       fail(error);
       const start = started as { status: string; balance?: number };
-      if (start.status === "cancelled") {
-        if (free) await supabaseAdmin.rpc("release_free_fix", { _user_id: context.userId });
-        throw new Error("Build stopped.");
-      }
+      if (start.status === "cancelled") throw new Error("Build stopped.");
       balanceAfter = start.balance ?? null;
     } catch (error) {
+      // No build started (stopped, reused build ID, any start failure): hand the claimed free fix back.
+      if (free) await supabaseAdmin.rpc("release_free_fix", { _user_id: context.userId });
       return {
         ok: false as const,
         error: error instanceof Error ? error.message : "Not enough credits.",
