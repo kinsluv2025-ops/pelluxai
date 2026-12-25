@@ -1,0 +1,71 @@
+import { useEffect, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+
+export default function OrderRangesCard() {
+  const [values, setValues] = useState({ random_spread_enabled: "false", random_size_enabled: "false", order_min_spread_pct: "", order_max_spread_pct: "", order_min_qty: "", order_max_qty: "" });
+  const [loaded, setLoaded] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  const [message, setMessage] = useState("");
+  const [running, setRunning] = useState(false);
+  const [fixed, setFixed] = useState("");
+  const load = async () => {
+    setBusy(true); setMessage("");
+    try {
+      const { data, error } = await supabase.functions.invoke("bot-control", { body: { action: "get-config" } });
+      if (error || !data?.config) throw new Error("Could not load order ranges. Retry before saving.");
+      const c = data.config;
+      setValues({ random_spread_enabled: c.random_spread_enabled || "false", random_size_enabled: c.random_size_enabled || "false", order_min_spread_pct: c.order_min_spread_pct || "", order_max_spread_pct: c.order_max_spread_pct || "", order_min_qty: c.order_min_qty || "", order_max_qty: c.order_max_qty || "" });
+      setRunning(data.running === true);
+      setFixed(`Fixed spread: ${c.spread_pct || "0.2"}%. Fixed size: ${c.qty || c.order_size || "not set"} GHD.`);
+      setLoaded(true); setDirty(false);
+    } catch (e) { setMessage(e instanceof Error ? e.message : "Could not load order ranges."); }
+    finally { setBusy(false); }
+  };
+  useEffect(() => { void load(); }, []);
+  const change = (key: keyof typeof values, value: string) => { setValues(v => ({ ...v, [key]: value })); setDirty(true); setMessage(""); };
+  const save = async () => {
+    for (const [enabled, low, high, minimum, maximum, label] of [
+      [values.random_spread_enabled, values.order_min_spread_pct, values.order_max_spread_pct, 0.05, 5, "Spread"],
+      [values.random_size_enabled, values.order_min_qty, values.order_max_qty, 1, Number.MAX_SAFE_INTEGER, "Order size"],
+    ] as const) {
+      if (enabled !== "true") continue;
+      const a = Number(low), b = Number(high);
+      if (!low.trim() || !high.trim() || !Number.isFinite(a) || !Number.isFinite(b) || a < minimum || b > maximum || a > b || (label === "Order size" && (!Number.isSafeInteger(a) || !Number.isSafeInteger(b)))) {
+        setMessage(label === "Spread" ? "Spread must be 0.05–5%, with minimum no greater than maximum." : "Order size must use positive whole GHD amounts, with minimum no greater than maximum."); return;
+      }
+    }
+    if (running && !window.confirm("Saving changes the next live orders. It will not start or stop the bot. Save these ranges?")) return;
+    setBusy(true); setMessage("");
+    try {
+      const { data, error } = await supabase.functions.invoke("bot-control", { body: { action: "set-order-ranges", config: values } });
+      if (error || data?.ok !== true) throw new Error(data?.error || "Could not save ranges. Your changes remain here; retry.");
+      setDirty(false); setMessage("Order ranges saved. They apply on the next run if the bot is running.");
+    } catch (e) { setMessage(e instanceof Error ? e.message : "Could not save order ranges."); }
+    finally { setBusy(false); }
+  };
+  return <Card>
+    <CardHeader><CardTitle>Varied Order Prices & Sizes</CardTitle><CardDescription>Optional ranges for each buy and sell. Nothing changes until you save.</CardDescription></CardHeader>
+    <CardContent className="space-y-5">
+      <p className="text-xs text-muted-foreground">{fixed}</p>
+      <div className="flex items-center justify-between gap-3"><Label htmlFor="vary-spread">Vary spread per order</Label><Switch id="vary-spread" checked={values.random_spread_enabled === "true"} onCheckedChange={v => change("random_spread_enabled", v ? "true" : "false")} disabled={!loaded || busy} /></div>
+      <div className="grid grid-cols-2 gap-3">
+        <div><Label htmlFor="range-spread-min">Minimum spread %</Label><Input id="range-spread-min" type="number" min="0.05" max="5" step="0.01" value={values.order_min_spread_pct} onChange={e => change("order_min_spread_pct", e.target.value)} disabled={!loaded || busy || values.random_spread_enabled !== "true"} /></div>
+        <div><Label htmlFor="range-spread-max">Maximum spread %</Label><Input id="range-spread-max" type="number" min="0.05" max="5" step="0.01" value={values.order_max_spread_pct} onChange={e => change("order_max_spread_pct", e.target.value)} disabled={!loaded || busy || values.random_spread_enabled !== "true"} /></div>
+      </div>
+      <div className="flex items-center justify-between gap-3"><Label htmlFor="vary-size">Vary size per order</Label><Switch id="vary-size" checked={values.random_size_enabled === "true"} onCheckedChange={v => change("random_size_enabled", v ? "true" : "false")} disabled={!loaded || busy} /></div>
+      <div className="grid grid-cols-2 gap-3">
+        <div><Label htmlFor="range-size-min">Minimum size (GHD)</Label><Input id="range-size-min" type="number" min="1" step="1" value={values.order_min_qty} onChange={e => change("order_min_qty", e.target.value)} disabled={!loaded || busy || values.random_size_enabled !== "true"} /></div>
+        <div><Label htmlFor="range-size-max">Maximum size (GHD)</Label><Input id="range-size-max" type="number" min="1" step="1" value={values.order_max_qty} onChange={e => change("order_max_qty", e.target.value)} disabled={!loaded || busy || values.random_size_enabled !== "true"} /></div>
+      </div>
+      <p className="text-xs text-muted-foreground">Buy and sell sample independently. Disabled ranges keep your fixed settings. Safe price bounds and price rounding still apply, so prices can repeat. LBank minimum order value still applies. Varied orders do not guarantee fills or trading volume; volume requires genuine completed trades.</p>
+      {message && <p role="status" className="text-sm break-words">{message}</p>}
+      <div className="flex flex-wrap gap-2"><Button onClick={save} disabled={!loaded || busy || !dirty}>{busy ? "Please wait…" : "Save order ranges"}</Button><Button variant="outline" onClick={load} disabled={busy || dirty}>Reload ranges</Button></div>
+    </CardContent>
+  </Card>;
+}

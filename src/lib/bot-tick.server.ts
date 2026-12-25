@@ -45,6 +45,11 @@ export function decimalsFor(price: number, configured?: string) {
 }
 
 export function orderQty(cfg: any, rand = Math.random) {
+  if (cfg.random_size_enabled === "true") {
+    const min = Number(cfg.order_min_qty), max = Number(cfg.order_max_qty);
+    if (Number.isSafeInteger(min) && Number.isSafeInteger(max) && min >= 1 && max >= min) return Math.round(min + (max - min) * rand());
+    return 0; // Invalid enabled ranges fail closed, never fall back to a bigger fixed order.
+  }
   const fixed = parseFloat(cfg.qty || cfg.order_size || "");
   if (fixed > 0) return fixed;
   const min = parseFloat(cfg.min_order || "");
@@ -69,7 +74,7 @@ export function priceRange(price: number, cfg: Cfg) {
   return { lo: lo > 0 ? lo : 0, hi: hi > 0 ? hi : 0, auto: false };
 }
 
-export function quotePrices(price: number, cfg: any) {
+export function quotePrices(price: number, cfg: any, rand = Math.random) {
   // Target spread stays inside the admin's min/max spread (all in percent), then a hard safety range.
   let pct = parseFloat(cfg.spread_pct || "0.2");
   if (!Number.isFinite(pct)) pct = 0.2;
@@ -77,7 +82,15 @@ export function quotePrices(price: number, cfg: any) {
   const maxPct = parseFloat(cfg.max_spread_pct || "");
   if (minPct > 0) pct = Math.max(pct, minPct);
   if (maxPct > 0) pct = Math.min(pct, maxPct);
-  const spread = Math.min(Math.max(pct / 100, 0.0005), 0.05);
+  const sampleSpread = () => {
+    let selected = pct;
+    if (cfg.random_spread_enabled === "true") {
+      if (validateOrderRanges(cfg)) throw new Error("Invalid order ranges");
+      const low = Number(cfg.order_min_spread_pct), high = Number(cfg.order_max_spread_pct);
+      selected = low + (high - low) * rand();
+    }
+    return Math.min(Math.max(selected / 100, 0.0005), 0.05);
+  };
   const dp = decimalsFor(price, cfg.price_decimals);
   const { lo, hi } = priceRange(price, cfg);
   const clamp = (p: number) => {
@@ -88,9 +101,27 @@ export function quotePrices(price: number, cfg: any) {
   };
   return {
     dp,
-    buy: clamp(price * (1 - spread)).toFixed(dp),
-    sell: clamp(price * (1 + spread)).toFixed(dp),
+    buy: clamp(price * (1 - sampleSpread())).toFixed(dp),
+    sell: clamp(price * (1 + sampleSpread())).toFixed(dp),
   };
+}
+
+export const ORDER_RANGE_KEYS = new Set(["random_spread_enabled", "random_size_enabled", "order_min_spread_pct", "order_max_spread_pct", "order_min_qty", "order_max_qty"]);
+
+/** Validate the complete next settings before a single atomic save. */
+export function validateOrderRanges(cfg: Cfg): string | null {
+  for (const key of ["random_spread_enabled", "random_size_enabled"]) {
+    if (cfg[key] !== undefined && cfg[key] !== "true" && cfg[key] !== "false") return "Range switches must be true or false.";
+  }
+  if (cfg["random_spread_enabled"] === "true") {
+    const low = Number(cfg["order_min_spread_pct"]), high = Number(cfg["order_max_spread_pct"]);
+    if (!Number.isFinite(low) || !Number.isFinite(high) || low < 0.05 || high > 5 || low > high) return "Spread must be 0.05–5%, with minimum no greater than maximum.";
+  }
+  if (cfg["random_size_enabled"] === "true") {
+    const low = Number(cfg["order_min_qty"]), high = Number(cfg["order_max_qty"]);
+    if (!Number.isSafeInteger(low) || !Number.isSafeInteger(high) || low < 1 || low > high) return "Order size must use positive whole GHD amounts, with minimum no greater than maximum.";
+  }
+  return null;
 }
 
 /**
@@ -228,6 +259,7 @@ export async function runTick(db: any, lb: Lb, scope: Scope, cfg: any, dryRun: b
   if (cfg.is_running !== "true") return { results: [{ skipped: "bot_not_running" }] };
   if (cfg.live_trading_enabled === "false") return { results: [{ skipped: "live_trading_disabled" }] };
   if (!(cfg.lbank_api_key && cfg.lbank_secret_key)) return { results: [{ skipped: "missing_api_keys" }] };
+  if (validateOrderRanges(cfg)) return { results: [{ skipped: "invalid_order_ranges" }] };
   // Only one real trading step per account per minute, no matter how many callers fire at once.
   if (!dryRun && !(await claim(db, scope))) return { results: [{ skipped: "already_ran_this_minute" }] };
 
@@ -298,11 +330,12 @@ export async function runTick(db: any, lb: Lb, scope: Scope, cfg: any, dryRun: b
   const results: any[] = [];
   for (const o of [{ type: "buy" as Side, price: q.buy }, { type: "sell" as Side, price: q.sell }]) {
     if (!sides[o.type]) continue;
+    const amount = cfg.random_size_enabled === "true" ? orderQty(cfg) : qty;
     let r: any = { dryRun: true };
     if (!dryRun) {
       try {
         r = await lb.lbankSignedPost("/v2/supplement/create_order.do", cfg.lbank_api_key, cfg.lbank_secret_key, {
-          symbol, type: o.type, price: o.price, amount: String(qty),
+          symbol, type: o.type, price: o.price, amount: String(amount),
         }, lb.proxyFromConfig(cfg));
       } catch (e: any) {
         r = { result: false, msg: String(e?.message ?? "network error").slice(0, 200) };
@@ -312,7 +345,7 @@ export async function runTick(db: any, lb: Lb, scope: Scope, cfg: any, dryRun: b
     const id = dryRun ? "" : lb.lbankOrderId(r);
     if (!dryRun && ok && id) tracked.push({ id, s: symbol, t: o.type, p: o.price, at: now });
     results.push({
-      ...o, amount: qty, dryRun, ok,
+      ...o, amount, dryRun, ok,
       code: r?.error_code ?? null,
       msg: ok ? null : String(r?.msg ?? r?.message ?? "").slice(0, 200) || null,
     });

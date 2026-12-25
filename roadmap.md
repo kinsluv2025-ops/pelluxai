@@ -625,3 +625,8 @@
 - [ ] Waiting on the owner: sign in at pelluxai.com/p/giftedone with the Pellux account, press Check LBank connection in Admin (the proxy path on the live hosting failed on 19 Dec and is unverified there), review order size/spread, then press Start. Signed-in pages were not opened here.
 - [ ] Ghdtrade 2 still points at the Lovable service and, being the only project on it now, its Start/Stop for the Lovable bot unlock. Keep the Lovable bot off while the Pellux bot runs.
 
+
+## Giftedone varied order ranges
+- [ ] Add optional spread/size controls and validated independent sampling; preserve live settings and Ghdtrade 2.
+- [ ] Verify rules and isolated phone/desktop saves without real trades, then sync the saved Admin after a restore point.
+- [ ] Owner chooses spread/quantity ranges and saves them after Pellux AI publication.

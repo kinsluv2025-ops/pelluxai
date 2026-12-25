@@ -14,7 +14,7 @@ const NAMES = ["bot-control", "bot-tick", "lbank-balance", "mail-store", "app-ad
 const SECRET_KEYS = new Set(["lbank_api_key", "lbank_secret_key", "api_key", "secret_key", "supabase_key", "vps_api_key", "proxy_ip", "node_proxy"]);
 const body = z
   .object({
-    action: z.enum(["status", "start", "stop", "balance", "get-config", "set-config", "get-stats", "flow-stats", "test-keys", "order-check", "volume-hourly", "get-state", "set-state", "whoami", "visits", "tags-get", "tags-stats", "tags-check", "tags-networks-save", "tags-save", "tags-file", "socials-get", "socials-save", "pages-get", "pages-save", "adsense-readiness", "install-get", "install-save", "apps-get", "apps-save", "list-users", "get-payments", "set-payments", "set-password", "query", "get-plan", "resend-status", "resend-save", "resend-clear", "resend-test", "resend-verify", "mail-send", "mail-list", "mbx-create", "mbx-list", "mbx-delete", "mbx-password", "mbx-login", "mbx-logout", "mbx-messages", "mbx-send", "mail-alias-list", "mail-alias-save", "mail-alias-delete", "mail-logs", "mail-domain-list", "mail-domain-save", "mail-domain-check", "mail-domain-delete", "account-settings", "account-save", "mail-billing", "mail-checkout", "mail-portal", "mbx-settings", "mbx-settings-save", "mbx-recovery", "mbx-forgot", "mbx-reset", "mbx-change-password"]).optional(),
+    action: z.enum(["status", "start", "stop", "balance", "get-config", "set-config", "set-order-ranges", "get-stats", "flow-stats", "test-keys", "order-check", "volume-hourly", "get-state", "set-state", "whoami", "visits", "tags-get", "tags-stats", "tags-check", "tags-networks-save", "tags-save", "tags-file", "socials-get", "socials-save", "pages-get", "pages-save", "adsense-readiness", "install-get", "install-save", "apps-get", "apps-save", "list-users", "get-payments", "set-payments", "set-password", "query", "get-plan", "resend-status", "resend-save", "resend-clear", "resend-test", "resend-verify", "mail-send", "mail-list", "mbx-create", "mbx-list", "mbx-delete", "mbx-password", "mbx-login", "mbx-logout", "mbx-messages", "mbx-send", "mail-alias-list", "mail-alias-save", "mail-alias-delete", "mail-logs", "mail-domain-list", "mail-domain-save", "mail-domain-check", "mail-domain-delete", "account-settings", "account-save", "mail-billing", "mail-checkout", "mail-portal", "mbx-settings", "mbx-settings-save", "mbx-recovery", "mbx-forgot", "mbx-reset", "mbx-change-password"]).optional(),
     state: z.string().max(1_500_000).optional(),
     hours: z.number().int().min(1).max(720).optional(),
     filled: z.boolean().optional(),
@@ -668,8 +668,20 @@ export const Route = createFileRoute("/api/public/project-fn/$projectId/$name")(
               ].sort((a, b) => (a.at < b.at ? 1 : -1)).slice(0, 25);
               return json({ hours, summary: summary ?? {}, events, openOrders: bt.parseTracked(cfg.open_orders).length });
             }
+            if (action === "set-order-ranges") {
+              const vals = input.config ?? {};
+              if (Object.keys(vals).some(k => !bt.ORDER_RANGE_KEYS.has(k)) || [...bt.ORDER_RANGE_KEYS].some(k => vals[k] === undefined)) return json({ error: "Send only the complete order range settings." }, 400);
+              const rangeError = bt.validateOrderRanges(vals);
+              if (rangeError) return json({ error: rangeError }, 400);
+              await setCfg(vals);
+              return json({ ok: true });
+            }
             if (action === "set-config") {
               const vals = Object.fromEntries(Object.entries((input.config ?? {}) as Record<string, string>).filter(([k]) => !bt.CLIENT_LOCKED_KEYS.has(k)));
+              if (Object.keys(vals).some(k => bt.ORDER_RANGE_KEYS.has(k))) {
+                const rangeError = bt.validateOrderRanges({ ...cfg, ...vals });
+                if (rangeError) return json({ error: rangeError }, 400);
+              }
               const { PROXY_KEYS, PROXY_FIELD_KEYS, prepareTradingProxy } = await import("@/lib/trading-proxy.server");
               if (Object.keys(vals).some((k) => PROXY_KEYS.has(k) || PROXY_FIELD_KEYS.has(k))) {
                 if (vals["is_running"] !== undefined) return json({ error: "Save proxy settings separately from trading controls." }, 400);

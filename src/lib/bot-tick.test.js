@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { allowedSides, cancelProbeVerdict, checkOrderTools, cleanupOrders, initializeTradingRange, listVerdict, followDirection, keyPreview, orderQty, priceRange, quotePrices, runStoppedCleanup, runTick, signalFromKlines } from "./bot-tick.server.ts";
+import { allowedSides, cancelProbeVerdict, checkOrderTools, cleanupOrders, initializeTradingRange, listVerdict, followDirection, keyPreview, orderQty, priceRange, quotePrices, runStoppedCleanup, runTick, signalFromKlines, validateOrderRanges } from "./bot-tick.server.ts";
 
 describe("owner-selected Ghdtrade one range", () => {
   const scope = { project_id: "251ad423-3c6b-4c0d-9bb1-20a19ad38453", account_id: "owner" };
@@ -348,5 +348,52 @@ describe("order listing and cancelling check", () => {
   it("fails when LBank cannot be reached", () => {
     expect(cancelProbeVerdict({ msg: "request timed out" }).ok).toBe(false);
     expect(cancelProbeVerdict({ error_code: 502 }).ok).toBe(false);
+  });
+});
+
+describe("optional independently varied order ranges", () => {
+  const cfg = { random_spread_enabled: "true", order_min_spread_pct: "0.1", order_max_spread_pct: "0.5", random_size_enabled: "true", order_min_qty: "2000000", order_max_qty: "8000000", qty: "6538768", price_decimals: "10" };
+  it("samples separate buy and sell spreads within the selected bounds", () => {
+    const samples = [0, 1];
+    const q = quotePrices(0.0000009627, cfg, () => samples.shift());
+    expect(q.buy).toBe("0.0000009617");
+    expect(q.sell).toBe("0.0000009675");
+    expect(quotePrices(0.0000009627, cfg, () => 0.5).buy).not.toBe(q.buy);
+  });
+  it("uses the enabled size range instead of the fixed quantity", () => {
+    expect(orderQty(cfg, () => 0)).toBe(2000000);
+    expect(orderQty(cfg, () => 1)).toBe(8000000);
+    expect(orderQty(cfg, () => 0.5)).toBe(5000000);
+  });
+  it("leaves existing fixed prices and amounts unchanged when disabled", () => {
+    const fixed = { ...cfg, random_spread_enabled: "false", random_size_enabled: "false", spread_pct: "0.5" };
+    expect(orderQty(fixed, () => 0)).toBe(6538768);
+    expect(quotePrices(0.0000009627, fixed, () => 0).buy).toBe("0.0000009579");
+  });
+  it("keeps varied quotes within the owner's safe price bounds", () => {
+    const q = quotePrices(1, { ...cfg, min_price: "0.998", max_price: "1.002", price_decimals: "4" }, () => 1);
+    expect(q.buy).toBe("0.9980"); expect(q.sell).toBe("1.0020");
+  });
+  it("rejects invalid spread bounds, sizes and switches", () => {
+    expect(validateOrderRanges(cfg)).toBeNull();
+    for (const change of [{ order_min_spread_pct: "0" }, { order_max_spread_pct: "6" }, { order_min_spread_pct: "1" }, { order_min_qty: "0" }, { order_max_qty: "1" }, { order_min_qty: "1.5" }, { order_max_qty: "Infinity" }, { random_size_enabled: "yes" }]) expect(validateOrderRanges({ ...cfg, ...change })).not.toBeNull();
+    expect(validateOrderRanges({ random_size_enabled: "false", random_spread_enabled: "false" })).toBeNull();
+  });
+  it("places no orders and cancels none with invalid enabled bounds", async () => {
+    const result = await runTick({}, {}, { project_id: "p", account_id: "a" }, { ...cfg, is_running: "true", lbank_api_key: "k", lbank_secret_key: "s", order_max_qty: "1" }, false);
+    expect(result.results).toEqual([{ skipped: "invalid_order_ranges" }]);
+  });
+  it("samples each order size independently and records the actual submitted amounts", async () => {
+    const { vi } = await import("vitest");
+    const sample = vi.spyOn(Math, "random").mockReturnValueOnce(0.5).mockReturnValueOnce(0).mockReturnValueOnce(1).mockReturnValueOnce(0).mockReturnValueOnce(1);
+    const posted = [], saved = [];
+    const db = { rpc: async () => ({ data: true }), from: () => ({ select: () => ({ match: () => ({ maybeSingle: async () => ({ data: null }) }) }), upsert: async () => ({}), insert: async row => { saved.push(row); return {}; } }) };
+    const lb = { lbankPrice: async () => 0.0000009627, lbankSignedPost: async (_p,_k,_s,body) => { posted.push(body); return { result: true }; }, lbankOrderId: () => "", proxyFromConfig: () => null };
+    try {
+      const r = await runTick(db,lb,{project_id:"p",account_id:"a"},{...cfg,is_running:"true",lbank_api_key:"k",lbank_secret_key:"s"},false);
+      expect(posted.map(o => o.amount)).toEqual(["2000000", "8000000"]);
+      expect(r.results.map(o => o.amount)).toEqual([2000000,8000000]);
+      expect(saved[0].data.results.map(o => o.amount)).toEqual([2000000,8000000]);
+    } finally { sample.mockRestore(); }
   });
 });
