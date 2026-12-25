@@ -155,6 +155,26 @@ export const Route = createFileRoute("/api/public/stripe-webhook")({
           return new Response("ok", { status: 200 });
         }
 
+        // Money returned to the buyer takes the matching top-up credits back, once per refunded amount.
+        {
+          const { creditReversal } = await import("@/lib/credit-payment");
+          const reversal = creditReversal(event.type, obj);
+          if (reversal) {
+            try {
+              const { stripeRequest } = await import("@/lib/stripe.server");
+              const found = await stripeRequest<{ data?: Array<{ id?: string; mode?: string }> }>(
+                `/checkout/sessions?payment_intent=${encodeURIComponent(reversal.paymentIntent)}&limit=1`, {}, { method: "GET" });
+              const checkout = found.data?.[0];
+              if (checkout?.id && checkout.mode === "payment") {
+                const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+                const { error } = await (supabaseAdmin as any).rpc("reverse_credit_purchase", { _session_id: checkout.id, _fraction: reversal.fraction });
+                if (error) return new Response("Credit reversal needs retry", { status: 503 });
+              }
+            } catch { return new Response("Credit reversal needs retry", { status: 503 }); }
+            return new Response("ok", { status: 200 });
+          }
+        }
+
         if (event.type !== "checkout.session.completed" && event.type !== "checkout.session.async_payment_succeeded") {
           return new Response("ignored", { status: 200 });
         }

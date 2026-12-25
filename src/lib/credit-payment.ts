@@ -6,3 +6,18 @@ export function paidCreditCheckout(eventType: string | undefined, session: Recor
     session["payment_status"] === "paid"
   );
 }
+/**
+ * A refund or dispute on a card payment: which payment it belongs to and what share of the money
+ * went back. Disputes take the whole amount back, so they reverse every credit.
+ */
+export function creditReversal(eventType: string | undefined, obj: Record<string, unknown>): { paymentIntent: string; fraction: number } | null {
+  const raw = obj["payment_intent"];
+  const paymentIntent = typeof raw === "string" ? raw : String((raw as { id?: unknown } | null | undefined)?.id ?? "");
+  if (!/^pi_[A-Za-z0-9_]+$/.test(paymentIntent)) return null;
+  if (eventType === "charge.dispute.created" || eventType === "charge.dispute.funds_withdrawn") return { paymentIntent, fraction: 1 };
+  if (eventType !== "charge.refunded") return null;
+  const amount = Number(obj["amount"] ?? 0);
+  const refunded = Number(obj["amount_refunded"] ?? 0);
+  if (!(amount > 0) || !(refunded > 0)) return null;
+  return { paymentIntent, fraction: Math.min(1, refunded / amount) };
+}

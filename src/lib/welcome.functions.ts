@@ -12,6 +12,15 @@ export const sendWelcomeEmail = createServerFn({ method: "POST" })
     const claims = context.claims as { email?: string; user_metadata?: Record<string, unknown> };
     const email = claims.email;
     if (!email) return { sent: false };
+    // Only write to an address its owner has proven: a followed email link or a provider-verified sign-in.
+    try {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { emailOwnershipProven } = await import("@/lib/email-proof");
+      const { data: who, error } = await supabaseAdmin.auth.admin.getUserById(context.userId);
+      if (error || !emailOwnershipProven(who.user, email)) return { sent: false };
+    } catch {
+      return { sent: false };
+    }
     const meta = claims.user_metadata ?? {};
     const name = typeof meta["full_name"] === "string" ? (meta["full_name"] as string).split(" ")[0] : undefined;
     const { getPricing } = await import("@/lib/pricing.server");

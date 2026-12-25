@@ -372,6 +372,8 @@ export type Database = {
           currency: string
           id: string
           pack_id: string
+          refunded_at: string | null
+          refunded_credits: number
           status: string
           stripe_session_id: string | null
           user_id: string
@@ -385,6 +387,8 @@ export type Database = {
           currency?: string
           id?: string
           pack_id: string
+          refunded_at?: string | null
+          refunded_credits?: number
           status?: string
           stripe_session_id?: string | null
           user_id: string
@@ -397,6 +401,8 @@ export type Database = {
           currency?: string
           id?: string
           pack_id?: string
+          refunded_at?: string | null
+          refunded_credits?: number
           status?: string
           stripe_session_id?: string | null
           user_id?: string
@@ -2199,6 +2205,10 @@ export type Database = {
       reserve_domain_order: {
         Args: { p_account: string; p_ids: string[]; p_project: string }
         Returns: string
+      }
+      reverse_credit_purchase: {
+        Args: { _fraction: number; _session_id: string }
+        Returns: number
       }
       spend_credits: {
         Args: { _allow_free?: boolean; _amount: number; _user_id: string }

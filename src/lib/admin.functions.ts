@@ -220,6 +220,25 @@ export const adminSetUserRole = createServerFn({ method: "POST" })
         .eq("user_id", data.userId)
         .eq("role", data.role);
       if (error) throw new Error(error.message);
+      // Staff access handed out by someone who no longer has that authority must not outlive it:
+      // cancel the roles they granted to invitees who have not signed in yet.
+      if (data.role === "SUPER_ADMIN") {
+        const { data: granted, error: grantedError } = await db.from("user_roles").select("user_id").eq("created_by", data.userId).neq("user_id", data.userId);
+        if (grantedError) throw new Error("The role was removed, but this person's pending invitations could not be checked. Try again.");
+        const signedIn = new Map<string, boolean>();
+        for (const id of new Set(((granted ?? []) as Array<{ user_id: string }>).map((g) => g.user_id))) {
+          const { data: who, error: whoError } = await db.auth.admin.getUserById(id);
+          // An account that cannot be read is treated as signed in, so a lookup failure never removes working staff.
+          signedIn.set(id, Boolean(whoError || who.user?.last_sign_in_at));
+        }
+        const { pendingInviteeIds } = await import("@/lib/email-proof");
+        const pending = pendingInviteeIds((granted ?? []) as Array<{ user_id: string }>, (id) => signedIn.get(id) !== false);
+        if (pending.length) {
+          const { error: cancelError } = await db.from("user_roles").delete().eq("created_by", data.userId).in("user_id", pending);
+          if (cancelError) throw new Error("The role was removed, but this person's pending invitations could not be cancelled. Try again.");
+          await audit(context.userId, "PENDING_INVITE_ROLES_CANCELLED", "user", data.userId, { count: pending.length });
+        }
+      }
       // Revoked admins must not keep live-room access through already-issued passes: keep closing
       // their rooms until every pass issued before the removal has expired.
       const lk = await import("@/lib/livekit.server");
@@ -255,15 +274,8 @@ export const adminInviteUser = createServerFn({ method: "POST" })
     if (match && data.role !== "NONE") {
       // Auto-confirmed sign-ups carry email_confirmed_at without mailbox proof.
       // Require real proof: an email-link confirmation/invite, or a provider-verified identity.
-      const provenByEmail = Boolean(
-        match.email_confirmed_at && (match.confirmation_sent_at || match.invited_at),
-      );
-      const provenByProvider = (match.identities ?? []).some((i) => {
-        const d = (i.identity_data ?? {}) as Record<string, unknown>;
-        return i.provider !== "email" && d["email_verified"] === true &&
-          String(d["email"] ?? "").toLowerCase() === email;
-      });
-      if (!provenByEmail && !provenByProvider) {
+      const { emailOwnershipProven } = await import("@/lib/email-proof");
+      if (!emailOwnershipProven(match, email)) {
         throw new Error("This account's email ownership isn't verified. Ask them to sign in with Google, or remove the account and invite the email instead.");
       }
     }
