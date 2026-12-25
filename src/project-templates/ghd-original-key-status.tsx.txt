@@ -1,0 +1,28 @@
+type Props = {
+  loading: boolean;
+  failed: boolean;
+  apiKeySaved: boolean;
+  secretSaved: boolean;
+};
+
+export default function SavedKeyStatus({ loading, failed, apiKeySaved, secretSaved }: Props) {
+  return (
+    <div className="rounded-xl border border-border bg-secondary/50 p-4 text-sm space-y-2" data-testid="saved-keys" role={failed ? "alert" : "status"}>
+      {loading ? <p>Checking saved credentials…</p> : failed ? (
+        <p>Could not check saved credentials. Use Refresh All to try again; your saved keys have not been changed.</p>
+      ) : (
+        <>
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-muted-foreground">Saved API key</span>
+            <span>{apiKeySaved ? "Saved (hidden)" : "Not saved"}</span>
+          </div>
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-muted-foreground">Secret key</span>
+            <span>{secretSaved ? "Saved (hidden)" : "Not saved"}</span>
+          </div>
+          <p className="text-xs text-muted-foreground">The empty fields below are for replacement credentials, not your saved keys. Saving replacements does not start the bot.</p>
+        </>
+      )}
+    </div>
+  );
+}

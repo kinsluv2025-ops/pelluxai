@@ -1,5 +1,10 @@
 # Pellux AI roadmap
 
+## Giftedone saved-credential status
+- [x] Restore original-service saved-key status in Admin; show presence only, keep replacement fields empty, and distinguish unreadable settings from absent keys. Restore point saved before changing three app files.
+- [x] Fourteen regression tests pass; three saved modules compile. Isolated actual Admin checks at 390px/1280px cover saved/partial/absent/error states, recovery and reload without writes or bot actions.
+- [ ] Owner signs in to Giftedone Admin to confirm their real saved-credential status; isolated checks use simulated original-service responses, not the owner's session.
+
 ## Unified project integrations
 - [x] Consolidate project connection controls under Integrations; keep private platform setup in Admin.
 - [x] Owner-signed-in 390px/1280px checks pass for hub tabs, OAuth settings, secrets, GitHub, payments/API help, menu and settings shortcuts; 11 safe permission tests and build pass. No credentials saved or external services connected.
