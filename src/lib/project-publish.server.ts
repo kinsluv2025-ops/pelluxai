@@ -40,7 +40,8 @@ export async function unpublishOwnedProject(db: Db, userId: string, projectId: s
 export async function saveOwnedProjectDomain(db: Db, userId: string, input: { projectId: string; domain: string | null }) {
   const { data: rows, error } = await db
     .from("projects")
-    .update({ custom_domain: input.domain, custom_domain_verified: false })
+    // The database clears the verified mark whenever the address changes; only the server's DNS check sets it.
+    .update({ custom_domain: input.domain })
     .eq("id", input.projectId)
     .eq("user_id", userId)
     .select("id");

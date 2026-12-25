@@ -161,7 +161,8 @@ export const verifyProjectDomain = createServerFn({ method: "POST" })
     const result = await verifyStoredProjectDns(supabaseAdmin, data.projectId, domain);
     if (!result.available) throw new Error(result.message);
     const verified = result.verified;
-    const { data: marked, error } = await (context.supabase as any)
+    // Signed-in users cannot write the verified mark; the server records its own DNS result for the owner's row.
+    const { data: marked, error } = await (supabaseAdmin as any)
       .from("projects")
       .update({ custom_domain_verified: verified })
       .eq("id", data.projectId)

@@ -582,6 +582,13 @@
       "when": 1798207543078,
       "tag": "0082_admin_direct_reads_owner_only",
       "breakpoints": true
+    },
+    {
+      "idx": 83,
+      "version": "7",
+      "when": 1798210174192,
+      "tag": "0083_server_only_domain_verification",
+      "breakpoints": true
     }
   ]
 }
