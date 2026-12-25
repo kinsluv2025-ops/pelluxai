@@ -6,6 +6,7 @@ import { useMemo, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  Copy,
   FileArchive,
   FolderOpen,
   Github,
@@ -26,6 +27,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { EmptyState, PageHeader } from "@/components/app-shell";
 import { NewProjectBuilder } from "@/components/new-project-builder";
 import { DeleteProjectDialog } from "@/components/delete-project-dialog";
+import { DuplicateProjectDialog } from "@/components/duplicate-project-dialog";
 import { createProject, generateProject, listProjects } from "@/lib/app.functions";
 import { ConnectorsDirectory } from "@/components/connectors-directory";
 import { importGithubRepo, importProjectFiles } from "@/lib/project-import.functions";
@@ -397,6 +399,11 @@ function ProjectsPage() {
                   <Button asChild size="sm" variant="secondary">
                     <Link to="/build/$id" params={{ id: project.id }}>Open</Link>
                   </Button>
+                  <DuplicateProjectDialog
+                    projectId={project.id}
+                    projectName={project.name}
+                    trigger={<Button size="sm" variant="ghost" aria-label="Duplicate project" title="Duplicate"><Copy className="size-4" /></Button>}
+                  />
                   <DeleteProjectDialog
                     projectId={project.id}
                     projectName={project.name}

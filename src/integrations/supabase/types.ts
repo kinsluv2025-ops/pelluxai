@@ -2163,6 +2163,10 @@ export type Database = {
         }
         Returns: boolean
       }
+      duplicate_project: {
+        Args: { _name: string; _source: string }
+        Returns: string
+      }
       finish_project_build: {
         Args: {
           _apply: boolean

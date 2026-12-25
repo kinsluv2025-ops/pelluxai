@@ -18,6 +18,7 @@ import { updateProject } from "@/lib/app.functions";
 import { ProjectAdminPanel } from "@/components/project-admin-panel";
 import { ProjectListingSettings } from "@/components/project-listing-settings";
 import { DeleteProjectDialog } from "@/components/delete-project-dialog";
+import { DuplicateProjectDialog } from "@/components/duplicate-project-dialog";
 import { useNavigate } from "@tanstack/react-router";
 import { ProjectCodeProtection } from "@/components/project-code-protection";
 import { BuildPanel, SecurityPanel, SeoPanel } from "@/components/project-health-panels";
@@ -241,7 +242,12 @@ export function ProjectSettingsDialog({
             </div>
             <PublishControls projectId={projectId} projectName={projectName} />
             <div className="flex items-center justify-between gap-2"><span className="shrink-0 text-muted-foreground">Custom domain</span>{saved ? <a href={`https://${saved}`} target="_blank" rel="noreferrer" className="flex min-w-0 items-center gap-1 break-all text-right text-primary underline-offset-2 hover:underline">{saved}<ExternalLink className="size-3 shrink-0" /></a> : <span>None</span>}</div>
-            <div className="mt-4 space-y-2 rounded-md border border-destructive/40 p-3">
+            <div className="mt-4 space-y-2 rounded-md border border-border p-3">
+              <p className="font-medium">Duplicate project</p>
+              <p className="text-xs text-muted-foreground">Make a separate, unpublished copy of this project's files to try changes safely.</p>
+              <DuplicateProjectDialog projectId={projectId} projectName={projectName} />
+            </div>
+            <div className="space-y-2 rounded-md border border-destructive/40 p-3">
               <p className="font-medium text-destructive">Delete project</p>
               <p className="text-xs text-muted-foreground">Permanently remove this project and everything in it.</p>
               <DeleteProjectDialog projectId={projectId} projectName={projectName} onDeleted={() => { onOpenChange?.(false); void navigate({ to: "/build" }); }} />

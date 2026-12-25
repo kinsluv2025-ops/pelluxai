@@ -586,3 +586,6 @@
 ## Supabase account sign-in
 - [x] Sign in to Supabase appears with the Admin keys and opens Supabase; Supabase recognises the saved Client ID.
 - [ ] Supabase answers "redirect_uri not allowed" for https://pelluxai.com/api/public/supabase/callback: the owner must add that exact address to the OAuth app's redirect list in Supabase, then sign in on pelluxai.com. Sign-in completion and project picking unverified until then.
+
+## Duplicate project (25 Dec)
+- [x] Duplicate button on every project card and in Project Settings → General. Copies files, description, icon and banner into a new unpublished project; link name, domains, listing, keys, app accounts and app data are not copied, and the original project's ID inside copied files is switched to the copy's. Owner-only (admins cannot copy other people's projects), all-or-nothing. Checked as the owner on phone and desktop sizes; test copies removed.

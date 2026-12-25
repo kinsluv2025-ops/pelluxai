@@ -613,6 +613,24 @@ export const deleteProject = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/** Copies one of the caller's own projects (details + files) into a new unpublished project. */
+export const duplicateProject = createServerFn({ method: "POST" })
+  .middleware([requireActiveUser])
+  .validator((input: { id: string; name: string }) =>
+    z.object({ id: z.string().uuid(), name: z.string().trim().min(1).max(80) }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    // One database call so a failed copy never leaves a half-filled project behind.
+    const { data: id, error } = await context.supabase.rpc("duplicate_project", { _source: data.id, _name: data.name });
+    fail(error);
+    if (!id) throw new Error("Could not duplicate the project.");
+    const { count } = await context.supabase
+      .from("project_files")
+      .select("id", { count: "exact", head: true })
+      .eq("project_id", id);
+    return { projectId: id, name: data.name, fileCount: count ?? 0 };
+  });
+
 async function snapshotVersion(
   supabase: { from: (t: string) => any },
   userId: string,

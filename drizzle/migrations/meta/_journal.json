@@ -505,6 +505,13 @@
       "when": 1798198730016,
       "tag": "0071_security_refunds_suspension_and_account_hashes",
       "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1798201248946,
+      "tag": "0072_duplicate_project",
+      "breakpoints": true
     }
   ]
 }
