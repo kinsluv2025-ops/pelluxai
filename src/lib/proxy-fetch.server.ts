@@ -66,22 +66,6 @@ function headerEnd(b: Uint8Array) {
   return -1;
 }
 
-function fromStreams(readable: ReadableStream<Uint8Array>, writable: WritableStream<Uint8Array>, close: () => void): Duplex {
-  const r = readable.getReader();
-  const w = writable.getWriter();
-  return {
-    write: (b) => w.write(b),
-    read: async () => {
-      const { value, done } = await r.read();
-      return done ? null : value;
-    },
-    close: () => {
-      try { r.releaseLock(); w.releaseLock(); } catch { /* ignore */ }
-      close();
-    },
-  };
-}
-
 function nodeDuplex(sock: any): Duplex {
   const queue: (Uint8Array | null)[] = [];
   let waiter: ((v: Uint8Array | null) => void) | null = null;
@@ -131,30 +115,54 @@ async function openTunnel(p: ProxyConfig, host: string, port: number): Promise<D
     cf = await import("cloudflare:sockets");
   } catch { /* not on workerd */ }
   if (cf?.connect) {
-    const sock = cf.connect({ hostname: p.host, port: p.port }, { secureTransport: "starttls" });
+    // The hosting runtime's own TLS upgrade drops every link made through a proxy tunnel (measured on the live
+    // site), so the socket stays plain and TLS 1.3 runs in app code, verified against the bundled public roots.
+    const sock = cf.connect({ hostname: p.host, port: p.port }, { secureTransport: "off" });
     // Tell "the proxy server never answered" apart from "it answered and hung up".
     const unreachable = () => { try { sock.close(); } catch { /* ignore */ } throw retryable("could not reach the proxy server"); };
     if (sock.opened) await Promise.race([sock.opened, new Promise((_, rej) => setTimeout(rej, 8000))]).catch(unreachable);
-    const plain = fromStreams(sock.readable, sock.writable, () => {});
-    let head: string;
+    const reader = sock.readable.getReader();
+    const writer = sock.writable.getWriter();
+    const plain: Duplex = { write: (b) => writer.write(b), read: async () => { const { value, done } = await reader.read(); return done ? null : value; }, close: () => {} };
+    let rest: Uint8Array;
     try {
       await plain.write(connectRequest(p, host, port));
-      ({ head } = await readHead(plain, new Uint8Array(), () => retryable(TUNNEL_CLOSED)));
+      const answer = await readHead(plain, new Uint8Array(), () => retryable(TUNNEL_CLOSED));
+      checkConnect(answer.head);
+      rest = answer.rest;
     } catch (e) {
       try { sock.close(); } catch { /* ignore */ }
-      throw (e as any)?.beforeTunnel ? e : retryable(TUNNEL_CLOSED);
+      throw (e as any)?.beforeTunnel || /^proxy (rejected|refused)/.test(String((e as any)?.message)) ? e : retryable(TUNNEL_CLOSED);
     }
-    try { checkConnect(head); } catch (e) { sock.close(); throw e; }
-    plain.close(); // releases reader/writer locks so startTls can take over
-    const tls = sock.startTls({ expectedServerHostname: host });
-    // The runtime's own reason for a dropped secure link (for example a failed handshake); never holds credentials.
-    let reason = "";
-    const note = (e: unknown) => { reason ||= e instanceof Error ? e.message : String(e ?? ""); };
-    Promise.resolve(tls.closed).then(() => {}, note);
-    Promise.resolve(tls.opened).then(() => {}, note);
-    const d = fromStreams(tls.readable, tls.writable, () => tls.close());
-    d.why = async () => { await new Promise((res) => setTimeout(res, 50)); return reason; };
-    return d;
+    let buf = rest, ended = false;
+    // Hands the TLS code exactly n bytes; mode 1 is "peek" (look without taking).
+    const take = async (n: number, mode?: number) => {
+      while (buf.length < n && !ended) {
+        const c = await plain.read().catch(() => null);
+        if (!c) ended = true; else buf = concat(buf, c);
+      }
+      if (buf.length < n) return undefined;
+      const out = buf.slice(0, n);
+      if (mode !== 1) buf = buf.slice(n);
+      return out;
+    };
+    let sent: Promise<void> = Promise.resolve();
+    let sendError: unknown;
+    const send = (d: Uint8Array) => { sent = sent.then(() => writer.write(d)).catch((e) => { sendError ??= e; }); };
+    const { startTls } = await import("subtls");
+    const { TLS_ROOTS_PEM } = await import("./tls-roots.server");
+    const close = () => { try { sock.close(); } catch { /* ignore */ } };
+    let tls: Awaited<ReturnType<typeof startTls>>;
+    try { tls = await startTls(host, TLS_ROOTS_PEM, take, send); } catch (e) {
+      close();
+      // Handshake errors describe the certificate or protocol step only; they never hold the proxy sign-in.
+      throw new Error(`the proxy opened the tunnel, but the secure connection to ${host} could not be set up (${String((e as any)?.message ?? "unknown").replace(/\s+/g, " ").slice(0, 80)})`);
+    }
+    return {
+      write: async (b) => { await tls.write(b); await sent; if (sendError) throw sendError; },
+      read: async () => (await tls.read()) ?? null,
+      close,
+    };
   }
   const net: any = await import("node:net");
   const tlsMod: any = await import("node:tls");

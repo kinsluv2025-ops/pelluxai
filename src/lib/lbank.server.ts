@@ -2,6 +2,8 @@ import { createHash, createHmac } from "node:crypto";
 import { parseProxy, proxyRequest, type ProxyConfig } from "@/lib/proxy-fetch.server";
 
 export const LBANK_BASE = "https://api.lbkex.com";
+/** LBank's other official address. It speaks TLS 1.3, which the proxied connection needs; api.lbkex.com does not. */
+export const LBANK_PROXY_BASE = "https://api.lbank.info";
 
 const md5Upper = (s: string) => createHash("md5").update(s).digest("hex").toUpperCase();
 
@@ -39,11 +41,7 @@ export async function lbankSignedPost(path: string, apiKey: string, secretKey: s
   };
   const body = new URLSearchParams({ ...base, sign: lbankSign(base, secretKey) }).toString();
   if (proxy) {
-    const r = await proxyRequest(proxy, `${LBANK_BASE}${path}`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body }).catch(async (e: any) => {
-      // Temporary diagnosis: log which ways of opening the secure link work from this server (public clock only).
-      if (String(e?.message ?? "").includes("opened the tunnel")) await import("./proxy-probe.server").then((m) => m.probeProxy(proxy)).catch(() => null);
-      throw e;
-    });
+    const r = await proxyRequest(proxy, `${LBANK_PROXY_BASE}${path}`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body });
     try { return JSON.parse(r.text) as any; } catch { return { error_code: r.status } as any; }
   }
   const res = await fetch(`${LBANK_BASE}${path}`, {
