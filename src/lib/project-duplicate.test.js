@@ -1,6 +1,6 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { duplicateName, PROJECT_NAME_MAX } from './project-duplicate';
+import { duplicateName, PROJECT_NAME_MAX, UNCONNECTED_CLIENT } from './project-duplicate';
 
 describe('duplicate project name', () => {
   it('adds (Copy) to the original name', () => {
@@ -18,15 +18,20 @@ describe('duplicate project name', () => {
 });
 
 describe('duplicate project database rule', () => {
-  const file = readdirSync('drizzle/migrations').filter((f) => f.endsWith('_duplicate_project.sql')).pop();
+  const file = readdirSync('drizzle/migrations').filter((f) => f.includes('duplicate_project')).sort().pop();
   const sql = readFileSync(`drizzle/migrations/${file}`, 'utf8');
   it('copies only for the owner and never as a privileged function', () => {
     expect(sql).toContain('SECURITY INVOKER');
     expect(sql).toContain('WHERE id = _source AND user_id = _uid');
-    expect(sql).toMatch(/REVOKE ALL ON FUNCTION public\.duplicate_project\(uuid, text\) FROM PUBLIC, anon/);
+    expect(sql).toMatch(/REVOKE ALL ON FUNCTION public\.duplicate_project\(uuid, text, text\) FROM PUBLIC, anon/);
   });
   it('carries over descriptive fields only, leaving publishing, domains and listings at defaults', () => {
     const insert = sql.split('INSERT INTO public.projects')[1].split(')')[0];
     expect(insert.replace(/\s+/g, ' ').trim()).toBe('(user_id, name, description, icon_url, logo_url, banner_url');
+  });
+  it("never keeps the original's own backend connection in the copy", () => {
+    expect(sql).toContain("f.path = 'src/lib/supabase.ts' AND position(_url IN f.content) > 0 THEN _unconnected_client");
+    expect(UNCONNECTED_CLIENT).toContain('isBackendConfigured = false');
+    expect(UNCONNECTED_CLIENT).not.toMatch(/supabase\.co/);
   });
 });

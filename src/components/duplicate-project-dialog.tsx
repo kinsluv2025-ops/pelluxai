@@ -59,7 +59,7 @@ export function DuplicateProjectDialog({
           <ul className="list-disc space-y-1 pl-5 text-xs text-muted-foreground">
             <li>Copied: all files, description, icon and banner.</li>
             <li>Not copied: published link, custom domain, saved keys, connected services, app accounts and app data.</li>
-            <li>The copy starts unpublished. An app that talks to an outside service keeps talking to that same service.</li>
+            <li>The copy starts unpublished and without the original's Pellux Cloud backend. An app that was set up to talk to an outside service keeps talking to that same service.</li>
           </ul>
           <DialogFooter className="pt-2">
             <Button type="button" variant="outline" disabled={copy.isPending} onClick={() => setOpen(false)}>Cancel</Button>

@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { rejectProtectedProjectFields } from "@/lib/project-fields";
+import { UNCONNECTED_CLIENT } from "@/lib/project-duplicate";
 import { z } from "zod";
 import { chatMessageInput } from './chat-message-input';
 
@@ -621,7 +622,9 @@ export const duplicateProject = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     // One database call so a failed copy never leaves a half-filled project behind.
-    const { data: id, error } = await context.supabase.rpc("duplicate_project", { _source: data.id, _name: data.name });
+    const { data: id, error } = await context.supabase.rpc("duplicate_project", {
+      _source: data.id, _name: data.name, _unconnected_client: UNCONNECTED_CLIENT,
+    });
     fail(error);
     if (!id) throw new Error("Could not duplicate the project.");
     const { count } = await context.supabase
