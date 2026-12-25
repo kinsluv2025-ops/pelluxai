@@ -1,0 +1,111 @@
+import { useEffect, useRef, useState } from "react";
+import type { FormEvent } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/useAuth";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+
+export const LIMIT_DEFAULTS: Record<string, string> = {
+  qty: "0.001", min_order: "0.001", max_order: "1.0", min_notional: "1.05",
+  max_open_orders: "4", auto_cancel_booking: "false", booking_cancel_timeout_sec: "60",
+};
+const FIELDS = [
+  ["qty", "Target order quantity", "Coins per order, not USDT."],
+  ["min_order", "Minimum order quantity", "Lower quantity bound in coins."],
+  ["max_order", "Maximum order quantity", "Configured upper quantity in coins. The original bot can raise quantity above it to meet LBank's minimum coin quantity."],
+  ["min_notional", "Minimum order value (USDT)", "The bot may raise quantity to reach this value, up to your maximum."],
+  ["max_open_orders", "Maximum open orders", "Open-order cap used by the original bot for this trading pair."],
+  ["booking_cancel_timeout_sec", "Cancel unfilled bookings after (seconds)", "Minimum 5 seconds. Cancellation happens on a later bot run, not exactly at this time."],
+] as const;
+
+export function validateLimits(values: Record<string, string>): string {
+  for (const [key, label] of FIELDS) {
+    const raw = (values[key] ?? "").trim();
+    if (!/^(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(raw) || !Number.isFinite(Number(raw)) || Number(raw) <= 0)
+      return `${label} must be a positive number.`;
+  }
+  if (Number(values.min_order) > Number(values.max_order)) return "Minimum order quantity cannot exceed maximum order quantity.";
+  if (Number(values.qty) < Number(values.min_order) || Number(values.qty) > Number(values.max_order)) return "Target order quantity must be between the minimum and maximum quantities.";
+  if (Number(values.min_notional) < 1) return "Minimum order value must be at least 1 USDT.";
+  if (!Number.isSafeInteger(Number(values.max_open_orders))) return "Maximum open orders must be a whole number.";
+  if (!Number.isSafeInteger(Number(values.booking_cancel_timeout_sec)) || Number(values.booking_cancel_timeout_sec) < 5)
+    return "Booking timeout must be a whole number of at least 5 seconds.";
+  if (!["true", "false"].includes(values.auto_cancel_booking)) return "Choose whether to auto-cancel bookings.";
+  return "";
+}
+
+export async function persistLimits(client: typeof supabase, userId: string, values: Record<string, string>) {
+  if (!userId) throw new Error("Sign in to your original Giftedone account first.");
+  const invalid = validateLimits(values);
+  if (invalid) throw new Error(invalid);
+  const rows = Object.keys(LIMIT_DEFAULTS).map(config_key => ({ user_id: userId, config_key, config_value: values[config_key].trim() }));
+  const { data, error } = await client.from("bot_config").upsert(rows, { onConflict: "user_id,config_key" }).select("config_key, config_value");
+  if (error || !data || !rows.every(row => data.some(saved => saved.config_key === row.config_key && saved.config_value === row.config_value)))
+    throw new Error("The original service did not confirm all limits. Refresh settings before retrying; do not assume they were saved.");
+}
+
+type Props = { config: Record<string, string>; loading: boolean; failed: boolean; onRefresh: () => Promise<void> };
+export default function OrderLimitsCard({ config, loading, failed, onRefresh }: Props) {
+  const { user } = useAuth();
+  const [values, setValues] = useState<Record<string, string>>({ ...LIMIT_DEFAULTS });
+  const [dirty, setDirty] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState("");
+  const [saveFailed, setSaveFailed] = useState(false);
+  const guard = useRef(false);
+  useEffect(() => {
+    if (!loading && !failed && !dirty) {
+      const next = { ...LIMIT_DEFAULTS };
+      Object.keys(next).forEach(key => { if (config[key]?.trim()) next[key] = config[key]; });
+      setValues(next);
+    }
+  }, [config, loading, failed, dirty]);
+  const change = (key: string, value: string) => { setDirty(true); setMessage(""); setValues(prev => ({ ...prev, [key]: value })); };
+  const save = async (event: FormEvent) => {
+    event.preventDefault();
+    if (guard.current || loading || failed || !user || !dirty) return;
+    const invalid = validateLimits(values);
+    if (invalid) { setSaveFailed(true); setMessage(invalid); return; }
+    if (!window.confirm("Save these limits to your original Giftedone bot? If it is running, it can use them on its next run. This does not start either bot.")) return;
+    guard.current = true; setSaving(true); setMessage("");
+    try {
+      await persistLimits(supabase, user.id, values);
+      setDirty(false);
+      await onRefresh();
+      setSaveFailed(false); setMessage("Limits saved on the original service. Neither bot was started.");
+    } catch (error) { setSaveFailed(true); setMessage(error instanceof Error ? error.message : "Could not confirm the save. Refresh before retrying."); }
+    finally { guard.current = false; setSaving(false); }
+  };
+  return <Card data-testid="order-limits">
+    <CardHeader>
+      <CardTitle>Order Amount &amp; Booking Limits</CardTitle>
+      <CardDescription>These settings belong to your original Giftedone account. Stop the original bot before changing limits if you do not want them applied to live orders.</CardDescription>
+    </CardHeader>
+    <CardContent className="space-y-4">
+      {loading ? <p role="status">Checking saved limits…</p> : failed ? <p role="alert">Could not read saved limits. Use Refresh All before editing; no settings were changed.</p> : <>
+        <p className="text-xs text-muted-foreground">Saved values are shown below. A fallback is the original bot's default, not a confirmed saved setting. LBank's pair rules and balances still apply; these limits do not guarantee an order will be accepted.</p>
+        <form onSubmit={save} className="space-y-4" noValidate>
+          <fieldset disabled={saving || !user} className="space-y-4 min-w-0">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {FIELDS.map(([key, label, help]) => <div key={key} className="space-y-1 min-w-0">
+                <Label htmlFor={`limit-${key}`}>{label}</Label>
+                <Input id={`limit-${key}`} type="text" inputMode={key === "max_open_orders" || key === "booking_cancel_timeout_sec" ? "numeric" : "decimal"} value={values[key]} onChange={event => change(key, event.target.value)} />
+                <p className="text-xs text-muted-foreground">{help}</p>
+                <p className="text-xs">{config[key]?.trim() ? `Saved: ${config[key]}` : `Fallback: ${LIMIT_DEFAULTS[key]} — not saved`}</p>
+              </div>)}
+            </div>
+            <div className="space-y-1">
+              <label className="flex items-center gap-2" htmlFor="limit-auto-cancel"><input id="limit-auto-cancel" type="checkbox" checked={values.auto_cancel_booking === "true"} onChange={event => change("auto_cancel_booking", event.target.checked ? "true" : "false")} />Auto-cancel stale booking orders</label>
+              <p className="text-xs">{config.auto_cancel_booking?.trim() ? `Saved: ${config.auto_cancel_booking === "true" ? "On" : "Off"}` : "Fallback: Off — not saved"}</p>
+              <p className="text-xs text-muted-foreground">Only the original bot's tracked, unfilled booking orders are considered. Saving does not cancel any order now.</p>
+            </div>
+            <Button type="submit" disabled={!dirty || saving} className="w-full">{saving ? "Saving limits…" : "Save Order & Booking Limits"}</Button>
+          </fieldset>
+        </form>
+      </>}
+      {message && <p role={saveFailed ? "alert" : "status"} className="text-sm">{message}</p>}
+    </CardContent>
+  </Card>;
+}
