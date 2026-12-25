@@ -7,6 +7,7 @@ import { inlineLocalAssets } from "@/lib/inline-assets";
 import { compileProject } from "@/lib/browser-compiler";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { isIsolatedPreviewOrigin, readPreviewStorage, updatePreviewStorage } from "@/lib/preview-storage";
+import { previewHook } from "@/lib/preview-hook";
 import { DEMO_PREVIEW_PROJECT_IDS } from "@/lib/ghd-preview-demo";
 import { MYNDELY_PREVIEW_PROJECT_ID } from "@/lib/myndely-preview";
 import { GIFTEDHANDS_PREVIEW_PROJECT_ID, GIFTEDHANDS_PREVIEW_NOTE } from "@/lib/giftedhands-preview";
@@ -134,7 +135,8 @@ export const Route = createFileRoute("/_authenticated/build/$id")({
   component: ProjectWorkspace,
 });
 
-const ERROR_HOOK = `<script>(function(){function post(o){try{parent.postMessage(o,"*")}catch(e){}}function s(m){post({type:"pellux-preview-error",message:String(m)})}function fmt(a){return Array.prototype.map.call(a,function(x){if(typeof x==="string")return x;try{return JSON.stringify(x)}catch(e){return String(x)}}).join(" ")}["log","info","warn","error"].forEach(function(l){var o=console[l];console[l]=function(){post({type:"pellux-console",level:l,text:fmt(arguments).slice(0,2000)});return o.apply(console,arguments)}});window.addEventListener("message",function(e){if(e.source!==parent)return;var d=e.data;if(!d||d.type!=="pellux-console-run")return;try{var r=(0,eval)(d.code);if(r&&typeof r.then==="function"){r.then(function(v){post({type:"pellux-console",level:"info",text:"← "+fmt([v])})},function(err){post({type:"pellux-console",level:"error",text:String(err)})})}else post({type:"pellux-console",level:"info",text:"← "+fmt([r])})}catch(err){post({type:"pellux-console",level:"error",text:String(err)})}});window.addEventListener("error",function(e){s((e.message||"Error")+(e.lineno?" (line "+e.lineno+")":""));post({type:"pellux-console",level:"error",text:e.message||"Error"})});var insp=false,box=null;function hl(el){if(!box){box=document.createElement("div");box.style.cssText="position:fixed;pointer-events:none;z-index:2147483647;border:2px solid #3b82f6;background:rgba(59,130,246,.12);border-radius:4px;transition:all .05s"; (document.body||document.documentElement).appendChild(box)}var r=el.getBoundingClientRect();box.style.display="block";box.style.left=r.left+"px";box.style.top=r.top+"px";box.style.width=r.width+"px";box.style.height=r.height+"px"}function desc(el){var t=el.tagName.toLowerCase();var id=el.id?"#"+el.id:"";var c=(typeof el.className==="string"&&el.className.trim())?"."+el.className.trim().split(/\s+/).slice(0,3).join("."):"";var tx=(el.innerText||el.getAttribute("alt")||el.getAttribute("placeholder")||"").trim().replace(/\s+/g," ").slice(0,80);return{tag:t,selector:t+id+c,text:tx}}document.addEventListener("mouseover",function(e){if(insp&&e.target&&e.target.getBoundingClientRect)hl(e.target)},true);document.addEventListener("click",function(e){if(!insp)return;e.preventDefault();e.stopPropagation();post(Object.assign({type:"pellux-picked"},desc(e.target)))},true);window.addEventListener("message",function(e){if(e.source!==parent)return;var d=e.data;if(d&&d.type==="pellux-inspect"){insp=!!d.on;document.documentElement.style.cursor=insp?"crosshair":"";if(!insp&&box)box.style.display="none"}});window.addEventListener("unhandledrejection",function(e){var r=e.reason;s("Unhandled promise: "+(r&&r.message?r.message:r))});})();</script>`;
+// The preview frame only obeys this page: its own address is written into the frame's script.
+const PARENT_ORIGIN = typeof window === "undefined" ? "" : window.location.origin;
 
 function ErrorCard(props: {
   title: string;
@@ -973,7 +975,7 @@ ${t}` : t);
                   title="Project preview"
                   allow="camera; microphone; autoplay; display-capture; fullscreen"
                   sandbox="allow-scripts allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox"
-                  srcDoc={ERROR_HOOK + previewHtml}
+                  srcDoc={previewHook(PARENT_ORIGIN) + previewHtml}
                   style={{ width: frameWidth, height: frameHeight, maxWidth: "100%" }}
                   className={cn(
                     "shrink-0 bg-background",

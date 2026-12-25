@@ -20,7 +20,7 @@ export async function isDelegated(db: any, projectId: string): Promise<boolean> 
 
 export type RunnerCheck = { stopped: boolean; stoppedNow: number; lastRun: string | null };
 
-/** Reads whether any Pellux runner of the project is still on. Changes nothing, so any verified caller may ask. */
+/** Reads whether any Pellux runner of the project is still on. Changes nothing. Ask only for the project owner or the trusted scheduler. */
 export async function readRunnerState(db: any, projectId: string): Promise<RunnerCheck> {
   const { data: still, error } = await db.from("project_fn_config").select("account_id").match({ project_id: projectId, config_key: "is_running", config_value: "true" });
   if (error) throw error;
@@ -65,14 +65,32 @@ export async function ownsOutsideService(db: any, projectId: string, backend: Li
 
 type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
 
-/** Confirms the caller is signed in to the app's own outside service; returns their id there, or null. */
-export async function outsideUserId(backend: LiveBackend, token: string, f: Fetch = (u, i) => fetch(u, i)): Promise<string | null> {
+export type OutsideAccount = { id: string; email: string; emailVerified: boolean };
+
+/** Confirms the caller is signed in to the app's own outside service; returns their account there, or null. */
+export async function outsideAccount(backend: LiveBackend, token: string, f: Fetch = (u, i) => fetch(u, i)): Promise<OutsideAccount | null> {
   if (!token || token.split(".").length !== 3 || token.length > 4000) return null;
   const res = await f(`${backend.url}/auth/v1/user`, { headers: { apikey: backend.key, authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(8000) });
   if (!res.ok) return null;
   const user = (await res.json().catch(() => null)) as Record<string, unknown> | null;
   const id = typeof user?.["id"] === "string" ? user["id"] : "";
-  return /^[0-9a-f-]{36}$/.test(id) ? id : null;
+  if (!/^[0-9a-f-]{36}$/.test(id)) return null;
+  const email = typeof user?.["email"] === "string" ? user["email"].trim().toLowerCase() : "";
+  return { id, email, emailVerified: Boolean(user?.["email_confirmed_at"]) };
+}
+
+/** Confirms the caller is signed in to the app's own outside service; returns their id there, or null. */
+export async function outsideUserId(backend: LiveBackend, token: string, f?: Fetch): Promise<string | null> {
+  return (await outsideAccount(backend, token, f))?.id ?? null;
+}
+
+/**
+ * True only when the outside account has a confirmed email equal to the Pellux project owner's. Any other account at
+ * the outside service is a stranger to this project and must learn nothing about its bot.
+ */
+export function isProjectOwnerAccount(account: OutsideAccount | null, ownerEmail: string | null | undefined): boolean {
+  const owner = (ownerEmail ?? "").trim().toLowerCase();
+  return !!account && account.emailVerified && owner.length > 0 && account.email === owner;
 }
 
 export { liveBackendFromEnv };

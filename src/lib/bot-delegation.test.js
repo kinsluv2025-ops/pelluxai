@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { confirmRunnerStopped, connectedToOutsideService, outsideUserId, ownsOutsideService, readRunnerState } from './bot-delegation.server';
+import { confirmRunnerStopped, connectedToOutsideService, outsideAccount, outsideUserId, isProjectOwnerAccount, ownsOutsideService, readRunnerState } from './bot-delegation.server';
 
 const original = readFileSync('src/project-templates/ghd-original-client.ts.txt', 'utf8');
 // Minimal stand-in for the two tables the guard touches.
@@ -61,6 +61,19 @@ describe('Pellux bot stays stopped while an app uses its original service', () =
     expect(await outsideUserId(backend, 'a.b.c', ok)).toBe('11111111-2222-3333-4444-555555555555');
     expect(await outsideUserId(backend, 'a.b.c', async () => ({ ok: false, json: async () => ({}) }))).toBeNull();
     expect(await outsideUserId(backend, 'not-a-token', ok)).toBeNull();
+  });
+  it('tells the bot status only to the project owner, never to another account of the outside service', async () => {
+    const backend = { url: 'https://x.supabase.co', key: 'k' };
+    const as = user => async () => ({ ok: true, json: async () => ({ id: '11111111-2222-3333-4444-555555555555', ...user }) });
+    const owner = await outsideAccount(backend, 'a.b.c', as({ email: 'Owner@Example.com', email_confirmed_at: '2026-01-01' }));
+    const stranger = await outsideAccount(backend, 'a.b.c', as({ email: 'someone@else.com', email_confirmed_at: '2026-01-01' }));
+    const unconfirmed = await outsideAccount(backend, 'a.b.c', as({ email: 'owner@example.com' }));
+    expect(isProjectOwnerAccount(owner, 'owner@example.com')).toBe(true);
+    expect(isProjectOwnerAccount(stranger, 'owner@example.com')).toBe(false);
+    expect(isProjectOwnerAccount(unconfirmed, 'owner@example.com')).toBe(false);
+    expect(isProjectOwnerAccount(owner, null)).toBe(false);
+    expect(isProjectOwnerAccount(null, 'owner@example.com')).toBe(false);
+    expect(isProjectOwnerAccount(await outsideAccount(backend, 'a.b.c', as({ email_confirmed_at: '2026-01-01' })), '')).toBe(false);
   });
 });
 

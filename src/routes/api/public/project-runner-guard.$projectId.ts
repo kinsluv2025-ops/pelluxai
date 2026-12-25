@@ -10,7 +10,7 @@ const json = (b: unknown, status = 200) => Response.json(b, { status, headers: {
 
 /**
  * For apps whose page controls a bot on their own outside service: reports whether the Pellux runner is off. It changes
- * nothing; the per-minute scheduler switches a left-on runner off. The caller must be signed in to that outside service; only stopped/not is returned.
+ * nothing; the per-minute scheduler switches a left-on runner off. The caller must be signed in to that outside service with the project owner's confirmed email.
  */
 export const Route = createFileRoute("/api/public/project-runner-guard/$projectId")({
   server: {
@@ -36,10 +36,15 @@ export const Route = createFileRoute("/api/public/project-runner-guard/$projectI
           const { data: env } = await db.from("project_files").select("content").eq("project_id", projectId).eq("path", ".env").maybeSingle();
           const backend = guard.liveBackendFromEnv(env?.content ?? "");
           if (!backend) return json({ error: "not_found" }, 404);
-          if (!(await guard.outsideUserId(backend, token))) return json({ error: "Sign in first" }, 401);
+          const account = await guard.outsideAccount(backend, token);
+          if (!account) return json({ error: "Sign in first" }, 401);
+          // Being signed in to the outside service is not membership of this project: only the Pellux project owner
+          // (same confirmed email) may learn anything about its bot.
+          const { data: project } = await db.from("projects").select("user_id").eq("id", projectId).maybeSingle();
+          const owner = project?.user_id ? (await db.auth.admin.getUserById(project.user_id)).data?.user : null;
+          if (!guard.isProjectOwnerAccount(account, owner?.email_confirmed_at ? owner.email : null)) return json({ error: "Only the project owner can check the Pellux bot." }, 403);
 
-          // Read-only: an account at the outside service is not this project's owner, so it may see the state but never
-          // change it. The per-minute scheduler is what switches a runner off.
+          // Read-only even for the owner: the per-minute scheduler is what switches a runner off.
           const check = await guard.readRunnerState(db, projectId);
           // A duplicate still pointing at the original's service must not control that service's bot.
           const ownService = await guard.ownsOutsideService(db, projectId, backend);
