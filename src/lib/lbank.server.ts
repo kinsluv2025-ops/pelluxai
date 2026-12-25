@@ -39,7 +39,12 @@ export async function lbankSignedPost(path: string, apiKey: string, secretKey: s
   };
   const body = new URLSearchParams({ ...base, sign: lbankSign(base, secretKey) }).toString();
   if (proxy) {
-    const r = await proxyRequest(proxy, `${LBANK_BASE}${path}`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body });
+    const r = await proxyRequest(proxy, `${LBANK_BASE}${path}`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body }).catch(async (e: any) => {
+      // Tells "the proxy cannot carry any secure site" apart from "only LBank drops it". Reads a public address only.
+      if (!String(e?.message ?? "").includes("opened the tunnel")) throw e;
+      const other = await proxyRequest(proxy, "https://ipv4.webshare.io/", {}, 6000).then((o) => `works (${o.status})`, (o: any) => `fails too: ${String(o?.message ?? "").slice(0, 90)}`);
+      throw new Error(`${e.message}; another secure site through the same proxy ${other}`);
+    });
     try { return JSON.parse(r.text) as any; } catch { return { error_code: r.status } as any; }
   }
   const res = await fetch(`${LBANK_BASE}${path}`, {

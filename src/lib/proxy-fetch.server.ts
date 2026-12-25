@@ -50,7 +50,7 @@ function parseProxyRaw(raw: string | undefined | null): ProxyConfig | null {
   }
 }
 
-type Duplex = { write(b: Uint8Array): Promise<void>; read(): Promise<Uint8Array | null>; close(): void };
+type Duplex = { write(b: Uint8Array): Promise<void>; read(): Promise<Uint8Array | null>; close(): void; why?: () => Promise<string> };
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();
@@ -147,7 +147,14 @@ async function openTunnel(p: ProxyConfig, host: string, port: number): Promise<D
     try { checkConnect(head); } catch (e) { sock.close(); throw e; }
     plain.close(); // releases reader/writer locks so startTls can take over
     const tls = sock.startTls({ expectedServerHostname: host });
-    return fromStreams(tls.readable, tls.writable, () => tls.close());
+    // The runtime's own reason for a dropped secure link (for example a failed handshake); never holds credentials.
+    let reason = "";
+    const note = (e: unknown) => { reason ||= e instanceof Error ? e.message : String(e ?? ""); };
+    Promise.resolve(tls.closed).then(() => {}, note);
+    Promise.resolve(tls.opened).then(() => {}, note);
+    const d = fromStreams(tls.readable, tls.writable, () => tls.close());
+    d.why = async () => { await new Promise((res) => setTimeout(res, 50)); return reason; };
+    return d;
   }
   const net: any = await import("node:net");
   const tlsMod: any = await import("node:tls");
@@ -205,8 +212,12 @@ export async function proxyRequest(proxy: ProxyConfig, url: string, init: { meth
         const why = cause instanceof Error && cause.message ? ` (${cause.message.replace(/\s+/g, " ").slice(0, 80)})` : "";
         return new Error(`the proxy opened the tunnel, but the secure connection to ${u.hostname} closed before it answered${why}`);
       };
-      try { await d.write(enc.encode(`${req}\r\n${body}`)); } catch (e) { throw afterTunnel(e); }
-      const { head, rest } = await readHead(d, new Uint8Array(), afterTunnel);
+      const tunnel = d;
+      const dropped = async (cause?: unknown) => afterTunnel(cause instanceof Error && cause.message ? cause : new Error((await tunnel.why?.()) || ""));
+      try { await d.write(enc.encode(`${req}\r\n${body}`)); } catch (e) { throw await dropped(e); }
+      let answer;
+      try { answer = await readHead(d, new Uint8Array(), (cause) => Object.assign(new Error("dropped"), { cause })); } catch (e: any) { throw await dropped(e?.cause); }
+      const { head, rest } = answer;
       const status = Number(head.match(/^HTTP\/\d\.\d\s+(\d+)/)?.[1] ?? 0);
       const len = Number(head.match(/\r\ncontent-length:\s*(\d+)/i)?.[1] ?? NaN);
       const chunked = /\r\ntransfer-encoding:[^\r]*chunked/i.test(head);
