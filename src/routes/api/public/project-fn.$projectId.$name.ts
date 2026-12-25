@@ -596,7 +596,8 @@ export const Route = createFileRoute("/api/public/project-fn/$projectId/$name")(
             const [base, quote] = symbol.split("_");
             const price = await lb.lbankPrice(symbol);
             if (!hasKeys) return json({ error: "missing_api_keys", symbol, base, quote, price });
-            const b = await balances(cfg);
+            // A dropped proxy or network call is an answer the card can show, not a server failure.
+            const b = await balances(cfg).catch((e: any) => ({ error: `Could not reach LBank: ${String(e?.name === "TimeoutError" ? "request timed out" : e?.message ?? "network error").slice(0, 200)}` }));
             if ("error" in b) return json({ ...b, symbol, price });
             const qty = parseFloat(cfg.qty || cfg.order_size || "0");
             const baseFree = b.balances[base] ?? 0;

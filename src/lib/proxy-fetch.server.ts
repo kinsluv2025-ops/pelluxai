@@ -97,10 +97,15 @@ function nodeDuplex(sock: any): Duplex {
   };
 }
 
-async function readHead(d: Duplex, buf: Uint8Array) {
+/** Nothing reached the destination yet, so the same request can safely be sent again. */
+const TUNNEL_CLOSED = "proxy closed the connection before opening the tunnel";
+const retryable = (message: string) => Object.assign(new Error(message), { beforeTunnel: true });
+
+async function readHead(d: Duplex, buf: Uint8Array, closed: (cause?: unknown) => Error) {
   while (headerEnd(buf) < 0) {
-    const c = await d.read();
-    if (!c) throw new Error("proxy closed the connection");
+    let cause: unknown;
+    const c = await d.read().catch((e) => { cause = e; return null; });
+    if (!c) throw closed(cause);
     buf = concat(buf, c);
     if (buf.length > 65536) throw new Error("proxy header too large");
   }
@@ -128,11 +133,17 @@ async function openTunnel(p: ProxyConfig, host: string, port: number): Promise<D
   if (cf?.connect) {
     const sock = cf.connect({ hostname: p.host, port: p.port }, { secureTransport: "starttls" });
     // Tell "the proxy server never answered" apart from "it answered and hung up".
-    const unreachable = () => { try { sock.close(); } catch { /* ignore */ } throw new Error("could not reach the proxy server"); };
+    const unreachable = () => { try { sock.close(); } catch { /* ignore */ } throw retryable("could not reach the proxy server"); };
     if (sock.opened) await Promise.race([sock.opened, new Promise((_, rej) => setTimeout(rej, 8000))]).catch(unreachable);
     const plain = fromStreams(sock.readable, sock.writable, () => {});
-    await plain.write(connectRequest(p, host, port));
-    const { head } = await readHead(plain, new Uint8Array());
+    let head: string;
+    try {
+      await plain.write(connectRequest(p, host, port));
+      ({ head } = await readHead(plain, new Uint8Array(), () => retryable(TUNNEL_CLOSED)));
+    } catch (e) {
+      try { sock.close(); } catch { /* ignore */ }
+      throw (e as any)?.beforeTunnel ? e : retryable(TUNNEL_CLOSED);
+    }
     try { checkConnect(head); } catch (e) { sock.close(); throw e; }
     plain.close(); // releases reader/writer locks so startTls can take over
     const tls = sock.startTls({ expectedServerHostname: host });
@@ -141,11 +152,11 @@ async function openTunnel(p: ProxyConfig, host: string, port: number): Promise<D
   const net: any = await import("node:net");
   const tlsMod: any = await import("node:tls");
   const raw = net.connect({ host: p.host, port: p.port });
-  await new Promise<void>((res, rej) => { raw.once("connect", res); raw.once("error", rej); setTimeout(rej, 8000); }).catch(() => { raw.destroy(); throw new Error("could not reach the proxy server"); });
+  await new Promise<void>((res, rej) => { raw.once("connect", res); raw.once("error", rej); setTimeout(rej, 8000); }).catch(() => { raw.destroy(); throw retryable("could not reach the proxy server"); });
   let buf = new Uint8Array();
   raw.write(connectRequest(p, host, port));
   while (headerEnd(buf) < 0) {
-    const chunk: Uint8Array = await new Promise((res, rej) => { raw.once("data", (d: Uint8Array) => res(new Uint8Array(d))); raw.once("error", rej); raw.once("close", () => rej(new Error("proxy closed the connection"))); });
+    const chunk: Uint8Array = await new Promise((res, rej) => { raw.once("data", (d: Uint8Array) => res(new Uint8Array(d))); raw.once("error", rej); raw.once("close", () => rej(retryable(TUNNEL_CLOSED))); });
     buf = concat(buf, chunk);
   }
   checkConnect(dec.decode(buf.slice(0, headerEnd(buf))));
@@ -174,15 +185,28 @@ export async function proxyRequest(proxy: ProxyConfig, url: string, init: { meth
   const u = new URL(url);
   const port = u.port ? Number(u.port) : 443;
   const run = async () => {
-    const d = await openTunnel(proxy, u.hostname, port);
+    // A tunnel that never opened sent nothing to the destination, so opening it again cannot repeat a request.
+    let d: Duplex | null = null;
+    for (let attempt = 1; !d; attempt++) {
+      try { d = await openTunnel(proxy, u.hostname, port); } catch (e: any) {
+        if (!e?.beforeTunnel || attempt >= 3) throw e?.beforeTunnel ? new Error(`${e.message} (tried ${attempt} times)`) : e;
+        await new Promise((res) => setTimeout(res, 250 * attempt));
+      }
+    }
     try {
       const body = init.body ?? "";
       const headers: Record<string, string> = { Host: u.hostname, "User-Agent": "pellux/1.0", Accept: "*/*", Connection: "close", ...(init.headers ?? {}) };
       if (body) headers["Content-Length"] = String(enc.encode(body).length);
       let req = `${(init.method ?? "GET").toUpperCase()} ${u.pathname}${u.search} HTTP/1.1\r\n`;
       for (const [k, v] of Object.entries(headers)) req += `${k}: ${v}\r\n`;
-      await d.write(enc.encode(`${req}\r\n${body}`));
-      const { head, rest } = await readHead(d, new Uint8Array());
+      // Past this point the tunnel is open: a failure here is the secure link to the destination, not the proxy sign-in.
+      const afterTunnel = (cause?: unknown) => {
+        // Transport errors name the handshake step only; they never contain the proxy sign-in or the request.
+        const why = cause instanceof Error && cause.message ? ` (${cause.message.replace(/\s+/g, " ").slice(0, 80)})` : "";
+        return new Error(`the proxy opened the tunnel, but the secure connection to ${u.hostname} closed before it answered${why}`);
+      };
+      try { await d.write(enc.encode(`${req}\r\n${body}`)); } catch (e) { throw afterTunnel(e); }
+      const { head, rest } = await readHead(d, new Uint8Array(), afterTunnel);
       const status = Number(head.match(/^HTTP\/\d\.\d\s+(\d+)/)?.[1] ?? 0);
       const len = Number(head.match(/\r\ncontent-length:\s*(\d+)/i)?.[1] ?? NaN);
       const chunked = /\r\ntransfer-encoding:[^\r]*chunked/i.test(head);
