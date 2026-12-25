@@ -1,5 +1,5 @@
 """Check the actual order range template with isolated account responses. No exchange actions.
-Copy to its own /tmp/browser folder; card.js is compiled from the saved template beside it.
+Copy to its own /tmp/browser folder; reads the actual published card and theme.
 """
 import asyncio, json, re, subprocess
 from pathlib import Path
@@ -10,17 +10,8 @@ OUT = Path(__file__).parent
 def html():
     live = subprocess.check_output(['curl','-fsSL','https://pelluxai.com/p/giftedone'], text=True)
     imports = json.loads(re.search(r'<script type="importmap">(.*?)</script>', live,re.S).group(1))['imports']
-    imports['range-card'] = 'data:text/javascript;charset=utf-8,' + quote((OUT/'card.js').read_text())
+    imports['range-card'] = imports['@pellux-src/src/components/OrderRangesCard.tsx']
     imports['react-dom/client'] = 'https://esm.sh/react-dom@18.3.1/client?external=react'
-    stubs = """import React from 'react';
-const el=tag=>({children,...p})=>React.createElement(tag,p,children);
-export const Button=({variant,...p})=>React.createElement('button',p);
-export const Input=el('input'); export const Label=el('label');
-export const Switch=({checked,onCheckedChange,...p})=>React.createElement('button',{...p,role:'switch','aria-checked':checked,onClick:()=>onCheckedChange(!checked)});
-export const Card=el('section');export const CardContent=el('div');export const CardDescription=el('p');export const CardHeader=el('header');export const CardTitle=el('h2');
-"""
-    for name in ['button','input','label','switch','card']:
-        imports['@/components/ui/'+name]='data:text/javascript;charset=utf-8,'+quote(stubs)
     client="""export const supabase={functions:{invoke:async (_name,{body})=>{
       if(body.action==='get-config')return window.__readFailure?{error:{message:'failed'}}:{data:{config:window.__cfg,running:true}};
       if(body.action!=='set-order-ranges')throw Error('Unexpected bot action');
@@ -28,8 +19,9 @@ export const Card=el('section');export const CardContent=el('div');export const 
       if(window.__fail)return {data:{ok:false,error:'Save rejected. Retry.'}};
       window.__cfg={...window.__cfg,...body.config};return {data:{ok:true}};
     }}};"""
-    imports['@/integrations/supabase/client']='data:text/javascript;charset=utf-8,'+quote(client)
-    return '<style>body{font-family:system-ui;margin:18px}input{display:block;max-width:100%;box-sizing:border-box}section{max-width:680px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.space-y-5>*{margin-bottom:20px}button{padding:10px}</style><div id="root"></div><script type="importmap">'+json.dumps({'imports':imports})+'''</script><script type="module">
+    imports['@pellux-src/src/integrations/supabase/client.ts']='data:text/javascript;charset=utf-8,'+quote(client)
+    return '<script src="https://cdn.tailwindcss.com"></script><div id="root" style="max-width:680px;margin:18px"></div><script type="importmap">' +json.dumps({'imports':imports})+'''</script><script type="module">
+import theme from '@pellux-src/tailwind.config.ts'; if(window.tailwind)window.tailwind.config=theme; import '@pellux-src/src/index.css';
 import React from 'react';import {createRoot} from 'react-dom/client';import Card from 'range-card';
 window.__cfg={qty:'6538768',spread_pct:'0.5'};window.__writes=[];window.__fail=false;window.__readFailure=false;
 createRoot(document.getElementById('root')).render(React.createElement(Card));
@@ -84,6 +76,7 @@ async def main():
                 await page.evaluate('window.__readFailure=true')
                 await page.get_by_role('button',name='Reload ranges',exact=True).click()
                 await expect(page.get_by_role('status')).to_have_text('Could not load order ranges. Retry before saving.')
+                await expect(page.get_by_role('button',name='Save order ranges',exact=True)).to_be_disabled()
                 assert not errors,errors
                 print(f'PASS {width}px: no writes on open; validation, confirmation, failed-save retry, atomic payload, reload, no overflow')
             except Exception:

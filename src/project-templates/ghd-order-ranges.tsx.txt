@@ -15,7 +15,7 @@ export default function OrderRangesCard() {
   const [running, setRunning] = useState(false);
   const [fixed, setFixed] = useState("");
   const load = async () => {
-    setBusy(true); setMessage("");
+    setBusy(true); setLoaded(false); setMessage("");
     try {
       const { data, error } = await supabase.functions.invoke("bot-control", { body: { action: "get-config" } });
       if (error || !data?.config) throw new Error("Could not load order ranges. Retry before saving.");
@@ -55,13 +55,13 @@ export default function OrderRangesCard() {
       <p className="text-xs text-muted-foreground">{fixed}</p>
       <div className="flex items-center justify-between gap-3"><Label htmlFor="vary-spread">Vary spread per order</Label><Switch id="vary-spread" checked={values.random_spread_enabled === "true"} onCheckedChange={v => change("random_spread_enabled", v ? "true" : "false")} disabled={!loaded || busy} /></div>
       <div className="grid grid-cols-2 gap-3">
-        <div><Label htmlFor="range-spread-min">Minimum spread %</Label><Input id="range-spread-min" type="number" min="0.05" max="5" step="0.01" value={values.order_min_spread_pct} onChange={e => change("order_min_spread_pct", e.target.value)} disabled={!loaded || busy || values.random_spread_enabled !== "true"} /></div>
-        <div><Label htmlFor="range-spread-max">Maximum spread %</Label><Input id="range-spread-max" type="number" min="0.05" max="5" step="0.01" value={values.order_max_spread_pct} onChange={e => change("order_max_spread_pct", e.target.value)} disabled={!loaded || busy || values.random_spread_enabled !== "true"} /></div>
+        <div className="min-w-0"><Label htmlFor="range-spread-min">Minimum spread %</Label><Input className="w-full min-w-0" id="range-spread-min" type="number" min="0.05" max="5" step="0.01" value={values.order_min_spread_pct} onChange={e => change("order_min_spread_pct", e.target.value)} disabled={!loaded || busy || values.random_spread_enabled !== "true"} /></div>
+        <div className="min-w-0"><Label htmlFor="range-spread-max">Maximum spread %</Label><Input className="w-full min-w-0" id="range-spread-max" type="number" min="0.05" max="5" step="0.01" value={values.order_max_spread_pct} onChange={e => change("order_max_spread_pct", e.target.value)} disabled={!loaded || busy || values.random_spread_enabled !== "true"} /></div>
       </div>
       <div className="flex items-center justify-between gap-3"><Label htmlFor="vary-size">Vary size per order</Label><Switch id="vary-size" checked={values.random_size_enabled === "true"} onCheckedChange={v => change("random_size_enabled", v ? "true" : "false")} disabled={!loaded || busy} /></div>
       <div className="grid grid-cols-2 gap-3">
-        <div><Label htmlFor="range-size-min">Minimum size (GHD)</Label><Input id="range-size-min" type="number" min="1" step="1" value={values.order_min_qty} onChange={e => change("order_min_qty", e.target.value)} disabled={!loaded || busy || values.random_size_enabled !== "true"} /></div>
-        <div><Label htmlFor="range-size-max">Maximum size (GHD)</Label><Input id="range-size-max" type="number" min="1" step="1" value={values.order_max_qty} onChange={e => change("order_max_qty", e.target.value)} disabled={!loaded || busy || values.random_size_enabled !== "true"} /></div>
+        <div className="min-w-0"><Label htmlFor="range-size-min">Minimum size (GHD)</Label><Input className="w-full min-w-0" id="range-size-min" type="number" min="1" step="1" value={values.order_min_qty} onChange={e => change("order_min_qty", e.target.value)} disabled={!loaded || busy || values.random_size_enabled !== "true"} /></div>
+        <div className="min-w-0"><Label htmlFor="range-size-max">Maximum size (GHD)</Label><Input className="w-full min-w-0" id="range-size-max" type="number" min="1" step="1" value={values.order_max_qty} onChange={e => change("order_max_qty", e.target.value)} disabled={!loaded || busy || values.random_size_enabled !== "true"} /></div>
       </div>
       <p className="text-xs text-muted-foreground">Buy and sell sample independently. Disabled ranges keep your fixed settings. Safe price bounds and price rounding still apply, so prices can repeat. LBank minimum order value still applies. Varied orders do not guarantee fills or trading volume; volume requires genuine completed trades.</p>
       {message && <p role="status" className="text-sm break-words">{message}</p>}

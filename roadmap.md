@@ -627,6 +627,6 @@
 
 
 ## Giftedone varied order ranges
-- [ ] Add optional spread/size controls and validated independent sampling; preserve live settings and Ghdtrade 2.
-- [ ] Verify rules and isolated phone/desktop saves without real trades, then sync the saved Admin after a restore point.
-- [ ] Owner chooses spread/quantity ranges and saves them after Pellux AI publication.
+- [x] Add optional Admin minimum/maximum spread and GHD size controls, independently sampled per side and atomically validated; existing live settings and Ghdtrade 2 unchanged.
+- [x] 46 trading-rule tests pass; actual published card/theme passes at 390px and 1280px with isolated reads/saves, confirmation, invalid bounds, rejected-save retry and reload. Unsigned local save returns 401. Restore point 22 saved before syncing Admin; no real exchange actions.
+- [ ] Publish Pellux AI to activate the new settings action and runner sampling; owner then enables ranges, enters their own bounds and saves in Giftedone Admin. Actual signed-in live saving awaits publication and the owner’s Giftedone session.
