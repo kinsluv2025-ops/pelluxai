@@ -366,6 +366,9 @@ export function listVerdict(r: any) {
  */
 export function cancelProbeVerdict(r: any) {
   if (r?.result === true || r?.result === "true") return { ok: false, detail: "LBank gave an unexpected answer to the cancel check." };
+  // LBank's usual answer for an order it does not have: a refusal with no error code that hands the order id back.
+  const refusedOrder = (r?.result === false || r?.result === "false") && (r?.error_code === undefined || r?.error_code === null) && !r?.msg;
+  if (refusedOrder && r?.data?.order_id) return { ok: true, detail: "LBank accepted the cancel request and found no such order, as expected." };
   if (r?.error_code === undefined || r?.error_code === null || Number(r.error_code) >= 100 && Number(r.error_code) < 600) return { ok: false, detail: `LBank did not answer the cancel check (${lbMsg(r)}).` };
   if (keyRefused(r)) return { ok: false, detail: `LBank refused this key for cancelling orders (${lbMsg(r)}).` };
   return { ok: true, detail: `LBank accepted the cancel request and found no such order, as expected (${lbMsg(r)}).` };

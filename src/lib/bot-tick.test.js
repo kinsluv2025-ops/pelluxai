@@ -333,6 +333,18 @@ describe("order listing and cancelling check", () => {
     expect(cancelProbeVerdict(refused).ok).toBe(false);
   });
 
+  it("passes when LBank refuses the made-up order without an error code and hands its id back", () => {
+    const r = cancelProbeVerdict({ result: false, data: { order_id: "pellux-check-no-such-order" }, ts: 1798221865334 });
+    expect(r.ok).toBe(true);
+    expect(r.detail).not.toContain("unknown");
+  });
+
+  it("fails on an empty or unreadable answer", () => {
+    expect(cancelProbeVerdict({}).ok).toBe(false);
+    expect(cancelProbeVerdict({ result: false }).ok).toBe(false);
+    expect(cancelProbeVerdict({ result: false, data: { order_id: "x" }, error_code: 10007, msg: "Invalid signature" }).ok).toBe(false);
+  });
+
   it("fails when LBank cannot be reached", () => {
     expect(cancelProbeVerdict({ msg: "request timed out" }).ok).toBe(false);
     expect(cancelProbeVerdict({ error_code: 502 }).ok).toBe(false);
