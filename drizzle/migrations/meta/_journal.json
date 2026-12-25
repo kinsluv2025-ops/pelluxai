@@ -519,6 +519,41 @@
       "when": 1798201481263,
       "tag": "0073_duplicate_project_unlink_backend",
       "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "7",
+      "when": 1798202034261,
+      "tag": "0074_duplicate_external_integration_choice",
+      "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1798202061119,
+      "tag": "0075_duplicate_disconnect_value_iteration",
+      "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "7",
+      "when": 1798202198416,
+      "tag": "0076_duplicate_preserve_dependencies",
+      "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "7",
+      "when": 1798202253339,
+      "tag": "0077_duplicate_disconnected_url_placeholders",
+      "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1798202349141,
+      "tag": "0078_duplicate_disconnected_environment_values",
+      "breakpoints": true
     }
   ]
 }

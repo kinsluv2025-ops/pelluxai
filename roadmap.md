@@ -590,3 +590,8 @@
 ## Duplicate project (25 Dec)
 - [x] Duplicate button on every project card and in Project Settings → General. Copies files, description, icon and banner into a new unpublished project; link name, domains, listing, keys, app accounts and app data are not copied, and the original project's ID inside copied files is switched to the copy's. Owner-only (admins cannot copy other people's projects), all-or-nothing. Checked as the owner on phone and desktop sizes; test copies removed.
 - [x] After review: a copy of a project with its own Pellux Cloud backend no longer keeps that backend's address or key in its files (checked with a temporary project, then undone). Apps set up to talk to an outside service (Giftedone, KinsVerse, Giftedhands, Isokan) still talk to it from a copy — stated in the dialog.
+
+## Duplicate integration choice
+- [x] Keep/Disconnect choices appear in both Duplicate entry points; shared-account and custom-code warnings explain the scope. Cloud isolation remains unchanged.
+- [x] Owner-only atomic copy respects the choice; twelve actual database transformation checks and four signed-in UI copies verify removal/preservation, dependencies, publication defaults and unchanged originals. Unsigned duplication is rejected.
+- [x] Both choices and Settings verified at 390×626 and 1280×1800; all test projects removed. Safety-review dependency finding fixed and retested; build and eight copy unit tests pass.

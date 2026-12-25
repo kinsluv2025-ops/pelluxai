@@ -617,13 +617,14 @@ export const deleteProject = createServerFn({ method: "POST" })
 /** Copies one of the caller's own projects (details + files) into a new unpublished project. */
 export const duplicateProject = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
-  .validator((input: { id: string; name: string }) =>
-    z.object({ id: z.string().uuid(), name: z.string().trim().min(1).max(80) }).parse(input),
+  .validator((input: { id: string; name: string; externalServices?: "keep" | "disconnect" }) =>
+    z.object({ id: z.string().uuid(), name: z.string().trim().min(1).max(80), externalServices: z.enum(["keep", "disconnect"]).default("keep") }).parse(input),
   )
   .handler(async ({ data, context }) => {
     // One database call so a failed copy never leaves a half-filled project behind.
-    const { data: id, error } = await context.supabase.rpc("duplicate_project", {
+    const { data: id, error } = await context.supabase.rpc("duplicate_project_with_integrations", {
       _source: data.id, _name: data.name, _unconnected_client: UNCONNECTED_CLIENT,
+      _disconnect_external: data.externalServices === "disconnect",
     });
     fail(error);
     if (!id) throw new Error("Could not duplicate the project.");

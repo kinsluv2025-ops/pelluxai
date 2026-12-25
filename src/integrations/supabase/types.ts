@@ -2163,10 +2163,24 @@ export type Database = {
         }
         Returns: boolean
       }
+      disconnect_duplicate_file: {
+        Args: { _content: string; _path: string; _values: Json }
+        Returns: string
+      }
       duplicate_project: {
         Args: { _name: string; _source: string; _unconnected_client: string }
         Returns: string
       }
+      duplicate_project_with_integrations: {
+        Args: {
+          _disconnect_external?: boolean
+          _name: string
+          _source: string
+          _unconnected_client: string
+        }
+        Returns: string
+      }
+      duplicate_service_setting: { Args: { _name: string }; Returns: boolean }
       finish_project_build: {
         Args: {
           _apply: boolean
