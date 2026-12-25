@@ -53,10 +53,24 @@ export function diagnoseRuns(rows: Run[], nowMs: number): Finding & { lastRunAt:
   return { ...base, ...explainStatus(latest.status) };
 }
 
+// Turns a failed read into a plain reason. Shows only a short error code, never the service's raw message.
+export function readFailureReason(error: any): string {
+  const code = /^[A-Za-z0-9]{1,10}$/.test(String(error?.code ?? "")) ? String(error.code) : "";
+  const text = String(error?.message ?? "").toLowerCase();
+  const tag = code ? ` (code ${code})` : "";
+  if (code === "57014" || text.includes("statement timeout")) return `Reason: the original service took too long to search its run records${tag}. The records table has grown too large to search quickly.`;
+  if (code === "PGRST301" || code === "PGRST303" || text.includes("jwt")) return `Reason: your sign-in has expired${tag}. Sign out, sign in again with your original Giftedone account, then press Check again.`;
+  if (code === "42501") return `Reason: the original service does not allow this sign-in to read run records${tag}.`;
+  if (["42703", "42P01", "PGRST204", "PGRST205"].includes(code)) return `Reason: the run records on the original service are stored differently from what this check expects${tag}.`;
+  if (!code && (text.includes("fetch") || text.includes("load failed") || text.includes("network"))) return "Reason: this browser could not reach the original service. Check your connection, turn off any content blocker for this page, then press Check again.";
+  if (!error) return "Reason: the original service answered without a list of runs.";
+  return code ? `Reason: the original service returned error code ${code}.` : "Reason: the original service gave no error code.";
+}
+
 export async function readRuns(client: typeof supabase, userId: string): Promise<Run[]> {
   if (!userId) throw new Error("Sign in to your original Giftedone account first.");
   const { data, error } = await client.from("bot_stats").select("timestamp, status").eq("user_id", userId).order("timestamp", { ascending: false }).limit(30);
-  if (error || !Array.isArray(data)) throw new Error("Could not read the bot's run records from the original service. Nothing was changed.");
+  if (error || !Array.isArray(data)) throw new Error(`Could not read the bot's run records from the original service. ${readFailureReason(error)} Nothing was changed.`);
   return data.map((r: any) => ({ timestamp: String(r.timestamp ?? ""), status: String(r.status ?? "") }));
 }
 

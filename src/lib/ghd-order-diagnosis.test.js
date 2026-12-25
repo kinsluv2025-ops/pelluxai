@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 const raw = readFileSync('src/project-templates/ghd-order-diagnosis.tsx.txt', 'utf8');
 const source = raw.replace(/^import .*;\n/gm, '').replaceAll('export default function', 'function').replaceAll('export ', '');
 const code = transformSync(source, { loader: 'tsx', jsxFactory: 'h', jsxFragment: 'Fragment' }).code;
-const { explainStatus, diagnoseRuns, readRuns, STALE_MS } = runInNewContext(code + '\n({ explainStatus, diagnoseRuns, readRuns, STALE_MS })');
+const { explainStatus, diagnoseRuns, readRuns, readFailureReason, STALE_MS } = runInNewContext(code + '\n({ explainStatus, diagnoseRuns, readRuns, readFailureReason, STALE_MS })');
 const NOW = Date.parse('2026-12-25T14:30:00Z');
 const at = (minutesAgo, status) => ({ timestamp: new Date(NOW - minutesAgo * 60000).toISOString(), status });
 
@@ -25,6 +25,19 @@ describe('Giftedone "Why no orders" check', () => {
   it('reports a failed read instead of guessing', async () => {
     const q = { select: () => q, eq: () => q, order: () => q, limit: async () => ({ data: null, error: {} }) };
     await expect(readRuns({ from: () => q }, 'me')).rejects.toThrow('Nothing was changed');
+  });
+  it('names why a read failed without echoing the service message', async () => {
+    expect(readFailureReason({ code: '57014', message: 'canceling statement due to statement timeout' })).toContain('too long');
+    expect(readFailureReason({ code: 'PGRST301', message: 'JWT expired' })).toContain('sign-in has expired');
+    expect(readFailureReason({ code: '42501', message: 'permission denied' })).toContain('does not allow');
+    expect(readFailureReason({ code: '42703', message: 'column bot_stats.user_id does not exist' })).toContain('stored differently');
+    expect(readFailureReason({ message: 'TypeError: Load failed' })).toContain('could not reach');
+    expect(readFailureReason(null)).toContain('without a list');
+    const secret = readFailureReason({ code: 'XX000', message: 'secret-value-123' });
+    expect(secret).toContain('XX000'); expect(secret).not.toContain('secret-value-123');
+    expect(readFailureReason({ code: '<script>', message: 'x' })).not.toContain('<');
+    const q = { select: () => q, eq: () => q, order: () => q, limit: async () => ({ data: null, error: { code: '57014', message: 'timeout' } }) };
+    await expect(readRuns({ from: () => q }, 'me')).rejects.toThrow(/code 57014.*Nothing was changed/);
   });
   it('says orders were sent when the last run placed them', () => {
     const r = diagnoseRuns([at(1, 'placed: 3b+3s'), at(2, 'error: none_placed')], NOW);
