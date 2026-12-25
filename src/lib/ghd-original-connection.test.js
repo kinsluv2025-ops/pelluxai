@@ -4,10 +4,12 @@ import { transformSync } from 'esbuild';
 import { describe, expect, it } from 'vitest';
 
 const controls = readFileSync('src/project-templates/ghd-original-controls.tsx.txt', 'utf8');
-function setup(confirm = false, response = { data: { running: false }, error: null }, guard = { ok: true, body: { stopped: true } }, token = 'a.b.c') {
+const ORIGINAL_ID = '251ad423-3c6b-4c0d-9bb1-20a19ad38453';
+const COPY_ID = '11111111-2222-4333-8444-555555555555';
+function setup(confirm = false, response = { data: { running: false }, error: null }, guard = { ok: true, body: { stopped: true } }, token = 'a.b.c', copyId = '') {
   const calls = [], effects = [], updates = [], runningUpdates = [], guardCalls = [];
   let stateIndex = 0;
-  const source = controls.replace(/^import .*;\n/gm, '').replace('export default function', 'function');
+  const source = (copyId ? controls.replaceAll(ORIGINAL_ID, copyId) : controls).replace(/^import .*;\n/gm, '').replace('export default function', 'function');
   const code = transformSync(source, { loader: 'tsx', jsxFactory: 'h' }).code;
   const render = runInNewContext(code + '\nOriginalBotControls', {
     h: (tag, props, ...children) => ({ tag, props, children }),
@@ -78,6 +80,48 @@ describe('Giftedone original connection', () => {
   });
   it('still lets the original bot be stopped without the Pellux check', async () => {
     const s = setup(true, { data: { running: false }, error: null }, null);
+    await s.buttons[2].props.onClick();
+    expect(s.calls).toEqual(['bot-control/stop']);
+  });
+});
+
+// Duplicate rewrites the original project ID inside copied files; this mirrors that on the control card.
+describe('duplicated Giftedone copy', () => {
+  const copy = (guard, response = { data: { running: true }, error: null }) => setup(true, response, guard, 'a.b.c', COPY_ID);
+  const sharing = { ok: true, body: { stopped: true, ownService: false } };
+  it('shows the lock and keeps Start and Stop disabled before any check', () => {
+    const s = copy(sharing);
+    expect(s.buttons[1].props.disabled).toBe(true);
+    expect(s.buttons[2].props.disabled).toBe(true);
+    expect(s.buttons[0].props.disabled).toBe(false);
+  });
+  it('never stops or starts the original bot while it shares the original service', async () => {
+    const s = copy(sharing);
+    await s.buttons[2].props.onClick();
+    await s.buttons[1].props.onClick();
+    expect(s.calls).toEqual([]);
+    expect(s.guardCalls[0].url).toContain(COPY_ID);
+    expect(s.updates.some(u => typeof u === 'string' && u.includes('cannot control the original bot'))).toBe(true);
+  });
+  it('stays locked when Pellux cannot confirm, or an older check omits the answer', async () => {
+    for (const s of [copy(null), copy({ ok: false, body: {} }), copy({ ok: true, body: { stopped: true } })]) {
+      await s.buttons[2].props.onClick();
+      expect(s.calls).toEqual([]);
+    }
+  });
+  it('can still read status, which changes nothing', async () => {
+    const s = copy(sharing);
+    await s.buttons[0].props.onClick();
+    expect(s.calls).toEqual(['bot-control/status']);
+  });
+  it('controls its own bot once Pellux confirms a service of its own', async () => {
+    const s = copy({ ok: true, body: { stopped: true, ownService: true } });
+    await s.buttons[2].props.onClick();
+    expect(s.calls).toEqual(['bot-control/stop']);
+  });
+  it('leaves the original project able to stop without the check', async () => {
+    const s = setup(true, { data: { running: false }, error: null }, null);
+    expect(s.buttons[2].props.disabled).toBe(true); // running not yet known in this render, not the copy lock
     await s.buttons[2].props.onClick();
     expect(s.calls).toEqual(['bot-control/stop']);
   });

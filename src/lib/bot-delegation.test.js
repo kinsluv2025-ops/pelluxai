@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { confirmRunnerStopped, connectedToOutsideService, outsideUserId, readRunnerState } from './bot-delegation.server';
+import { confirmRunnerStopped, connectedToOutsideService, outsideUserId, ownsOutsideService, readRunnerState } from './bot-delegation.server';
 
 const original = readFileSync('src/project-templates/ghd-original-client.ts.txt', 'utf8');
 // Minimal stand-in for the two tables the guard touches.
@@ -61,5 +61,36 @@ describe('Pellux bot stays stopped while an app uses its original service', () =
     expect(await outsideUserId(backend, 'a.b.c', ok)).toBe('11111111-2222-3333-4444-555555555555');
     expect(await outsideUserId(backend, 'a.b.c', async () => ({ ok: false, json: async () => ({}) }))).toBeNull();
     expect(await outsideUserId(backend, 'not-a-token', ok)).toBeNull();
+  });
+});
+
+describe('a duplicate does not own the original service', () => {
+  const KEY = 'k'.repeat(40);
+  const env = host => `VITE_SUPABASE_URL="https://${host}.supabase.co"\nVITE_SUPABASE_PUBLISHABLE_KEY="${KEY}"\n`;
+  const backend = host => ({ url: `https://${host}.supabase.co`, key: KEY });
+  // Stand-in for the two reads: other projects' .env files, then creation times.
+  function db(files, projects) {
+    return { from(table) {
+      if (table === 'project_files') return { select: () => ({ eq: () => ({ ilike: (_c, pat) => ({ neq: (_k, id) => ({ limit: async () => ({ data: files.filter(f => f.project_id !== id && f.content.toLowerCase().includes(pat.replaceAll('%', ''))), error: null }) }) }) }) }) };
+      return { select: () => ({ in: async (_k, ids) => ({ data: projects.filter(p => ids.includes(p.id)), error: null }) }) };
+    } };
+  }
+  const projects = [{ id: 'orig', created_at: '2026-12-01T00:00:00Z' }, { id: 'copy', created_at: '2026-12-25T00:00:00Z' }];
+  it('answers false for a copy that still uses the original address, true for the original', async () => {
+    const d = db([{ project_id: 'orig', content: env('abc') }, { project_id: 'copy', content: env('abc') }], projects);
+    expect(await ownsOutsideService(d, 'copy', backend('abc'))).toBe(false);
+    expect(await ownsOutsideService(d, 'orig', backend('abc'))).toBe(true);
+  });
+  it('answers true once the copy is connected to a different service', async () => {
+    const d = db([{ project_id: 'orig', content: env('abc') }, { project_id: 'copy', content: env('xyz') }], projects);
+    expect(await ownsOutsideService(d, 'copy', backend('xyz'))).toBe(true);
+  });
+  it('is not fooled by a longer address that merely contains the same name', async () => {
+    const d = db([{ project_id: 'orig', content: env('abc-2') }], projects);
+    expect(await ownsOutsideService(d, 'copy', backend('abc'))).toBe(true);
+  });
+  it('fails closed when the copy itself cannot be found', async () => {
+    const d = db([{ project_id: 'orig', content: env('abc') }], [projects[0]]);
+    expect(await ownsOutsideService(d, 'copy', backend('abc'))).toBe(false);
   });
 });

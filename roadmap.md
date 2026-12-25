@@ -608,3 +608,7 @@
 ## Duplicate like Lovable (25 Dec)
 - [x] Owner chose a single Lovable-style copy: Keep/Disconnect choice and automatic file rewriting removed; dialog warns to review service addresses and keys kept in files. Cloud backend, secrets, connections, link, domain, accounts and data stay with the original.
 - [x] Checked as the owner at 390x626 and 1280x1800 with a temporary project (removed afterwards): one-step copy, review note shown, files identical apart from the project ID, copy unpublished, original unchanged. 9 copy tests pass; review clean.
+
+## Copies cannot control the original bot (25 Dec)
+- [x] A duplicated Giftedone keeps Start and Stop switched off, with an explanation, until it is connected to its own service; the original's controls are unchanged. Saved to Ghdtrade one and the existing copy Ghdtrade 2 (restore points made first). Checked with a pretend bot on phone and desktop sizes; no live bot touched.
+- [ ] Needs Pellux AI published for a copy to unlock after it gets its own service; until then copies stay locked. Settings pages in a copy (limits, keys, proxy) still save to the original account while it shares that service.

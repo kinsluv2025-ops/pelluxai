@@ -3,7 +3,13 @@ import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 
-const PELLUX_GUARD = 'https://pelluxai.com/api/public/project-runner-guard/251ad423-3c6b-4c0d-9bb1-20a19ad38453';
+const THIS_PROJECT = '251ad423-3c6b-4c0d-9bb1-20a19ad38453';
+const PELLUX_GUARD = 'https://pelluxai.com/api/public/project-runner-guard/' + THIS_PROJECT;
+// Written in parts on purpose: Duplicate rewrites the full project ID above for a copy but leaves this alone,
+// so a copy can tell that the bot behind this connection belongs to another project.
+const BOT_OWNER = ['251ad423', '3c6b', '4c0d', '9bb1', '20a19ad38453'].join('-');
+const IS_COPY = THIS_PROJECT !== BOT_OWNER;
+const COPY_LOCKED = 'This copy is still connected to the original Giftedone service, so Start and Stop are switched off here and cannot control the original bot. Connect this copy to its own service, then press Refresh status.';
 
 export default function OriginalBotControls() {
   const [running, setRunning] = useState<boolean | null>(null);
@@ -17,6 +23,9 @@ export default function OriginalBotControls() {
   };
   const [pellux, setPellux] = useState<'unknown' | 'stopped' | 'running' | 'sample'>('unknown');
   const [checkedAt, setCheckedAt] = useState('');
+  // Only Pellux can say a copy uses its own service; until it does, a copy may not start or stop anything.
+  const [ownService, setOwnService] = useState<boolean | null>(null);
+  const own = useRef<boolean | null>(null);
   // Asks Pellux to confirm its own bot is off (it switches it off first if it was left on). Throws unless confirmed.
   const confirmPellux = async () => {
     if ((supabase as any).demoPreview) { setPellux('sample'); return; }
@@ -29,6 +38,7 @@ export default function OriginalBotControls() {
         body = res.ok ? await res.json() : null;
       } catch { body = null; }
     }
+    own.current = body ? body.ownService === true : null; setOwnService(own.current);
     if (body?.stopped !== true) {
       setPellux(body?.stopped === false ? 'running' : 'unknown');
       throw new Error('Could not confirm the Pellux bot is stopped. Starting is blocked until this check passes.');
@@ -47,6 +57,10 @@ export default function OriginalBotControls() {
         if (failed && failed.status === 'rejected') throw failed.reason;
       }
       else {
+        if (IS_COPY) {
+          await confirmPellux().catch(() => undefined);
+          if (own.current !== true) throw new Error(COPY_LOCKED);
+        }
         if (action === 'start') await confirmPellux();
         const { data, error } = await supabase.functions.invoke('bot-control/' + action);
         if (error || data?.error || typeof data?.running !== 'boolean') throw new Error('The original service did not confirm this change. Refresh status before trying again.');
@@ -55,17 +69,19 @@ export default function OriginalBotControls() {
     } catch (e) { setError(e instanceof Error ? e.message : 'Original service unavailable.'); }
     finally { guard.current = false; setBusy(false); }
   };
+  const locked = IS_COPY && ownService !== true;
   return <Card>
     <CardHeader><CardTitle>Original Giftedone Bot</CardTitle><CardDescription>This page and giftedone.lovable.app control the same bot. The separate Pellux bot is locked off while this connection is used. No keys or settings were copied.</CardDescription></CardHeader>
     <CardContent className="space-y-4">
       <p role="status">Original bot: {running === null ? 'Not verified' : running ? 'Running' : 'Stopped'}</p>
       <p role="status">Pellux bot: {pellux === 'stopped' ? `Stopped and locked — confirmed ${checkedAt}` : pellux === 'sample' ? 'Stopped and locked (sample — demo preview)' : pellux === 'running' ? 'Still on — starting is blocked' : 'Not confirmed — starting is blocked'}</p>
       <p className="text-sm text-muted-foreground">Your original account, LBank keys, proxy and trading history stay on the original service. Manage Webshare there; Pellux-only proxy rotation and trading analytics are not used with this connection.</p>
+      {locked && <p role="note" data-testid="copy-lock" className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm">{COPY_LOCKED}</p>}
       {error && <p role="alert" className="text-destructive">{error}</p>}
       <div className="flex flex-wrap gap-2">
         <Button variant="outline" disabled={busy} onClick={() => act('status')}>Refresh status</Button>
-        <Button disabled={busy || running === null || running} onClick={() => act('start')}>Start original bot</Button>
-        <Button variant="destructive" disabled={busy || running !== true} onClick={() => act('stop')}>Stop original bot</Button>
+        <Button disabled={busy || locked || running === null || running} onClick={() => act('start')}>Start original bot</Button>
+        <Button variant="destructive" disabled={busy || locked || running !== true} onClick={() => act('stop')}>Stop original bot</Button>
       </div>
     </CardContent>
   </Card>;

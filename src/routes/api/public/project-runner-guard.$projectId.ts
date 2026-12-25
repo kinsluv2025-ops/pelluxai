@@ -41,7 +41,9 @@ export const Route = createFileRoute("/api/public/project-runner-guard/$projectI
           // Read-only: an account at the outside service is not this project's owner, so it may see the state but never
           // change it. The per-minute scheduler is what switches a runner off.
           const check = await guard.readRunnerState(db, projectId);
-          return json({ connected: true, stopped: check.stopped, stoppedNow: check.stoppedNow > 0, lastRun: check.lastRun });
+          // A duplicate still pointing at the original's service must not control that service's bot.
+          const ownService = await guard.ownsOutsideService(db, projectId, backend);
+          return json({ connected: true, ownService, stopped: check.stopped, stoppedNow: check.stoppedNow > 0, lastRun: check.lastRun });
         } catch (error) {
           console.error("[project-runner-guard]", error instanceof Error ? error.name : "error");
           return json({ error: "Could not check the Pellux bot right now." }, 502);

@@ -46,6 +46,23 @@ export async function confirmRunnerStopped(db: any, projectId: string, accountId
   return { ...(await readRunnerState(db, projectId)), stoppedNow: (changed ?? []).length };
 }
 
+/**
+ * True when no earlier project uses the same outside service. A duplicate keeps the original's service address, so it
+ * answers false until its owner connects it to a service of its own; its page keeps Start and Stop off until then.
+ */
+export async function ownsOutsideService(db: any, projectId: string, backend: LiveBackend): Promise<boolean> {
+  const host = new URL(backend.url).host;
+  const { data: files, error } = await db.from("project_files").select("project_id, content").eq("path", ".env").ilike("content", `%${host}%`).neq("project_id", projectId).limit(500);
+  if (error) throw error;
+  const others: string[] = (files ?? []).filter((f: any) => liveBackendFromEnv(String(f.content ?? ""))?.url === backend.url).map((f: any) => String(f.project_id));
+  if (others.length === 0) return true;
+  const { data: rows, error: rowsError } = await db.from("projects").select("id, created_at").in("id", [projectId, ...others]);
+  if (rowsError) throw rowsError;
+  const mine = (rows ?? []).find((r: any) => r.id === projectId)?.created_at;
+  if (!mine) return false;
+  return !(rows ?? []).some((r: any) => r.id !== projectId && String(r.created_at) <= String(mine));
+}
+
 type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
 
 /** Confirms the caller is signed in to the app's own outside service; returns their id there, or null. */
