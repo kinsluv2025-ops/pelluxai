@@ -595,3 +595,7 @@
 - [x] Keep/Disconnect choices appear in both Duplicate entry points; shared-account and custom-code warnings explain the scope. Cloud isolation remains unchanged.
 - [x] Owner-only atomic copy respects the choice; twelve actual database transformation checks and four signed-in UI copies verify removal/preservation, dependencies, publication defaults and unchanged originals. Unsigned duplication is rejected.
 - [x] Both choices and Settings verified at 390×626 and 1280×1800; all test projects removed. Safety-review dependency finding fixed and retested; build and eight copy unit tests pass.
+
+## Duplicate like Lovable (25 Dec)
+- [x] Owner chose a single Lovable-style copy: Keep/Disconnect choice and automatic file rewriting removed; dialog warns to review service addresses and keys kept in files. Cloud backend, secrets, connections, link, domain, accounts and data stay with the original.
+- [x] Checked as the owner at 390x626 and 1280x1800 with a temporary project (removed afterwards): one-step copy, review note shown, files identical apart from the project ID, copy unpublished, original unchanged. 9 copy tests pass; review clean.

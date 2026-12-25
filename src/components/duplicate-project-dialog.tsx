@@ -2,12 +2,11 @@ import { useState, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Copy, Loader2 } from "lucide-react";
+import { Copy, Loader2, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { duplicateProject } from "@/lib/app.functions";
 import { duplicateName, PROJECT_NAME_MAX } from "@/lib/project-duplicate";
@@ -23,12 +22,11 @@ export function DuplicateProjectDialog({
 }) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState(() => duplicateName(projectName));
-  const [externalServices, setExternalServices] = useState<"keep" | "disconnect">("keep");
   const qc = useQueryClient();
   const navigate = useNavigate();
   const run = useServerFn(duplicateProject);
   const copy = useMutation({
-    mutationFn: () => run({ data: { id: projectId, name: name.trim(), externalServices } }),
+    mutationFn: () => run({ data: { id: projectId, name: name.trim() } }),
     onSuccess: async (res) => {
       setOpen(false);
       await qc.invalidateQueries({ queryKey: ["projects"] });
@@ -40,7 +38,7 @@ export function DuplicateProjectDialog({
   });
 
   return (
-    <Dialog open={open} onOpenChange={(v) => { if (copy.isPending) return; setOpen(v); if (v) { setName(duplicateName(projectName)); setExternalServices("keep"); } }}>
+    <Dialog open={open} onOpenChange={(v) => { if (copy.isPending) return; setOpen(v); if (v) setName(duplicateName(projectName)); }}>
       <DialogTrigger asChild>
         {trigger ?? (
           <Button size="sm" variant="outline"><Copy className="size-4" />Duplicate project</Button>
@@ -58,25 +56,15 @@ export function DuplicateProjectDialog({
             <label className="text-sm text-muted-foreground" htmlFor="duplicate-project-name">Name of the copy</label>
             <Input id="duplicate-project-name" autoComplete="off" maxLength={PROJECT_NAME_MAX} value={name} onChange={(e) => setName(e.target.value)} />
           </div>
-          <fieldset className="space-y-2" disabled={copy.isPending}>
-            <legend className="text-sm font-medium">External service integrations</legend>
-            <RadioGroup value={externalServices} onValueChange={(v) => { if (v === "keep" || v === "disconnect") setExternalServices(v); }} disabled={copy.isPending}>
-              <label className="flex items-start gap-3 rounded-md border p-3">
-                <RadioGroupItem value="keep" aria-label="Keep external service integrations" className="mt-0.5 shrink-0" />
-                <span className="min-w-0 text-sm"><span className="font-medium">Keep external service integrations</span><span className="mt-1 block text-xs text-muted-foreground">Keep service connections written in the files. The copy may use the same outside accounts, data and billing as the original.</span></span>
-              </label>
-              <label className="flex items-start gap-3 rounded-md border p-3">
-                <RadioGroupItem value="disconnect" aria-label="Disconnect external service integrations" className="mt-0.5 shrink-0" />
-                <span className="min-w-0 text-sm"><span className="font-medium">Disconnect external service integrations</span><span className="mt-1 block text-xs text-muted-foreground">Remove recognized service settings, keys and external database addresses from the copy only. Reconnect before using those features.</span></span>
-              </label>
-            </RadioGroup>
-            {externalServices === "disconnect" && <p className="text-xs text-muted-foreground">Custom connections assembled in code may need manual removal. Review the copy before running or publishing it; no outside accounts are deleted.</p>}
-          </fieldset>
           <ul className="list-disc space-y-1 pl-5 text-xs text-muted-foreground">
             <li>Copied: all files, description, icon and banner.</li>
-            <li>Not copied: published link, custom domain, secrets saved in Integrations, OAuth connections, app accounts and app data.</li>
-            <li>The copy starts unpublished and without the original's Pellux Cloud backend, whichever option you choose.</li>
+            <li>Not copied: published link, custom domain, secrets saved in Integrations, connected services, app accounts and app data. Reconnect what the copy needs in Integrations.</li>
+            <li>The copy starts unpublished and without the original's Pellux Cloud backend.</li>
           </ul>
+          <div role="note" data-testid="duplicate-review-note" className="grid grid-cols-[auto_minmax(0,1fr)] gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-xs">
+            <TriangleAlert className="mt-0.5 size-4 shrink-0 text-amber-500" />
+            <p className="min-w-0">Files are copied exactly as they are. If a file contains the address or key of an outside service, the copy can still reach that same service, with its accounts, data and billing. Review those files before you run or publish the copy.</p>
+          </div>
           <DialogFooter className="pt-2">
             <Button type="button" variant="outline" disabled={copy.isPending} onClick={() => setOpen(false)}>Cancel</Button>
             <Button type="submit" disabled={!name.trim() || copy.isPending}>

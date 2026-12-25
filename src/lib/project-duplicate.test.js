@@ -36,16 +36,24 @@ describe('duplicate project database rule', () => {
   });
 });
 
-describe('duplicate integration choice', () => {
-  const sql = readFileSync('drizzle/migrations/0074_duplicate_external_integration_choice.sql', 'utf8');
-  it('keeps connections by default and delegates owner and Cloud isolation to the existing copy', () => {
-    expect(sql).toContain('_disconnect_external boolean DEFAULT false');
-    expect(sql).toContain('_new := public.duplicate_project(_source, _name, _unconnected_client)');
-    expect(sql).toContain('IF _disconnect_external THEN');
+describe('duplicate copies files as written', () => {
+  const file = readdirSync('drizzle/migrations').filter((f) => f.includes('duplicate_copy_files_as_written')).sort().pop();
+  const sql = readFileSync(`drizzle/migrations/${file}`, 'utf8');
+  const fn = readFileSync('src/lib/app.functions.ts', 'utf8');
+  const dialog = readFileSync('src/components/duplicate-project-dialog.tsx', 'utf8');
+  it('removes the guess-based rewriting of copied files', () => {
+    expect(sql).toContain('DROP FUNCTION IF EXISTS public.duplicate_project_with_integrations(uuid, text, text, boolean)');
+    expect(sql).toContain('DROP FUNCTION IF EXISTS public.disconnect_duplicate_file(text, text, jsonb)');
+    expect(sql).toContain('DROP FUNCTION IF EXISTS public.duplicate_service_setting(text)');
+    expect(sql).not.toMatch(/DROP FUNCTION[^;]*public\.duplicate_project\(/);
   });
-  it('disconnects only the new project as the caller, not the original', () => {
-    expect(sql).toContain('SECURITY INVOKER');
-    expect(sql).toContain('WHERE project_id = _new AND user_id = auth.uid()');
-    expect(sql).toContain('FROM PUBLIC, anon');
+  it('copies through the owner-only function that unlinks the original backend', () => {
+    expect(fn).toContain('rpc("duplicate_project", {');
+    expect(fn).not.toContain('duplicate_project_with_integrations');
+    expect(fn).not.toContain('externalServices');
+  });
+  it('tells the owner to review service addresses and keys kept in the files', () => {
+    expect(dialog).toContain('duplicate-review-note');
+    expect(dialog).not.toContain('Disconnect external service integrations');
   });
 });
