@@ -43,4 +43,4 @@
 - A copied control card compares its rewritten project ID with a split, never-rewritten owner ID; a copy enables Start/Stop only when the runner guard's `ownService` (no earlier project uses the same outside service address) is true, so a duplicate fails closed and cannot control the original's bot.
 - Project duplication runs in the invoker-rights `duplicate_project` database function (owner check, descriptive fields only, original ID rewritten and the original's own cloud backend address/key stripped from files), so a copy is atomic and never inherits publishing, domains, keys, backend data or another owner's project.
 
-- Purchases, generations and sandboxes are owner-only at the database; Admin reads them solely through admin-checked server functions returning chosen columns, so admin sessions cannot pull private fields directly.
+- Purchases, generations, sandboxes, conversations, projects, usage, profiles and roles are owner-only at the database; Admin reads them solely through admin-checked server functions returning chosen columns, so admin sessions cannot pull private fields directly.

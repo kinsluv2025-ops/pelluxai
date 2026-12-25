@@ -22,13 +22,13 @@ const seed = () => [
 
 /**
  * Stand-in for the projects table with the same access rules the live table has:
- * owners read and write their own rows, platform admins may only read, suspended
+ * owners read and write their own rows, platform admins get no direct access to other accounts' rows, suspended
  * accounts and signed-out visitors get nothing, link names and domains are unique.
  */
 function world() {
   const rows = seed();
   const writes = [];
-  const canRead = (who, row) => Boolean(who) && !who.suspended && (row.user_id === who.id || who.admin === true);
+  const canRead = (who, row) => Boolean(who) && !who.suspended && row.user_id === who.id;
   const canWrite = (who, row) => Boolean(who) && !who.suspended && row.user_id === who.id;
   const as = (who) => ({
     from(table) {
@@ -116,15 +116,12 @@ describe('publish and domain permissions across representative accounts', () => 
     expect(JSON.stringify(w.rows)).toBe(before);
   });
 
-  it('shows domain settings to the owner, read-only state to a platform admin and nothing to anyone else', async () => {
+  it('shows domain settings to the owner and nothing to anyone else, platform admins included', async () => {
     const w = world();
     const owner = await readPublishAccess(w.as(OWNER), OWNER.id, 'p-live');
     expect(owner.owned).toBe(true);
     expect(owner.row).toMatchObject({ custom_domain: 'shop.example.com', is_published: true });
-    const admin = await readPublishAccess(w.as(ADMIN), ADMIN.id, 'p-live');
-    expect(admin.owned).toBe(false); // may look, but gets no DNS setup records and cannot save
-    expect(admin.row).toMatchObject({ custom_domain: 'shop.example.com' });
-    for (const who of [MEMBER, SUSPENDED, VISITOR]) {
+    for (const who of [MEMBER, ADMIN, SUSPENDED, VISITOR]) {
       expect(await readPublishAccess(w.as(who), idOf(who), 'p-live')).toEqual({ row: null, owned: false });
     }
     expect(w.writes).toEqual([]);
@@ -143,9 +140,11 @@ describe('publish and domain permissions across representative accounts', () => 
     expect(verify.indexOf('if (!marked?.length) throw')).toBeLessThan(verify.indexOf('ensureCustomHostnamePair'));
   });
 
-  it('matches the recorded database rules: admins read only, suspended accounts blocked everywhere', () => {
-    const hardening = readFileSync('drizzle/migrations/0000_security_hardening_helpers_and_policies_v2.sql', 'utf8');
-    expect(hardening).toMatch(/create policy "admins read projects"\s+on public\.projects\s+for select\s+to authenticated/);
+  it('matches the recorded database rules: no direct admin reads, suspended accounts blocked everywhere', () => {
+    const ownerOnly = readFileSync('drizzle/migrations/0082_admin_direct_reads_owner_only.sql', 'utf8');
+    expect(ownerOnly).toContain('DROP POLICY IF EXISTS "admins read projects" ON public.projects;');
+    expect(ownerOnly).toContain('DROP POLICY IF EXISTS "admins read conversations" ON public.conversations;');
+    expect(ownerOnly).not.toContain('is_admin');
     const suspension = readFileSync('drizzle/migrations/0003_security_suspension_and_definer_lockdown.sql', 'utf8');
     expect(suspension).toContain('"suspended accounts blocked" ON public.%I AS RESTRICTIVE FOR ALL TO authenticated');
   });

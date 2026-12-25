@@ -575,6 +575,13 @@
       "when": 1798207143758,
       "tag": "0081_require_owned_parent_for_messages_files_versions",
       "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1798207543078,
+      "tag": "0082_admin_direct_reads_owner_only",
+      "breakpoints": true
     }
   ]
 }
