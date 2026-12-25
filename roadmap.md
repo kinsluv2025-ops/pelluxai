@@ -3,6 +3,7 @@
 ## Giftedone saved-credential status
 - [x] Restore original-service saved-key status in Admin; show presence only, keep replacement fields empty, and distinguish unreadable settings from absent keys. Restore point saved before changing three app files.
 - [x] Fourteen regression tests pass; three saved modules compile. Isolated actual Admin checks at 390px/1280px cover saved/partial/absent/error states, recovery and reload without writes or bot actions.
+- [x] Owner can reveal each saved key from the card with Show/Hide; hidden by default and only the opened key appears. 6 status tests and 9 connection tests pass, the live page serves the new card, and a phone-sized browser check confirms Show then Hide. Restore point saved as version 15.
 - [ ] Owner signs in to Giftedone Admin to confirm their real saved-credential status; isolated checks use simulated original-service responses, not the owner's session.
 
 ## Unified project integrations

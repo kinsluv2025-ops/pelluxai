@@ -1,24 +1,48 @@
 type Props = {
   loading: boolean;
   failed: boolean;
-  apiKeySaved: boolean;
-  secretSaved: boolean;
+  apiKey: string;
+  secret: string;
+  showApiKey: boolean;
+  showSecret: boolean;
+  onToggleApiKey: () => void;
+  onToggleSecret: () => void;
 };
 
-export default function SavedKeyStatus({ loading, failed, apiKeySaved, secretSaved }: Props) {
+export default function SavedKeyStatus({ loading, failed, apiKey, secret, showApiKey, showSecret, onToggleApiKey, onToggleSecret }: Props) {
+  const apiKeySaved = apiKey.trim().length > 0;
+  const secretSaved = secret.trim().length > 0;
   return (
-    <div className="rounded-xl border border-border bg-secondary/50 p-4 text-sm space-y-2" data-testid="saved-keys" role={failed ? "alert" : "status"}>
+    <div className="rounded-xl border border-border bg-secondary/50 p-4 text-sm space-y-3" data-testid="saved-keys" role={failed ? "alert" : "status"}>
       {loading ? <p>Checking saved credentials…</p> : failed ? (
         <p>Could not check saved credentials. Use Refresh All to try again; your saved keys have not been changed.</p>
       ) : (
         <>
-          <div className="flex items-center justify-between gap-3">
-            <span className="text-muted-foreground">Saved API key</span>
-            <span>{apiKeySaved ? "Saved (hidden)" : "Not saved"}</span>
+          <div className="space-y-1">
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-muted-foreground">Saved API key</span>
+              {apiKeySaved ? (
+                <button type="button" onClick={onToggleApiKey} data-testid="toggle-api-key" className="underline">
+                  {showApiKey ? "Hide" : "Show"}
+                </button>
+              ) : <span>Not saved</span>}
+            </div>
+            {apiKeySaved && showApiKey ? (
+              <p className="font-mono text-xs break-all" data-testid="api-key-value">{apiKey}</p>
+            ) : null}
           </div>
-          <div className="flex items-center justify-between gap-3">
-            <span className="text-muted-foreground">Secret key</span>
-            <span>{secretSaved ? "Saved (hidden)" : "Not saved"}</span>
+          <div className="space-y-1">
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-muted-foreground">Secret key</span>
+              {secretSaved ? (
+                <button type="button" onClick={onToggleSecret} data-testid="toggle-secret" className="underline">
+                  {showSecret ? "Hide" : "Show"}
+                </button>
+              ) : <span>Not saved</span>}
+            </div>
+            {secretSaved && showSecret ? (
+              <p className="font-mono text-xs break-all" data-testid="secret-value">{secret}</p>
+            ) : null}
           </div>
           <p className="text-xs text-muted-foreground">The empty fields below are for replacement credentials, not your saved keys. Saving replacements does not start the bot.</p>
         </>
