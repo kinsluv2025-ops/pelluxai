@@ -1,0 +1,102 @@
+import { useEffect, useRef, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/useAuth";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+
+// Read-only: explains the original bot's own run records. It never calls a bot function, so it cannot
+// place or cancel an order, start or stop a bot, or change a setting.
+export type Run = { timestamp: string; status: string };
+export type Finding = { tone: "ok" | "warn" | "error"; title: string; detail: string; steps: string[] };
+export const STALE_MS = 5 * 60 * 1000;
+const LIMITS = "Order Amount & Booking Limits";
+
+export function explainStatus(raw: string): Finding {
+  const status = String(raw ?? "").slice(0, 200);
+  const s = status.toLowerCase();
+  const code = /error_code\\?"?\s*:\s*(\d+)/.exec(s)?.[1];
+  if (s.includes("underfunded")) {
+    const sides = [s.includes("buy_skip") ? "buy" : "", s.includes("sell_skip") ? "sell" : ""].filter(Boolean).join(" and ");
+    return { tone: s.startsWith("placed:") ? "warn" : "error", title: `Not enough free balance for ${sides || "the"} orders`, detail: status,
+      steps: ["Add funds on LBank (USDT for buys, the coin for sells), or cancel old open orders there to free the balance they hold.", `Or lower Target and Minimum order quantity in ${LIMITS}, then save.`] };
+  }
+  if (code === "10022") return { tone: "error", title: "LBank rejected the API key (address or permission)", detail: status,
+    steps: ["Press Check proxy connection below and copy the address it shows.", "On LBank, allow that address on the API key and make sure trading is enabled for the key."] };
+  if (s.startsWith("placed:")) return s.includes(" | ")
+    ? { tone: "warn", title: "Some orders were sent, but LBank refused others", detail: status, steps: ["Read the message after the | sign: it is LBank's reason for the refused orders."] }
+    : { tone: "ok", title: "Orders were sent to LBank on the last run", detail: status, steps: [] };
+  if (s.includes("missing_api_keys")) return { tone: "error", title: "No LBank API key is saved on the original account", detail: status, steps: ["Save the LBank API key and secret in the LBank API Keys card."] };
+  if (s.includes("ticker_10008") || s.includes("bad_symbol_or_ticker")) return { tone: "error", title: "LBank did not return a price for the trading pair", detail: status, steps: ["Check the trading pair name saved for the bot, and that LBank still lists the pair."] };
+  if (s.includes("qty rounded to 0") || s.includes("too small for min_notional")) return { tone: "error", title: "The order size settings block every order", detail: status, steps: [`In ${LIMITS}, raise Maximum order quantity or lower Minimum order value, then save.`] };
+  if (s.includes("drop_trigger")) return { tone: "warn", title: "Price-drop protection paused this run", detail: status, steps: ["Trading resumes when the price recovers, or change the drop protection in the pump settings."] };
+  if (s.includes("invalid price")) return { tone: "error", title: "The bot received an invalid price", detail: status, steps: ["Check the trading pair on LBank and try again in a minute."] };
+  if (code) return { tone: "error", title: `LBank refused the order (code ${code})`, detail: status, steps: ["Look up this code in LBank's API error list, or send the message below to support."] };
+  if (s.includes("tick_exception")) return { tone: "error", title: "The bot run failed before any order was sent", detail: status, steps: ["Press Check proxy connection below. If the proxy fails, fix it in your Webshare account."] };
+  if (s.includes("none_placed")) return { tone: "error", title: "The run finished without sending any order", detail: status,
+    steps: ["Compare your open orders on LBank with Maximum open orders: the bot needs at least two free slots.", `Cancel old open orders on LBank, or raise Maximum open orders in ${LIMITS}.`] };
+  return { tone: "warn", title: "The last run recorded a message this check does not recognise", detail: status || "(empty)", steps: [] };
+}
+
+export function diagnoseRuns(rows: Run[], nowMs: number): Finding & { lastRunAt: string | null; ageMin: number | null; placed: number; checked: number } {
+  const runs = (rows ?? []).filter(r => r && Number.isFinite(Date.parse(r.timestamp))).sort((a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp));
+  const placed = runs.filter(r => String(r.status ?? "").toLowerCase().startsWith("placed:")).length;
+  const latest = runs[0];
+  if (!latest) return { tone: "warn", title: "No bot runs are recorded for this account", detail: "The original service has not recorded a single run, so no order can have been sent.",
+    steps: ["Press Start original bot and check again after two minutes.", "If there is still nothing, the timer that runs the bot on the original service is off and must be restored in the original Giftedone project."],
+    lastRunAt: null, ageMin: null, placed: 0, checked: 0 };
+  const age = nowMs - Date.parse(latest.timestamp);
+  const ageMin = Math.max(0, Math.floor(age / 60000));
+  const base = { lastRunAt: latest.timestamp, ageMin, placed, checked: runs.length };
+  if (age > STALE_MS) return { ...base, tone: "error", title: `The bot has not run for ${ageMin} minutes`,
+    detail: "The original service is not running the bot, so no orders are sent even while its card says Running. Last recorded message: " + String(latest.status ?? "").slice(0, 200),
+    steps: ["Press Stop original bot, then Start original bot, and check again after two minutes.", "If no new run appears, the timer that runs the bot on the original service is off and must be restored in the original Giftedone project."] };
+  return { ...base, ...explainStatus(latest.status) };
+}
+
+export async function readRuns(client: typeof supabase, userId: string): Promise<Run[]> {
+  if (!userId) throw new Error("Sign in to your original Giftedone account first.");
+  const { data, error } = await client.from("bot_stats").select("timestamp, status").eq("user_id", userId).order("timestamp", { ascending: false }).limit(30);
+  if (error || !Array.isArray(data)) throw new Error("Could not read the bot's run records from the original service. Nothing was changed.");
+  return data.map((r: any) => ({ timestamp: String(r.timestamp ?? ""), status: String(r.status ?? "") }));
+}
+
+export default function OrderDiagnosisCard() {
+  const { user } = useAuth();
+  const [result, setResult] = useState<ReturnType<typeof diagnoseRuns> | null>(null);
+  const [runs, setRuns] = useState<Run[]>([]);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const guard = useRef(false);
+  const check = async () => {
+    if (guard.current || !user) return;
+    guard.current = true; setBusy(true); setError("");
+    try {
+      const rows = await readRuns(supabase, user.id);
+      setRuns(rows.slice(0, 5)); setResult(diagnoseRuns(rows, Date.now()));
+    } catch (e) { setResult(null); setRuns([]); setError(e instanceof Error ? e.message : "Could not check. Nothing was changed."); }
+    finally { guard.current = false; setBusy(false); }
+  };
+  useEffect(() => { if (user) void check(); }, [user?.id]);
+  const when = (iso: string) => new Date(iso).toLocaleString();
+  return <Card data-testid="order-diagnosis">
+    <CardHeader>
+      <CardTitle>Why No Orders?</CardTitle>
+      <CardDescription>Reads what the original bot recorded on its latest runs. This check sends no order, cancels nothing and changes no setting.</CardDescription>
+    </CardHeader>
+    <CardContent className="space-y-4 min-w-0">
+      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      {!error && !result && <p role="status" className="text-sm">{user ? "Checking the latest runs…" : "Sign in to check."}</p>}
+      {result && <div role={result.tone === "ok" ? "status" : "alert"} data-testid="diagnosis-result" data-tone={result.tone} className="space-y-2 min-w-0">
+        <p className={result.tone === "error" ? "font-semibold text-destructive" : "font-semibold"}>{result.title}</p>
+        <p className="text-sm break-words">{result.detail}</p>
+        {result.steps.length > 0 && <ol className="list-decimal pl-5 text-sm space-y-1">{result.steps.map(step => <li key={step}>{step}</li>)}</ol>}
+        {result.lastRunAt && <p className="text-xs text-muted-foreground">Last run: {when(result.lastRunAt)} ({result.ageMin} min ago). Orders were sent on {result.placed} of the last {result.checked} runs.</p>}
+      </div>}
+      {runs.length > 0 && <div className="space-y-1 min-w-0">
+        <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Latest recorded runs</p>
+        <ul className="space-y-1">{runs.map((run, i) => <li key={run.timestamp + i} className="text-xs font-mono break-words"><span className="text-muted-foreground">{when(run.timestamp)}</span> — {run.status.slice(0, 200) || "(empty)"}</li>)}</ul>
+      </div>}
+      <Button variant="outline" disabled={busy || !user} onClick={check}>{busy ? "Checking…" : "Check again"}</Button>
+    </CardContent>
+  </Card>;
+}

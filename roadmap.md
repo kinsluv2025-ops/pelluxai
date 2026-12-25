@@ -612,3 +612,7 @@
 ## Copies cannot control the original bot (25 Dec)
 - [x] A duplicated Giftedone keeps Start and Stop switched off, with an explanation, until it is connected to its own service; the original's controls are unchanged. Saved to Ghdtrade one and the existing copy Ghdtrade 2 (restore points made first). Checked with a pretend bot on phone and desktop sizes; no live bot touched.
 - [ ] Needs Pellux AI published for a copy to unlock after it gets its own service; until then copies stay locked. Settings pages in a copy (limits, keys, proxy) still save to the original account while it shares that service.
+
+## Giftedone "Why No Orders?" check (25 Dec)
+- [x] Giftedone Admin has a read-only Why No Orders? card under the Original Giftedone Bot card: it reads the original bot's last recorded runs and names the cause (bot not being run, low balance, LBank refusing the key or order, no free order slot, size limits, proxy failure). It calls no bot function. Restore point 18 made first. 9 rule tests pass; checked with pretend records on phone and desktop sizes.
+- [ ] Waiting on the owner: sign in at pelluxai.com/p/giftedone → Admin and read the card's result; the real records are on the original service and could not be read from here. The messages are matched against the copy of the original bot's code saved on 16 Dec; a newer original bot may record wording the card shows as "not recognised".
