@@ -55,5 +55,7 @@ describe('duplicate copies files as written', () => {
   it('tells the owner to review service addresses and keys kept in the files', () => {
     expect(dialog).toContain('duplicate-review-note');
     expect(dialog).not.toContain('Disconnect external service integrations');
+    expect(dialog).toContain('Duplicating does not stop, unpublish or change the original project or its bot');
+    expect(dialog).toContain("may control the original service's bot");
   });
 });

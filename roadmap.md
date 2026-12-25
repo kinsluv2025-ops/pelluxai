@@ -1,3 +1,7 @@
+## Duplicate original-project safety
+- [x] Rolled-back synthetic fixtures pass: original project, files and running flag unchanged; copy unpublished with no accounts/bot state and its own runner-guard ID. No live project or bot changed.
+- [x] Dialog explicitly distinguishes safe duplication from copied controls that still target the same outside bot. Nine regression tests and build pass.
+
 ## Giftedone order and booking limits
 - [x] Add original-account limits card with saved/default status, validation and explicit confirmed saves; preserve existing trading settings. Saved two Giftedone files after restore point 16; the public page serves the card and opens to sign-in.
 - [x] 27 related tests pass; 390px/1280px isolated checks cover invalid bounds, declined confirmation, rejected/partial saves, reload persistence, preserved edits, failed reads and no bot actions. Tested template matches saved card apart from final newline; Admin differs only by requested import/card.
