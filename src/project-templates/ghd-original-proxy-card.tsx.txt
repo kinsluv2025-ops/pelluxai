@@ -3,6 +3,16 @@ import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 
+// Says which step failed, from the answer's status only. 0 means the browser got no answer at all.
+export function proxyFailureReason(status: number): string {
+  if (status === 401 || status === 403) return 'The original service did not accept your sign-in, so the proxy was not tested. Sign out, sign in again with your original Giftedone account, then check again.';
+  if (status === 404) return 'The proxy check is not available on the original service, so the proxy was not tested.';
+  if (status === 500) return 'The original service could not connect through its Webshare proxy. Check the proxy in your Webshare account.';
+  if (status === 200) return 'The original service answered, but without a usable address. The proxy may be returning an error page; check it in your Webshare account.';
+  if (!status) return 'This browser could not reach the original service, so the proxy was not tested. Check your connection and try again.';
+  return `The original service could not run the proxy check (status ${Math.trunc(status)}). The proxy was not tested.`;
+}
+
 export default function OriginalProxyCard() {
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -13,7 +23,7 @@ export default function OriginalProxyCard() {
     try {
       const { data, error } = await supabase.functions.invoke('proxy-ip-check');
       const ip = typeof data?.exit_ip === 'string' && /^[0-9a-fA-F.:]{3,45}$/.test(data.exit_ip) ? data.exit_ip : '';
-      if (error || data?.ok !== true || !ip) setResult({ ok: false, text: 'The original service could not connect through its Webshare proxy. Check the proxy in your Webshare account.' });
+      if (error || data?.ok !== true || !ip) setResult({ ok: false, text: proxyFailureReason(error ? Number(error?.context?.status) || 0 : 200) });
       else setResult({ ok: true, text: `Proxy is working. Orders leave from ${ip} — this is the address your LBank key must allow.` });
     } catch { setResult({ ok: false, text: 'Could not reach the original service. Check your sign-in and try again.' }); }
     finally { guard.current = false; setBusy(false); }
