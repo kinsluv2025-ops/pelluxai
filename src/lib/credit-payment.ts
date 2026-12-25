@@ -21,3 +21,14 @@ export function creditReversal(eventType: string | undefined, obj: Record<string
   if (!(amount > 0) || !(refunded > 0)) return null;
   return { paymentIntent, fraction: Math.min(1, refunded / amount) };
 }
+
+/**
+ * A subscription checkout unlocks access only once Stripe reports the first payment as paid, or reports that none is
+ * due yet (a free trial). A delayed payment method completes checkout unpaid and unlocks on its later success event.
+ */
+export function settledSubscriptionCheckout(eventType: string, session: Record<string, unknown>): boolean {
+  if (session["mode"] !== "subscription") return false;
+  if (eventType === "checkout.session.async_payment_succeeded") return session["payment_status"] === "paid";
+  if (eventType !== "checkout.session.completed") return false;
+  return session["payment_status"] === "paid" || session["payment_status"] === "no_payment_required";
+}

@@ -181,7 +181,9 @@ export const Route = createFileRoute("/api/public/stripe-webhook")({
 
         const session = obj;
         if ((session["mode"] as string) === "subscription") {
-          if (event.type !== "checkout.session.completed") return new Response("ignored", { status: 200 });
+          // Finishing checkout is not payment: access waits for a settled first payment (or a trial with nothing due).
+          const { settledSubscriptionCheckout } = await import("@/lib/credit-payment");
+          if (!settledSubscriptionCheckout(event.type, session)) return new Response("Awaiting confirmed payment", { status: 200 });
           const refUser = String(session["client_reference_id"] ?? "");
           const subId = String(session["subscription"] ?? "");
           if (refUser && subId) {

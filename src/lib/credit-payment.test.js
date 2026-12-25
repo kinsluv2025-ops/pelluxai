@@ -23,3 +23,20 @@ describe("credit checkout settlement", () => {
     expect(paidCreditCheckout("checkout.session.completed", { mode: "subscription", payment_status: "paid" })).toBe(false);
   });
 });
+describe('subscription checkout unlocks access only after settled payment', () => {
+  const sub = (payment_status, mode = 'subscription') => ({ mode, payment_status });
+  it('accepts a paid checkout and a trial with nothing due', async () => {
+    const { settledSubscriptionCheckout } = await import('./credit-payment');
+    expect(settledSubscriptionCheckout('checkout.session.completed', sub('paid'))).toBe(true);
+    expect(settledSubscriptionCheckout('checkout.session.completed', sub('no_payment_required'))).toBe(true);
+    expect(settledSubscriptionCheckout('checkout.session.async_payment_succeeded', sub('paid'))).toBe(true);
+  });
+  it('rejects a completed checkout whose payment has not settled', async () => {
+    const { settledSubscriptionCheckout } = await import('./credit-payment');
+    expect(settledSubscriptionCheckout('checkout.session.completed', sub('unpaid'))).toBe(false);
+    expect(settledSubscriptionCheckout('checkout.session.completed', sub(undefined))).toBe(false);
+    expect(settledSubscriptionCheckout('checkout.session.async_payment_succeeded', sub('unpaid'))).toBe(false);
+    expect(settledSubscriptionCheckout('checkout.session.async_payment_failed', sub('paid'))).toBe(false);
+    expect(settledSubscriptionCheckout('checkout.session.completed', sub('paid', 'payment'))).toBe(false);
+  });
+});
