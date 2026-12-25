@@ -616,3 +616,10 @@
 ## Giftedone "Why No Orders?" check (25 Dec)
 - [x] Giftedone Admin has a read-only Why No Orders? card under the Original Giftedone Bot card: it reads the original bot's last recorded runs and names the cause (bot not being run, low balance, LBank refusing the key or order, no free order slot, size limits, proxy failure). It calls no bot function. Restore point 18 made first. 9 rule tests pass; checked with pretend records on phone and desktop sizes.
 - [ ] Waiting on the owner: sign in at pelluxai.com/p/giftedone → Admin and read the card's result; the real records are on the original service and could not be read from here. The messages are matched against the copy of the original bot's code saved on 16 Dec; a newer original bot may record wording the card shows as "not recognised".
+
+## Ghdtrade one back on Pellux AI (25 Dec)
+- [x] Owner asked to run pelluxai.com/p/giftedone on Pellux AI and remove the Lovable service. Restore point 20 (151 files) saved first; connection, sign-in, Admin and home page switched to the Pellux versions; Lovable service address file, second connection script, original-service cards and old backups removed (140 files). Bot not started; saved key, proxy and settings untouched; Ghdtrade 2 untouched.
+- [x] Read-only checks: the saved LBank key through the saved proxy is accepted by LBank (leaves from the allowed address, free USDT and GHD seen), both with a plain request and with Pellux's own connection code run here; live page shows the Pellux sign-in at phone size and contacts only pelluxai.com; Pellux no longer treats the project as connected to an outside service.
+- [ ] Waiting on the owner: sign in at pelluxai.com/p/giftedone with the Pellux account, press Check LBank connection in Admin (the proxy path on the live hosting failed on 19 Dec and is unverified there), review order size/spread, then press Start. Signed-in pages were not opened here.
+- [ ] Ghdtrade 2 still points at the Lovable service and, being the only project on it now, its Start/Stop for the Lovable bot unlock. Keep the Lovable bot off while the Pellux bot runs.
+
