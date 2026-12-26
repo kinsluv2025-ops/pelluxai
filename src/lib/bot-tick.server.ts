@@ -187,7 +187,8 @@ export function planActiveTrade(o: { side: Side; price: number; depth: { asks: [
   if (!(p > 0) || !(q > 0) || !(o.price > 0)) return { skipped: "order_book_unavailable" };
   const mine = o.side === "buy" ? o.own.sell.some((x) => x <= p * (1 + 1e-9)) : o.own.buy.some((x) => x >= p * (1 - 1e-9));
   if (mine) return { skipped: "nearest_order_is_your_own" };
-  if (Math.abs(p - o.price) / o.price * 100 > Number(o.cfg["active_trade_max_distance_pct"])) return { skipped: "nearest_order_too_far" };
+  // A hair of slack so an order exactly at the limit is not lost to rounding.
+  if (Math.abs(p - o.price) / o.price * 100 > Number(o.cfg["active_trade_max_distance_pct"]) + 1e-9) return { skipped: "nearest_order_too_far" };
   const budget = Math.min(Number(o.cfg["active_trade_max_usdt"]), Number(o.cfg["active_trade_daily_usdt"]) - o.spent);
   if (!(budget >= ACTIVE_MIN_USDT)) return { skipped: "daily_limit_reached" };
   const amount = Math.floor(Math.min(q, budget / p));
