@@ -39,10 +39,13 @@ export async function readLbankFills(lb: Lb, cfg: Config, symbol: string, hours:
   const start = now - hours * HOUR;
   const rows = new Map<string, Fill>();
   let cursor = "";
-  for (let page = 0; page < 5; page++) {
-    const response = await lb.lbankSignedPost("/v2/supplement/transaction_history.do", cfg["lbank_api_key"], cfg["lbank_secret_key"], {
-      symbol, startTime: lbankHistoryDate(start), endTime: lbankHistoryDate(now), limit: "100", ...(cursor ? { fromId: cursor } : {}),
-    }, lb.proxyFromConfig(cfg));
+  for (let page = 0; page < 50; page++) {
+    let response: any;
+    try {
+      response = await lb.lbankSignedPost("/v2/supplement/transaction_history.do", cfg["lbank_api_key"], cfg["lbank_secret_key"], {
+        symbol, startTime: lbankHistoryDate(start), endTime: lbankHistoryDate(now), limit: "100", ...(cursor ? { fromId: cursor } : {}),
+      }, lb.proxyFromConfig(cfg));
+    } catch { throw new Error("Could not reach LBank's fill history. Refresh to retry; no orders were changed."); }
     const fills = parseLbankFills(response, symbol);
     for (const fill of fills) {
       const at = Date.parse(fill.filled_at);
@@ -62,12 +65,15 @@ export async function confirmedBotVolume(db: any, lb: Lb, scope: Scope, cfg: Con
   const fills = await readLbankFills(lb, cfg, symbol, hours);
   const ids = [...new Set(fills.map(f => f.order_id))];
   if (ids.length) {
-    const { data: known, error } = await db.from("project_bot_orders").select("order_id,side").match({ ...scope, symbol }).in("order_id", ids);
-    if (error) throw new Error("Could not verify which fills belong to this bot.");
-    const own = new Map<string, string>((known ?? []).map((o: any) => [o.order_id, o.side]));
+    const own = new Map<string, string>();
+    for (let i = 0; i < ids.length; i += 100) {
+      const { data: known, error } = await db.from("project_bot_orders").select("order_id,side").match({ ...scope, symbol }).in("order_id", ids.slice(i, i + 100));
+      if (error) throw new Error("Could not verify which fills belong to this bot.");
+      for (const o of known ?? []) own.set(o.order_id, o.side);
+    }
     const rows = fills.filter(f => own.get(f.order_id) === f.side).map(f => ({ ...scope, ...f }));
-    if (rows.length) {
-      const { error: writeError } = await db.from("project_bot_fills").upsert(rows, { onConflict: "project_id,account_id,symbol,trade_id", ignoreDuplicates: true });
+    for (let i = 0; i < rows.length; i += 100) {
+      const { error: writeError } = await db.from("project_bot_fills").upsert(rows.slice(i, i + 100), { onConflict: "project_id,account_id,symbol,trade_id", ignoreDuplicates: true });
       if (writeError) throw new Error("Could not save confirmed fill records. Refresh to retry.");
     }
   }
