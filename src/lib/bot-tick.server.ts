@@ -276,6 +276,11 @@ export async function runTick(db: any, lb: Lb, scope: Scope, cfg: any, dryRun: b
   const finish = async (data: Record<string, unknown>) => {
     if (dryRun) return;
     await saveTracked(db, scope, before, tracked, patch);
+    // Persist known identities even after cleanup removes them, so later fills remain attributable.
+    try {
+      const { registerBotOrders } = await import("./bot-volume.server");
+      await registerBotOrders(db, scope, [...before, ...tracked]);
+    } catch { console.error("[bot-volume] order identity recording failed"); }
     await db.from("project_fn_stats").insert({ ...scope, kind: "tick", data: { symbol, ...data, ...(cleanup ? { cleanup } : {}) } });
   };
 
@@ -345,7 +350,7 @@ export async function runTick(db: any, lb: Lb, scope: Scope, cfg: any, dryRun: b
     const id = dryRun ? "" : lb.lbankOrderId(r);
     if (!dryRun && ok && id) tracked.push({ id, s: symbol, t: o.type, p: o.price, at: now });
     results.push({
-      ...o, amount, dryRun, ok,
+      ...o, amount, dryRun, ok, orderId: id || null,
       code: r?.error_code ?? null,
       msg: ok ? null : String(r?.msg ?? r?.message ?? "").slice(0, 200) || null,
     });

@@ -637,6 +637,15 @@ export const Route = createFileRoute("/api/public/project-fn/$projectId/$name")(
             }
             if (action === "volume-hourly") {
               const hours = Math.max(1, Math.min(720, Number((input as any).hours) || 24));
+              if (input.filled === true) {
+                const { confirmedBotVolume } = await import("@/lib/bot-volume.server");
+                try {
+                  const rows = await confirmedBotVolume(db, lb, scope, cfg, bt.parseTracked(cfg.open_orders), hours);
+                  return json({ rows: rows.map((r: any) => ({ hour: r.hour, side: r.side, qty: Number(r.qty), notional: Number(r.notional), trade_count: Number(r.trade_count) })), source: "confirmed_lbank_fills" });
+                } catch (e) {
+                  return json({ error: e instanceof Error ? e.message : "Could not refresh confirmed fills. No orders were changed." }, 503);
+                }
+              }
               const { data, error } = await (db as any).rpc("project_fn_volume_hourly", {
                 _project_id: scope.project_id, _account_id: scope.account_id, _hours: hours, _filled: (input as any).filled === true,
               });

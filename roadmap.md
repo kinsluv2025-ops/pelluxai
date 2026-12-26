@@ -630,3 +630,8 @@
 - [x] Add optional Admin minimum/maximum spread and GHD size controls, independently sampled per side and atomically validated; existing live settings and Ghdtrade 2 unchanged.
 - [x] 46 trading-rule tests pass; actual published card/theme passes at 390px and 1280px with isolated reads/saves, confirmation, invalid bounds, rejected-save retry and reload. Unsigned local save returns 401. Restore point 22 saved before syncing Admin; no real exchange actions.
 - [ ] Publish Pellux AI to activate the new settings action and runner sampling; owner then enables ranges, enters their own bounds and saves in Giftedone Admin. Actual signed-in live saving awaits publication and the owner’s Giftedone session.
+
+## Giftedone confirmed fill volume (26 Dec)
+- [ ] Store server-confirmed bot order identities and real LBank fills; aggregate actual buy/sell/total volume, never accepted or cancelled orders.
+- [ ] Correct the Filled Volume card's loading/error/empty states while preserving owner-set percentages and all live settings.
+- [ ] Verify fill deduplication, partial fills, private access, chart failure/recovery and unchanged trading actions; publishing and the owner's signed-in check remain required.

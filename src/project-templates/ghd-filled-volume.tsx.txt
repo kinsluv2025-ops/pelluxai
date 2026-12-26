@@ -1,0 +1,122 @@
+import { useEffect, useRef, useState } from "react";
+import {
+  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend,
+} from "recharts";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/useAuth";
+import { Button } from "@/components/ui/button";
+import { CheckCircle2, RefreshCw, Loader2 } from "lucide-react";
+
+interface Bucket { hour: string; buy: number; sell: number }
+
+export default function FilledVolumeChart() {
+  const { user } = useAuth();
+  const requestId = useRef(0);
+  const [error, setError] = useState("");
+  const [loaded, setLoaded] = useState(false);
+  const [data, setData] = useState<Bucket[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [totals, setTotals] = useState({ buy: 0, sell: 0, buyQty: 0, sellQty: 0 });
+
+  const load = async () => {
+    if (!user) return;
+    const id = ++requestId.current;
+    setLoading(true); setError(""); setLoaded(false);
+    try {
+    const { data: rpcRows, error: readError } = await supabase.rpc("volume_hourly", { _filled: true });
+    if (id !== requestId.current) return;
+    if (readError) throw new Error(readError.message || "Could not refresh confirmed fills. Try again.");
+    const rows = (rpcRows || []).map((r: any) => ({ side: r.side, created_at: r.hour, notional: r.notional, filled_notional: r.notional, filled_qty: r.qty }));
+
+    const buckets: Bucket[] = [];
+    const now = new Date();
+    now.setMinutes(0, 0, 0);
+    for (let i = 23; i >= 0; i--) {
+      const d = new Date(now.getTime() - i * 60 * 60 * 1000);
+      buckets.push({ hour: d.getHours().toString().padStart(2, "0") + ":00", buy: 0, sell: 0 });
+    }
+    let tBuy = 0, tSell = 0, tBuyQty = 0, tSellQty = 0;
+    (rows || []).forEach((r: any) => {
+      const t = new Date(r.created_at);
+      const diffH = Math.floor((now.getTime() - new Date(t.getFullYear(), t.getMonth(), t.getDate(), t.getHours()).getTime()) / 3600000);
+      const idx = 23 - diffH;
+      const v = Number(r.filled_notional) || 0;
+      const q = Number(r.filled_qty) || 0;
+      if (idx >= 0 && idx < 24) {
+        if (r.side === "buy") buckets[idx].buy += v;
+        else if (r.side === "sell") buckets[idx].sell += v;
+      }
+      if (r.side === "buy") { tBuy += v; tBuyQty += q; }
+      else if (r.side === "sell") { tSell += v; tSellQty += q; }
+    });
+    setData(buckets);
+    setTotals({ buy: tBuy, sell: tSell, buyQty: tBuyQty, sellQty: tSellQty });
+    setLoaded(true);
+    } catch (e) {
+      if (id === requestId.current) { setData([]); setError(e instanceof Error ? e.message : "Could not refresh confirmed fills. Try again."); }
+    } finally { if (id === requestId.current) setLoading(false); }
+  };
+
+  useEffect(() => {
+    load();
+    const id = setInterval(load, 60_000);
+    return () => { clearInterval(id); requestId.current++; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user]);
+
+  const hasData = totals.buy + totals.sell > 0;
+
+  return (
+    <div className="rounded-lg border border-border bg-card p-6 space-y-3">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4 text-primary" />
+          <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
+            Filled Volume · 24h
+          </h2>
+        </div>
+        <Button size="sm" variant="outline" onClick={load} disabled={loading} className="gap-1.5">
+          {loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
+          Refresh
+        </Button>
+      </div>
+
+      <p className="text-xs text-muted-foreground">Confirmed LBank fills of this bot's tracked orders only. Open, rejected and cancelled amounts are not filled volume. Older orders no longer tracked before this update cannot be reconstructed.</p>
+      {error && <p role="alert" className="text-sm break-words">{error}</p>}
+      <div className="grid grid-cols-2 gap-2 text-xs font-mono">
+        <div className="rounded-md border border-border bg-secondary/40 px-3 py-2">
+          <div className="text-[10px] uppercase text-muted-foreground">Filled Buy 24h</div>
+          <div className="text-sm text-foreground">{loaded ? totals.buy.toFixed(4) : "—"} USDT</div>
+          <div className="text-[10px] text-muted-foreground">{loaded ? totals.buyQty.toFixed(4) : "—"} base</div>
+        </div>
+        <div className="rounded-md border border-border bg-secondary/40 px-3 py-2">
+          <div className="text-[10px] uppercase text-muted-foreground">Filled Sell 24h</div>
+          <div className="text-sm text-foreground">{loaded ? totals.sell.toFixed(4) : "—"} USDT</div>
+          <div className="text-[10px] text-muted-foreground">{loaded ? totals.sellQty.toFixed(4) : "—"} base</div>
+        </div>
+      </div>
+
+      <p className="text-sm font-mono">Total filled: {loaded ? (totals.buy + totals.sell).toFixed(4) : "—"} USDT</p>
+      {!loaded ? <p role="status" className="text-xs text-muted-foreground">{loading ? "Checking real fills with LBank…" : "Confirmed volume unavailable. Refresh to retry."}</p> : !hasData ? (
+        <div className="h-[220px] flex items-center justify-center text-xs text-muted-foreground font-mono">
+          No filled trades in the last 24 hours.
+        </div>
+      ) : (
+        <ResponsiveContainer width="100%" height={220}>
+          <BarChart data={data} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
+            <CartesianGrid strokeDasharray="3 3" stroke="hsl(220, 14%, 18%)" />
+            <XAxis dataKey="hour" tick={{ fill: "hsl(215, 12%, 50%)", fontSize: 10, fontFamily: "JetBrains Mono" }} axisLine={{ stroke: "hsl(220, 14%, 18%)" }} interval={2} />
+            <YAxis tick={{ fill: "hsl(215, 12%, 50%)", fontSize: 10, fontFamily: "JetBrains Mono" }} axisLine={{ stroke: "hsl(220, 14%, 18%)" }} />
+            <Tooltip
+              contentStyle={{ backgroundColor: "hsl(220, 18%, 10%)", border: "1px solid hsl(220, 14%, 18%)", borderRadius: "8px", fontFamily: "JetBrains Mono", fontSize: "11px", color: "hsl(210, 20%, 92%)" }}
+              formatter={(v: number) => `${v.toFixed(4)} USDT`}
+            />
+            <Legend wrapperStyle={{ fontFamily: "JetBrains Mono", fontSize: "11px" }} />
+            <Bar dataKey="buy" stackId="a" fill="hsl(174, 72%, 50%)" name="Filled Buy" />
+            <Bar dataKey="sell" stackId="a" fill="hsl(0, 72%, 55%)" name="Filled Sell" />
+          </BarChart>
+        </ResponsiveContainer>
+      )}
+    </div>
+  );
+}

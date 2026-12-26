@@ -1245,6 +1245,99 @@ export type Database = {
           },
         ]
       }
+      project_bot_fills: {
+        Row: {
+          account_id: string
+          filled_at: string
+          notional: number
+          order_id: string
+          project_id: string
+          qty: number
+          side: string
+          symbol: string
+          trade_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          account_id: string
+          filled_at: string
+          notional: number
+          order_id: string
+          project_id: string
+          qty: number
+          side: string
+          symbol: string
+          trade_id: string
+        }
+        Update: {
+          account_id?: string
+          filled_at?: string
+          notional?: number
+          order_id?: string
+          project_id?: string
+          qty?: number
+          side?: string
+          symbol?: string
+          trade_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "project_bot_fills_project_id_account_id_symbol_order_id_fkey"
+            columns: ["project_id", "account_id", "symbol", "order_id"]
+            isOneToOne: false
+            referencedRelation: "project_bot_orders"
+            referencedColumns: [
+              "project_id",
+              "account_id",
+              "symbol",
+              "order_id",
+            ]
+          },
+        ]
+      }
+      project_bot_orders: {
+        Row: {
+          account_id: string
+          order_id: string
+          placed_at: string
+          project_id: string
+          side: string
+          symbol: string
+        }
+        ComputedFields: never
+        Insert: {
+          account_id: string
+          order_id: string
+          placed_at: string
+          project_id: string
+          side: string
+          symbol: string
+        }
+        Update: {
+          account_id?: string
+          order_id?: string
+          placed_at?: string
+          project_id?: string
+          side?: string
+          symbol?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "project_bot_orders_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "project_accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "project_bot_orders_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       project_build_runs: {
         Row: {
           created_at: string
@@ -2185,6 +2278,16 @@ export type Database = {
       grant_credits_frac: {
         Args: { _amount: number; _user_id: string }
         Returns: number
+      }
+      project_fn_confirmed_volume: {
+        Args: { _account_id: string; _hours?: number; _project_id: string }
+        Returns: {
+          hour: string
+          notional: number
+          qty: number
+          side: string
+          trade_count: number
+        }[]
       }
       project_fn_flow_summary: {
         Args: { _account_id: string; _hours?: number; _project_id: string }
