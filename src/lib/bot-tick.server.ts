@@ -372,6 +372,11 @@ export async function runStoppedCleanup(db: any, lb: Lb, scope: Scope, cfg: any,
   if (cfg.auto_cancel_orders === "false") return { skipped: "auto_cancel_off" };
   if (!(cfg.lbank_api_key && cfg.lbank_secret_key)) return { skipped: "missing_api_keys" };
   if (!(await claim(db, scope))) return { skipped: "already_ran_this_minute" };
+  // Keep attribution even if a stopped bot's cleanup removes an order before the next volume read.
+  try {
+    const { registerBotOrders } = await import("./bot-volume.server");
+    await registerBotOrders(db, scope, tracked);
+  } catch { console.error("[bot-volume] order identity recording failed"); }
   const symbol = (cfg.symbol || "ghd_usdt").toLowerCase();
   const c = await cleanupOrders(lb, cfg, symbol, tracked, { now, maxAgeMs: 0, limit: 20 });
   const left = await saveTracked(db, scope, tracked, c.keep);

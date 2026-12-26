@@ -632,6 +632,7 @@
 - [ ] Publish Pellux AI to activate the new settings action and runner sampling; owner then enables ranges, enters their own bounds and saves in Giftedone Admin. Actual signed-in live saving awaits publication and the owner’s Giftedone session.
 
 ## Giftedone confirmed fill volume (26 Dec)
-- [ ] Store server-confirmed bot order identities and real LBank fills; aggregate actual buy/sell/total volume, never accepted or cancelled orders.
-- [ ] Correct the Filled Volume card's loading/error/empty states while preserving owner-set percentages and all live settings.
-- [ ] Verify fill deduplication, partial fills, private access, chart failure/recovery and unchanged trading actions; publishing and the owner's signed-in check remain required.
+- [x] Store server-confirmed bot order identities and real LBank fills; aggregate actual buy/sell/total volume, never accepted or cancelled orders. Existing active and stopped cleanup paths retain identities; no trading actions added.
+- [x] Correct the Filled Volume card's loading/error/empty states and reject legacy accepted-order totals; restore point 23 saved, tested template matches saved card by hash. Owner-set percentages and live settings unchanged; Ghdtrade 2 untouched.
+- [x] 56 fill/trading tests pass, rolled-back real-database aggregation and access checks pass with no test leftovers, phone/desktop card checks pass, build OK and code review clean. Read-only LBank history returned 2,345 account fills; reconciliation found no attributable tracked-bot fills, placed/cancelled no orders and verified live settings unchanged. Previously closed untracked orders cannot be reconstructed.
+- [ ] Publish Pellux AI to activate confirmed-fill reporting, then the owner signs in and refreshes Filled Volume in Giftedone Admin. The live published server and owner's signed-in session remain unverified; the updated card refuses old totals until publication.

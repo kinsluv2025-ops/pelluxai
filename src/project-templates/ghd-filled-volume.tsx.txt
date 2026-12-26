@@ -23,9 +23,11 @@ export default function FilledVolumeChart() {
     const id = ++requestId.current;
     setLoading(true); setError(""); setLoaded(false);
     try {
-    const { data: rpcRows, error: readError } = await supabase.rpc("volume_hourly", { _filled: true });
+    const { data: result, error: readError } = await supabase.functions.invoke("bot-control", { body: { action: "volume-hourly", filled: true, hours: 24 } });
     if (id !== requestId.current) return;
     if (readError) throw new Error(readError.message || "Could not refresh confirmed fills. Try again.");
+    if (result?.source !== "confirmed_lbank_fills" || !Array.isArray(result.rows)) throw new Error("Publish Pellux AI to activate confirmed-fill reporting, then refresh. No estimated volume was used.");
+    const rpcRows = result.rows;
     const rows = (rpcRows || []).map((r: any) => ({ side: r.side, created_at: r.hour, notional: r.notional, filled_notional: r.notional, filled_qty: r.qty }));
 
     const buckets: Bucket[] = [];

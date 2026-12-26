@@ -11,7 +11,7 @@ def html():
     imports['fill-card']=imports['@pellux-src/src/components/FilledVolumeChart.tsx']
     imports['react-dom/client']='https://esm.sh/react-dom@18.3.1/client?external=react'
     imports['@pellux-src/src/hooks/useAuth.ts']='data:text/javascript,'+quote('const user={id:"test-account"};export function useAuth(){return {user}}')
-    imports['@pellux-src/src/integrations/supabase/client.ts']='data:text/javascript,'+quote('''export const supabase={rpc:async(name,args)=>{window.__reads.push({name,args});if(window.__mode==='error')return {data:[],error:new Error('LBank fill history unavailable. Refresh to retry.')};return {data:window.__mode==='empty'?[]:[{hour:new Date().toISOString(),side:'buy',qty:2000000,notional:1.92},{hour:new Date().toISOString(),side:'sell',qty:1000000,notional:0.96}],error:null};}};''')
+    imports['@pellux-src/src/integrations/supabase/client.ts']='data:text/javascript,'+quote('''export const supabase={functions:{invoke:async(name,{body:args})=>{window.__reads.push({name,args});if(window.__mode==='error')return {data:[],error:new Error('LBank fill history unavailable. Refresh to retry.')};return {data:{source:window.__mode==='legacy'?'accepted_orders':'confirmed_lbank_fills',rows:window.__mode==='empty'?[]:[{hour:new Date().toISOString(),side:'buy',qty:2000000,notional:1.92},{hour:new Date().toISOString(),side:'sell',qty:1000000,notional:0.96}]},error:null};}}};''')
     return '<script src="https://cdn.tailwindcss.com"></script><div id="root" style="max-width:680px;margin:12px"></div><script type="importmap">'+json.dumps({'imports':imports})+'''</script><script type="module">
 import theme from '@pellux-src/tailwind.config.ts';if(window.tailwind)window.tailwind.config=theme;import '@pellux-src/src/index.css';
 import React from 'react';import {createRoot} from 'react-dom/client';import Card from 'fill-card';
@@ -43,11 +43,15 @@ async def main():
                 await page.get_by_role('button',name='Refresh',exact=True).click()
                 await expect(page.get_by_text('No filled trades in the last 24 hours.',exact=True)).to_be_visible()
                 await expect(page.get_by_text('Total filled: 0.0000 USDT',exact=True)).to_be_visible()
+                await page.evaluate("window.__mode='legacy'")
+                await page.get_by_role('button',name='Refresh',exact=True).click()
+                await expect(page.get_by_role('alert')).to_have_text('Publish Pellux AI to activate confirmed-fill reporting, then refresh. No estimated volume was used.')
+                await expect(page.get_by_text('Total filled: — USDT',exact=True)).to_be_visible()
                 await page.evaluate("window.__mode='error'")
                 await page.get_by_role('button',name='Refresh',exact=True).click()
                 await expect(page.get_by_role('alert')).to_be_visible()
                 await expect(page.get_by_text('Total filled: — USDT',exact=True)).to_be_visible()
-                assert await page.evaluate('window.__reads.every(r=>r.name==="volume_hourly" && r.args._filled===true)')
+                assert await page.evaluate('window.__reads.every(r=>r.name==="bot-control" && r.args.filled===true && r.args.action==="volume-hourly")')
                 assert await page.evaluate('document.documentElement.scrollWidth<=window.innerWidth')
                 assert not errors,errors
                 print(f'PASS {width}px: real-fill totals; empty vs failure; recovery; zero trading/settings calls; no overflow')
