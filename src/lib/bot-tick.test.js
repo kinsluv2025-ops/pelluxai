@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { allowedSides, cancelProbeVerdict, checkOrderTools, cleanupOrders, initializeTradingRange, listVerdict, followDirection, keyPreview, orderQty, priceRange, quotePrices, runStoppedCleanup, runTick, signalFromKlines, validateOrderRanges } from "./bot-tick.server.ts";
+import { allowedSides, cancelProbeVerdict, checkOrderTools, cleanupOrders, initializeTradingRange, listVerdict, followDirection, keyPreview, orderQty, priceRange, quotePrices, runStoppedCleanup, runTick, signalFromKlines, validateOrderRanges, validateActiveTrade, planActiveTrade, parseActiveState, widestSpreadPct } from "./bot-tick.server.ts";
 
 describe("owner-selected Ghdtrade one range", () => {
   const scope = { project_id: "251ad423-3c6b-4c0d-9bb1-20a19ad38453", account_id: "owner" };
@@ -280,10 +280,27 @@ describe("price range protection", () => {
     expect(w.saved.min_price).toBeUndefined();
   });
 
-  it("a band narrower than the spread keeps orders inside the band", () => {
+  it("an auto band narrower than the owner's spread no longer pins every order to one price", () => {
     const q = quotePrices(100, { auto_price_range: "true", auto_price_band_pct: "1", spread_pct: "5", price_decimals: "2" });
-    expect(q.buy).toBe("99.00");
-    expect(q.sell).toBe("101.00");
+    expect(q.buy).toBe("95.00");
+    expect(q.sell).toBe("105.00");
+  });
+
+  it("a 0.2% auto band is kept as typed instead of being raised to 1%", () => {
+    const r = priceRange(100, { auto_price_range: "true", auto_price_band_pct: "0.2", spread_pct: "0.1" });
+    expect(r.lo).toBeCloseTo(99.8, 10);
+    expect(r.hi).toBeCloseTo(100.2, 10);
+  });
+
+  it("the owner's 0.5–3% varied spread applies in full with a 0.2% auto band", () => {
+    const cfg = { auto_price_range: "true", auto_price_band_pct: "0.2", random_spread_enabled: "true", order_min_spread_pct: "0.5", order_max_spread_pct: "3", price_decimals: "10" };
+    const low = quotePrices(0.0000009627, cfg, () => 0), high = quotePrices(0.0000009627, cfg, () => 1);
+    expect(low.buy).toBe("0.0000009579");
+    expect(high.buy).toBe("0.0000009338");
+    expect(low.sell).toBe("0.0000009675");
+    expect(high.sell).toBe("0.0000009916");
+    expect(widestSpreadPct(cfg)).toBe(3);
+    expect(priceRange(100, cfg).lo).toBeCloseTo(97, 10);
   });
 
   it("places no orders when the live price is outside the typed safe range", async () => {
@@ -395,5 +412,137 @@ describe("optional independently varied order ranges", () => {
       expect(r.results.map(o => o.amount)).toEqual([2000000,8000000]);
       expect(saved[0].data.results.map(o => o.amount)).toEqual([2000000,8000000]);
     } finally { sample.mockRestore(); }
+  });
+});
+
+describe("optional active trades against other traders' orders", () => {
+  const on = { active_trade_enabled: "true", active_trade_max_usdt: "5", active_trade_daily_usdt: "20", active_trade_every_min: "5", active_trade_max_distance_pct: "1" };
+  const depth = { asks: [["0.00000101", "9000000"], ["0.00000102", "5000000"]], bids: [["0.00000099", "3000000"], ["0.00000098", "5000000"]] };
+  const book = (w, { d = depth, own = { buy: [], sell: [] } } = {}) => { w.lb.lbankDepth = async () => d; w.lb.lbankOpenOrderPrices = async () => own; return w; };
+  const types = (w) => w.orders.map((o) => o.type);
+
+  it("is off unless the owner switches it on", async () => {
+    const w = book(world());
+    const r = await runTick(w.db, w.lb, scope, running, false, NOW);
+    expect(types(w)).toEqual(["buy", "sell"]);
+    expect(r.active).toBeNull();
+    expect(w.saved.active_trade_state).toBeUndefined();
+  });
+
+  it("buys the nearest sell order of another trader, capped by the per-trade USDT limit", async () => {
+    const w = book(world());
+    const r = await runTick(w.db, w.lb, scope, { ...running, ...on }, false, NOW);
+    expect(w.orders[0]).toEqual({ symbol: "ghd_usdt", type: "buy_ioc", price: "0.00000101", amount: "4950495" });
+    expect(types(w)).toEqual(["buy_ioc", "buy", "sell"]);
+    expect(r.active.ok).toBe(true);
+    expect(r.active.usdt).toBeLessThanOrEqual(5);
+    const state = JSON.parse(w.saved.active_trade_state);
+    expect(state.last_side).toBe("buy");
+    expect(state.spent).toBeCloseTo(4950495 * 0.00000101, 8);
+    // The order is recorded as the bot's own, so its fills count as bot volume.
+    expect(JSON.parse(w.saved.open_orders).some((t) => t.id === "100" && t.t === "buy")).toBe(true);
+    expect(w.stats[0].data.active.side).toBe("buy");
+  });
+
+  it("alternates to a sell next time and never takes more than the nearest level holds", async () => {
+    const w = book(world());
+    w.stored = undefined;
+    await runTick(w.db, w.lb, scope, { ...running, ...on, active_trade_max_usdt: "50", active_trade_daily_usdt: "100", active_trade_state: JSON.stringify({ day: "2027-01-15", spent: 0, last_at: NOW - 6 * MIN, last_side: "buy" }) }, false, NOW);
+    expect(w.orders[0]).toEqual({ symbol: "ghd_usdt", type: "sell_ioc", price: "0.00000099", amount: "3000000" });
+  });
+
+  it("never trades with the account's own order at the nearest price", () => {
+    const cfg = on;
+    expect(planActiveTrade({ side: "buy", price: 0.000001, depth, own: { buy: [], sell: [0.00000101] }, cfg, spent: 0 })).toEqual({ skipped: "nearest_order_is_your_own" });
+    expect(planActiveTrade({ side: "sell", price: 0.000001, depth, own: { buy: [0.00000099], sell: [] }, cfg, spent: 0 })).toEqual({ skipped: "nearest_order_is_your_own" });
+    // An own order deeper in the book is out of reach of an order priced at the nearest level.
+    expect(planActiveTrade({ side: "buy", price: 0.000001, depth, own: { buy: [], sell: [0.00000102] }, cfg, spent: 0 }).price).toBe("0.00000101");
+  });
+
+  it("sends nothing when its own order is the nearest one, and still places the usual orders", async () => {
+    const w = book(world(), { own: { buy: [], sell: [0.00000101] } });
+    const r = await runTick(w.db, w.lb, scope, { ...running, ...on }, false, NOW);
+    expect(types(w)).toEqual(["buy", "sell"]);
+    expect(r.active.skipped).toBe("nearest_order_is_your_own");
+  });
+
+  it("sends nothing when the account's open orders or the order book cannot be read", async () => {
+    const a = book(world()); a.lb.lbankOpenOrderPrices = async () => null;
+    expect((await runTick(a.db, a.lb, scope, { ...running, ...on }, false, NOW)).active.skipped).toBe("own_orders_unreadable");
+    const b = book(world()); b.lb.lbankDepth = async () => null;
+    expect((await runTick(b.db, b.lb, scope, { ...running, ...on }, false, NOW)).active.skipped).toBe("order_book_unavailable");
+    expect(types(a).concat(types(b)).filter((t) => t.endsWith("_ioc"))).toEqual([]);
+  });
+
+  it("waits the owner's minutes between trades", async () => {
+    const w = book(world());
+    const r = await runTick(w.db, w.lb, scope, { ...running, ...on, active_trade_state: JSON.stringify({ day: "2027-01-15", spent: 0, last_at: NOW - 2 * MIN, last_side: "buy" }) }, false, NOW);
+    expect(types(w)).toEqual(["buy", "sell"]);
+    expect(r.active).toBeNull();
+  });
+
+  it("stops at the daily USDT limit and starts again the next UTC day", () => {
+    const day = new Date(NOW).toISOString().slice(0, 10);
+    const spentToday = parseActiveState(JSON.stringify({ day, spent: 19.5, last_at: 1, last_side: "sell" }), NOW);
+    expect(planActiveTrade({ side: "buy", price: 0.000001, depth, own: { buy: [], sell: [] }, cfg: on, spent: spentToday.spent })).toEqual({ skipped: "daily_limit_reached" });
+    expect(parseActiveState(JSON.stringify({ day: "2020-01-01", spent: 19.5, last_at: 1, last_side: "sell" }), NOW).spent).toBe(0);
+    const partly = planActiveTrade({ side: "buy", price: 0.000001, depth, own: { buy: [], sell: [] }, cfg: on, spent: 17 });
+    expect(partly.notional).toBeLessThanOrEqual(3);
+  });
+
+  it("skips a nearest order further from the market price than the owner allows", () => {
+    const far = { asks: [["0.00000103", "9000000"]], bids: [] };
+    expect(planActiveTrade({ side: "buy", price: 0.000001, depth: far, own: { buy: [], sell: [] }, cfg: on, spent: 0 })).toEqual({ skipped: "nearest_order_too_far" });
+    expect(planActiveTrade({ side: "sell", price: 0.000001, depth: far, own: { buy: [], sell: [] }, cfg: on, spent: 0 })).toEqual({ skipped: "no_orders_to_trade_against" });
+  });
+
+  it("sends nothing when the spend cannot be written down first", async () => {
+    const w = book(world());
+    const from = w.db.from;
+    w.db.from = (table) => ({ ...from(table), upsert: async (rows) => (rows.some((r) => r.config_key === "active_trade_state") ? { error: { message: "down" } } : from(table).upsert(rows)) });
+    const r = await runTick(w.db, w.lb, scope, { ...running, ...on }, false, NOW);
+    expect(types(w)).toEqual(["buy", "sell"]);
+    expect(r.active.skipped).toBe("could_not_record_limit");
+  });
+
+  it("uses the spend stored now rather than the copy read when the run began", async () => {
+    const w = book(world());
+    const day = new Date(NOW).toISOString().slice(0, 10);
+    w.stored = JSON.stringify({ day, spent: 19.9, last_at: NOW - 10 * MIN, last_side: "sell" });
+    const r = await runTick(w.db, w.lb, scope, { ...running, ...on }, false, NOW);
+    expect(r.active.skipped).toBe("daily_limit_reached");
+    expect(types(w)).toEqual(["buy", "sell"]);
+  });
+
+  it("keeps the spend counted when LBank refuses the order", async () => {
+    const w = book(world());
+    const post = w.lb.lbankSignedPost;
+    w.lb.lbankSignedPost = async (p, k, s, body) => (body.type.endsWith("_ioc") ? (w.orders.push(body), { result: false, error_code: 10016, msg: "Insufficient balance" }) : post(p, k, s, body));
+    const r = await runTick(w.db, w.lb, scope, { ...running, ...on }, false, NOW);
+    expect(r.active.ok).toBe(false);
+    expect(r.active.orderId).toBeNull();
+    expect(JSON.parse(w.saved.active_trade_state).spent).toBeGreaterThan(4.9);
+    expect(JSON.parse(w.saved.active_trade_last).msg).toBe("Insufficient balance");
+  });
+
+  it("a test run sends no active trade", async () => {
+    const w = book(world());
+    const r = await runTick(w.db, w.lb, scope, { ...running, ...on }, true, NOW);
+    expect(w.orders).toEqual([]);
+    expect(r.active).toBeNull();
+  });
+
+  it("accepts only complete, bounded settings", () => {
+    expect(validateActiveTrade(on)).toBeNull();
+    expect(validateActiveTrade({ active_trade_enabled: "false" })).toBeNull();
+    expect(validateActiveTrade({})).toBeNull();
+    for (const change of [{ active_trade_max_usdt: "0.5" }, { active_trade_max_usdt: "1001" }, { active_trade_max_usdt: "" }, { active_trade_daily_usdt: "4" }, { active_trade_daily_usdt: "100001" }, { active_trade_every_min: "0" }, { active_trade_every_min: "2.5" }, { active_trade_every_min: "1441" }, { active_trade_max_distance_pct: "0.01" }, { active_trade_max_distance_pct: "6" }, { active_trade_enabled: "yes" }]) expect(validateActiveTrade({ ...on, ...change })).not.toBeNull();
+  });
+
+  it("switched on with unusable limits it sends no active trade", async () => {
+    const w = book(world());
+    const r = await runTick(w.db, w.lb, scope, { ...running, ...on, active_trade_max_usdt: "" }, false, NOW);
+    expect(r.active.skipped).toBe("invalid_active_trade_settings");
+    expect(types(w)).toEqual(["buy", "sell"]);
   });
 });

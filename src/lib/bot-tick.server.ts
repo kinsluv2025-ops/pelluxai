@@ -11,9 +11,9 @@ const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
 const MAX_TRACKED = 300;
 /** Settings the runner itself keeps; the Admin page can neither read nor overwrite them. */
-export const RUNNER_KEYS = new Set(["open_orders", "follow_coin_baseline_price", "follow_coin_baseline_ts"]);
+export const RUNNER_KEYS = new Set(["open_orders", "follow_coin_baseline_price", "follow_coin_baseline_ts", "active_trade_state"]);
 /** Everything the runner writes: the Admin page may read the status values but can never save any of these. */
-export const CLIENT_LOCKED_KEYS = new Set([...RUNNER_KEYS, "last_signal", "last_signal_meta", "last_trade_at", "last_cloud_tick", "auto_min_price", "auto_max_price"]);
+export const CLIENT_LOCKED_KEYS = new Set([...RUNNER_KEYS, "last_signal", "last_signal_meta", "last_trade_at", "last_cloud_tick", "auto_min_price", "auto_max_price", "active_trade_last"]);
 /** Cancelling stops once a run has spent this long, so a slow connection cannot stretch a run into the next minute. */
 const CLEANUP_BUDGET_MS = 20_000;
 
@@ -60,13 +60,33 @@ export function orderQty(cfg: any, rand = Math.random) {
   return 0;
 }
 
+/** The owner's fixed spread in percent, kept inside their own minimum/maximum spread. */
+function fixedSpreadPct(cfg: Cfg) {
+  let pct = parseFloat(cfg["spread_pct"] || "0.2");
+  if (!Number.isFinite(pct)) pct = 0.2;
+  const minPct = parseFloat(cfg["min_spread_pct"] || "");
+  const maxPct = parseFloat(cfg["max_spread_pct"] || "");
+  if (minPct > 0) pct = Math.max(pct, minPct);
+  if (maxPct > 0) pct = Math.min(pct, maxPct);
+  return pct;
+}
+
+/** The furthest an order can sit from the market price with the saved spread settings, in percent (0.05–5). */
+export function widestSpreadPct(cfg: Cfg) {
+  const varied = cfg["random_spread_enabled"] === "true" && !validateOrderRanges(cfg);
+  return Math.min(Math.max(varied ? Number(cfg["order_max_spread_pct"]) : fixedSpreadPct(cfg), 0.05), 5);
+}
+
 /**
- * Safe price range. With "Auto-follow Market Price" on it is the live price ± the band percent;
- * otherwise the Minimum/Maximum Safe Price the owner typed (0 = no limit on that side).
+ * Safe price range. With "Auto-follow Market Price" on it is the live price ± the band percent the owner
+ * typed, widened when needed to hold their own spread: the range moves with the price the orders are
+ * measured from, so a narrower band could only pin every order to one price. Otherwise it is the
+ * Minimum/Maximum Safe Price the owner typed (0 = no limit on that side).
  */
 export function priceRange(price: number, cfg: Cfg) {
   if (cfg["auto_price_range"] === "true") {
-    const band = Math.max(1, Math.min(90, parseFloat(cfg["auto_price_band_pct"] || "25") || 25));
+    const typed = Math.max(0.05, Math.min(90, parseFloat(cfg["auto_price_band_pct"] || "25") || 25));
+    const band = Math.max(typed, widestSpreadPct(cfg));
     return { lo: price * (1 - band / 100), hi: price * (1 + band / 100), auto: true };
   }
   const lo = parseFloat(cfg["min_price"] || "");
@@ -76,12 +96,7 @@ export function priceRange(price: number, cfg: Cfg) {
 
 export function quotePrices(price: number, cfg: any, rand = Math.random) {
   // Target spread stays inside the admin's min/max spread (all in percent), then a hard safety range.
-  let pct = parseFloat(cfg.spread_pct || "0.2");
-  if (!Number.isFinite(pct)) pct = 0.2;
-  const minPct = parseFloat(cfg.min_spread_pct || "");
-  const maxPct = parseFloat(cfg.max_spread_pct || "");
-  if (minPct > 0) pct = Math.max(pct, minPct);
-  if (maxPct > 0) pct = Math.min(pct, maxPct);
+  const pct = fixedSpreadPct(cfg);
   const sampleSpread = () => {
     let selected = pct;
     if (cfg.random_spread_enabled === "true") {
@@ -122,6 +137,63 @@ export function validateOrderRanges(cfg: Cfg): string | null {
     if (!Number.isSafeInteger(low) || !Number.isSafeInteger(high) || low < 1 || low > high) return "Order size must use positive whole GHD amounts, with minimum no greater than maximum.";
   }
   return null;
+}
+
+export const ACTIVE_TRADE_KEYS = new Set(["active_trade_enabled", "active_trade_max_usdt", "active_trade_daily_usdt", "active_trade_every_min", "active_trade_max_distance_pct"]);
+/** Smallest trade worth sending; LBank refuses dust orders anyway. */
+const ACTIVE_MIN_USDT = 1;
+
+/** Validate the complete active-trade settings before a single atomic save. Off needs no limits. */
+export function validateActiveTrade(cfg: Cfg): string | null {
+  const on = cfg["active_trade_enabled"];
+  if (on !== undefined && on !== "true" && on !== "false") return "The active trade switch must be true or false.";
+  if (on !== "true") return null;
+  const per = Number(cfg["active_trade_max_usdt"]), daily = Number(cfg["active_trade_daily_usdt"]);
+  const every = Number(cfg["active_trade_every_min"]), far = Number(cfg["active_trade_max_distance_pct"]);
+  if (!Number.isFinite(per) || per < ACTIVE_MIN_USDT || per > 1000) return "Maximum per trade must be 1–1000 USDT.";
+  if (!Number.isFinite(daily) || daily < per || daily > 100000) return "Daily limit must be at least the per-trade maximum and no more than 100000 USDT.";
+  if (!Number.isSafeInteger(every) || every < 1 || every > 1440) return "Minutes between trades must be a whole number from 1 to 1440.";
+  if (!Number.isFinite(far) || far < 0.05 || far > 5) return "Maximum distance from the market price must be 0.05–5%.";
+  return null;
+}
+
+export type ActiveState = { day: string; spent: number; last_at: number; last_side: Side | "" };
+const utcDay = (now: number) => new Date(now).toISOString().slice(0, 10);
+
+/** What the runner remembers about active trades; the amount spent starts again each UTC day. */
+export function parseActiveState(raw: string | undefined, now: number): ActiveState {
+  const day = utcDay(now);
+  try {
+    const v = JSON.parse(raw || "{}");
+    const last_at = Number.isFinite(v?.last_at) && v.last_at > 0 ? v.last_at : 0;
+    const last_side: Side | "" = v?.last_side === "buy" || v?.last_side === "sell" ? v.last_side : "";
+    const spent = v?.day === day && Number.isFinite(v?.spent) && v.spent > 0 ? v.spent : 0;
+    return { day, spent, last_at, last_side };
+  } catch {
+    return { day, spent: 0, last_at: 0, last_side: "" };
+  }
+}
+
+/**
+ * Decides one active trade against the nearest order in the book, or why there is none to make.
+ * It only ever takes the single nearest price level, and never when this account has an order of its
+ * own there (hand-placed ones included), so the bot cannot trade with itself.
+ */
+export function planActiveTrade(o: { side: Side; price: number; depth: { asks: [string, string][]; bids: [string, string][] }; own: { buy: number[]; sell: number[] }; cfg: Cfg; spent: number }):
+  { skipped: string } | { side: Side; price: string; amount: number; notional: number } {
+  const level = o.side === "buy" ? o.depth.asks[0] : o.depth.bids[0];
+  if (!level) return { skipped: "no_orders_to_trade_against" };
+  const p = Number(level[0]), q = Number(level[1]);
+  if (!(p > 0) || !(q > 0) || !(o.price > 0)) return { skipped: "order_book_unavailable" };
+  const mine = o.side === "buy" ? o.own.sell.some((x) => x <= p * (1 + 1e-9)) : o.own.buy.some((x) => x >= p * (1 - 1e-9));
+  if (mine) return { skipped: "nearest_order_is_your_own" };
+  if (Math.abs(p - o.price) / o.price * 100 > Number(o.cfg["active_trade_max_distance_pct"])) return { skipped: "nearest_order_too_far" };
+  const budget = Math.min(Number(o.cfg["active_trade_max_usdt"]), Number(o.cfg["active_trade_daily_usdt"]) - o.spent);
+  if (!(budget >= ACTIVE_MIN_USDT)) return { skipped: "daily_limit_reached" };
+  const amount = Math.floor(Math.min(q, budget / p));
+  const notional = amount * p;
+  if (!(amount >= 1) || notional < ACTIVE_MIN_USDT) return { skipped: "nearest_order_too_small" };
+  return { side: o.side, price: level[0], amount, notional };
 }
 
 /**
@@ -250,6 +322,53 @@ async function saveTracked(db: any, scope: Scope, before: Tracked[], after: Trac
   return merged;
 }
 
+/**
+ * One optional active trade: an immediate-or-cancel order at the nearest price another trader is offering.
+ * The spend is written down before the order is sent, so a run that dies half-way can never spend it twice.
+ */
+async function runActiveTrade(db: any, lb: Lb, scope: Scope, cfg: any, o: { symbol: string; price: number; sides: { buy: boolean; sell: boolean }; now: number; patch: Record<string, string> }) {
+  if (cfg.active_trade_enabled !== "true") return null;
+  const note = (r: Record<string, unknown>) => { o.patch["active_trade_last"] = JSON.stringify({ at: o.now, ...r }).slice(0, 480); return r; };
+  if (validateActiveTrade(cfg)) return note({ skipped: "invalid_active_trade_settings" });
+  let state = parseActiveState(cfg.active_trade_state, o.now);
+  // Five seconds of slack so a run that starts a moment early still counts as "a minute later".
+  if (o.now - state.last_at < Number(cfg.active_trade_every_min) * MINUTE - 5_000) return null;
+  const want: Side = state.last_side === "buy" ? "sell" : "buy";
+  const side: Side | null = o.sides[want] ? want : o.sides[want === "buy" ? "sell" : "buy"] ? (want === "buy" ? "sell" : "buy") : null;
+  if (!side) return note({ skipped: "signal_and_follow_coin_disagree" });
+  // Checking the book starts the wait again, so a quiet market is read once per wait, not every minute.
+  const waited = (r: Record<string, unknown>) => { o.patch["active_trade_state"] = JSON.stringify({ ...state, last_at: o.now }); return note({ side, ...r }); };
+  const depth = await lb.lbankDepth(o.symbol, 5);
+  if (!depth) return waited({ skipped: "order_book_unavailable" });
+  let own: { buy: number[]; sell: number[] } | null = null;
+  try { own = await lb.lbankOpenOrderPrices(cfg.lbank_api_key, cfg.lbank_secret_key, o.symbol, lb.proxyFromConfig(cfg)); } catch { own = null; }
+  if (!own) return waited({ skipped: "own_orders_unreadable" });
+  // Spend and timing are taken from what is stored now, not the copy read when the run began.
+  const fresh = await db.from("project_fn_config").select("config_value").match({ ...scope, config_key: "active_trade_state" }).maybeSingle();
+  if (!fresh || fresh.error) return note({ side, skipped: "could_not_record_limit" });
+  if (typeof fresh.data?.config_value === "string") state = parseActiveState(fresh.data.config_value, o.now);
+  if (o.now - state.last_at < Number(cfg.active_trade_every_min) * MINUTE - 5_000) return null;
+  const plan = planActiveTrade({ side, price: o.price, depth, own, cfg, spent: state.spent });
+  if ("skipped" in plan) return waited(plan);
+  const reserved: ActiveState = { day: state.day, spent: state.spent + plan.notional, last_at: o.now, last_side: side };
+  const saved = await db.from("project_fn_config").upsert([{ ...scope, config_key: "active_trade_state", config_value: JSON.stringify(reserved), updated_at: new Date(o.now).toISOString() }], { onConflict: "project_id,account_id,config_key" });
+  if (!saved || saved.error) return note({ side, skipped: "could_not_record_limit" });
+  let r: any;
+  try {
+    r = await lb.lbankSignedPost("/v2/supplement/create_order.do", cfg.lbank_api_key, cfg.lbank_secret_key, {
+      symbol: o.symbol, type: `${side}_ioc`, price: plan.price, amount: String(plan.amount),
+    }, lb.proxyFromConfig(cfg));
+  } catch (e: any) {
+    r = { result: false, msg: String(e?.message ?? "network error").slice(0, 200) };
+  }
+  const ok = r?.result === true || r?.result === "true";
+  const id = lb.lbankOrderId(r);
+  return note({
+    side, price: plan.price, amount: plan.amount, usdt: Number(plan.notional.toFixed(4)), ok, orderId: ok && id ? id : null,
+    code: r?.error_code ?? null, msg: ok ? null : String(r?.msg ?? r?.message ?? "").slice(0, 200) || null,
+  });
+}
+
 const claim = async (db: any, scope: Scope) => {
   const { data, error } = await db.rpc("claim_bot_tick", { _project_id: scope.project_id, _account_id: scope.account_id, _window_seconds: 50 });
   return !error && data === true;
@@ -331,6 +450,16 @@ export async function runTick(db: any, lb: Lb, scope: Scope, cfg: any, dryRun: b
   const sides = allowedSides(signal, follow?.direction === "up" || follow?.direction === "down" ? follow.direction : "flat");
   const bias = { signal, follow, buy: sides.buy, sell: sides.sell };
 
+  // Before this run's own orders go in, so the list of the account's open orders it checks is complete.
+  let active: Record<string, unknown> | null = null;
+  if (!dryRun) {
+    try { active = await runActiveTrade(db, lb, scope, cfg, { symbol, price, sides, now, patch }); }
+    catch { active = { skipped: "active_trade_failed" }; }
+    const a: any = active;
+    // Tracked like any other bot order: its fills count as bot volume, and a leftover would be cancelled.
+    if (a?.ok === true && typeof a.orderId === "string" && a.orderId) tracked.push({ id: a.orderId, s: symbol, t: a.side, p: String(a.price), at: now });
+  }
+
   const q = quotePrices(price, cfg);
   const results: any[] = [];
   for (const o of [{ type: "buy" as Side, price: q.buy }, { type: "sell" as Side, price: q.sell }]) {
@@ -357,8 +486,8 @@ export async function runTick(db: any, lb: Lb, scope: Scope, cfg: any, dryRun: b
   }
   if (!results.length) results.push({ skipped: "signal_and_follow_coin_disagree", symbol });
   if (results.some((r) => r.ok && !r.dryRun)) patch["last_trade_at"] = new Date(now).toISOString();
-  await finish({ price, results, bias });
-  return { symbol, price, results, bias, cleanup };
+  await finish({ price, results, bias, ...(active ? { active } : {}) });
+  return { symbol, price, results, bias, cleanup, active };
 }
 
 /**

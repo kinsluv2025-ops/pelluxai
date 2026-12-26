@@ -115,3 +115,62 @@ export async function lbankKlines(symbol: string, size: number): Promise<number[
     return null;
   }
 }
+
+/** Best levels of the public order book as LBank prints them, [price, quantity], nearest the market first. Null when unreadable. */
+export async function lbankDepth(symbol: string, size = 5): Promise<{ asks: [string, string][]; bids: [string, string][] } | null> {
+  try {
+    const res = await fetch(`${LBANK_BASE}/v2/depth.do?symbol=${encodeURIComponent(symbol)}&size=${Math.max(1, Math.min(50, Math.floor(size)))}`, { signal: AbortSignal.timeout(8_000) });
+    const j: any = await res.json();
+    if (!lbOk(j) || !Array.isArray(j?.data?.asks) || !Array.isArray(j?.data?.bids)) return null;
+    const levels = (rows: unknown[]): [string, string][] | null => {
+      const out: [string, string][] = [];
+      for (const r of rows) {
+        if (!Array.isArray(r) || !(Number(r[0]) > 0) || !(Number(r[1]) > 0)) return null;
+        out.push([String(r[0]), String(r[1])]);
+      }
+      return out;
+    };
+    const asks = levels(j.data.asks), bids = levels(j.data.bids);
+    if (!asks || !bids) return null;
+    asks.sort((a, b) => Number(a[0]) - Number(b[0]));
+    bids.sort((a, b) => Number(b[0]) - Number(a[0]));
+    return { asks, bids };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Prices of every unfilled order the account has on one pair, by side, hand-placed ones included.
+ * Null unless the whole list was read and every order showed its side and price, so callers can fail closed.
+ */
+export async function lbankOpenOrderPrices(apiKey: string, secretKey: string, symbol: string, proxy: ProxyConfig | null = null): Promise<{ buy: number[]; sell: number[] } | null> {
+  try {
+    const out = { buy: [] as number[], sell: [] as number[] };
+    const seen = new Set<string>();
+    for (let page = 1; page <= 10; page++) {
+      const r = await lbankSignedPost("/v2/orders_info_no_deal.do", apiKey, secretKey, { symbol, current_page: String(page), page_length: "100" }, proxy);
+      if (!lbOk(r)) return null;
+      let list = r?.orders ?? r?.data?.orders ?? r?.data ?? [];
+      if (!Array.isArray(list)) list = list && typeof list === "object" && !Number(list.total) ? [] : null;
+      if (!Array.isArray(list)) return null;
+      let fresh = 0;
+      for (const o of list) {
+        const id = String(o?.order_id ?? o?.orderId ?? o?.id ?? "");
+        const type = String(o?.type ?? "").toLowerCase();
+        const side = type.startsWith("buy") ? "buy" : type.startsWith("sell") ? "sell" : null;
+        const price = Number(o?.price);
+        if (!id || !side || !(price > 0)) return null;
+        if (seen.has(id)) continue;
+        seen.add(id); fresh++;
+        out[side].push(price);
+      }
+      if (list.length < 100) return out;
+      // A full page that repeats what was already read means LBank ignored the page number.
+      if (!fresh) return null;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
