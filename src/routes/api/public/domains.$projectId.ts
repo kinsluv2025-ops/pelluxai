@@ -115,9 +115,9 @@ export const Route = createFileRoute("/api/public/domains/$projectId")({
       if (!z.string().uuid().safeParse(params.projectId).success) return json({ error: "Unknown marketplace" }, 404);
       try {
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-        const { data, error } = await supabaseAdmin.from("domain_listings").select("id,name,price_cents,renewal_price_cents,description,category,status,is_demo").eq("project_id", params.projectId).order("created_at");
-        if (error) throw error;
-        return json({ listings: data ?? [] });
+        const { publicDomainListings } = await import("@/lib/domain-listings.server");
+        // Draft marketplaces answer with an empty list: listings become public only when the project is published.
+        return json(await publicDomainListings(supabaseAdmin, params.projectId));
       } catch { return json({ error: "Could not load domains" }, 503); }
     },
     POST: async ({ request, params }) => {

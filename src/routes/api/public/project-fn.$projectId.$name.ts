@@ -476,13 +476,13 @@ export const Route = createFileRoute("/api/public/project-fn/$projectId/$name")(
                 const draft = adConfig.normalizeAdNetworks(i.networks);
                 const combined = adConfig.combineVerificationTags(String(i.verification ?? ""), draft);
                 const online = await import("@/lib/vibesave-ad-urls.server");
-                return json(await online.checkAdConfigurationOnlineDetailed({ networks: draft, verification: combined, adsTxt: String(i.adsTxt ?? ""), pageUrl: i.pageUrl }));
+                return json(await online.checkAdConfigurationOnlineDetailed({ networks: draft, verification: combined, adsTxt: String(i.adsTxt ?? ""), pageUrl: i.pageUrl, online: online.adOnlineChecksAllowed(projectId) }));
               }
               if (input.action === "tags-networks-save") {
                 if (limited(`${projectId}:${user.id}:ad-url-check`, 12)) return json({ error: "Too many ad checks. Wait a minute and try again." }, 429);
                 const online = await import("@/lib/vibesave-ad-urls.server");
                 // Only cards the owner changed can stop a save, so one stale card never blocks edits to the others.
-                const { networks: nextNetworks, otherVerification: nextOtherVerification, verification: combined, checks, blocker } = await online.prepareAdNetworkSave(networks, { networks: i.networks, verification: i.verification, adsTxt: typeof i.adsTxt === "string" ? i.adsTxt : adsTxt, pageUrl: i.pageUrl });
+                const { networks: nextNetworks, otherVerification: nextOtherVerification, verification: combined, checks, blocker } = await online.prepareAdNetworkSave(networks, { networks: i.networks, verification: i.verification, adsTxt: typeof i.adsTxt === "string" ? i.adsTxt : adsTxt, pageUrl: i.pageUrl, online: online.adOnlineChecksAllowed(projectId) });
                 if (blocker) return json({ error: `${blocker.network}: ${blocker.message} Nothing was saved.`, checks }, 422);
                 let html = ct.updateCustomTags(home.content, "verification", combined);
                 // Network snippets now run through AdPlacements, never as duplicate global scripts.

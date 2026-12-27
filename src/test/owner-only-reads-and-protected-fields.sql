@@ -57,12 +57,22 @@ BEGIN
   EXCEPTION WHEN raise_exception THEN
     IF SQLERRM <> 'This key field cannot be changed.' THEN RAISE; END IF;
   END;
+  -- The creation date of a key is fixed by the server.
+  BEGIN
+    UPDATE public.user_api_keys SET created_at = now() - interval '1 year' WHERE id = k;
+    RAISE EXCEPTION 'owner changed created_at';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM <> 'This key field cannot be changed.' THEN RAISE; END IF;
+  END;
   UPDATE public.user_api_keys SET name = 'Renamed' WHERE id = k;
   GET DIAGNOSTICS n = ROW_COUNT;
   IF n <> 1 THEN RAISE EXCEPTION 'owner cannot rename own key'; END IF;
   INSERT INTO public.user_api_keys(user_id, key_prefix, key_hash, last_used_at)
     VALUES(u, 'syn', 'synthetic-hash-2', now()) RETURNING last_used_at INTO ts;
   IF ts IS NOT NULL THEN RAISE EXCEPTION 'owner set last_used_at on insert'; END IF;
+  INSERT INTO public.user_api_keys(user_id, key_prefix, key_hash, created_at)
+    VALUES(u, 'syn', 'synthetic-hash-3', now() - interval '1 year') RETURNING created_at INTO ts;
+  IF ts < now() - interval '1 minute' THEN RAISE EXCEPTION 'owner backdated created_at on insert'; END IF;
   RESET ROLE;
 
   -- The server still records usage.

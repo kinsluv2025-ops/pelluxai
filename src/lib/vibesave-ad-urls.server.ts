@@ -134,13 +134,29 @@ type OnlineAdConfigurationInput = {
   verification: string;
   adsTxt: string;
   pageUrl?: unknown;
+  /** False keeps the check on the submitted text only: the server contacts no outside address. */
+  online?: boolean | undefined;
 };
+
+const ONLINE_AD_CHECK_PROJECTS = new Set(["4cbbd551-5c10-459f-816c-90bfaa1ef40a"]);
+
+/**
+ * Fetching the script addresses inside pasted ad code makes this server contact outside sites, so it is
+ * limited to VibeSave. Every other app's Admin gets the text-only checks and no outbound request.
+ */
+export function adOnlineChecksAllowed(projectId: string): boolean {
+  return ONLINE_AD_CHECK_PROJECTS.has(projectId);
+}
 
 export async function checkAdConfigurationOnlineDetailed(input: OnlineAdConfigurationInput): Promise<{
   checks: AdCheck[];
   formats: Record<string, AdFormat>;
 }> {
   const formats: Record<string, AdFormat> = {};
+  if (input.online === false) {
+    for (const network of input.networks) formats[network.id] = detectAdFormat(network.snippet);
+    return { checks: checkAdConfiguration({ ...input, formats }), formats };
+  }
   const urlChecks: AdCheck[] = [];
   let totalUrls = 0;
   await Promise.all(input.networks.map(async (network) => {
@@ -174,11 +190,11 @@ export async function checkAdConfigurationOnline(input: OnlineAdConfigurationInp
  */
 export async function prepareAdNetworkSave(
   saved: AdNetwork[],
-  input: { networks: unknown; verification: unknown; adsTxt: string; pageUrl?: unknown },
+  input: { networks: unknown; verification: unknown; adsTxt: string; pageUrl?: unknown; online?: boolean | undefined },
 ): Promise<{ networks: AdNetwork[]; otherVerification: string; verification: string; checks: AdCheck[]; blocker: AdCheck | undefined }> {
   const networks = normalizeAdNetworks(input.networks);
   const otherVerification = String(input.verification ?? "");
   const verification = combineVerificationTags(otherVerification, networks);
-  const checks = await checkAdConfigurationOnline({ networks, verification, adsTxt: input.adsTxt, pageUrl: input.pageUrl });
+  const checks = await checkAdConfigurationOnline({ networks, verification, adsTxt: input.adsTxt, pageUrl: input.pageUrl, online: input.online });
   return { networks, otherVerification, verification, checks, blocker: adSaveBlocker(checks, changedAdNetworkIds(saved, networks)) };
 }

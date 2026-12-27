@@ -624,6 +624,13 @@
       "when": 1798367404185,
       "tag": "0088_suspended_issuer_roles_and_free_fix_day",
       "breakpoints": true
+    },
+    {
+      "idx": 89,
+      "version": "7",
+      "when": 1798370447081,
+      "tag": "0089_pin_user_api_key_created_at",
+      "breakpoints": true
     }
   ]
 }
