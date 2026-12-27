@@ -1,19 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Database, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getProject, saveProjectFile } from "@/lib/app.functions";
-import {
-  disconnectSupabase,
-  finishSupabaseConnect,
-  getSupabaseOAuthStatus,
-  getSupabaseProjectConnection,
-  listSupabaseProjects,
-  startSupabaseConnect,
-} from "@/lib/supabase-oauth.functions";
 
 const MARK = "<!-- pellux-supabase -->";
 
@@ -41,122 +33,6 @@ export function SupabaseConnect({ projectId }: { projectId: string }) {
   const [key, setKey] = useState("");
   const [busy, setBusy] = useState(false);
   const [connected, setConnected] = useState(false);
-  const [signingIn, setSigningIn] = useState(false);
-  const [picked, setPicked] = useState("");
-
-  const account = useQuery({ queryKey: ["supabase-oauth", "status"], queryFn: () => getSupabaseOAuthStatus() });
-  const linked = Boolean(account.data?.connected);
-  const projects = useQuery({
-    queryKey: ["supabase-oauth", "projects"],
-    queryFn: () => listSupabaseProjects(),
-    enabled: linked,
-    retry: false,
-  });
-
-  const finishing = useRef(false);
-  const watcher = useRef<number | null>(null);
-  const stopWatching = useCallback(() => {
-    if (watcher.current !== null) window.clearInterval(watcher.current);
-    watcher.current = null;
-  }, []);
-
-  /** Picks up the one-time code the Supabase window left behind and finishes it as the signed-in account. */
-  const finish = useCallback(async () => {
-    if (finishing.current) return;
-    let pending: { code?: unknown; state?: unknown; at?: unknown } | null = null;
-    try {
-      const raw = localStorage.getItem("pellux-supabase-code");
-      if (!raw) return;
-      localStorage.removeItem("pellux-supabase-code");
-      pending = JSON.parse(raw) as { code?: unknown; state?: unknown; at?: unknown };
-    } catch {
-      return;
-    }
-    const { code, state, at } = pending ?? {};
-    if (typeof code !== "string" || typeof state !== "string" || typeof at !== "number" || Date.now() - at > 10 * 60_000) return;
-    finishing.current = true;
-    stopWatching();
-    setSigningIn(true);
-    try {
-      await finishSupabaseConnect({ data: { origin: window.location.origin, code, state } });
-      toast.success("Supabase connected");
-      await queryClient.invalidateQueries({ queryKey: ["supabase-oauth"] });
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Supabase connection failed");
-    } finally {
-      finishing.current = false;
-      setSigningIn(false);
-    }
-  }, [queryClient, stopWatching]);
-
-  useEffect(() => {
-    function onMessage(e: MessageEvent) {
-      if (e.origin !== window.location.origin) return;
-      const d = e.data as { type?: string; message?: string };
-      if (d?.type === "pellux-supabase-code") void finish();
-      else if (d?.type === "pellux-supabase-failed") {
-        stopWatching();
-        setSigningIn(false);
-        toast.error(d.message ?? "Supabase connection failed");
-      }
-    }
-    function onStorage(e: StorageEvent) {
-      if (e.key === "pellux-supabase-code" && e.newValue) void finish();
-    }
-    window.addEventListener("message", onMessage);
-    window.addEventListener("storage", onStorage);
-    void finish();
-    return () => {
-      window.removeEventListener("message", onMessage);
-      window.removeEventListener("storage", onStorage);
-      stopWatching();
-    };
-  }, [finish, stopWatching]);
-
-  async function signIn() {
-    if (signingIn) return;
-    const popup = window.open("about:blank", "pellux-supabase", "width=620,height=760");
-    setSigningIn(true);
-    try {
-      const { url: authorizeUrl } = await startSupabaseConnect({ data: { origin: window.location.origin } });
-      if (popup) {
-        popup.location.href = authorizeUrl;
-        stopWatching();
-        // A window closed without finishing must not leave the button stuck.
-        watcher.current = window.setInterval(() => {
-          if (!popup.closed) return;
-          stopWatching();
-          window.setTimeout(() => { if (!finishing.current) setSigningIn(false); }, 1500);
-        }, 500);
-      } else {
-        try { sessionStorage.setItem("pellux-supabase-return", window.location.pathname); } catch { /* storage blocked */ }
-        window.location.href = authorizeUrl;
-      }
-    } catch (e) {
-      popup?.close();
-      setSigningIn(false);
-      toast.error(e instanceof Error ? e.message : "Could not start Supabase connect.");
-    }
-  }
-
-  const signOut = useMutation({
-    mutationFn: () => disconnectSupabase(),
-    onSuccess: () => {
-      setPicked("");
-      toast.success("Supabase account disconnected");
-      void queryClient.invalidateQueries({ queryKey: ["supabase-oauth"] });
-    },
-  });
-
-  const fill = useMutation({
-    mutationFn: (ref: string) => getSupabaseProjectConnection({ data: { ref } }),
-    onSuccess: (res) => {
-      setUrl(res.url);
-      setKey(res.key);
-      toast.success("Project details filled in. Press Connect Supabase to save.");
-    },
-    onError: (e) => toast.error(e instanceof Error ? e.message : "Could not read that project."),
-  });
 
   useEffect(() => {
     void getProject({ data: { id: projectId } }).then((r) => {
@@ -207,57 +83,9 @@ export function SupabaseConnect({ projectId }: { projectId: string }) {
         )}
       </div>
       <p className="text-xs text-muted-foreground">
-        Paste your Supabase project URL and public key (Supabase → Project Settings → API), or sign in to
-        Supabase to pick a project. Pellux adds the
+        Paste your Supabase project URL and public key (Supabase → Project Settings → API). Pellux adds the
         connection to this project automatically, so your app can save data and sign people up.
       </p>
-      {account.data?.available && !linked && (
-        <div className="space-y-2 rounded-lg border border-border p-3">
-          <p className="text-xs text-muted-foreground">Sign in to Supabase and pick a project, with no keys to copy.</p>
-          <Button size="sm" variant="outline" onClick={signIn} disabled={signingIn}>
-            {signingIn && <Loader2 className="size-4 animate-spin" />}
-            Sign in to Supabase
-          </Button>
-        </div>
-      )}
-      {linked && (
-        <div className="space-y-2 rounded-lg border border-border p-3">
-          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
-            <p className="min-w-0 text-xs font-medium">Supabase account connected</p>
-            <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => signOut.mutate()} disabled={signOut.isPending}>
-              Disconnect account
-            </Button>
-          </div>
-          {projects.isLoading && <p className="text-xs text-muted-foreground">Loading your projects…</p>}
-          {projects.isError && (
-            <p role="alert" className="text-xs text-destructive">
-              {projects.error instanceof Error ? projects.error.message : "Could not load your Supabase projects."}
-            </p>
-          )}
-          {projects.data && projects.data.length === 0 && (
-            <p className="text-xs text-muted-foreground">This Supabase account has no projects yet.</p>
-          )}
-          {projects.data && projects.data.length > 0 && (
-            <select
-              aria-label="Supabase project"
-              className="h-9 w-full min-w-0 rounded-md border border-input bg-background px-2 text-sm"
-              value={picked}
-              disabled={fill.isPending}
-              onChange={(e) => {
-                setPicked(e.target.value);
-                if (e.target.value) fill.mutate(e.target.value);
-              }}
-            >
-              <option value="">Choose a project…</option>
-              {projects.data.map((p) => (
-                <option key={p.ref} value={p.ref}>
-                  {p.name}{p.region ? ` (${p.region})` : ""}
-                </option>
-              ))}
-            </select>
-          )}
-        </div>
-      )}
       <Input aria-label="Supabase URL" placeholder="https://abcd.supabase.co" value={url} onChange={(e) => setUrl(e.target.value)} />
       <Input aria-label="Supabase public key" placeholder="anon / publishable key" value={key} onChange={(e) => setKey(e.target.value)} />
       <Button size="sm" onClick={connect} disabled={busy}>
