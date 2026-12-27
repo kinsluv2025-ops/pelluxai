@@ -23,11 +23,6 @@ export function publishSubdomain(host: string): string | null {
   return m?.[1] && m[1] !== "www" ? m[1] : null;
 }
 
-/** Where a visit to the bare publish domain (pelluxai.app / www.pelluxai.app) is sent: the main site. */
-export function publishDomainRedirect(host: string, pathAndSearch: string): string | null {
-  return /^(www\.)?pelluxai\.app$/.test(host.toLowerCase()) ? `${SITE_URL}${pathAndSearch}` : null;
-}
-
 /** Returns a safe base for payment redirects: only our own sites are allowed. */
 export function safeReturnBase(returnUrl: string | undefined): string {
   if (!returnUrl) return SITE_URL;

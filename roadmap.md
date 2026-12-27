@@ -668,3 +668,8 @@
 ## Safe Supabase management
 - [x] Add visible account disconnect and project picker controls in Projects and Integrations, plus confirmed disconnect and selection on the picker. Existing different backends remain protected; no migration or destructive disconnect.
 - [x] 39 tests and isolated signed-in 390px/1280px checks pass: cancel, failed/successful disconnect, picker navigation, protected backend, explicit saving and no overflow. Build OK; independent review clean. All connection writes intercepted; no live account or project changed.
+
+## Primary-domain redirect loop
+- [x] Remove only the app-level pelluxai.app → pelluxai.com redirect and its obsolete helper. Preserve custom-project forwarding; no DNS, Cloudflare, primary-domain setting or new redirect changes.
+- [x] 29 focused tests pass, including primary-host root/build requests reaching the page handler; preview home and signed-in Projects return 200 in Chromium with a temporary test account. Build OK; independent review clean.
+- [ ] Publish the app-code fix, then verify production pelluxai.app and /build stay on .app. Production still serves the old reverse redirect; hosting's .com → .app redirect remains unchanged.
