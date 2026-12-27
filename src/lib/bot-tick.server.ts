@@ -333,6 +333,9 @@ async function saveTracked(db: any, scope: Scope, before: Tracked[], after: Trac
   return merged;
 }
 
+/** Reasons that belong to one side of the order book only, so the other side may still be tradable. */
+const ACTIVE_SIDE_BLOCKS = new Set(["nearest_order_is_your_own", "nearest_order_too_far", "no_orders_to_trade_against", "nearest_order_too_small", "price_outside_safe_range"]);
+
 /**
  * One optional active trade: an immediate-or-cancel order at the nearest price another trader is offering.
  * The spend is written down before the order is sent, so a run that dies half-way can never spend it twice.
@@ -345,8 +348,10 @@ async function runActiveTrade(db: any, lb: Lb, scope: Scope, cfg: any, o: { symb
   const remaining = () => Math.ceil((activeTradeSeconds(cfg) * 1000 - (o.now - state.last_at)) / 1000);
   if (remaining() > 0) return note({ skipped: "waiting_for_interval", remainingSeconds: remaining() });
   const want: Side = state.last_side === "buy" ? "sell" : "buy";
-  const side: Side | null = o.sides[want] ? want : o.sides[want === "buy" ? "sell" : "buy"] ? (want === "buy" ? "sell" : "buy") : null;
-  if (!side) return note({ skipped: "signal_and_follow_coin_disagree" });
+  const flip: Side = want === "buy" ? "sell" : "buy";
+  const first: Side | null = o.sides[want] ? want : o.sides[flip] ? flip : null;
+  if (!first) return note({ skipped: "signal_and_follow_coin_disagree" });
+  let side: Side = first;
   // Failed reads never overwrite the spend state: another run may already have reserved a trade.
   const waited = (r: Record<string, unknown>) => note({ side, ...r });
   const depth = await lb.lbankDepth(o.symbol, 5);
@@ -359,7 +364,15 @@ async function runActiveTrade(db: any, lb: Lb, scope: Scope, cfg: any, o: { symb
   if (!fresh || fresh.error) return note({ side, skipped: "could_not_record_limit" });
   if (typeof fresh.data?.config_value === "string") state = parseActiveState(fresh.data.config_value, o.now);
   if (remaining() > 0) return note({ skipped: "waiting_for_interval", remainingSeconds: remaining() });
-  const plan = planActiveTrade({ side, price: o.price, depth, own, cfg, spent: state.spent });
+  let plan = planActiveTrade({ side, price: o.price, depth, own, cfg, spent: state.spent });
+  // When the book itself blocks this side, the other side gets one look in the same check. Still one
+  // order at most, and the same own-order, distance and limit rules decide it.
+  const other: Side = first === "buy" ? "sell" : "buy";
+  if ("skipped" in plan && ACTIVE_SIDE_BLOCKS.has(plan.skipped) && o.sides[other]) {
+    const second = planActiveTrade({ side: other, price: o.price, depth, own, cfg, spent: state.spent });
+    if ("skipped" in second) return note({ side: first, skipped: plan.skipped, other: { side: other, skipped: second.skipped } });
+    side = other; plan = second;
+  }
   if ("skipped" in plan) return waited(plan);
   const saved = await db.rpc("reserve_project_active_trade_seconds", {
     _project_id: scope.project_id, _account_id: scope.account_id, _notional: plan.notional,

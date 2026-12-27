@@ -653,3 +653,8 @@
 - [x] Show off/stopped/waiting/failed status honestly; persist missing failed and skipped checks without sending trades.
 - [x] Saved restore point 25 and synced the Giftedone card (hash verified); 85 trading tests and rollback-only reservation/access tests pass, with no real settings or orders changed. Phone/desktop card checks and build pass; independent review clean.
 - [ ] Publication and owner-signed-in real active trading remain owner actions; do not enable, start, stop, place or cancel.
+
+## Giftedone active trades try the other side (27 Dec)
+- [x] When the chosen side is blocked by the account's own order, distance, size, safe range or an empty book, check the opposite side once in the same run; still one order at most, own-order and limit rules unchanged. Read failures and a used-up daily limit never switch sides.
+- [x] Status reports both sides' reasons; restore point 26 saved and the Giftedone card synced (hash matches template). 72 trading tests, phone/desktop card checks and build pass. No live settings, orders or bot state changed; Ghdtrade 2 untouched.
+- [ ] Publish Pellux AI so the running bot uses the new rule.

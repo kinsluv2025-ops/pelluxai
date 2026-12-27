@@ -466,11 +466,36 @@ describe("optional active trades against other traders' orders", () => {
     expect(planActiveTrade({ side: "buy", price: 0.000001, depth, own: { buy: [], sell: [0.00000102] }, cfg, spent: 0 }).price).toBe("0.00000101");
   });
 
-  it("sends nothing when its own order is the nearest one, and still places the usual orders", async () => {
-    const w = book(world(), { own: { buy: [], sell: [0.00000101] } });
+  it("sends nothing when its own orders are nearest on both sides, and still places the usual orders", async () => {
+    const w = book(world(), { own: { buy: [0.00000099], sell: [0.00000101] } });
     const r = await runTick(w.db, w.lb, scope, { ...running, ...on }, false, NOW);
     expect(types(w)).toEqual(["buy", "sell"]);
-    expect(r.active.skipped).toBe("nearest_order_is_your_own");
+    expect(r.active).toMatchObject({ side: "buy", skipped: "nearest_order_is_your_own", other: { side: "sell", skipped: "nearest_order_is_your_own" } });
+    expect(w.saved.active_trade_state).toBeUndefined();
+  });
+
+  it("tries the other side when its own order blocks the first side, sending one order only", async () => {
+    const w = book(world(), { own: { buy: [], sell: [0.00000101] } });
+    const r = await runTick(w.db, w.lb, scope, { ...running, ...on }, false, NOW);
+    expect(types(w)).toEqual(["sell_ioc", "buy", "sell"]);
+    expect(w.orders[0]).toEqual({ symbol: "ghd_usdt", type: "sell_ioc", price: "0.00000099", amount: "3000000" });
+    expect(r.active.side).toBe("sell");
+    expect(JSON.parse(w.saved.active_trade_state).last_side).toBe("sell");
+  });
+
+  it("tries the other side when the first side is outside the chosen distance", async () => {
+    const far = { asks: [["0.00000103", "9000000"]], bids: [["0.00000099", "9000000"]] };
+    const w = book(world(), { d: far });
+    await runTick(w.db, w.lb, scope, { ...running, ...on }, false, NOW);
+    expect(types(w)).toEqual(["sell_ioc", "buy", "sell"]);
+  });
+
+  it("does not try the other side when the daily limit is used up", async () => {
+    const spent = book(world());
+    const a = await runTick(spent.db, spent.lb, scope, { ...running, ...on, active_trade_state: JSON.stringify({ day: new Date(NOW).toISOString().slice(0, 10), spent: 20, last_at: 0, last_side: "" }) }, false, NOW);
+    expect(a.active.skipped).toBe("daily_limit_reached");
+    expect(a.active.other).toBeUndefined();
+    expect(types(spent)).toEqual(["buy", "sell"]);
   });
 
   it("sends nothing when the account's open orders or the order book cannot be read", async () => {

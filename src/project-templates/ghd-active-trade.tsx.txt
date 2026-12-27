@@ -33,6 +33,11 @@ function checkStatus(c: Record<string, string>, running: boolean) {
   let result;
   try { result = JSON.parse(c.active_trade_last || "null"); } catch { result = null; }
   if (result?.skipped === "waiting_for_interval") return `Waiting for your interval: ${Number(result.remainingSeconds) || 0} seconds remained at the last check. Checks run once per minute.`;
+  if (result?.skipped && result.other?.skipped && (result.side === "buy" || result.side === "sell")) {
+    const why = (key: string) => reasons[key] || `Skipped: ${key}`;
+    const second = result.side === "buy" ? "Sell" : "Buy";
+    return `No active trade sent — both sides were checked. ${result.side === "buy" ? "Buy" : "Sell"}: ${why(result.skipped)} ${second}: ${why(String(result.other.skipped))}`;
+  }
   if (result?.skipped) return reasons[result.skipped] || `Skipped: ${result.skipped}`;
   if (result?.ok === true) return `LBank accepted an active ${result.side} order. Check Filled Volume for confirmed trades.`;
   if (result?.ok === false) return `LBank did not confirm the active ${result.side} order: ${result.msg || `error ${result.code ?? "unknown"}`}. The reserved amount remains counted toward today's limit.`;
@@ -103,7 +108,7 @@ export default function ActiveTradeCard() {
         <div className="min-w-0"><Label htmlFor="active-distance">Maximum distance from market %</Label><Input id="active-distance" className="w-full min-w-0" type="number" min="0.05" max="5" step="0.01" value={values.active_trade_max_distance_pct} onChange={e => change("active_trade_max_distance_pct", e.target.value)} disabled={!loaded || busy || values.active_trade_enabled !== "true"} /></div>
       </div>
       <p className="text-xs text-muted-foreground">No fixed upper daily limit. The bot checks once per minute: intervals below 60 seconds do not make checks run faster. Existing minute settings are converted to seconds without changing their duration.</p>
-      <p className="text-xs text-muted-foreground">One immediate-or-cancel order at the nearest price, alternating buy and sell when your signals allow. Unfilled amounts do not stay in the order book. Skips if your own order could be matched, or all your open orders cannot be checked. Available balance, LBank minimums and fees still apply; no guarantee of fills or profit.</p>
+      <p className="text-xs text-muted-foreground">One immediate-or-cancel order at the nearest price, alternating buy and sell when your signals allow. If one side is blocked by your own order or is outside your distance, the other side is checked in the same run — still one order at most. Unfilled amounts do not stay in the order book. Skips if your own order could be matched, or all your open orders cannot be checked. Available balance, LBank minimums and fees still apply; no guarantee of fills or profit.</p>
       <p className="text-xs text-muted-foreground">The daily limit counts submitted buy and sell amounts together, even rejected or unfilled attempts. Resets at midnight UTC; fees are additional. Your booking orders continue separately and are not included in this limit. Filled Volume counts confirmed LBank trades only.</p>
       <p className="text-sm break-words" data-testid="active-trade-last">{last}</p>
       {message && <p role="status" className="text-sm break-words">{message}</p>}
