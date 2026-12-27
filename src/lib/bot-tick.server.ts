@@ -189,6 +189,8 @@ export function planActiveTrade(o: { side: Side; price: number; depth: { asks: [
   if (mine) return { skipped: "nearest_order_is_your_own" };
   // A hair of slack so an order exactly at the limit is not lost to rounding.
   if (Math.abs(p - o.price) / o.price * 100 > Number(o.cfg["active_trade_max_distance_pct"]) + 1e-9) return { skipped: "nearest_order_too_far" };
+  const safe = priceRange(o.price, o.cfg);
+  if ((safe.lo > 0 && p < safe.lo) || (safe.hi > 0 && p > safe.hi)) return { skipped: "price_outside_safe_range" };
   const budget = Math.min(Number(o.cfg["active_trade_max_usdt"]), Number(o.cfg["active_trade_daily_usdt"]) - o.spent);
   if (!(budget >= ACTIVE_MIN_USDT)) return { skipped: "daily_limit_reached" };
   const amount = Math.floor(Math.min(q, budget / p));
@@ -337,8 +339,8 @@ async function runActiveTrade(db: any, lb: Lb, scope: Scope, cfg: any, o: { symb
   const want: Side = state.last_side === "buy" ? "sell" : "buy";
   const side: Side | null = o.sides[want] ? want : o.sides[want === "buy" ? "sell" : "buy"] ? (want === "buy" ? "sell" : "buy") : null;
   if (!side) return note({ skipped: "signal_and_follow_coin_disagree" });
-  // Checking the book starts the wait again, so a quiet market is read once per wait, not every minute.
-  const waited = (r: Record<string, unknown>) => { o.patch["active_trade_state"] = JSON.stringify({ ...state, last_at: o.now }); return note({ side, ...r }); };
+  // Failed reads never overwrite the spend state: another run may already have reserved a trade.
+  const waited = (r: Record<string, unknown>) => note({ side, ...r });
   const depth = await lb.lbankDepth(o.symbol, 5);
   if (!depth) return waited({ skipped: "order_book_unavailable" });
   let own: { buy: number[]; sell: number[] } | null = null;
@@ -351,9 +353,11 @@ async function runActiveTrade(db: any, lb: Lb, scope: Scope, cfg: any, o: { symb
   if (o.now - state.last_at < Number(cfg.active_trade_every_min) * MINUTE - 5_000) return null;
   const plan = planActiveTrade({ side, price: o.price, depth, own, cfg, spent: state.spent });
   if ("skipped" in plan) return waited(plan);
-  const reserved: ActiveState = { day: state.day, spent: state.spent + plan.notional, last_at: o.now, last_side: side };
-  const saved = await db.from("project_fn_config").upsert([{ ...scope, config_key: "active_trade_state", config_value: JSON.stringify(reserved), updated_at: new Date(o.now).toISOString() }], { onConflict: "project_id,account_id,config_key" });
-  if (!saved || saved.error) return note({ side, skipped: "could_not_record_limit" });
+  const saved = await db.rpc("reserve_project_active_trade", {
+    _project_id: scope.project_id, _account_id: scope.account_id, _notional: plan.notional,
+    _daily_limit: Number(cfg.active_trade_daily_usdt), _every_min: Number(cfg.active_trade_every_min), _now_ms: o.now, _side: side,
+  });
+  if (!saved || saved.error || saved.data !== true) return note({ side, skipped: "could_not_record_limit" });
   let r: any;
   try {
     r = await lb.lbankSignedPost("/v2/supplement/create_order.do", cfg.lbank_api_key, cfg.lbank_secret_key, {

@@ -418,7 +418,14 @@ describe("optional independently varied order ranges", () => {
 describe("optional active trades against other traders' orders", () => {
   const on = { active_trade_enabled: "true", active_trade_max_usdt: "5", active_trade_daily_usdt: "20", active_trade_every_min: "5", active_trade_max_distance_pct: "1" };
   const depth = { asks: [["0.00000101", "9000000"], ["0.00000102", "5000000"]], bids: [["0.00000099", "3000000"], ["0.00000098", "5000000"]] };
-  const book = (w, { d = depth, own = { buy: [], sell: [] } } = {}) => { w.lb.lbankDepth = async () => d; w.lb.lbankOpenOrderPrices = async () => own; return w; };
+  const book = (w, { d = depth, own = { buy: [], sell: [] } } = {}) => {
+    w.lb.lbankDepth = async () => d; w.lb.lbankOpenOrderPrices = async () => own;
+    w.db.rpc = async (name, args) => {
+      if (name === "reserve_project_active_trade") w.saved.active_trade_state = JSON.stringify({ day: new Date(args._now_ms).toISOString().slice(0, 10), spent: args._notional, last_at: args._now_ms, last_side: args._side });
+      return { data: true };
+    };
+    return w;
+  };
   const types = (w) => w.orders.map((o) => o.type);
 
   it("is off unless the owner switches it on", async () => {
@@ -498,8 +505,7 @@ describe("optional active trades against other traders' orders", () => {
 
   it("sends nothing when the spend cannot be written down first", async () => {
     const w = book(world());
-    const from = w.db.from;
-    w.db.from = (table) => ({ ...from(table), upsert: async (rows) => (rows.some((r) => r.config_key === "active_trade_state") ? { error: { message: "down" } } : from(table).upsert(rows)) });
+    w.db.rpc = async (name) => name === "reserve_project_active_trade" ? { error: { message: "down" } } : { data: true };
     const r = await runTick(w.db, w.lb, scope, { ...running, ...on }, false, NOW);
     expect(types(w)).toEqual(["buy", "sell"]);
     expect(r.active.skipped).toBe("could_not_record_limit");
@@ -544,5 +550,11 @@ describe("optional active trades against other traders' orders", () => {
     const r = await runTick(w.db, w.lb, scope, { ...running, ...on, active_trade_max_usdt: "" }, false, NOW);
     expect(r.active.skipped).toBe("invalid_active_trade_settings");
     expect(types(w)).toEqual(["buy", "sell"]);
+  });
+});
+
+describe("active trades keep manual safe price bounds", () => {
+  it("refuses an external order outside the owner's safe range", () => {
+    expect(planActiveTrade({ side: "buy", price: 1, depth: { asks: [["1.01", "10"]], bids: [] }, own: { buy: [], sell: [] }, cfg: { min_price: "0.99", max_price: "1.005", active_trade_max_usdt: "5", active_trade_daily_usdt: "20", active_trade_max_distance_pct: "2" }, spent: 0 })).toEqual({ skipped: "price_outside_safe_range" });
   });
 });

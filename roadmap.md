@@ -636,3 +636,10 @@
 - [x] Correct the Filled Volume card's loading/error/empty states and reject legacy accepted-order totals; restore point 23 saved, tested template matches saved card by hash. Owner-set percentages and live settings unchanged; Ghdtrade 2 untouched.
 - [x] 56 fill/trading tests pass, rolled-back real-database aggregation and access checks pass with no test leftovers, phone/desktop card checks pass, build OK and code review clean. Read-only LBank history returned 2,345 account fills; reconciliation found no attributable tracked-bot fills, placed/cancelled no orders and verified live settings unchanged. Previously closed untracked orders cannot be reconstructed.
 - [ ] Publish Pellux AI to activate confirmed-fill reporting, then the owner signs in and refreshes Filled Volume in Giftedone Admin. The live published server and owner's signed-in session remain unverified; the updated card refuses old totals until publication.
+
+## Giftedone bookings and active trades (26 Dec)
+- [x] Remove the 1% auto-band floor and stop the moving auto-range flattening owner-selected spread ranges; manual safe bounds stay enforced.
+- [x] Add optional active IOC buy/sell with owner-entered per-trade/daily USDT caps, wait time, price distance, account-wide open-order checks and fail-closed spend reservation; off by default, no live settings changed.
+- [ ] Add the Admin card to Ghdtrade one with a restore point; keep Ghdtrade 2 untouched.
+- [ ] Verify trading rules, account open-order pagination, Admin phone/desktop controls, build and independent review.
+- [ ] Publish Pellux AI and owner enables active trades after choosing limits; no live orders will be placed by this task.

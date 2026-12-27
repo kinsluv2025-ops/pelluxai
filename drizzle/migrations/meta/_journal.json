@@ -603,6 +603,13 @@
       "when": 1798285192822,
       "tag": "0085_confirmed_bot_fills",
       "breakpoints": true
+    },
+    {
+      "idx": 86,
+      "version": "7",
+      "when": 1798364735058,
+      "tag": "0086_reserve_active_trade_limits",
+      "breakpoints": true
     }
   ]
 }
