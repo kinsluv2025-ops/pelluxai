@@ -687,8 +687,7 @@ export const Route = createFileRoute("/api/public/project-fn/$projectId/$name")(
             }
             if (action === "set-active-trade") {
               const vals = input.config ?? {};
-              if (Object.keys(vals).some(k => !bt.ACTIVE_TRADE_KEYS.has(k)) || [...bt.ACTIVE_TRADE_KEYS].some(k => vals[k] === undefined)) return json({ error: "Send only the complete active trade settings." }, 400);
-              const activeError = bt.validateActiveTrade(vals);
+              const activeError = bt.validateActiveTradeSubmission(vals);
               if (activeError) return json({ error: activeError }, 400);
               await setCfg(vals);
               return json({ ok: true });

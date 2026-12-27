@@ -643,3 +643,9 @@
 - [x] Added the Admin card to Ghdtrade one with restore point 24; saved card and template hashes match; Ghdtrade 2 untouched.
 - [x] 80 related trading tests pass, rollback-only real database reservation/cooldown/daily-reset/access checks pass with no leftovers, and phone/desktop Admin controls pass with isolated no-trading reads/saves; build OK and independent review clean.
 - [ ] Publish Pellux AI and owner enables active trades after choosing limits; no live orders will be placed by this task.
+
+## Giftedone active trade limits and status (27 Dec)
+- [ ] Remove the daily 100,000 cap end-to-end; use seconds while preserving old minute settings and live configuration.
+- [ ] Show off/stopped/waiting/failed status honestly; persist missing failed and skipped checks without sending trades.
+- [ ] Sync the saved Giftedone card after a restore point; test trading rules, database reservation, and phone/desktop controls without live trading.
+- [ ] Publication and owner-signed-in real active trading remain owner actions; do not enable, start, stop, place or cancel.

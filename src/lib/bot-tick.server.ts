@@ -139,7 +139,15 @@ export function validateOrderRanges(cfg: Cfg): string | null {
   return null;
 }
 
-export const ACTIVE_TRADE_KEYS = new Set(["active_trade_enabled", "active_trade_max_usdt", "active_trade_daily_usdt", "active_trade_every_min", "active_trade_max_distance_pct"]);
+export const ACTIVE_TRADE_KEYS = new Set(["active_trade_enabled", "active_trade_max_usdt", "active_trade_daily_usdt", "active_trade_every_sec", "active_trade_every_min", "active_trade_max_distance_pct"]);
+/** Old saved settings retain their duration until the owner explicitly saves seconds. */
+export const activeTradeSeconds = (cfg: Cfg): number => cfg["active_trade_every_sec"] !== undefined ? Number(cfg["active_trade_every_sec"]) : Number(cfg["active_trade_every_min"]) * 60;
+
+export function validateActiveTradeSubmission(cfg: Cfg): string | null {
+  const required = ["active_trade_enabled", "active_trade_max_usdt", "active_trade_daily_usdt", "active_trade_max_distance_pct"];
+  if (Object.keys(cfg).some(k => !ACTIVE_TRADE_KEYS.has(k)) || required.some(k => cfg[k] === undefined) || (cfg["active_trade_every_sec"] === undefined) === (cfg["active_trade_every_min"] === undefined)) return "Send only the complete active trade settings, with one interval unit.";
+  return validateActiveTrade(cfg);
+}
 /** Smallest trade worth sending; LBank refuses dust orders anyway. */
 const ACTIVE_MIN_USDT = 1;
 
@@ -149,10 +157,10 @@ export function validateActiveTrade(cfg: Cfg): string | null {
   if (on !== undefined && on !== "true" && on !== "false") return "The active trade switch must be true or false.";
   if (on !== "true") return null;
   const per = Number(cfg["active_trade_max_usdt"]), daily = Number(cfg["active_trade_daily_usdt"]);
-  const every = Number(cfg["active_trade_every_min"]), far = Number(cfg["active_trade_max_distance_pct"]);
+  const every = activeTradeSeconds(cfg), far = Number(cfg["active_trade_max_distance_pct"]);
   if (!Number.isFinite(per) || per < ACTIVE_MIN_USDT || per > 1000) return "Maximum per trade must be 1–1000 USDT.";
-  if (!Number.isFinite(daily) || daily < per || daily > 100000) return "Daily limit must be at least the per-trade maximum and no more than 100000 USDT.";
-  if (!Number.isSafeInteger(every) || every < 1 || every > 1440) return "Minutes between trades must be a whole number from 1 to 1440.";
+  if (!Number.isFinite(daily) || daily < per) return "Daily limit must be a finite amount at least as large as the per-trade maximum.";
+  if (!Number.isSafeInteger(every) || every < 1 || every > 86400 || (cfg["active_trade_every_sec"] === undefined && !Number.isSafeInteger(Number(cfg["active_trade_every_min"])))) return "Seconds between trades must be a whole number from 1 to 86400.";
   if (!Number.isFinite(far) || far < 0.05 || far > 5) return "Maximum distance from the market price must be 0.05–5%.";
   return null;
 }
@@ -334,8 +342,8 @@ async function runActiveTrade(db: any, lb: Lb, scope: Scope, cfg: any, o: { symb
   const note = (r: Record<string, unknown>) => { o.patch["active_trade_last"] = JSON.stringify({ at: o.now, ...r }).slice(0, 480); return r; };
   if (validateActiveTrade(cfg)) return note({ skipped: "invalid_active_trade_settings" });
   let state = parseActiveState(cfg.active_trade_state, o.now);
-  // Five seconds of slack so a run that starts a moment early still counts as "a minute later".
-  if (o.now - state.last_at < Number(cfg.active_trade_every_min) * MINUTE - 5_000) return null;
+  const remaining = () => Math.ceil((activeTradeSeconds(cfg) * 1000 - (o.now - state.last_at)) / 1000);
+  if (remaining() > 0) return note({ skipped: "waiting_for_interval", remainingSeconds: remaining() });
   const want: Side = state.last_side === "buy" ? "sell" : "buy";
   const side: Side | null = o.sides[want] ? want : o.sides[want === "buy" ? "sell" : "buy"] ? (want === "buy" ? "sell" : "buy") : null;
   if (!side) return note({ skipped: "signal_and_follow_coin_disagree" });
@@ -350,12 +358,12 @@ async function runActiveTrade(db: any, lb: Lb, scope: Scope, cfg: any, o: { symb
   const fresh = await db.from("project_fn_config").select("config_value").match({ ...scope, config_key: "active_trade_state" }).maybeSingle();
   if (!fresh || fresh.error) return note({ side, skipped: "could_not_record_limit" });
   if (typeof fresh.data?.config_value === "string") state = parseActiveState(fresh.data.config_value, o.now);
-  if (o.now - state.last_at < Number(cfg.active_trade_every_min) * MINUTE - 5_000) return null;
+  if (remaining() > 0) return note({ skipped: "waiting_for_interval", remainingSeconds: remaining() });
   const plan = planActiveTrade({ side, price: o.price, depth, own, cfg, spent: state.spent });
   if ("skipped" in plan) return waited(plan);
-  const saved = await db.rpc("reserve_project_active_trade", {
+  const saved = await db.rpc("reserve_project_active_trade_seconds", {
     _project_id: scope.project_id, _account_id: scope.account_id, _notional: plan.notional,
-    _daily_limit: Number(cfg.active_trade_daily_usdt), _every_min: Number(cfg.active_trade_every_min), _now_ms: o.now, _side: side,
+    _daily_limit: Number(cfg.active_trade_daily_usdt), _every_sec: activeTradeSeconds(cfg), _now_ms: o.now, _side: side,
   });
   if (!saved || saved.error || saved.data !== true) return note({ side, skipped: "could_not_record_limit" });
   let r: any;
@@ -380,10 +388,15 @@ const claim = async (db: any, scope: Scope) => {
 };
 
 export async function runTick(db: any, lb: Lb, scope: Scope, cfg: any, dryRun: boolean, now = Date.now()) {
-  if (cfg.is_running !== "true") return { results: [{ skipped: "bot_not_running" }] };
-  if (cfg.live_trading_enabled === "false") return { results: [{ skipped: "live_trading_disabled" }] };
-  if (!(cfg.lbank_api_key && cfg.lbank_secret_key)) return { results: [{ skipped: "missing_api_keys" }] };
-  if (validateOrderRanges(cfg)) return { results: [{ skipped: "invalid_order_ranges" }] };
+  const skip = async (reason: string) => {
+    const active = !dryRun && cfg.active_trade_enabled === "true" ? { at: now, skipped: reason } : null;
+    if (active) await saveCfg(db, scope, { active_trade_last: JSON.stringify(active) });
+    return { results: [{ skipped: reason }], ...(active ? { active } : {}) };
+  };
+  if (cfg.is_running !== "true") return skip("bot_not_running");
+  if (cfg.live_trading_enabled === "false") return skip("live_trading_disabled");
+  if (!(cfg.lbank_api_key && cfg.lbank_secret_key)) return skip("missing_api_keys");
+  if (validateOrderRanges(cfg)) return skip("invalid_order_ranges");
   // Only one real trading step per account per minute, no matter how many callers fire at once.
   if (!dryRun && !(await claim(db, scope))) return { results: [{ skipped: "already_ran_this_minute" }] };
 
@@ -412,6 +425,7 @@ export async function runTick(db: any, lb: Lb, scope: Scope, cfg: any, dryRun: b
   const qty = orderQty(cfg);
   if (!price || !(qty > 0)) {
     const results = [{ skipped: !price ? "no_price" : "no_qty", symbol }];
+    if (!dryRun && cfg.active_trade_enabled === "true") patch["active_trade_last"] = JSON.stringify({ at: now, skipped: !price ? "no_price" : "no_qty" });
     await finish({ price, results });
     return { results };
   }
@@ -424,6 +438,7 @@ export async function runTick(db: any, lb: Lb, scope: Scope, cfg: any, dryRun: b
   } else if ((range.lo > 0 && price < range.lo) || (range.hi > 0 && price > range.hi)) {
     // Never quote at a clamped price when the market has left the owner's safe range.
     const results = [{ skipped: "price_outside_safe_range", symbol }];
+    if (!dryRun && cfg.active_trade_enabled === "true") patch["active_trade_last"] = JSON.stringify({ at: now, skipped: "price_outside_safe_range" });
     await finish({ price, results });
     return { symbol, price, results };
   }
@@ -459,7 +474,7 @@ export async function runTick(db: any, lb: Lb, scope: Scope, cfg: any, dryRun: b
   let active: Record<string, unknown> | null = null;
   if (!dryRun) {
     try { active = await runActiveTrade(db, lb, scope, cfg, { symbol, price, sides, now, patch }); }
-    catch { active = { skipped: "active_trade_failed" }; }
+    catch { active = { at: now, skipped: "active_trade_failed" }; patch["active_trade_last"] = JSON.stringify(active); }
     const a: any = active;
     // Tracked like any other bot order: its fills count as bot volume, and a leftover would be cancelled.
     if (a?.ok === true && typeof a.orderId === "string" && a.orderId) tracked.push({ id: a.orderId, s: symbol, t: a.side, p: String(a.price), at: now });

@@ -2325,6 +2325,18 @@ export type Database = {
         }
         Returns: boolean
       }
+      reserve_project_active_trade_seconds: {
+        Args: {
+          _account_id: string
+          _daily_limit: number
+          _every_sec: number
+          _notional: number
+          _now_ms: number
+          _project_id: string
+          _side: string
+        }
+        Returns: boolean
+      }
       reverse_credit_purchase: {
         Args: { _fraction: number; _session_id: string }
         Returns: number

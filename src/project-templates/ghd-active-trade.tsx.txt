@@ -6,7 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
-const empty = { active_trade_enabled: "false", active_trade_max_usdt: "", active_trade_daily_usdt: "", active_trade_every_min: "", active_trade_max_distance_pct: "" };
+const empty = { active_trade_enabled: "false", active_trade_max_usdt: "", active_trade_daily_usdt: "", active_trade_every_sec: "", active_trade_max_distance_pct: "" };
 const reasons: Record<string, string> = {
   invalid_active_trade_settings: "Set valid limits before enabling active trades.",
   signal_and_follow_coin_disagree: "Your signal and Follow Coin settings do not allow either side.",
@@ -20,7 +20,25 @@ const reasons: Record<string, string> = {
   daily_limit_reached: "Your daily active trade limit has been reached. Resets at midnight UTC.",
   could_not_record_limit: "Could not record the spend limit. No active trade sent.",
   active_trade_failed: "Could not complete the active trade check. Review Trading Activity.",
+  bot_not_running: "The bot is stopped. No active trades are being checked.",
+  live_trading_disabled: "Live trading is disabled. No active trade sent.",
+  missing_api_keys: "Save your LBank key and secret before active trades can be checked.",
+  invalid_order_ranges: "Correct the booking order ranges before active trades can be checked.",
+  no_price: "Could not read the market price. No active trade sent.",
+  no_qty: "Set a valid booking order quantity before active trades can be checked.",
 };
+
+function checkStatus(c: Record<string, string>, running: boolean) {
+  if (c.active_trade_enabled !== "true") return "Active trades are off. Enable and save your limits to allow checks.";
+  if (!running) return reasons.bot_not_running;
+  let result;
+  try { result = JSON.parse(c.active_trade_last || "null"); } catch { result = null; }
+  if (result?.skipped === "waiting_for_interval") return `Waiting for your interval: ${Number(result.remainingSeconds) || 0} seconds remained at the last check. Checks run once per minute.`;
+  if (result?.skipped) return reasons[result.skipped] || `Skipped: ${result.skipped}`;
+  if (result?.ok === true) return `LBank accepted an active ${result.side} order. Check Filled Volume for confirmed trades.`;
+  if (result?.ok === false) return `LBank did not confirm the active ${result.side} order: ${result.msg || `error ${result.code ?? "unknown"}`}. The reserved amount remains counted toward today's limit.`;
+  return "Active trades are enabled. Waiting for the next scheduled bot check. Use Reload active trades to see its result.";
+}
 
 export default function ActiveTradeCard() {
   const [values, setValues] = useState(empty);
@@ -29,30 +47,28 @@ export default function ActiveTradeCard() {
   const [dirty, setDirty] = useState(false);
   const [running, setRunning] = useState(false);
   const [message, setMessage] = useState("");
-  const [last, setLast] = useState("No active trade check recorded yet.");
+  const [last, setLast] = useState("Loading active trade status…");
   const load = async () => {
     setBusy(true); setLoaded(false); setMessage("");
     try {
       const { data, error } = await supabase.functions.invoke("bot-control", { body: { action: "get-config" } });
       if (error || !data?.config) throw new Error("Could not load active trade settings. Retry before saving.");
       const c = data.config;
-      setValues(Object.fromEntries(Object.entries(empty).map(([key, fallback]) => [key, c[key] ?? fallback])) as typeof empty);
+      setValues(Object.fromEntries(Object.entries(empty).map(([key, fallback]) => [key, key === "active_trade_every_sec" ? (c[key] ?? (c.active_trade_every_min !== undefined ? String(Number(c.active_trade_every_min) * 60) : fallback)) : (c[key] ?? fallback)])) as typeof empty);
       setRunning(data.running === true);
-      let result;
-      try { result = JSON.parse(c.active_trade_last || "null"); } catch { result = null; }
-      setLast(result?.skipped ? (reasons[result.skipped] || `Skipped: ${result.skipped}`) : result?.ok === true ? `LBank accepted an active ${result.side} order. Check Filled Volume for confirmed trades.` : result?.ok === false ? `LBank did not confirm the active ${result.side} order: ${result.msg || `error ${result.code ?? "unknown"}`}. The reserved amount remains counted toward today's limit.` : "No active trade check recorded yet.");
+      setLast(checkStatus(c, data.running === true));
       setLoaded(true); setDirty(false);
-    } catch (e) { setMessage(e instanceof Error ? e.message : "Could not load active trade settings."); }
+    } catch (e) { setLast("Active trade status is unavailable. Retry loading settings."); setMessage(e instanceof Error ? e.message : "Could not load active trade settings."); }
     finally { setBusy(false); }
   };
   useEffect(() => { void load(); }, []);
   const change = (key: keyof typeof values, value: string) => { setValues(v => ({ ...v, [key]: value })); setDirty(true); setMessage(""); };
   const save = async () => {
     if (values.active_trade_enabled === "true") {
-      const per = Number(values.active_trade_max_usdt), daily = Number(values.active_trade_daily_usdt), every = Number(values.active_trade_every_min), far = Number(values.active_trade_max_distance_pct);
+      const per = Number(values.active_trade_max_usdt), daily = Number(values.active_trade_daily_usdt), every = Number(values.active_trade_every_sec), far = Number(values.active_trade_max_distance_pct);
       if (!Number.isFinite(per) || per < 1 || per > 1000) { setMessage("Maximum per trade must be 1–1000 USDT."); return; }
-      if (!Number.isFinite(daily) || daily < per || daily > 100000) { setMessage("Daily limit must be at least the per-trade maximum and no more than 100000 USDT."); return; }
-      if (!Number.isSafeInteger(every) || every < 1 || every > 1440) { setMessage("Minutes between trades must be a whole number from 1 to 1440."); return; }
+      if (!Number.isFinite(daily) || daily < per) { setMessage("Daily limit must be a finite amount at least as large as the per-trade maximum."); return; }
+      if (!Number.isSafeInteger(every) || every < 1 || every > 86400) { setMessage("Seconds between trades must be a whole number from 1 to 86400."); return; }
       if (!Number.isFinite(far) || far < 0.05 || far > 5) { setMessage("Maximum distance from the market price must be 0.05–5%."); return; }
     }
     if (values.active_trade_enabled === "true" && !window.confirm("Enable active trades? When the bot runs, it may buy or sell against other traders' orders and incur LBank fees. Your limits apply. This will not start the bot.")) return;
@@ -62,6 +78,9 @@ export default function ActiveTradeCard() {
       const { data, error } = await supabase.functions.invoke("bot-control", { body: { action: "set-active-trade", config: values } });
       if (error || data?.ok !== true) throw new Error(data?.error || "Could not save active trade settings. Your changes remain here; retry.");
       setDirty(false); setMessage("Active trade settings saved. They apply on the next run if the bot is running.");
+      const status = await supabase.functions.invoke("bot-control", { body: { action: "get-config" } });
+      if (!status.error && status.data?.config) { setLast(checkStatus(status.data.config, status.data.running === true)); setRunning(status.data.running === true); }
+      else setLast("Settings saved, but the latest check status could not be read. Use Reload active trades.");
     } catch (e) { setMessage(e instanceof Error ? e.message : "Could not save active trade settings."); }
     finally { setBusy(false); }
   };
@@ -71,10 +90,11 @@ export default function ActiveTradeCard() {
       <div className="flex items-center justify-between gap-3"><Label htmlFor="active-trades-on">Enable active trades</Label><Switch id="active-trades-on" checked={values.active_trade_enabled === "true"} onCheckedChange={v => change("active_trade_enabled", v ? "true" : "false")} disabled={!loaded || busy} /></div>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div className="min-w-0"><Label htmlFor="active-per">Maximum per trade (USDT)</Label><Input id="active-per" className="w-full min-w-0" type="number" min="1" max="1000" step="0.01" value={values.active_trade_max_usdt} onChange={e => change("active_trade_max_usdt", e.target.value)} disabled={!loaded || busy || values.active_trade_enabled !== "true"} /></div>
-        <div className="min-w-0"><Label htmlFor="active-daily">Daily limit, both sides (USDT)</Label><Input id="active-daily" className="w-full min-w-0" type="number" min="1" max="100000" step="0.01" value={values.active_trade_daily_usdt} onChange={e => change("active_trade_daily_usdt", e.target.value)} disabled={!loaded || busy || values.active_trade_enabled !== "true"} /></div>
-        <div className="min-w-0"><Label htmlFor="active-wait">Minutes between active trades</Label><Input id="active-wait" className="w-full min-w-0" type="number" min="1" max="1440" step="1" value={values.active_trade_every_min} onChange={e => change("active_trade_every_min", e.target.value)} disabled={!loaded || busy || values.active_trade_enabled !== "true"} /></div>
+        <div className="min-w-0"><Label htmlFor="active-daily">Daily limit, both sides (USDT)</Label><Input id="active-daily" className="w-full min-w-0" type="number" min="1" step="0.01" value={values.active_trade_daily_usdt} onChange={e => change("active_trade_daily_usdt", e.target.value)} disabled={!loaded || busy || values.active_trade_enabled !== "true"} /></div>
+        <div className="min-w-0"><Label htmlFor="active-wait">Seconds between active trades</Label><Input id="active-wait" className="w-full min-w-0" type="number" min="1" max="86400" step="1" value={values.active_trade_every_sec} onChange={e => change("active_trade_every_sec", e.target.value)} disabled={!loaded || busy || values.active_trade_enabled !== "true"} /></div>
         <div className="min-w-0"><Label htmlFor="active-distance">Maximum distance from market %</Label><Input id="active-distance" className="w-full min-w-0" type="number" min="0.05" max="5" step="0.01" value={values.active_trade_max_distance_pct} onChange={e => change("active_trade_max_distance_pct", e.target.value)} disabled={!loaded || busy || values.active_trade_enabled !== "true"} /></div>
       </div>
+      <p className="text-xs text-muted-foreground">No fixed upper daily limit. The bot checks once per minute: intervals below 60 seconds do not make checks run faster. Existing minute settings are converted to seconds without changing their duration.</p>
       <p className="text-xs text-muted-foreground">One immediate-or-cancel order at the nearest price, alternating buy and sell when your signals allow. Unfilled amounts do not stay in the order book. Skips if your own order could be matched, or all your open orders cannot be checked. Available balance, LBank minimums and fees still apply; no guarantee of fills or profit.</p>
       <p className="text-xs text-muted-foreground">The daily limit counts submitted buy and sell amounts together, even rejected or unfilled attempts. Resets at midnight UTC; fees are additional. Your booking orders continue separately and are not included in this limit. Filled Volume counts confirmed LBank trades only.</p>
       <p className="text-sm break-words" data-testid="active-trade-last">{last}</p>

@@ -37,6 +37,7 @@ async def main():
                 await page.goto('http://localhost:8080/__active_trade_check',wait_until='domcontentloaded')
                 await expect(page.get_by_role('button',name='Reload active trades',exact=True)).to_be_enabled()
                 await expect(page.get_by_role('switch',name='Enable active trades',exact=True)).not_to_be_checked()
+                await expect(page.get_by_test_id('active-trade-last')).to_have_text('Active trades are off. Enable and save your limits to allow checks.')
                 await expect(page.get_by_label('Maximum per trade (USDT)',exact=True)).to_be_disabled()
                 assert await page.evaluate('window.__writes.length')==0
                 await page.get_by_role('switch',name='Enable active trades',exact=True).click()
@@ -44,8 +45,8 @@ async def main():
                 await expect(page.get_by_role('status')).to_have_text('Maximum per trade must be 1–1000 USDT.')
                 assert await page.evaluate('window.__writes.length')==0
                 await page.get_by_label('Maximum per trade (USDT)',exact=True).fill('5')
-                await page.get_by_label('Daily limit, both sides (USDT)',exact=True).fill('20')
-                await page.get_by_label('Minutes between active trades',exact=True).fill('5')
+                await page.get_by_label('Daily limit, both sides (USDT)',exact=True).fill('250000')
+                await page.get_by_label('Seconds between active trades',exact=True).fill('30')
                 await page.get_by_label('Maximum distance from market %',exact=True).fill('0.5')
                 page.once('dialog',lambda d:d.dismiss())
                 await page.get_by_role('button',name='Save active trade settings',exact=True).click()
@@ -63,10 +64,18 @@ async def main():
                 assert len(writes)==2 and all(w['action']=='set-active-trade' and len(w['config'])==5 for w in writes)
                 assert await page.evaluate('window.__cfg.qty')=='6538768'
                 assert await page.evaluate('window.__cfg.spread_pct')=='0.5'
+                assert writes[-1]['config']['active_trade_every_sec']=='30'
+                await expect(page.get_by_test_id('active-trade-last')).to_contain_text('Waiting for the next scheduled bot check')
+                await page.evaluate('window.__cfg.active_trade_last=JSON.stringify({skipped:"waiting_for_interval",remainingSeconds:20})')
+                await page.get_by_role('button',name='Reload active trades',exact=True).click()
+                await expect(page.get_by_test_id('active-trade-last')).to_contain_text('20 seconds remained')
+                await page.evaluate('window.__cfg.active_trade_last=JSON.stringify({skipped:"active_trade_failed"})')
+                await page.get_by_role('button',name='Reload active trades',exact=True).click()
+                await expect(page.get_by_test_id('active-trade-last')).to_have_text('Could not complete the active trade check. Review Trading Activity.')
                 await page.evaluate('window.__cfg.active_trade_last=JSON.stringify({skipped:"nearest_order_is_your_own"})')
                 await page.get_by_role('button',name='Reload active trades',exact=True).click()
                 await expect(page.get_by_test_id('active-trade-last')).to_have_text('Your own order is at the nearest price. Skipped to prevent self-trading.')
-                await expect(page.get_by_label('Daily limit, both sides (USDT)',exact=True)).to_have_value('20')
+                await expect(page.get_by_label('Daily limit, both sides (USDT)',exact=True)).to_have_value('250000')
                 assert await page.evaluate('document.documentElement.scrollWidth<=window.innerWidth')
                 await page.screenshot(path=str(OUT/f'active-{width}.png'))
                 await page.get_by_role('switch',name='Enable active trades',exact=True).click()
@@ -74,6 +83,10 @@ async def main():
                 await page.get_by_role('button',name='Save active trade settings',exact=True).click()
                 await expect(page.get_by_role('status')).to_have_text('Active trade settings saved. They apply on the next run if the bot is running.')
                 assert await page.evaluate('window.__cfg.active_trade_enabled')=='false'
+                await expect(page.get_by_test_id('active-trade-last')).to_have_text('Active trades are off. Enable and save your limits to allow checks.')
+                await page.evaluate('delete window.__cfg.active_trade_every_sec; window.__cfg.active_trade_every_min="5"')
+                await page.get_by_role('button',name='Reload active trades',exact=True).click()
+                await expect(page.get_by_label('Seconds between active trades',exact=True)).to_have_value('300')
                 await page.evaluate('window.__readFailure=true')
                 await page.get_by_role('button',name='Reload active trades',exact=True).click()
                 await expect(page.get_by_role('status')).to_have_text('Could not load active trade settings. Retry before saving.')
