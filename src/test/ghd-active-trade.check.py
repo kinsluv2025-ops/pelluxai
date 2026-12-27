@@ -36,11 +36,21 @@ async def main():
             try:
                 await page.goto('http://localhost:8080/__active_trade_check',wait_until='domcontentloaded')
                 await expect(page.get_by_role('button',name='Reload active trades',exact=True)).to_be_enabled()
-                await expect(page.get_by_role('switch',name='Enable active trades',exact=True)).not_to_be_checked()
+                await expect(page.get_by_role('button',name='Turn ON',exact=True)).to_have_attribute('aria-pressed','false')
+                await expect(page.get_by_text('Saved: OFF.',exact=True)).to_be_visible()
+                await page.get_by_role('button',name='Turn ON',exact=True).screenshot(path=str(OUT/f'on-button-{width}.png'))
                 await expect(page.get_by_test_id('active-trade-last')).to_have_text('Active trades are off. Enable and save your limits to allow checks.')
                 await expect(page.get_by_label('Maximum per trade (USDT)',exact=True)).to_be_disabled()
                 assert await page.evaluate('window.__writes.length')==0
-                await page.get_by_role('switch',name='Enable active trades',exact=True).click()
+                await page.get_by_role('button',name='Turn ON',exact=True).click()
+                await expect(page.get_by_role('button',name='Turn OFF',exact=True)).to_have_attribute('aria-pressed','true')
+                await expect(page.get_by_text('Selected: ON — not saved yet.',exact=True)).to_be_visible()
+                await page.get_by_role('button',name='Turn OFF',exact=True).screenshot(path=str(OUT/f'off-button-{width}.png'))
+                assert await page.evaluate('window.__writes.length')==0
+                await page.get_by_role('button',name='Turn OFF',exact=True).click()
+                await expect(page.get_by_role('button',name='Turn ON',exact=True)).to_be_enabled()
+                assert await page.evaluate('window.__writes.length')==0
+                await page.get_by_role('button',name='Turn ON',exact=True).click()
                 await page.get_by_role('button',name='Save active trade settings',exact=True).click()
                 await expect(page.get_by_role('status')).to_have_text('Maximum per trade must be 1–1000 USDT.')
                 assert await page.evaluate('window.__writes.length')==0
@@ -83,7 +93,7 @@ async def main():
                 await expect(page.get_by_label('Daily limit, both sides (USDT)',exact=True)).to_have_value('250000')
                 assert await page.evaluate('document.documentElement.scrollWidth<=window.innerWidth')
                 await page.screenshot(path=str(OUT/f'active-{width}.png'))
-                await page.get_by_role('switch',name='Enable active trades',exact=True).click()
+                await page.get_by_role('button',name='Turn OFF',exact=True).click()
                 page.once('dialog',lambda d:d.accept())
                 await page.get_by_role('button',name='Save active trade settings',exact=True).click()
                 await expect(page.get_by_role('status')).to_have_text('Active trade settings saved. They apply on the next run if the bot is running.')
@@ -96,6 +106,7 @@ async def main():
                 await page.get_by_role('button',name='Reload active trades',exact=True).click()
                 await expect(page.get_by_role('status')).to_have_text('Could not load active trade settings. Retry before saving.')
                 await expect(page.get_by_role('button',name='Save active trade settings',exact=True)).to_be_disabled()
+                await expect(page.get_by_role('button',name='Turn ON',exact=True)).to_be_disabled()
                 assert not errors,errors
                 print(f'PASS {width}px: off by default, no writes on open, validation, confirmation, save retry, atomic payload, reload, failure, disable and no overflow')
             except Exception:

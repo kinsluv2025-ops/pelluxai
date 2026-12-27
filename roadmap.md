@@ -1,3 +1,7 @@
+## Giftedone clear active-trade button
+- [x] Replace the small switch with Turn ON / Turn OFF and distinguish saved state from unsaved selection; preserve limits and bot state.
+- [x] Update only Ghdtrade one's saved card; no-exchange 390px/1280px checks pass for both buttons, no writes on selection, explicit saving, validation, rejected confirmation, failed reads and no overflow.
+
 ## Duplicate original-project safety
 - [x] Rolled-back synthetic fixtures pass: original project, files and running flag unchanged; copy unpublished with no accounts/bot state and its own runner-guard ID. No live project or bot changed.
 - [x] Dialog explicitly distinguishes safe duplication from copied controls that still target the same outside bot. Nine regression tests and build pass.
