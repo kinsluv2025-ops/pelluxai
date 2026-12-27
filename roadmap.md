@@ -645,7 +645,7 @@
 - [ ] Publish Pellux AI and owner enables active trades after choosing limits; no live orders will be placed by this task.
 
 ## Giftedone active trade limits and status (27 Dec)
-- [ ] Remove the daily 100,000 cap end-to-end; use seconds while preserving old minute settings and live configuration.
-- [ ] Show off/stopped/waiting/failed status honestly; persist missing failed and skipped checks without sending trades.
-- [ ] Sync the saved Giftedone card after a restore point; test trading rules, database reservation, and phone/desktop controls without live trading.
+- [x] Remove the daily 100,000 cap end-to-end; use seconds while preserving old minute settings and live configuration.
+- [x] Show off/stopped/waiting/failed status honestly; persist missing failed and skipped checks without sending trades.
+- [x] Saved restore point 25 and synced the Giftedone card (hash verified); 85 trading tests and rollback-only reservation/access tests pass, with no real settings or orders changed. Phone/desktop card checks and build pass; independent review clean.
 - [ ] Publication and owner-signed-in real active trading remain owner actions; do not enable, start, stop, place or cancel.

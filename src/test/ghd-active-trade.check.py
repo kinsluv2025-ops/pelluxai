@@ -11,7 +11,7 @@ def html():
     imports['range-card'] = imports['@pellux-src/src/components/ActiveTradeCard.tsx']
     imports['react-dom/client'] = 'https://esm.sh/react-dom@18.3.1/client?external=react'
     client="""export const supabase={functions:{invoke:async (_name,{body})=>{
-      if(body.action==='get-config')return window.__readFailure?{error:{message:'failed'}}:{data:{config:window.__cfg,running:true}};
+      if(body.action==='get-config')return window.__readFailure?{error:{message:'failed'}}:{data:{config:window.__cfg,running:window.__running}};
       if(body.action!=='set-active-trade')throw Error('Unexpected bot action');
       window.__writes.push(body);
       if(window.__fail)return {data:{ok:false,error:'Save rejected. Retry.'}};
@@ -21,7 +21,7 @@ def html():
     return '<script src="https://cdn.tailwindcss.com"></script><div id="root" style="max-width:680px;margin:18px"></div><script type="importmap">' +json.dumps({'imports':imports})+'''</script><script type="module">
 import theme from '@pellux-src/tailwind.config.ts'; if(window.tailwind)window.tailwind.config=theme; import '@pellux-src/src/index.css';
 import React from 'react';import {createRoot} from 'react-dom/client';import Card from 'range-card';
-window.__cfg={qty:'6538768',spread_pct:'0.5'};window.__writes=[];window.__fail=false;window.__readFailure=false;
+window.__cfg={qty:'6538768',spread_pct:'0.5'};window.__writes=[];window.__fail=false;window.__readFailure=false;window.__running=true;
 createRoot(document.getElementById('root')).render(React.createElement(Card));
 </script>'''
 
@@ -65,6 +65,8 @@ async def main():
                 assert await page.evaluate('window.__cfg.qty')=='6538768'
                 assert await page.evaluate('window.__cfg.spread_pct')=='0.5'
                 assert writes[-1]['config']['active_trade_every_sec']=='30'
+                await page.get_by_label('Daily limit, both sides (USDT)',exact=True).screenshot(path=str(OUT/f'daily-{width}.png'))
+                await page.get_by_label('Seconds between active trades',exact=True).screenshot(path=str(OUT/f'seconds-{width}.png'))
                 await expect(page.get_by_test_id('active-trade-last')).to_contain_text('Waiting for the next scheduled bot check')
                 await page.evaluate('window.__cfg.active_trade_last=JSON.stringify({skipped:"waiting_for_interval",remainingSeconds:20})')
                 await page.get_by_role('button',name='Reload active trades',exact=True).click()
@@ -72,7 +74,10 @@ async def main():
                 await page.evaluate('window.__cfg.active_trade_last=JSON.stringify({skipped:"active_trade_failed"})')
                 await page.get_by_role('button',name='Reload active trades',exact=True).click()
                 await expect(page.get_by_test_id('active-trade-last')).to_have_text('Could not complete the active trade check. Review Trading Activity.')
-                await page.evaluate('window.__cfg.active_trade_last=JSON.stringify({skipped:"nearest_order_is_your_own"})')
+                await page.evaluate('window.__running=false')
+                await page.get_by_role('button',name='Reload active trades',exact=True).click()
+                await expect(page.get_by_test_id('active-trade-last')).to_have_text('The bot is stopped. No active trades are being checked.')
+                await page.evaluate('window.__running=true;window.__cfg.active_trade_last=JSON.stringify({skipped:"nearest_order_is_your_own"})')
                 await page.get_by_role('button',name='Reload active trades',exact=True).click()
                 await expect(page.get_by_test_id('active-trade-last')).to_have_text('Your own order is at the nearest price. Skipped to prevent self-trading.')
                 await expect(page.get_by_label('Daily limit, both sides (USDT)',exact=True)).to_have_value('250000')

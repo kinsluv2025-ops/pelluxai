@@ -78,9 +78,11 @@ export default function ActiveTradeCard() {
       const { data, error } = await supabase.functions.invoke("bot-control", { body: { action: "set-active-trade", config: values } });
       if (error || data?.ok !== true) throw new Error(data?.error || "Could not save active trade settings. Your changes remain here; retry.");
       setDirty(false); setMessage("Active trade settings saved. They apply on the next run if the bot is running.");
-      const status = await supabase.functions.invoke("bot-control", { body: { action: "get-config" } });
-      if (!status.error && status.data?.config) { setLast(checkStatus(status.data.config, status.data.running === true)); setRunning(status.data.running === true); }
-      else setLast("Settings saved, but the latest check status could not be read. Use Reload active trades.");
+      try {
+        const status = await supabase.functions.invoke("bot-control", { body: { action: "get-config" } });
+        if (status.error || !status.data?.config) throw new Error("Status unavailable");
+        setLast(checkStatus(status.data.config, status.data.running === true)); setRunning(status.data.running === true);
+      } catch { setLast("Settings saved, but the latest check status could not be read. Use Reload active trades."); }
     } catch (e) { setMessage(e instanceof Error ? e.message : "Could not save active trade settings."); }
     finally { setBusy(false); }
   };
