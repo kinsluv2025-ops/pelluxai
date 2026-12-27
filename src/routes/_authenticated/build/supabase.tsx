@@ -41,28 +41,34 @@ function SupabasePickerPage() {
   const { code, state } = Route.useSearch();
 
   // Supabase's approval comes back as a one-time code; it is finished here, for the signed-in account only.
-  const finish = useMutation({
-    mutationFn: async (input: { code: string; state: string }) => {
-      const res = await fetch("/api/supabase/finish", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${await sessionToken()}` },
-        body: JSON.stringify(input),
-      });
-      const body = (await res.json().catch(() => null)) as { error?: string } | null;
-      if (!res.ok) throw new Error(body?.error ?? "Supabase could not be connected. Please try again.");
-    },
-    onSuccess: () => toast.success("Supabase connected"),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ["supabase-oauth"] }),
-  });
+  // Plain state, not a mutation: clearing the code from the address re-renders this page mid-request, and the
+  // result must still arrive afterwards or the page would stay on "Finishing" for ever.
+  const [finish, setFinish] = useState<{ status: "idle" | "pending" | "done" } | { status: "error"; message: string }>({ status: "idle" });
   const finishStarted = useRef(false);
-  const finishNow = finish.mutate;
   useEffect(() => {
     if (!code || !state || finishStarted.current) return;
     finishStarted.current = true;
-    finishNow({ code, state });
+    setFinish({ status: "pending" });
+    void (async () => {
+      const fallback = "Supabase could not be connected. Please try again.";
+      try {
+        const res = await fetch("/api/supabase/finish", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${await sessionToken()}` },
+          body: JSON.stringify({ code, state }),
+        });
+        const body = (await res.json().catch(() => null)) as { error?: string } | null;
+        if (!res.ok) throw new Error(body?.error ?? fallback);
+        setFinish({ status: "done" });
+        toast.success("Supabase connected");
+      } catch (e) {
+        setFinish({ status: "error", message: e instanceof Error && e.message ? e.message : fallback });
+      }
+      void queryClient.invalidateQueries({ queryKey: ["supabase-oauth"] });
+    })();
     void navigate({ to: ".", search: {}, replace: true });
-  }, [code, state, finishNow, navigate]);
-  const finishing = finish.isPending || Boolean(code && state && !finish.isError);
+  }, [code, state, navigate, queryClient]);
+  const finishing = finish.status === "pending" || Boolean(code && state && finish.status === "idle");
 
   const account = useQuery({
     queryKey: ["supabase-oauth", "status"],
@@ -100,9 +106,9 @@ function SupabasePickerPage() {
     <div className="mx-auto max-w-3xl p-4 sm:p-6">
       <PageHeader title="Choose a Supabase project" description="Pick the Supabase project your Pellux project should use." />
 
-      {finish.isError && (
+      {finish.status === "error" && (
         <p role="alert" className="mb-4 rounded-xl border border-destructive/40 bg-card p-4 text-sm text-destructive">
-          {finish.error instanceof Error ? finish.error.message : "Supabase could not be connected. Please try again."}
+          {finish.message}
         </p>
       )}
       {finishing ? (

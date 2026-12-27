@@ -72,10 +72,11 @@ export async function supabaseConnectStart(request: Request): Promise<Response> 
       : request;
   const wanted = url.searchParams.get("project") ?? "";
   const projectId = UUID.test(wanted) ? wanted : "";
-  const { supabaseOAuthConfig, supabaseRedirectUri } = await import("@/lib/supabase-oauth.server");
+  const { supabaseOAuthConfig, supabaseReturnAddress } = await import("@/lib/supabase-oauth.server");
+  const redirectUri = supabaseReturnAddress(request.url);
   // Supabase returns to one fixed address, and the cookies set here are only sent back to this host: started
   // anywhere else, the attempt moves to the Projects page on that address first (once, so it can never loop).
-  const home = new URL(supabaseRedirectUri()).origin;
+  const home = new URL(redirectUri).origin;
   if (url.origin !== home) {
     if (url.searchParams.get("hop")) return redirectTo("/build?supabase=failed", spent);
     return redirectTo(`${home}/build?supabase=connect&hop=1${projectId ? `&project=${projectId}` : ""}`, spent);
@@ -106,7 +107,7 @@ export async function supabaseConnectStart(request: Request): Promise<Response> 
   const { error } = await supabaseAdmin.from("supabase_oauth_states").insert({ state, user_id: auth.userId, code_verifier: verifier, project_id: projectId });
   if (error) return redirectTo("/build?supabase=failed", spent);
 
-  return redirectTo(supabaseAuthorizeUrl({ clientId, redirectUri: supabaseRedirectUri(), state, challenge }), [
+  return redirectTo(supabaseAuthorizeUrl({ clientId, redirectUri, state, challenge }), [
     ...spent,
     setCookie(STATE_COOKIE, state, TEN_MINUTES, FLOW_PATH),
     setCookie(VERIFIER_COOKIE, verifier, TEN_MINUTES, FLOW_PATH),
@@ -159,11 +160,11 @@ export async function supabaseConnectComplete(
   if (!row || Date.now() - new Date(row.created_at).getTime() > TEN_MINUTES * 1000) return no(400, retry);
   if (!sameText(row.code_verifier, verifier)) return no(400, retry);
 
-  const { supabaseApi, supabaseRedirectUri, supabaseTokenRequest, saveSupabaseTokens } = await import("@/lib/supabase-oauth.server");
+  const { supabaseApi, supabaseReturnAddress, supabaseTokenRequest, saveSupabaseTokens } = await import("@/lib/supabase-oauth.server");
   const tokens = await supabaseTokenRequest({
     grant_type: "authorization_code",
     code: input.code,
-    redirect_uri: supabaseRedirectUri(),
+    redirect_uri: supabaseReturnAddress(request.url),
     code_verifier: verifier,
   });
   if (!tokens) return no(502, "Supabase did not approve the connection. Please try again.");

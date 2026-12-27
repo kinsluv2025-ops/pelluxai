@@ -25,6 +25,18 @@ export function supabaseRedirectUri() {
   return SUPABASE_REDIRECT_URI;
 }
 
+/**
+ * The return address for one attempt. On the local development server only, the flow returns to that server so it
+ * can be exercised end to end; everywhere else it is the one registered address.
+ */
+export function supabaseReturnAddress(requestUrl: string) {
+  if (process.env["NODE_ENV"] === "development") {
+    const origin = new URL(requestUrl).origin;
+    if (origin === "http://localhost:8080" || origin === "http://127.0.0.1:8080") return `${origin}/api/supabase/callback`;
+  }
+  return supabaseRedirectUri();
+}
+
 export type SupabaseTokens = {
   accessToken: string;
   refreshToken: string | null;

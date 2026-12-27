@@ -662,4 +662,5 @@
 ## Connect Supabase link
 - [x] Add /api/supabase/connect, /callback and /select, the /build/supabase picker and a Connect Supabase button on /build; keep the Integrations connection working. 21 tests with a stand-in for Supabase and signed-out checks of the three addresses pass.
 - [x] Owner's choice: the connection starts from one Pellux project and the picked Supabase project is saved to that project.
-- [ ] Owner adds https://pelluxai.com/api/supabase/callback to the Supabase OAuth app, publishes, and runs one real connection signed in; not exercised here with a real Supabase account.
+- [x] Signed-in browser run (temporary test account, removed after): Projects button, real Supabase accepts the pelluxai.com/api/supabase/callback return address for the saved OAuth app, declined and mismatched returns, refused code and expired connection on the picker. Fixed the picker staying on "Finishing…" after a refused connection.
+- [ ] Owner publishes and approves one real connection on Supabase; listing real projects and saving a pick need the owner's Supabase account and were not exercised.

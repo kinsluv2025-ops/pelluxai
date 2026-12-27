@@ -233,3 +233,22 @@ describe('POST /api/supabase/select', () => {
     expect(db.project_secrets).toHaveLength(1);
   });
 });
+
+describe('Connect Supabase return address', () => {
+  it('returns to the local test server only in development, and to the registered address everywhere else', async () => {
+    const { supabaseReturnAddress } = await import('./supabase-oauth.server');
+    const registered = 'https://pelluxai.com/api/supabase/callback';
+    const before = process.env.NODE_ENV;
+    try {
+      process.env.NODE_ENV = 'production';
+      expect(supabaseReturnAddress('http://localhost:8080/api/supabase/connect')).toBe(registered);
+      process.env.NODE_ENV = 'development';
+      expect(supabaseReturnAddress('http://localhost:8080/api/supabase/connect')).toBe('http://localhost:8080/api/supabase/callback');
+      expect(supabaseReturnAddress('https://pelluxai.com/api/supabase/connect')).toBe(registered);
+      expect(supabaseReturnAddress('http://localhost:9999/api/supabase/connect')).toBe(registered);
+      expect(supabaseReturnAddress('https://evil.example/api/supabase/connect')).toBe(registered);
+    } finally {
+      process.env.NODE_ENV = before;
+    }
+  });
+});
