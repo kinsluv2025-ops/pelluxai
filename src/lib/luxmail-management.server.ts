@@ -208,8 +208,10 @@ export async function manageUserDomains(db: any, projectId: string, accountId: s
     if (taken?.length) return { error: "This domain is already added by another account." };
     if ((await list()).length >= 3) return { error: "You can add up to 3 domains." };
     // Registering a domain uses the shared email-provider quota, so only paying LuxMail accounts may do it.
+    // Everywhere else only the app owner (the Admin path) may add a domain to the app's email account.
     const { LUXMAIL_PROJECT, billingStatus } = await import("./luxmail-billing.server");
-    if (projectId === LUXMAIL_PROJECT) {
+    if (projectId !== LUXMAIL_PROJECT) return { error: "Only the app owner can add sending domains." };
+    {
       const sub: any = (await billingStatus(db, accountId)).subscription;
       const active = sub && ["active", "trialing"].includes(String(sub.status ?? "")) && (!sub.current_period_end || new Date(sub.current_period_end).getTime() > Date.now());
       if (!active) return { error: "An active LuxMail plan is required to add sending domains." };

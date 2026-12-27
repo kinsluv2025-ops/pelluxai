@@ -83,7 +83,8 @@ export default function AdPlacements({ view }: { view: AdPlacement }) {
           const observer = new IntersectionObserver(entries => { inView = entries.some(e => e.isIntersecting && e.intersectionRatio >= 0.5); reconsider(); }, { threshold: [0, 0.5] });
           observer.observe(frame);
           const receive = (event: MessageEvent) => {
-            if (event.source !== frame.contentWindow || event.data?.displayId !== displayId) return;
+            // The banner frame is sandboxed without same-origin, so its real messages always carry the opaque "null" origin.
+            if (event.origin !== 'null' || event.source !== frame.contentWindow || event.data?.displayId !== displayId) return;
             if (event.data.type === 'banner-loaded') { loaded = true; surfaces.get(network.id)?.style.removeProperty('display'); reconsider(); }
             if (event.data.type === 'banner-failed') {
               loaded = false;

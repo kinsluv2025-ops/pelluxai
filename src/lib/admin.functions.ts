@@ -48,9 +48,14 @@ async function lookupRoles(userId: string): Promise<RoleLookup> {
   if (whoErr) return { ok: false, roles: [], reason: "lookup_failed" };
   const { isOwnerEmail } = await import("@/lib/admin-owner");
   if (!isOwnerEmail(who.user?.email)) return { ok: true, roles: [] };
-  const { data, error } = await db.from("user_roles").select("role").eq("user_id", userId);
+  const { data, error } = await db.from("user_roles").select("role, created_by").eq("user_id", userId);
   if (error) return { ok: false, roles: [], reason: "lookup_failed" };
-  return { ok: true, roles: ((data ?? []) as Array<{ role: AdminRole }>).map((r) => r.role) };
+  // A role handed out by someone who is now suspended does not count.
+  const { activeRoleRows } = await import("@/lib/role-issuer.server");
+  let active: Array<{ role: AdminRole }>;
+  try { active = await activeRoleRows(db, userId, (data ?? []) as Array<{ role: AdminRole; created_by: string | null }>); }
+  catch { return { ok: false, roles: [], reason: "lookup_failed" }; }
+  return { ok: true, roles: active.map((r) => r.role) };
 }
 
 async function rolesFor(userId: string): Promise<AdminRole[]> {

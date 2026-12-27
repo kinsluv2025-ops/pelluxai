@@ -76,10 +76,11 @@ export async function isWorkspaceAdmin(userId: string) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data } = await supabaseAdmin
     .from("user_roles")
-    .select("role")
+    .select("role, created_by")
     .eq("user_id", userId)
     .in("role", ["SUPER_ADMIN", "ADMIN"] as never);
-  return (data ?? []).length > 0;
+  const { activeRoleRows } = await import("@/lib/role-issuer.server");
+  return (await activeRoleRows(supabaseAdmin, userId, data ?? [])).length > 0;
 }
 
 /** True when the user is an admin or has a paid, unexpired developer subscription. */

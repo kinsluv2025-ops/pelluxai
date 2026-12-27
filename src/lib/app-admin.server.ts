@@ -13,6 +13,9 @@ export async function checkAppAdmin(db: any, projectId: string, accountId: strin
   if ((EXTRA_APP_ADMINS[projectId] ?? []).includes(String(acct.email).toLowerCase())) return true;
   const { data: project } = await db.from("projects").select("user_id").eq("id", projectId).maybeSingle();
   if (!project?.user_id) return false;
+  // A suspended Pellux owner loses owner Admin in their apps, even with a still-valid app session.
+  const { data: ownerProfile, error: profileError } = await db.from("profiles").select("suspended").eq("id", project.user_id).maybeSingle();
+  if (profileError || ownerProfile?.suspended) return false;
   const { data: owner } = await db.auth.admin.getUserById(project.user_id);
   const ownerEmail = owner?.user?.email;
   return Boolean(ownerEmail) && String(ownerEmail).toLowerCase() === String(acct.email).toLowerCase();

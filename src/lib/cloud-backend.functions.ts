@@ -134,8 +134,10 @@ export const provisionCloudBackend = createServerFn({ method: "POST" })
     // Creating a backend spends the shared organization's resources, so only the verified platform admin may do it.
     const { data: who } = await db.auth.admin.getUserById(context.userId);
     const { isOwnerEmail } = await import("@/lib/admin-owner");
-    const { data: roles } = await db.from("user_roles").select("role").eq("user_id", context.userId).in("role", ["SUPER_ADMIN", "ADMIN"]);
-    if (!isOwnerEmail(who?.user?.email) || !roles?.length) throw new Error("Only the Pellux AI admin can create a cloud backend.");
+    const { data: roleRows } = await db.from("user_roles").select("role, created_by").eq("user_id", context.userId).in("role", ["SUPER_ADMIN", "ADMIN"]);
+    const { activeRoleRows } = await import("@/lib/role-issuer.server");
+    const roles = await activeRoleRows(db, context.userId, roleRows ?? []);
+    if (!isOwnerEmail(who?.user?.email) || !roles.length) throw new Error("Only the Pellux AI admin can create a cloud backend.");
     const existing = await readSecrets(db, data.projectId);
     if (existing.ref) return { ok: true, already: true };
     const { token, org } = await mgmt();

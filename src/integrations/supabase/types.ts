@@ -1342,6 +1342,7 @@ export type Database = {
         Row: {
           created_at: string
           free_fix: boolean
+          free_fix_day: string | null
           held: number
           id: string
           live_text: string
@@ -1354,6 +1355,7 @@ export type Database = {
         Insert: {
           created_at?: string
           free_fix?: boolean
+          free_fix_day?: string | null
           held?: number
           id: string
           live_text?: string
@@ -1365,6 +1367,7 @@ export type Database = {
         Update: {
           created_at?: string
           free_fix?: boolean
+          free_fix_day?: string | null
           held?: number
           id?: string
           live_text?: string
@@ -2247,6 +2250,10 @@ export type Database = {
         Args: { _limit: number; _user_id: string }
         Returns: boolean
       }
+      claim_free_fix_day: {
+        Args: { _limit: number; _user_id: string }
+        Returns: string
+      }
       complete_domain_order: {
         Args: {
           p_amount: number
@@ -2309,6 +2316,10 @@ export type Database = {
         }[]
       }
       release_free_fix: { Args: { _user_id: string }; Returns: undefined }
+      release_free_fix_day: {
+        Args: { _day: string; _user_id: string }
+        Returns: undefined
+      }
       reserve_domain_order: {
         Args: { p_account: string; p_ids: string[]; p_project: string }
         Returns: string

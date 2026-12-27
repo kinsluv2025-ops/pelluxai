@@ -911,10 +911,13 @@ export const proposeProjectChanges = createServerFn({ method: "POST" })
     // "Try to fix" on an error is free (Fast tier, short error-only request) up to a daily allowance.
     const { FREE_FIX_DAILY_LIMIT, isFreeFixRequest } = await import("@/lib/free-fix");
     let free = false;
+    // The day the free repair was taken on, so a later stop hands it back to that day only.
+    let freeDay: string | null = null;
     if (data.freeFix && !data.escalate && !data.plan && data.tier !== "deep" && isFreeFixRequest(data.instruction)) {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      const { data: ok } = await (supabaseAdmin as any).rpc("claim_free_fix", { _user_id: context.userId, _limit: FREE_FIX_DAILY_LIMIT });
-      free = ok === true;
+      const { data: day } = await supabaseAdmin.rpc("claim_free_fix_day", { _user_id: context.userId, _limit: FREE_FIX_DAILY_LIMIT });
+      freeDay = typeof day === "string" && day ? day : null;
+      free = freeDay !== null;
     }
     // Fast builds hold the top micro-credit price, then settle to the real size of the change.
     const { buildCreditCost, BUILD_HOLD } = await import("@/lib/build-cost.js");
@@ -931,9 +934,10 @@ export const proposeProjectChanges = createServerFn({ method: "POST" })
       const start = started as { status: string; balance?: number };
       if (start.status === "cancelled") throw new Error("Build stopped.");
       balanceAfter = start.balance ?? null;
+      if (freeDay) await supabaseAdmin.from("project_build_runs").update({ free_fix_day: freeDay }).eq("id", buildId).eq("user_id", context.userId);
     } catch (error) {
       // No build started (stopped, reused build ID, any start failure): hand the claimed free fix back.
-      if (free) await supabaseAdmin.rpc("release_free_fix", { _user_id: context.userId });
+      if (free && freeDay) await supabaseAdmin.rpc("release_free_fix_day", { _user_id: context.userId, _day: freeDay });
       return {
         ok: false as const,
         error: error instanceof Error ? error.message : "Not enough credits.",

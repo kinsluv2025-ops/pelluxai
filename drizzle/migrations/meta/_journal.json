@@ -617,6 +617,13 @@
       "when": 1798366230351,
       "tag": "0087_active_trade_seconds_uncapped_daily",
       "breakpoints": true
+    },
+    {
+      "idx": 88,
+      "version": "7",
+      "when": 1798367404185,
+      "tag": "0088_suspended_issuer_roles_and_free_fix_day",
+      "breakpoints": true
     }
   ]
 }
