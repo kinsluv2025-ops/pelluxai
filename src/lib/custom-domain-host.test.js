@@ -35,6 +35,14 @@ describe("Cloudflare custom-domain forwarding", () => {
     expect(forwardedTo("myapp.pelluxai.app")).toEqual({ host: "myapp.pelluxai.app", forwarded: true });
     for (const host of ["pelluxai.app", "www.pelluxai.app", "a.b.pelluxai.app", "ai.gateway.pelluxai.app", "myapp.pelluxai.com"]) expect(forwardedTo(host)).toBeNull();
   });
+  it("accepts forwarded project addresses arriving on the primary pelluxai.app address", () => {
+    const onApp = (host) => customDomainTarget(new Request("https://pelluxai.app/", { headers: { "x-custom-domain": host } }));
+    expect(onApp("giftedone.pelluxai.app")).toEqual({ host: "giftedone.pelluxai.app", forwarded: true });
+    expect(onApp("vibesave.xyz")).toEqual({ host: "vibesave.xyz", forwarded: true });
+    for (const host of ["pelluxai.app", "www.pelluxai.app", "pelluxai.com", "admin.pelluxai.app.evil.com/x"]) expect(onApp(host)).toBeNull();
+    expect(customDomainTarget(new Request("https://pelluxai.app/"))).toBeNull();
+    expect(customDomainTarget(new Request("https://pelluxai.lovable.app/", { headers: { "x-custom-domain": "vibesave.xyz" } }))).toBeNull();
+  });
   it("serves a published app on its pelluxai.app address in an isolated sandbox", async () => {
     const res = await serveCustomDomain(new Request("https://pelluxai.com/", { headers: { "x-custom-domain": "myapp.pelluxai.app" } }));
     expect(res.status).toBe(200);

@@ -11,7 +11,7 @@ test('saved description replaces stale previews without changing visible page', 
   expect(html).not.toContain('data:image');
 });
 test('uses shared address until domain ownership is verified', () => {
-  expect(applyProjectShare('<head></head>', { ...project, custom_domain_verified: false })).toContain('https://pelluxai.com/p/my-app');
+  expect(applyProjectShare('<head></head>', { ...project, custom_domain_verified: false })).toContain('https://pelluxai.app/p/my-app');
 });
 test('escapes owner supplied text rather than injecting markup', () => {
   expect(applyProjectShare('<head></head>', { ...project, description: '\"><script>alert(1)</script>' })).not.toContain('<script>');

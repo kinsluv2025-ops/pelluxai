@@ -645,6 +645,13 @@
       "when": 1798384153325,
       "tag": "0091_supabase_connect_target_project",
       "breakpoints": true
+    },
+    {
+      "idx": 92,
+      "version": "7",
+      "when": 1798397853286,
+      "tag": "0092_project_links_on_pelluxai_app",
+      "breakpoints": true
     }
   ]
 }

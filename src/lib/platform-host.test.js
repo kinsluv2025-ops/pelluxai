@@ -40,4 +40,12 @@ describe("platform host redirect regression", () => {
     expect(new URL(forwarded.url).search).toBe("?tab=projects");
     expect(forwarded.headers.get("x-custom-domain")).toBe("pelluxai.app");
   });
+
+  it("restores a forwarded project address that arrives on pelluxai.app", async () => {
+    const response = await server.fetch(new Request("https://pelluxai.app/__cd/giftedone.pelluxai.app/admin?x=1"), {}, {});
+    expect(response.headers.get("location")).toBeNull();
+    const forwarded = mocks.custom.mock.calls[0][0];
+    expect(new URL(forwarded.url).pathname).toBe("/admin");
+    expect(forwarded.headers.get("x-custom-domain")).toBe("giftedone.pelluxai.app");
+  });
 });

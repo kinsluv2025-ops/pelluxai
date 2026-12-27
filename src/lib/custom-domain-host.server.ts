@@ -29,7 +29,7 @@ export function customDomainTarget(request: Request): { host: string; forwarded:
   const actualHost = new URL(request.url).hostname.toLowerCase();
   if (!OWN_HOSTS.test(actualHost)) return { host: actualHost, forwarded: false };
   // Accept proxy targets only on the production origin, not preview or localhost.
-  if (actualHost !== "pelluxai.com" && actualHost !== "www.pelluxai.com") return null;
+  if (!/^(www\.)?pelluxai\.(com|app)$/.test(actualHost)) return null;
   const custom = request.headers.get("x-custom-domain");
   const forwarded = request.headers.get("x-forwarded-host");
   const host = (custom ?? forwarded ?? "").toLowerCase();

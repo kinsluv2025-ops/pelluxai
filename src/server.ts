@@ -57,11 +57,12 @@ export default {
         u.pathname = "/api/public" + u.pathname;
         request = new Request(u.toString(), request);
       }
-      // Cloudflare Workers forward custom domains as pelluxai.com/__cd/<host>/<path>,
+      // Cloudflare Workers forward custom domains as pelluxai.app/__cd/<host>/<path>
+      // (or the older pelluxai.com/__cd/...),
       // because the hosting edge strips forwarding headers. Restore the path and
       // carry the host as the usual (still untrusted) forwarding header.
       const cd = /^\/__cd\/([a-z0-9.-]{1,253})(\/.*)?$/i.exec(u.pathname);
-      const cdOnMain = cd && /^(www\.)?pelluxai\.com$/.test(u.hostname);
+      const cdOnMain = cd && /^(www\.)?pelluxai\.(com|app)$/.test(u.hostname);
       if (cdOnMain) {
         u.pathname = cd[2] || "/";
         const headers = new Headers(request.headers);

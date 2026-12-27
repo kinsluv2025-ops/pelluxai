@@ -30,7 +30,7 @@ export const template = {
   component: ProjectWelcomeEmail,
   subject: (d: Record<string, any>) => `Welcome to ${d['appName'] ?? 'our app'}`,
   displayName: 'Project welcome',
-  previewData: { name: 'Jane', appName: 'My App', appUrl: 'https://pelluxai.com/p/my-app' },
+  previewData: { name: 'Jane', appName: 'My App', appUrl: 'https://pelluxai.app/p/my-app' },
 } satisfies TemplateEntry
 
 const main = { backgroundColor: '#ffffff', fontFamily: 'Arial, Helvetica, sans-serif' }

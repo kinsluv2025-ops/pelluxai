@@ -673,3 +673,8 @@
 - [x] Remove only the app-level pelluxai.app → pelluxai.com redirect and its obsolete helper. Preserve custom-project forwarding; no DNS, Cloudflare, primary-domain setting or new redirect changes.
 - [x] 29 focused tests pass, including primary-host root/build requests reaching the page handler; preview home and signed-in Projects return 200 in Chromium with a temporary test account. Build OK; independent review clean.
 - [ ] Publish the app-code fix, then verify production pelluxai.app and /build stay on .app. Production still serves the old reverse redirect; hosting's .com → .app redirect remains unchanged.
+
+## Project links on pelluxai.app (27 Dec)
+- [x] Saved and shown project links use pelluxai.app/p/<link name>; link names, publish state and verified custom domains unchanged; no project created or renamed.
+- [x] The app answers forwarded project addresses that arrive on pelluxai.app as well as pelluxai.com.
+- [ ] <link name>.pelluxai.app (e.g. giftedone.pelluxai.app) does not reach hosting yet: its DNS answer is a placeholder that is not routed through Cloudflare. Waits on the owner's Cloudflare wildcard record being proxied; then switch the subdomain display on.

@@ -5,7 +5,7 @@ import { Copy, ExternalLink, Globe, Loader2, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { getPublishState, publishProject, unpublishProject } from "@/lib/project-build.functions";
-import { PUBLISH_DOMAIN, PUBLISH_DOMAIN_LIVE, SITE_URL, publishedAppUrl } from "@/lib/site";
+import { PUBLISH_DOMAIN, PUBLISH_DOMAIN_LIVE, publishedAppUrl } from "@/lib/site";
 import { publishWithDomain } from "@/lib/domain-publish";
 
 function toSlug(name: string) {
@@ -57,7 +57,7 @@ export function PublishControls({ projectId, projectName, saveDomain, disabled =
       <label className="block space-y-1">
         <span className="text-xs text-muted-foreground">Link name</span>
         <div className="flex items-center gap-1 text-xs">
-          {!PUBLISH_DOMAIN_LIVE && <span className="shrink-0 text-muted-foreground">{SITE_URL.replace("https://", "")}/p/</span>}
+          {!PUBLISH_DOMAIN_LIVE && <span className="shrink-0 text-muted-foreground">{PUBLISH_DOMAIN}/p/</span>}
           <Input aria-label="Link name" value={slug} disabled={publish.isPending} maxLength={48} className="h-8 min-w-0" onChange={(e) => setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))} />
           {PUBLISH_DOMAIN_LIVE && <span className="shrink-0 text-muted-foreground">.{PUBLISH_DOMAIN}</span>}
         </div>

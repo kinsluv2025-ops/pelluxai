@@ -1,10 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { PUBLISH_DOMAIN, PUBLISH_DOMAIN_LIVE, publishSubdomain, publishedAppUrl } from "./site";
+import { PUBLISH_DOMAIN, PUBLISH_DOMAIN_LIVE, projectPageUrl, publishSubdomain, publishedAppUrl, safeReturnBase } from "./site";
 
 describe("published app addresses", () => {
   it("publishes apps under pelluxai.app", () => {
     expect(PUBLISH_DOMAIN).toBe("pelluxai.app");
-    expect(publishedAppUrl("myapp")).toBe(PUBLISH_DOMAIN_LIVE ? "https://myapp.pelluxai.app" : "https://pelluxai.com/p/myapp");
+    expect(publishedAppUrl("myapp")).toBe(PUBLISH_DOMAIN_LIVE ? "https://myapp.pelluxai.app" : "https://pelluxai.app/p/myapp");
+  });
+  it("keeps project pages on pelluxai.app, never pelluxai.com", () => {
+    expect(projectPageUrl("giftedone")).toBe("https://pelluxai.app/p/giftedone");
+    expect(publishedAppUrl("giftedone")).not.toContain("pelluxai.com");
+  });
+  it("returns payments to the primary address when they started there", () => {
+    expect(safeReturnBase("https://pelluxai.app/build")).toBe("https://pelluxai.app");
+    expect(safeReturnBase("https://evil.pelluxai.app.example/x")).toBe("https://pelluxai.com");
   });
   it("reads the link name only from a single-level pelluxai.app address", () => {
     expect(publishSubdomain("MyApp.pelluxai.app")).toBe("myapp");

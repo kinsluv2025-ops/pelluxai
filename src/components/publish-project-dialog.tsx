@@ -20,7 +20,7 @@ import {
   unpublishProject,
   verifyProjectDomain,
 } from "@/lib/project-build.functions";
-import { PUBLISH_DOMAIN, PUBLISH_DOMAIN_LIVE, SITE_URL, publishedAppUrl } from "@/lib/site";
+import { PUBLISH_DOMAIN, PUBLISH_DOMAIN_LIVE, projectPageUrl, publishedAppUrl } from "@/lib/site";
 
 function toSlug(name: string) {
   return (
@@ -51,7 +51,7 @@ export function PublishProjectDialog({ projectId, projectName }: { projectId: st
   const shownSlug = state.data?.slug ?? slug;
   const url = publishedAppUrl(shownSlug);
   // The other address for the same project; shown only once pelluxai.app is switched on.
-  const fallbackUrl = PUBLISH_DOMAIN_LIVE ? `${SITE_URL}/p/${shownSlug}` : null;
+  const fallbackUrl = PUBLISH_DOMAIN_LIVE ? projectPageUrl(shownSlug) : null;
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["publish-state", projectId] });
 
   const publish = useMutation({
@@ -108,7 +108,7 @@ export function PublishProjectDialog({ projectId, projectName }: { projectId: st
           <label className="block text-xs text-muted-foreground">
             Website address
             <div className="mt-1 flex items-center overflow-hidden rounded-md border border-input bg-background focus-within:ring-1 focus-within:ring-ring">
-              <span className="pl-3 text-xs text-muted-foreground">{PUBLISH_DOMAIN_LIVE ? "https://" : `${SITE_URL.replace("https://", "")}/p/`}</span>
+              <span className="pl-3 text-xs text-muted-foreground">{PUBLISH_DOMAIN_LIVE ? "https://" : `${PUBLISH_DOMAIN}/p/`}</span>
               <input
                 value={slug}
                 onChange={(e) => setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))}

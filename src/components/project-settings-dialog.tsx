@@ -256,9 +256,9 @@ export function ProjectSettingsDialog({
 
           <TabsContent value="domains" className="space-y-3 pt-3">
             <div className="space-y-2 rounded-md border border-border p-3 text-xs text-muted-foreground">
-              <p>Manage your projects and publish from pelluxai.com. Each project gets its own unique link name.</p>
+              <p>Manage your projects and publish from pelluxai.app. Each project gets its own unique link name.</p>
               <p>For example, the link name “my” gives the published address my.{PUBLISH_DOMAIN}. This is a project address, not a separate account dashboard.</p>
-              <p>{PUBLISH_DOMAIN_LIVE ? "Published projects use pelluxai.app. Your own verified domain can serve the same project." : "pelluxai.app addresses are not enabled yet. Use the working pelluxai.com/p/ link shown below until wildcard hosting is verified."}</p>
+              <p>{PUBLISH_DOMAIN_LIVE ? "Published projects use pelluxai.app. Your own verified domain can serve the same project." : "pelluxai.app addresses are not enabled yet. Use the working pelluxai.app/p/ link shown below until wildcard hosting is verified."}</p>
               <p>Only the project owner can save a domain or publish. Publishing does not verify DNS or activate an SSL certificate.</p>
             </div>
             <div className="flex min-w-0 gap-2">
