@@ -2,7 +2,14 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { requireActiveUser } from "@/lib/active-user.server";
-import { SUPABASE_CALLBACK_PATH, publicSupabaseKey, supabaseProjectList, supabaseProjectUrl } from "@/lib/supabase-oauth";
+import {
+  SUPABASE_CALLBACK_PATH,
+  approvedSupabaseProjects,
+  publicSupabaseKey,
+  supabaseProjectList,
+  supabaseProjectUrl,
+  supabaseRefAllowed,
+} from "@/lib/supabase-oauth";
 
 const RECONNECT = "Your Supabase connection expired. Please connect Supabase again.";
 
@@ -21,10 +28,21 @@ export const getSupabaseOAuthStatus = createServerFn({ method: "GET" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data } = await supabaseAdmin
       .from("supabase_connections")
-      .select("user_id")
+      .select("user_id, pending_project_id")
       .eq("user_id", context.userId)
       .maybeSingle();
-    return { available: Boolean(cfg.clientId && cfg.clientSecret), connected: Boolean(data) };
+    // The project the connection was started from, shown only while the caller still owns it.
+    let target: { id: string; name: string } | null = null;
+    if (data?.pending_project_id) {
+      const { data: project } = await context.supabase
+        .from("projects")
+        .select("id, name")
+        .eq("id", data.pending_project_id)
+        .eq("user_id", context.userId)
+        .maybeSingle();
+      target = project;
+    }
+    return { available: Boolean(cfg.clientId && cfg.clientSecret), connected: Boolean(data), target };
   });
 
 /** Returns the Supabase authorize URL for a one-click connect. */
@@ -110,13 +128,13 @@ export const disconnectSupabase = createServerFn({ method: "POST" })
 export const listSupabaseProjects = createServerFn({ method: "GET" })
   .middleware([requireActiveUser])
   .handler(async ({ context }) => {
-    const { supabaseAccessToken, supabaseApi } = await import("@/lib/supabase-oauth.server");
-    const token = await supabaseAccessToken(context.userId);
-    if (!token) throw new Error(RECONNECT);
-    const res = await supabaseApi(token, "/projects");
+    const { supabaseAccess, supabaseApi } = await import("@/lib/supabase-oauth.server");
+    const access = await supabaseAccess(context.userId);
+    if (!access) throw new Error(RECONNECT);
+    const res = await supabaseApi(access.token, "/projects");
     if (res.status === 401 || res.status === 403) throw new Error(RECONNECT);
     if (!res.ok) throw new Error("Could not load your Supabase projects. Please try again.");
-    return supabaseProjectList(res.body);
+    return approvedSupabaseProjects(supabaseProjectList(res.body), access.projectRefs);
   });
 
 /** Address and public key of one of the connected account's projects. Secret keys never leave Supabase's reply. */
@@ -124,13 +142,35 @@ export const getSupabaseProjectConnection = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
   .validator((input: unknown) => z.object({ ref: z.string().regex(/^[a-z0-9]{16,32}$/) }).parse(input))
   .handler(async ({ data, context }) => {
-    const { supabaseAccessToken, supabaseApi } = await import("@/lib/supabase-oauth.server");
-    const token = await supabaseAccessToken(context.userId);
-    if (!token) throw new Error(RECONNECT);
-    const res = await supabaseApi(token, `/projects/${data.ref}/api-keys`);
+    const { supabaseAccess, supabaseApi } = await import("@/lib/supabase-oauth.server");
+    const access = await supabaseAccess(context.userId);
+    if (!access) throw new Error(RECONNECT);
+    if (!supabaseRefAllowed(data.ref, access.projectRefs)) throw new Error("That project was not approved for this Supabase connection.");
+    const res = await supabaseApi(access.token, `/projects/${data.ref}/api-keys`);
     if (res.status === 401 || res.status === 403) throw new Error("Your Supabase connection can't read that project's keys. Paste the public key below instead.");
     if (!res.ok) throw new Error("Could not read that project's public key. Please try again.");
     const key = publicSupabaseKey(res.body);
     if (!key) throw new Error("That project has no public key yet. Paste it below instead.");
     return { url: supabaseProjectUrl(data.ref), key };
+  });
+
+/**
+ * Lets the plain Connect Supabase link identify the signed-in account: the session this call was verified with is
+ * handed to the connect address alone, for two minutes, in a cookie page scripts cannot read.
+ */
+export const prepareSupabaseConnect = createServerFn({ method: "POST" })
+  .middleware([requireActiveUser])
+  .handler(async () => {
+    const { getRequestHeader, setCookie } = await import("@tanstack/react-start/server");
+    const header = getRequestHeader("authorization") ?? "";
+    if (!header.startsWith("Bearer ")) throw new Error("Your session expired. Sign in again to continue.");
+    const { SUPABASE_TICKET_COOKIE, SUPABASE_CONNECT_PATH } = await import("@/lib/supabase-connect.server");
+    setCookie(SUPABASE_TICKET_COOKIE, header.slice(7), {
+      httpOnly: true,
+      secure: true,
+      sameSite: "lax",
+      path: SUPABASE_CONNECT_PATH,
+      maxAge: 120,
+    });
+    return { ok: true };
   });

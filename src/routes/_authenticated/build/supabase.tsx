@@ -1,0 +1,141 @@
+import { useState } from "react";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { CheckCircle2, Loader2 } from "lucide-react";
+import { toast } from "sonner";
+
+import { EmptyState, PageHeader } from "@/components/app-shell";
+import { ConnectSupabaseLink } from "@/components/connect-supabase-link";
+import { Button } from "@/components/ui/button";
+import { supabase } from "@/integrations/supabase/client";
+import { getSupabaseOAuthStatus, listSupabaseProjects } from "@/lib/supabase-oauth.functions";
+
+export const Route = createFileRoute("/_authenticated/build/supabase")({
+  head: () => ({
+    meta: [
+      { title: "Choose a Supabase project — Pellux AI" },
+      { name: "description", content: "Pick the Supabase project to connect to your Pellux AI project." },
+      { name: "robots", content: "noindex" },
+    ],
+  }),
+  component: SupabasePickerPage,
+});
+
+type Saved = { projectId: string; projectName: string; url: string; appUpdated: boolean; ref: string };
+
+function SupabasePickerPage() {
+  const [saved, setSaved] = useState<Saved | null>(null);
+
+  const account = useQuery({ queryKey: ["supabase-oauth", "status"], queryFn: () => getSupabaseOAuthStatus() });
+  const target = account.data?.target ?? null;
+  const ready = Boolean(account.data?.connected && target);
+  const supabaseProjects = useQuery({
+    queryKey: ["supabase-oauth", "projects"],
+    queryFn: () => listSupabaseProjects(),
+    enabled: ready,
+    retry: false,
+  });
+
+  const select = useMutation({
+    mutationFn: async (ref: string) => {
+      const { data } = await supabase.auth.getSession();
+      const token = data.session?.access_token;
+      if (!token) throw new Error("Your session expired. Sign in again to continue.");
+      const res = await fetch("/api/supabase/select", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ ref }),
+      });
+      const body = (await res.json().catch(() => null)) as (Omit<Saved, "ref"> & { error?: string }) | null;
+      if (!res.ok || !body) throw new Error(body?.error ?? "Could not save the connection.");
+      return { ...body, ref };
+    },
+    onSuccess: (result) => {
+      setSaved(result);
+      toast.success(`Connected to ${result.projectName}`);
+    },
+    onError: (e) => toast.error(e instanceof Error ? e.message : "Could not save the connection."),
+  });
+
+  return (
+    <div className="mx-auto max-w-3xl p-4 sm:p-6">
+      <PageHeader title="Choose a Supabase project" description="Pick the Supabase project your Pellux project should use." />
+
+      {account.isLoading ? (
+        <Loader2 className="size-5 animate-spin text-muted-foreground" />
+      ) : account.isError ? (
+        <p role="alert" className="text-sm text-destructive">Could not check your Supabase connection. Reload the page to try again.</p>
+      ) : !ready || !target ? (
+        <div className="space-y-3 rounded-xl border border-border bg-card p-4 text-sm">
+          <p className="text-muted-foreground">
+            {account.data?.available
+              ? "Start from one of your projects: choose Connect Supabase on the Projects page and pick the project to connect."
+              : "Supabase connect is not set up yet. The Supabase keys need to be added first."}
+          </p>
+          <Button asChild size="sm" variant="outline">
+            <Link to="/build">Go to Projects</Link>
+          </Button>
+        </div>
+      ) : (
+        <div className="space-y-4">
+          <div className="rounded-xl border border-border bg-card p-4 text-sm">
+            <p className="text-muted-foreground">Connecting to</p>
+            <p className="truncate font-medium">{target.name}</p>
+          </div>
+
+          {saved && (
+            <div role="status" className="grid grid-cols-[auto_minmax(0,1fr)] gap-3 rounded-xl border border-primary/40 bg-card p-4 text-sm">
+              <CheckCircle2 className="mt-0.5 size-4 text-primary" />
+              <div className="min-w-0 space-y-2">
+                <p className="font-medium">Saved on {saved.projectName}</p>
+                <p className="break-all text-muted-foreground">{saved.url}</p>
+                <p className="text-muted-foreground">
+                  {saved.appUpdated
+                    ? "The project address and public key were saved, and the app's connection file was updated."
+                    : "The project address and public key were saved."}
+                </p>
+                <Button asChild size="sm">
+                  <Link to="/build/$id" params={{ id: saved.projectId }}>Open project</Link>
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {supabaseProjects.isLoading ? (
+            <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" /> Loading your Supabase projects…</p>
+          ) : supabaseProjects.isError ? (
+            <div className="space-y-3 rounded-xl border border-border bg-card p-4 text-sm">
+              <p role="alert" className="text-destructive">
+                {supabaseProjects.error instanceof Error ? supabaseProjects.error.message : "Could not load your Supabase projects."}
+              </p>
+              <ConnectSupabaseLink projectId={target.id} />
+            </div>
+          ) : !supabaseProjects.data?.length ? (
+            <EmptyState title="No Supabase projects" description="This Supabase connection has no projects it can use." />
+          ) : (
+            <ul className="space-y-2">
+              {supabaseProjects.data.map((p) => (
+                <li key={p.ref} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-xl border border-border bg-card p-4">
+                  <div className="min-w-0">
+                    <p className="truncate font-medium">{p.name}</p>
+                    <p className="truncate text-xs text-muted-foreground">{p.ref}{p.region ? ` · ${p.region}` : ""}</p>
+                  </div>
+                  <Button
+                    size="sm"
+                    className="shrink-0"
+                    variant={saved?.ref === p.ref ? "secondary" : "default"}
+                    disabled={select.isPending}
+                    onClick={() => select.mutate(p.ref)}
+                  >
+                    {select.isPending && select.variables === p.ref && <Loader2 className="size-4 animate-spin" />}
+                    {saved?.ref === p.ref ? "Connected" : "Use this project"}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

@@ -48,6 +48,7 @@ import { Route as ProjectsIdRouteImport } from './routes/projects/$id'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
 import { Route as AuthenticatedBuildIndexRouteImport } from './routes/_authenticated/build/index'
 import { Route as AuthenticatedBuildIdRouteImport } from './routes/_authenticated/build/$id'
+import { Route as AuthenticatedBuildSupabaseRouteImport } from './routes/_authenticated/build/supabase'
 import { Route as AuthenticatedDomainsAdminProjectIdRouteImport } from './routes/_authenticated/domains-admin.$projectId'
 import { Route as ApiPublicBotCronRouteImport } from './routes/api/public/bot-cron'
 import { Route as ApiPublicProjectAuthRouteImport } from './routes/api/public/project-auth'
@@ -55,6 +56,9 @@ import { Route as ApiPublicResendInboundRouteImport } from './routes/api/public/
 import { Route as ApiPublicStripeWebhookRouteImport } from './routes/api/public/stripe-webhook'
 import { Route as ApiPublicVibesaveFileRouteImport } from './routes/api/public/vibesave-file'
 import { Route as ApiPublicVisitRouteImport } from './routes/api/public/visit'
+import { Route as ApiSupabaseCallbackRouteImport } from './routes/api/supabase/callback'
+import { Route as ApiSupabaseConnectRouteImport } from './routes/api/supabase/connect'
+import { Route as ApiSupabaseSelectRouteImport } from './routes/api/supabase/select'
 import { Route as PSlugManifestDotwebmanifestRouteImport } from './routes/p.$slug.manifest[.]webmanifest'
 import { Route as ApiGenerationsIdMediaRouteImport } from './routes/api/generations/$id/media'
 import { Route as ApiPublicDomainsProjectIdRouteImport } from './routes/api/public/domains.$projectId'
@@ -275,6 +279,12 @@ const AuthenticatedBuildIdRoute = AuthenticatedBuildIdRouteImport.update({
   path: '/build/$id',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedBuildSupabaseRoute =
+  AuthenticatedBuildSupabaseRouteImport.update({
+    id: '/build/supabase',
+    path: '/build/supabase',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedDomainsAdminProjectIdRoute =
   AuthenticatedDomainsAdminProjectIdRouteImport.update({
     id: '/domains-admin/$projectId',
@@ -309,6 +319,21 @@ const ApiPublicVibesaveFileRoute = ApiPublicVibesaveFileRouteImport.update({
 const ApiPublicVisitRoute = ApiPublicVisitRouteImport.update({
   id: '/api/public/visit',
   path: '/api/public/visit',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSupabaseCallbackRoute = ApiSupabaseCallbackRouteImport.update({
+  id: '/api/supabase/callback',
+  path: '/api/supabase/callback',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSupabaseConnectRoute = ApiSupabaseConnectRouteImport.update({
+  id: '/api/supabase/connect',
+  path: '/api/supabase/connect',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSupabaseSelectRoute = ApiSupabaseSelectRouteImport.update({
+  id: '/api/supabase/select',
+  path: '/api/supabase/select',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PSlugManifestDotwebmanifestRoute =
@@ -486,6 +511,7 @@ export interface FileRoutesByFullPath {
   '/projects/': typeof ProjectsIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/build/$id': typeof AuthenticatedBuildIdRoute
+  '/build/supabase': typeof AuthenticatedBuildSupabaseRoute
   '/domains-admin/$projectId': typeof AuthenticatedDomainsAdminProjectIdRoute
   '/api/public/bot-cron': typeof ApiPublicBotCronRoute
   '/api/public/project-auth': typeof ApiPublicProjectAuthRouteWithChildren
@@ -493,6 +519,9 @@ export interface FileRoutesByFullPath {
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
   '/api/public/vibesave-file': typeof ApiPublicVibesaveFileRoute
   '/api/public/visit': typeof ApiPublicVisitRoute
+  '/api/supabase/callback': typeof ApiSupabaseCallbackRoute
+  '/api/supabase/connect': typeof ApiSupabaseConnectRoute
+  '/api/supabase/select': typeof ApiSupabaseSelectRoute
   '/p/$slug/manifest.webmanifest': typeof PSlugManifestDotwebmanifestRoute
   '/build/': typeof AuthenticatedBuildIndexRoute
   '/api/generations/$id/media': typeof ApiGenerationsIdMediaRoute
@@ -557,6 +586,7 @@ export interface FileRoutesByTo {
   '/projects': typeof ProjectsIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/build/$id': typeof AuthenticatedBuildIdRoute
+  '/build/supabase': typeof AuthenticatedBuildSupabaseRoute
   '/domains-admin/$projectId': typeof AuthenticatedDomainsAdminProjectIdRoute
   '/api/public/bot-cron': typeof ApiPublicBotCronRoute
   '/api/public/project-auth': typeof ApiPublicProjectAuthRouteWithChildren
@@ -564,6 +594,9 @@ export interface FileRoutesByTo {
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
   '/api/public/vibesave-file': typeof ApiPublicVibesaveFileRoute
   '/api/public/visit': typeof ApiPublicVisitRoute
+  '/api/supabase/callback': typeof ApiSupabaseCallbackRoute
+  '/api/supabase/connect': typeof ApiSupabaseConnectRoute
+  '/api/supabase/select': typeof ApiSupabaseSelectRoute
   '/p/$slug/manifest.webmanifest': typeof PSlugManifestDotwebmanifestRoute
   '/build': typeof AuthenticatedBuildIndexRoute
   '/api/generations/$id/media': typeof ApiGenerationsIdMediaRoute
@@ -630,6 +663,7 @@ export interface FileRoutesById {
   '/projects/': typeof ProjectsIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/_authenticated/build/$id': typeof AuthenticatedBuildIdRoute
+  '/_authenticated/build/supabase': typeof AuthenticatedBuildSupabaseRoute
   '/_authenticated/domains-admin/$projectId': typeof AuthenticatedDomainsAdminProjectIdRoute
   '/api/public/bot-cron': typeof ApiPublicBotCronRoute
   '/api/public/project-auth': typeof ApiPublicProjectAuthRouteWithChildren
@@ -637,6 +671,9 @@ export interface FileRoutesById {
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
   '/api/public/vibesave-file': typeof ApiPublicVibesaveFileRoute
   '/api/public/visit': typeof ApiPublicVisitRoute
+  '/api/supabase/callback': typeof ApiSupabaseCallbackRoute
+  '/api/supabase/connect': typeof ApiSupabaseConnectRoute
+  '/api/supabase/select': typeof ApiSupabaseSelectRoute
   '/p/$slug/manifest.webmanifest': typeof PSlugManifestDotwebmanifestRoute
   '/_authenticated/build/': typeof AuthenticatedBuildIndexRoute
   '/api/generations/$id/media': typeof ApiGenerationsIdMediaRoute
@@ -703,6 +740,7 @@ export interface FileRouteTypes {
     | '/projects/'
     | '/.lovable/oauth/consent'
     | '/build/$id'
+    | '/build/supabase'
     | '/domains-admin/$projectId'
     | '/api/public/bot-cron'
     | '/api/public/project-auth'
@@ -710,6 +748,9 @@ export interface FileRouteTypes {
     | '/api/public/stripe-webhook'
     | '/api/public/vibesave-file'
     | '/api/public/visit'
+    | '/api/supabase/callback'
+    | '/api/supabase/connect'
+    | '/api/supabase/select'
     | '/p/$slug/manifest.webmanifest'
     | '/build/'
     | '/api/generations/$id/media'
@@ -774,6 +815,7 @@ export interface FileRouteTypes {
     | '/projects'
     | '/.lovable/oauth/consent'
     | '/build/$id'
+    | '/build/supabase'
     | '/domains-admin/$projectId'
     | '/api/public/bot-cron'
     | '/api/public/project-auth'
@@ -781,6 +823,9 @@ export interface FileRouteTypes {
     | '/api/public/stripe-webhook'
     | '/api/public/vibesave-file'
     | '/api/public/visit'
+    | '/api/supabase/callback'
+    | '/api/supabase/connect'
+    | '/api/supabase/select'
     | '/p/$slug/manifest.webmanifest'
     | '/build'
     | '/api/generations/$id/media'
@@ -846,6 +891,7 @@ export interface FileRouteTypes {
     | '/projects/'
     | '/.lovable/oauth/consent'
     | '/_authenticated/build/$id'
+    | '/_authenticated/build/supabase'
     | '/_authenticated/domains-admin/$projectId'
     | '/api/public/bot-cron'
     | '/api/public/project-auth'
@@ -853,6 +899,9 @@ export interface FileRouteTypes {
     | '/api/public/stripe-webhook'
     | '/api/public/vibesave-file'
     | '/api/public/visit'
+    | '/api/supabase/callback'
+    | '/api/supabase/connect'
+    | '/api/supabase/select'
     | '/p/$slug/manifest.webmanifest'
     | '/_authenticated/build/'
     | '/api/generations/$id/media'
@@ -913,6 +962,9 @@ export interface RootRouteChildren {
   ApiPublicStripeWebhookRoute: typeof ApiPublicStripeWebhookRoute
   ApiPublicVibesaveFileRoute: typeof ApiPublicVibesaveFileRoute
   ApiPublicVisitRoute: typeof ApiPublicVisitRoute
+  ApiSupabaseCallbackRoute: typeof ApiSupabaseCallbackRoute
+  ApiSupabaseConnectRoute: typeof ApiSupabaseConnectRoute
+  ApiSupabaseSelectRoute: typeof ApiSupabaseSelectRoute
   ApiGenerationsIdMediaRoute: typeof ApiGenerationsIdMediaRoute
   ApiPublicDomainsProjectIdRoute: typeof ApiPublicDomainsProjectIdRoute
   ApiPublicGithubCallbackRoute: typeof ApiPublicGithubCallbackRoute
@@ -1209,6 +1261,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedBuildIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/build/supabase': {
+      id: '/_authenticated/build/supabase'
+      path: '/build/supabase'
+      fullPath: '/build/supabase'
+      preLoaderRoute: typeof AuthenticatedBuildSupabaseRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/domains-admin/$projectId': {
       id: '/_authenticated/domains-admin/$projectId'
       path: '/domains-admin/$projectId'
@@ -1256,6 +1315,27 @@ declare module '@tanstack/react-router' {
       path: '/api/public/visit'
       fullPath: '/api/public/visit'
       preLoaderRoute: typeof ApiPublicVisitRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/supabase/callback': {
+      id: '/api/supabase/callback'
+      path: '/api/supabase/callback'
+      fullPath: '/api/supabase/callback'
+      preLoaderRoute: typeof ApiSupabaseCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/supabase/connect': {
+      id: '/api/supabase/connect'
+      path: '/api/supabase/connect'
+      fullPath: '/api/supabase/connect'
+      preLoaderRoute: typeof ApiSupabaseConnectRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/supabase/select': {
+      id: '/api/supabase/select'
+      path: '/api/supabase/select'
+      fullPath: '/api/supabase/select'
+      preLoaderRoute: typeof ApiSupabaseSelectRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/p/$slug/manifest.webmanifest': {
@@ -1442,6 +1522,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedVideosRoute: typeof AuthenticatedVideosRoute
   AuthenticatedVoiceRoute: typeof AuthenticatedVoiceRoute
   AuthenticatedBuildIdRoute: typeof AuthenticatedBuildIdRoute
+  AuthenticatedBuildSupabaseRoute: typeof AuthenticatedBuildSupabaseRoute
   AuthenticatedDomainsAdminProjectIdRoute: typeof AuthenticatedDomainsAdminProjectIdRoute
   AuthenticatedBuildIndexRoute: typeof AuthenticatedBuildIndexRoute
 }
@@ -1459,6 +1540,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedVideosRoute: AuthenticatedVideosRoute,
   AuthenticatedVoiceRoute: AuthenticatedVoiceRoute,
   AuthenticatedBuildIdRoute: AuthenticatedBuildIdRoute,
+  AuthenticatedBuildSupabaseRoute: AuthenticatedBuildSupabaseRoute,
   AuthenticatedDomainsAdminProjectIdRoute:
     AuthenticatedDomainsAdminProjectIdRoute,
   AuthenticatedBuildIndexRoute: AuthenticatedBuildIndexRoute,
@@ -1530,6 +1612,9 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicStripeWebhookRoute: ApiPublicStripeWebhookRoute,
   ApiPublicVibesaveFileRoute: ApiPublicVibesaveFileRoute,
   ApiPublicVisitRoute: ApiPublicVisitRoute,
+  ApiSupabaseCallbackRoute: ApiSupabaseCallbackRoute,
+  ApiSupabaseConnectRoute: ApiSupabaseConnectRoute,
+  ApiSupabaseSelectRoute: ApiSupabaseSelectRoute,
   ApiGenerationsIdMediaRoute: ApiGenerationsIdMediaRoute,
   ApiPublicDomainsProjectIdRoute: ApiPublicDomainsProjectIdRoute,
   ApiPublicGithubCallbackRoute: ApiPublicGithubCallbackRoute,

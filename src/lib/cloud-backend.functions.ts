@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { cloudConnectionSchema } from "./cloud-connection";
+import { clientFile } from "./cloud-client-file";
 import { hasVibeSaveCloud, VIBESAVE_CLOUD_PATH } from "./vibesave-cloud";
 
 const idInput = z.object({ projectId: z.string().uuid() });
@@ -46,15 +47,6 @@ function password() {
   crypto.getRandomValues(b);
   return btoa(String.fromCharCode(...b)).replace(/[^a-zA-Z0-9]/g, "") + "Aa1!";
 }
-
-const clientFile = (url: string, key: string) => `import { createClient } from "@supabase/supabase-js";
-
-// Connected automatically by Pellux Cloud. The publishable key is safe in browser code.
-export const SUPABASE_URL = ${JSON.stringify(url)};
-export const SUPABASE_ANON_KEY = ${JSON.stringify(key)};
-export const isBackendConfigured = true;
-export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-`;
 
 export const getCloudBackend = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

@@ -1,0 +1,222 @@
+// The Connect Supabase link: /api/supabase/connect -> Supabase -> /api/supabase/callback -> /build/supabase,
+// then /api/supabase/select. Tokens and the client secret stay on the server; the browser only gets redirects.
+import type { SupabaseClient } from "@supabase/supabase-js";
+
+import type { Database } from "@/integrations/supabase/types";
+import { isSuspended } from "@/lib/active-user.server";
+import { authenticateRequest } from "@/lib/auth.server";
+import { clientFile } from "@/lib/cloud-client-file";
+import {
+  SUPABASE_PICKER_PATH,
+  cookieValue,
+  publicSupabaseKey,
+  supabaseAuthorizeUrl,
+  supabaseProjectUrl,
+  supabaseRefAllowed,
+} from "@/lib/supabase-oauth";
+
+export const SUPABASE_CONNECT_PATH = "/api/supabase/connect";
+export const SUPABASE_TICKET_COOKIE = "pellux_sb_ticket";
+const FLOW_PATH = "/api/supabase";
+const STATE_COOKIE = "pellux_sb_state";
+const VERIFIER_COOKIE = "pellux_sb_verifier";
+const TEN_MINUTES = 600;
+
+const setCookie = (name: string, value: string, maxAge: number, path: string) =>
+  `${name}=${value}; Path=${path}; Max-Age=${maxAge}; HttpOnly; Secure; SameSite=Lax`;
+const clearFlowCookies = () => [setCookie(STATE_COOKIE, "", 0, FLOW_PATH), setCookie(VERIFIER_COOKIE, "", 0, FLOW_PATH)];
+
+function redirectTo(location: string, cookies: string[] = []) {
+  const headers = new Headers({ Location: location, "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" });
+  for (const c of cookies) headers.append("Set-Cookie", c);
+  return new Response(null, { status: 302, headers });
+}
+
+function randomToken() {
+  const bytes = new Uint8Array(32);
+  crypto.getRandomValues(bytes);
+  return base64Url(bytes.buffer);
+}
+
+function base64Url(bytes: ArrayBuffer) {
+  let s = "";
+  for (const b of new Uint8Array(bytes)) s += String.fromCharCode(b);
+  return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function sameText(a: string, b: string) {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+type Caller = { supabase: SupabaseClient<Database>; userId: string };
+
+/** Ownership is read through the caller's own session, before any privileged work. */
+async function ownedProject(auth: Caller, projectId: string) {
+  const { data } = await auth.supabase.from("projects").select("id, name").eq("id", projectId).eq("user_id", auth.userId).maybeSingle();
+  return data;
+}
+
+/** GET /api/supabase/connect?project=<Pellux project id> */
+export async function supabaseConnectStart(request: Request): Promise<Response> {
+  const url = new URL(request.url);
+  const ticket = cookieValue(request.headers.get("cookie"), SUPABASE_TICKET_COOKIE);
+  const spent = [setCookie(SUPABASE_TICKET_COOKIE, "", 0, SUPABASE_CONNECT_PATH)];
+  const signedRequest =
+    !request.headers.get("authorization") && ticket
+      ? new Request(request.url, { headers: { authorization: `Bearer ${ticket}` } })
+      : request;
+  const auth = await authenticateRequest(signedRequest).catch(() => null);
+  const wanted = url.searchParams.get("project") ?? "";
+  const projectId = UUID.test(wanted) ? wanted : "";
+  // A plain link carries no session: the Projects page confirms the sign-in and comes straight back, once.
+  if (!auth) {
+    if (url.searchParams.get("from") === "build") return redirectTo("/build?supabase=signin", spent);
+    return redirectTo(`/build?supabase=connect${projectId ? `&project=${projectId}` : ""}`, spent);
+  }
+  if (await isSuspended(auth.supabase, auth.userId)) return redirectTo("/build?supabase=failed", spent);
+  // The connection starts from one project the account owns; the pick is later saved to that project only.
+  if (!projectId || !(await ownedProject(auth, projectId))) return redirectTo("/build?supabase=project", spent);
+
+  const { supabaseOAuthConfig, supabaseRedirectUri } = await import("@/lib/supabase-oauth.server");
+  const { clientId, clientSecret } = await supabaseOAuthConfig();
+  if (!clientId || !clientSecret) return redirectTo("/build?supabase=setup", spent);
+
+  const state = randomToken();
+  const verifier = randomToken();
+  const challenge = base64Url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  await supabaseAdmin
+    .from("supabase_oauth_states")
+    .delete()
+    .eq("user_id", auth.userId)
+    .lt("created_at", new Date(Date.now() - TEN_MINUTES * 1000).toISOString());
+  // The cookies tie the return to this browser; the row ties it to this account, so neither can be swapped.
+  const { error } = await supabaseAdmin.from("supabase_oauth_states").insert({ state, user_id: auth.userId, code_verifier: verifier, project_id: projectId });
+  if (error) return redirectTo("/build?supabase=failed", spent);
+
+  return redirectTo(supabaseAuthorizeUrl({ clientId, redirectUri: supabaseRedirectUri(), state, challenge }), [
+    ...spent,
+    setCookie(STATE_COOKIE, state, TEN_MINUTES, FLOW_PATH),
+    setCookie(VERIFIER_COOKIE, verifier, TEN_MINUTES, FLOW_PATH),
+  ]);
+}
+
+/** GET /api/supabase/callback */
+export async function supabaseConnectFinish(request: Request): Promise<Response> {
+  const query = new URL(request.url).searchParams;
+  const cookies = request.headers.get("cookie");
+  const done = clearFlowCookies();
+  const failed = () => redirectTo("/build?supabase=failed", done);
+
+  if (query.get("error") === "access_denied") return redirectTo("/build", done);
+  const state = query.get("state") ?? "";
+  const code = query.get("code") ?? "";
+  const savedState = cookieValue(cookies, STATE_COOKIE) ?? "";
+  const verifier = cookieValue(cookies, VERIFIER_COOKIE) ?? "";
+  if (!state || state.length > 100 || !savedState || !sameText(state, savedState)) return failed();
+  if (query.get("error") || !code || code.length > 2000 || !verifier) return failed();
+
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  // One use: the attempt is removed before anything is exchanged.
+  const { data: rows } = await supabaseAdmin
+    .from("supabase_oauth_states")
+    .delete()
+    .eq("state", state)
+    .select("user_id, code_verifier, created_at, project_id");
+  const row = rows?.[0];
+  if (!row || Date.now() - new Date(row.created_at).getTime() > TEN_MINUTES * 1000) return failed();
+  if (!sameText(row.code_verifier, verifier)) return failed();
+  if (await isSuspended(supabaseAdmin, row.user_id)) return failed();
+
+  const { supabaseApi, supabaseRedirectUri, supabaseTokenRequest, saveSupabaseTokens } = await import("@/lib/supabase-oauth.server");
+  const tokens = await supabaseTokenRequest({
+    grant_type: "authorization_code",
+    code,
+    redirect_uri: supabaseRedirectUri(),
+    code_verifier: verifier,
+  });
+  if (!tokens) return failed();
+  if (!(await saveSupabaseTokens(row.user_id, tokens))) return failed();
+  const { error: targetError } = await supabaseAdmin
+    .from("supabase_connections")
+    .update({ pending_project_id: row.project_id })
+    .eq("user_id", row.user_id);
+  if (targetError) return failed();
+
+  // A connection Supabase will not list projects for is not kept; the picker reads the approved list itself.
+  const projects = await supabaseApi(tokens.accessToken, "/projects");
+  if (projects.status === 401 || projects.status === 403) {
+    await supabaseAdmin.from("supabase_connections").delete().eq("user_id", row.user_id);
+    return failed();
+  }
+  return redirectTo(SUPABASE_PICKER_PATH, done);
+}
+
+type SelectResult =
+  | { ok: true; projectId: string; projectName: string; url: string; appUpdated: boolean }
+  | { ok: false; status: number; error: string };
+
+/** POST /api/supabase/select: saves the address and public key of an approved Supabase project on the Pellux project the connection was started from. */
+export async function supabaseSelectProject(auth: Caller, input: { ref: string }): Promise<SelectResult> {
+  const no = (status: number, error: string): SelectResult => ({ ok: false, status, error });
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data: connection } = await supabaseAdmin
+    .from("supabase_connections")
+    .select("pending_project_id")
+    .eq("user_id", auth.userId)
+    .maybeSingle();
+  if (!connection) return no(409, "Your Supabase connection expired. Please connect Supabase again.");
+  if (!connection.pending_project_id) return no(400, "Start Connect Supabase from one of your projects first.");
+  const project = await ownedProject(auth, connection.pending_project_id);
+  if (!project) return no(404, "The project this connection was started from was not found.");
+
+  const { supabaseAccess, supabaseApi } = await import("@/lib/supabase-oauth.server");
+  const access = await supabaseAccess(auth.userId);
+  if (!access) return no(409, "Your Supabase connection expired. Please connect Supabase again.");
+  if (!supabaseRefAllowed(input.ref, access.projectRefs)) return no(403, "That project was not approved for this Supabase connection.");
+
+  const { data: current } = await supabaseAdmin
+    .from("project_secrets")
+    .select("value")
+    .eq("project_id", project.id)
+    .eq("name", "CLOUD_BACKEND_REF")
+    .maybeSingle();
+  if (current?.value && current.value !== input.ref) return no(409, "This Pellux project already has a backend connected.");
+
+  const res = await supabaseApi(access.token, `/projects/${input.ref}/api-keys`);
+  if (res.status === 401 || res.status === 403) return no(403, "Your Supabase connection can't read that project's keys.");
+  if (!res.ok) return no(502, "Could not read that project's public key. Please try again.");
+  // Only the publishable key is taken from the reply; secret keys are dropped here and never stored or returned.
+  const key = publicSupabaseKey(res.body);
+  if (!key) return no(422, "That project has no public key yet.");
+  const url = supabaseProjectUrl(input.ref);
+
+  const now = new Date().toISOString();
+  const { error } = await supabaseAdmin.from("project_secrets").upsert(
+    [
+      { project_id: project.id, name: "CLOUD_BACKEND_URL", value: url, updated_at: now },
+      { project_id: project.id, name: "CLOUD_BACKEND_ANON_KEY", value: key, updated_at: now },
+      { project_id: project.id, name: "CLOUD_BACKEND_REF", value: input.ref, updated_at: now },
+    ],
+    { onConflict: "project_id,name" },
+  );
+  if (error) return no(500, "Could not save the connection.");
+
+  // Apps built here keep their connection in one file; it is refreshed only when the app already has it.
+  const path = "src/lib/supabase.ts";
+  const { data: file } = await supabaseAdmin.from("project_files").select("id").eq("project_id", project.id).eq("path", path).maybeSingle();
+  let appUpdated = false;
+  if (file) {
+    const { error: fileError } = await supabaseAdmin
+      .from("project_files")
+      .update({ content: clientFile(url, key), updated_at: now })
+      .eq("id", file.id);
+    appUpdated = !fileError;
+  }
+  return { ok: true, projectId: project.id, projectName: project.name, url, appUpdated };
+}

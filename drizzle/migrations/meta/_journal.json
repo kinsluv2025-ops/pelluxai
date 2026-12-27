@@ -631,6 +631,20 @@
       "when": 1798370447081,
       "tag": "0089_pin_user_api_key_created_at",
       "breakpoints": true
+    },
+    {
+      "idx": 90,
+      "version": "7",
+      "when": 1798383969179,
+      "tag": "0090_supabase_connection_scope_and_project_refs",
+      "breakpoints": true
+    },
+    {
+      "idx": 91,
+      "version": "7",
+      "when": 1798384153325,
+      "tag": "0091_supabase_connect_target_project",
+      "breakpoints": true
     }
   ]
 }

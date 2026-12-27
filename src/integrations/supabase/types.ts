@@ -2030,7 +2030,10 @@ export type Database = {
           access_token: string
           created_at: string
           expires_at: string
+          pending_project_id: string | null
+          project_refs: string[] | null
           refresh_token: string | null
+          scope: string | null
           updated_at: string
           user_id: string
         }
@@ -2039,7 +2042,10 @@ export type Database = {
           access_token: string
           created_at?: string
           expires_at: string
+          pending_project_id?: string | null
+          project_refs?: string[] | null
           refresh_token?: string | null
+          scope?: string | null
           updated_at?: string
           user_id: string
         }
@@ -2047,7 +2053,10 @@ export type Database = {
           access_token?: string
           created_at?: string
           expires_at?: string
+          pending_project_id?: string | null
+          project_refs?: string[] | null
           refresh_token?: string | null
+          scope?: string | null
           updated_at?: string
           user_id?: string
         }
@@ -2057,6 +2066,7 @@ export type Database = {
         Row: {
           code_verifier: string
           created_at: string
+          project_id: string | null
           state: string
           user_id: string
         }
@@ -2064,12 +2074,14 @@ export type Database = {
         Insert: {
           code_verifier: string
           created_at?: string
+          project_id?: string | null
           state: string
           user_id: string
         }
         Update: {
           code_verifier?: string
           created_at?: string
+          project_id?: string | null
           state?: string
           user_id?: string
         }

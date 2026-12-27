@@ -2,7 +2,7 @@ import { ProjectIcon } from "@/components/project-icon";
 import { useDraft } from "@/hooks/use-draft";
 import { ImportGuideDialog } from "@/components/import-guide-dialog";
 import { ProjectBannerDialog } from "@/components/project-banner-dialog";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -30,9 +30,21 @@ import { DeleteProjectDialog } from "@/components/delete-project-dialog";
 import { DuplicateProjectDialog } from "@/components/duplicate-project-dialog";
 import { createProject, generateProject, listProjects } from "@/lib/app.functions";
 import { ConnectorsDirectory } from "@/components/connectors-directory";
+import { ConnectSupabaseMenu, useConnectSupabase } from "@/components/connect-supabase-link";
 import { importGithubRepo, importProjectFiles } from "@/lib/project-import.functions";
 
+const SUPABASE_NOTICES: Record<string, string> = {
+  failed: "Supabase could not be connected. Please try again.",
+  signin: "Your sign-in could not be confirmed. Open Pellux AI in its own tab, sign in and try again.",
+  setup: "Supabase connect is not set up yet. The Supabase keys need to be added first.",
+  project: "Choose which project to connect Supabase to.",
+};
+
 export const Route = createFileRoute("/_authenticated/build/")({
+  validateSearch: (search: Record<string, unknown>): { supabase?: string; project?: string } => ({
+    ...(typeof search["supabase"] === "string" ? { supabase: search["supabase"] } : {}),
+    ...(typeof search["project"] === "string" ? { project: search["project"] } : {}),
+  }),
   head: () => ({
     meta: [
       { title: "Projects — Pellux AI" },
@@ -77,6 +89,23 @@ function ProjectsPage() {
   const [search, setSearch] = useState("");
   const [showAll, setShowAll] = useState(false);
   const PREVIEW_COUNT = 6;
+
+  // The connect address sends people back here when it needs the sign-in confirmed or has something to report.
+  const { supabase: supabaseNotice, project: supabaseProject } = Route.useSearch();
+  const connectSupabase = useConnectSupabase();
+  const handledNotice = useRef<string | null>(null);
+  useEffect(() => {
+    if (!supabaseNotice || handledNotice.current === supabaseNotice) return;
+    handledNotice.current = supabaseNotice;
+    if (supabaseNotice === "connect" && supabaseProject) {
+      void connectSupabase.start(supabaseProject);
+    } else if (supabaseNotice === "connect") {
+      toast.error(SUPABASE_NOTICES["project"]);
+    } else {
+      toast.error(SUPABASE_NOTICES[supabaseNotice] ?? SUPABASE_NOTICES["failed"]);
+    }
+    void navigate({ to: "/build", search: {}, replace: true });
+  }, [supabaseNotice, supabaseProject, connectSupabase, navigate]);
 
   const projects = useQuery({ queryKey: ["projects"], queryFn: () => listProjects() });
   const open = async (id: string) => {
@@ -165,7 +194,10 @@ function ProjectsPage() {
           title="Projects"
           description="Create with AI, import your code, and connect your tools."
         />
-        <ImportGuideDialog />
+        <div className="flex shrink-0 flex-col items-end gap-2 sm:flex-row sm:items-center">
+          <ConnectSupabaseMenu projects={projects.data ?? []} loading={projects.isLoading} />
+          <ImportGuideDialog />
+        </div>
       </div>
 
       <div className="rounded-2xl border border-border bg-card">
