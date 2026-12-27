@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -11,6 +11,10 @@ import { supabase } from "@/integrations/supabase/client";
 import { getSupabaseOAuthStatus, listSupabaseProjects } from "@/lib/supabase-oauth.functions";
 
 export const Route = createFileRoute("/_authenticated/build/supabase")({
+  validateSearch: (search: Record<string, unknown>): { code?: string; state?: string } => ({
+    ...(typeof search["code"] === "string" ? { code: search["code"] } : {}),
+    ...(typeof search["state"] === "string" ? { state: search["state"] } : {}),
+  }),
   head: () => ({
     meta: [
       { title: "Choose a Supabase project — Pellux AI" },
@@ -21,12 +25,50 @@ export const Route = createFileRoute("/_authenticated/build/supabase")({
   component: SupabasePickerPage,
 });
 
+async function sessionToken() {
+  const { data } = await supabase.auth.getSession();
+  const token = data.session?.access_token;
+  if (!token) throw new Error("Your session expired. Sign in again to continue.");
+  return token;
+}
+
 type Saved = { projectId: string; projectName: string; url: string; appUpdated: boolean; ref: string };
 
 function SupabasePickerPage() {
   const [saved, setSaved] = useState<Saved | null>(null);
+  const queryClient = useQueryClient();
+  const navigate = Route.useNavigate();
+  const { code, state } = Route.useSearch();
 
-  const account = useQuery({ queryKey: ["supabase-oauth", "status"], queryFn: () => getSupabaseOAuthStatus() });
+  // Supabase's approval comes back as a one-time code; it is finished here, for the signed-in account only.
+  const finish = useMutation({
+    mutationFn: async (input: { code: string; state: string }) => {
+      const res = await fetch("/api/supabase/finish", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${await sessionToken()}` },
+        body: JSON.stringify(input),
+      });
+      const body = (await res.json().catch(() => null)) as { error?: string } | null;
+      if (!res.ok) throw new Error(body?.error ?? "Supabase could not be connected. Please try again.");
+    },
+    onSuccess: () => toast.success("Supabase connected"),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["supabase-oauth"] }),
+  });
+  const finishStarted = useRef(false);
+  const finishNow = finish.mutate;
+  useEffect(() => {
+    if (!code || !state || finishStarted.current) return;
+    finishStarted.current = true;
+    finishNow({ code, state });
+    void navigate({ to: ".", search: {}, replace: true });
+  }, [code, state, finishNow, navigate]);
+  const finishing = finish.isPending || Boolean(code && state && !finish.isError);
+
+  const account = useQuery({
+    queryKey: ["supabase-oauth", "status"],
+    queryFn: () => getSupabaseOAuthStatus(),
+    enabled: !finishing,
+  });
   const target = account.data?.target ?? null;
   const ready = Boolean(account.data?.connected && target);
   const supabaseProjects = useQuery({
@@ -38,12 +80,9 @@ function SupabasePickerPage() {
 
   const select = useMutation({
     mutationFn: async (ref: string) => {
-      const { data } = await supabase.auth.getSession();
-      const token = data.session?.access_token;
-      if (!token) throw new Error("Your session expired. Sign in again to continue.");
       const res = await fetch("/api/supabase/select", {
         method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${await sessionToken()}` },
         body: JSON.stringify({ ref }),
       });
       const body = (await res.json().catch(() => null)) as (Omit<Saved, "ref"> & { error?: string }) | null;
@@ -61,7 +100,14 @@ function SupabasePickerPage() {
     <div className="mx-auto max-w-3xl p-4 sm:p-6">
       <PageHeader title="Choose a Supabase project" description="Pick the Supabase project your Pellux project should use." />
 
-      {account.isLoading ? (
+      {finish.isError && (
+        <p role="alert" className="mb-4 rounded-xl border border-destructive/40 bg-card p-4 text-sm text-destructive">
+          {finish.error instanceof Error ? finish.error.message : "Supabase could not be connected. Please try again."}
+        </p>
+      )}
+      {finishing ? (
+        <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" /> Finishing your Supabase connection…</p>
+      ) : account.isLoading ? (
         <Loader2 className="size-5 animate-spin text-muted-foreground" />
       ) : account.isError ? (
         <p role="alert" className="text-sm text-destructive">Could not check your Supabase connection. Reload the page to try again.</p>

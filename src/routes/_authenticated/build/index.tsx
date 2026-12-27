@@ -41,7 +41,8 @@ const SUPABASE_NOTICES: Record<string, string> = {
 };
 
 export const Route = createFileRoute("/_authenticated/build/")({
-  validateSearch: (search: Record<string, unknown>): { supabase?: string; project?: string } => ({
+  validateSearch: (search: Record<string, unknown>): { supabase?: string; project?: string; hop?: string } => ({
+    ...(search["hop"] != null ? { hop: "1" } : {}),
     ...(typeof search["supabase"] === "string" ? { supabase: search["supabase"] } : {}),
     ...(typeof search["project"] === "string" ? { project: search["project"] } : {}),
   }),
@@ -91,21 +92,21 @@ function ProjectsPage() {
   const PREVIEW_COUNT = 6;
 
   // The connect address sends people back here when it needs the sign-in confirmed or has something to report.
-  const { supabase: supabaseNotice, project: supabaseProject } = Route.useSearch();
+  const { supabase: supabaseNotice, project: supabaseProject, hop: supabaseHop } = Route.useSearch();
   const connectSupabase = useConnectSupabase();
   const handledNotice = useRef<string | null>(null);
   useEffect(() => {
     if (!supabaseNotice || handledNotice.current === supabaseNotice) return;
     handledNotice.current = supabaseNotice;
     if (supabaseNotice === "connect" && supabaseProject) {
-      void connectSupabase.start(supabaseProject);
+      void connectSupabase.start(supabaseProject, Boolean(supabaseHop));
     } else if (supabaseNotice === "connect") {
       toast.error(SUPABASE_NOTICES["project"]);
     } else {
       toast.error(SUPABASE_NOTICES[supabaseNotice] ?? SUPABASE_NOTICES["failed"]);
     }
     void navigate({ to: "/build", search: {}, replace: true });
-  }, [supabaseNotice, supabaseProject, connectSupabase, navigate]);
+  }, [supabaseNotice, supabaseProject, supabaseHop, connectSupabase, navigate]);
 
   const projects = useQuery({ queryKey: ["projects"], queryFn: () => listProjects() });
   const open = async (id: string) => {

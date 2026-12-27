@@ -70,9 +70,17 @@ export async function supabaseConnectStart(request: Request): Promise<Response> 
     !request.headers.get("authorization") && ticket
       ? new Request(request.url, { headers: { authorization: `Bearer ${ticket}` } })
       : request;
-  const auth = await authenticateRequest(signedRequest).catch(() => null);
   const wanted = url.searchParams.get("project") ?? "";
   const projectId = UUID.test(wanted) ? wanted : "";
+  const { supabaseOAuthConfig, supabaseRedirectUri } = await import("@/lib/supabase-oauth.server");
+  // Supabase returns to one fixed address, and the cookies set here are only sent back to this host: started
+  // anywhere else, the attempt moves to the Projects page on that address first (once, so it can never loop).
+  const home = new URL(supabaseRedirectUri()).origin;
+  if (url.origin !== home) {
+    if (url.searchParams.get("hop")) return redirectTo("/build?supabase=failed", spent);
+    return redirectTo(`${home}/build?supabase=connect&hop=1${projectId ? `&project=${projectId}` : ""}`, spent);
+  }
+  const auth = await authenticateRequest(signedRequest).catch(() => null);
   // A plain link carries no session: the Projects page confirms the sign-in and comes straight back, once.
   if (!auth) {
     if (url.searchParams.get("from") === "build") return redirectTo("/build?supabase=signin", spent);
@@ -82,7 +90,6 @@ export async function supabaseConnectStart(request: Request): Promise<Response> 
   // The connection starts from one project the account owns; the pick is later saved to that project only.
   if (!projectId || !(await ownedProject(auth, projectId))) return redirectTo("/build?supabase=project", spent);
 
-  const { supabaseOAuthConfig, supabaseRedirectUri } = await import("@/lib/supabase-oauth.server");
   const { clientId, clientSecret } = await supabaseOAuthConfig();
   if (!clientId || !clientSecret) return redirectTo("/build?supabase=setup", spent);
 
@@ -106,55 +113,74 @@ export async function supabaseConnectStart(request: Request): Promise<Response> 
   ]);
 }
 
-/** GET /api/supabase/callback */
+/**
+ * GET /api/supabase/callback: checks the return belongs to this browser, then hands the one-time code to the picker
+ * page. The exchange itself runs in supabaseConnectComplete for the signed-in account, so an approval can never be
+ * saved on an account that has since signed out or been replaced by another one in the same browser.
+ */
 export async function supabaseConnectFinish(request: Request): Promise<Response> {
   const query = new URL(request.url).searchParams;
   const cookies = request.headers.get("cookie");
   const done = clearFlowCookies();
-  const failed = () => redirectTo("/build?supabase=failed", done);
-
   if (query.get("error") === "access_denied") return redirectTo("/build", done);
   const state = query.get("state") ?? "";
   const code = query.get("code") ?? "";
   const savedState = cookieValue(cookies, STATE_COOKIE) ?? "";
+  if (!state || state.length > 100 || !savedState || !sameText(state, savedState)) return redirectTo("/build?supabase=failed", done);
+  if (query.get("error") || !code || code.length > 2000 || !cookieValue(cookies, VERIFIER_COOKIE)) return redirectTo("/build?supabase=failed", done);
+  return redirectTo(`${SUPABASE_PICKER_PATH}?${new URLSearchParams({ code, state })}`);
+}
+
+type CompleteResult = { ok: true } | { ok: false; status: number; error: string };
+
+/** POST /api/supabase/finish: exchanges the code for the signed-in account that started the attempt, once. */
+export async function supabaseConnectComplete(
+  request: Request,
+  auth: Caller,
+  input: { code: string; state: string },
+): Promise<{ result: CompleteResult; cookies: string[] }> {
+  const cookies = request.headers.get("cookie");
+  const done = clearFlowCookies();
+  const no = (status: number, error: string) => ({ result: { ok: false as const, status, error }, cookies: done });
+  const retry = "This Supabase sign-in expired or was started from another account. Please try again.";
+  const savedState = cookieValue(cookies, STATE_COOKIE) ?? "";
   const verifier = cookieValue(cookies, VERIFIER_COOKIE) ?? "";
-  if (!state || state.length > 100 || !savedState || !sameText(state, savedState)) return failed();
-  if (query.get("error") || !code || code.length > 2000 || !verifier) return failed();
+  if (!savedState || !verifier || !sameText(input.state, savedState)) return no(400, retry);
 
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  // One use: the attempt is removed before anything is exchanged.
+  // One use, and only by its starter: the attempt is removed before anything is exchanged.
   const { data: rows } = await supabaseAdmin
     .from("supabase_oauth_states")
     .delete()
-    .eq("state", state)
+    .eq("state", input.state)
+    .eq("user_id", auth.userId)
     .select("user_id, code_verifier, created_at, project_id");
   const row = rows?.[0];
-  if (!row || Date.now() - new Date(row.created_at).getTime() > TEN_MINUTES * 1000) return failed();
-  if (!sameText(row.code_verifier, verifier)) return failed();
-  if (await isSuspended(supabaseAdmin, row.user_id)) return failed();
+  if (!row || Date.now() - new Date(row.created_at).getTime() > TEN_MINUTES * 1000) return no(400, retry);
+  if (!sameText(row.code_verifier, verifier)) return no(400, retry);
 
   const { supabaseApi, supabaseRedirectUri, supabaseTokenRequest, saveSupabaseTokens } = await import("@/lib/supabase-oauth.server");
   const tokens = await supabaseTokenRequest({
     grant_type: "authorization_code",
-    code,
+    code: input.code,
     redirect_uri: supabaseRedirectUri(),
     code_verifier: verifier,
   });
-  if (!tokens) return failed();
-  if (!(await saveSupabaseTokens(row.user_id, tokens))) return failed();
+  if (!tokens) return no(502, "Supabase did not approve the connection. Please try again.");
+  if (!(await saveSupabaseTokens(auth.userId, tokens))) return no(500, "Could not save the connection.");
   const { error: targetError } = await supabaseAdmin
     .from("supabase_connections")
     .update({ pending_project_id: row.project_id })
-    .eq("user_id", row.user_id);
-  if (targetError) return failed();
+    .eq("user_id", auth.userId);
+  if (targetError) return no(500, "Could not save the connection.");
 
   // A connection Supabase will not list projects for is not kept; the picker reads the approved list itself.
   const projects = await supabaseApi(tokens.accessToken, "/projects");
   if (projects.status === 401 || projects.status === 403) {
-    await supabaseAdmin.from("supabase_connections").delete().eq("user_id", row.user_id);
-    return failed();
+    await supabaseAdmin.from("supabase_connections").delete().eq("user_id", auth.userId);
+    return no(502, "Supabase did not allow this connection to list projects. Please try again.");
   }
-  return redirectTo(SUPABASE_PICKER_PATH, done);
+  return { result: { ok: true }, cookies: done };
 }
 
 type SelectResult =

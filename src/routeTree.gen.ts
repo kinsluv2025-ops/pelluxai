@@ -58,6 +58,7 @@ import { Route as ApiPublicVibesaveFileRouteImport } from './routes/api/public/v
 import { Route as ApiPublicVisitRouteImport } from './routes/api/public/visit'
 import { Route as ApiSupabaseCallbackRouteImport } from './routes/api/supabase/callback'
 import { Route as ApiSupabaseConnectRouteImport } from './routes/api/supabase/connect'
+import { Route as ApiSupabaseFinishRouteImport } from './routes/api/supabase/finish'
 import { Route as ApiSupabaseSelectRouteImport } from './routes/api/supabase/select'
 import { Route as PSlugManifestDotwebmanifestRouteImport } from './routes/p.$slug.manifest[.]webmanifest'
 import { Route as ApiGenerationsIdMediaRouteImport } from './routes/api/generations/$id/media'
@@ -331,6 +332,11 @@ const ApiSupabaseConnectRoute = ApiSupabaseConnectRouteImport.update({
   path: '/api/supabase/connect',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiSupabaseFinishRoute = ApiSupabaseFinishRouteImport.update({
+  id: '/api/supabase/finish',
+  path: '/api/supabase/finish',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiSupabaseSelectRoute = ApiSupabaseSelectRouteImport.update({
   id: '/api/supabase/select',
   path: '/api/supabase/select',
@@ -521,6 +527,7 @@ export interface FileRoutesByFullPath {
   '/api/public/visit': typeof ApiPublicVisitRoute
   '/api/supabase/callback': typeof ApiSupabaseCallbackRoute
   '/api/supabase/connect': typeof ApiSupabaseConnectRoute
+  '/api/supabase/finish': typeof ApiSupabaseFinishRoute
   '/api/supabase/select': typeof ApiSupabaseSelectRoute
   '/p/$slug/manifest.webmanifest': typeof PSlugManifestDotwebmanifestRoute
   '/build/': typeof AuthenticatedBuildIndexRoute
@@ -596,6 +603,7 @@ export interface FileRoutesByTo {
   '/api/public/visit': typeof ApiPublicVisitRoute
   '/api/supabase/callback': typeof ApiSupabaseCallbackRoute
   '/api/supabase/connect': typeof ApiSupabaseConnectRoute
+  '/api/supabase/finish': typeof ApiSupabaseFinishRoute
   '/api/supabase/select': typeof ApiSupabaseSelectRoute
   '/p/$slug/manifest.webmanifest': typeof PSlugManifestDotwebmanifestRoute
   '/build': typeof AuthenticatedBuildIndexRoute
@@ -673,6 +681,7 @@ export interface FileRoutesById {
   '/api/public/visit': typeof ApiPublicVisitRoute
   '/api/supabase/callback': typeof ApiSupabaseCallbackRoute
   '/api/supabase/connect': typeof ApiSupabaseConnectRoute
+  '/api/supabase/finish': typeof ApiSupabaseFinishRoute
   '/api/supabase/select': typeof ApiSupabaseSelectRoute
   '/p/$slug/manifest.webmanifest': typeof PSlugManifestDotwebmanifestRoute
   '/_authenticated/build/': typeof AuthenticatedBuildIndexRoute
@@ -750,6 +759,7 @@ export interface FileRouteTypes {
     | '/api/public/visit'
     | '/api/supabase/callback'
     | '/api/supabase/connect'
+    | '/api/supabase/finish'
     | '/api/supabase/select'
     | '/p/$slug/manifest.webmanifest'
     | '/build/'
@@ -825,6 +835,7 @@ export interface FileRouteTypes {
     | '/api/public/visit'
     | '/api/supabase/callback'
     | '/api/supabase/connect'
+    | '/api/supabase/finish'
     | '/api/supabase/select'
     | '/p/$slug/manifest.webmanifest'
     | '/build'
@@ -901,6 +912,7 @@ export interface FileRouteTypes {
     | '/api/public/visit'
     | '/api/supabase/callback'
     | '/api/supabase/connect'
+    | '/api/supabase/finish'
     | '/api/supabase/select'
     | '/p/$slug/manifest.webmanifest'
     | '/_authenticated/build/'
@@ -964,6 +976,7 @@ export interface RootRouteChildren {
   ApiPublicVisitRoute: typeof ApiPublicVisitRoute
   ApiSupabaseCallbackRoute: typeof ApiSupabaseCallbackRoute
   ApiSupabaseConnectRoute: typeof ApiSupabaseConnectRoute
+  ApiSupabaseFinishRoute: typeof ApiSupabaseFinishRoute
   ApiSupabaseSelectRoute: typeof ApiSupabaseSelectRoute
   ApiGenerationsIdMediaRoute: typeof ApiGenerationsIdMediaRoute
   ApiPublicDomainsProjectIdRoute: typeof ApiPublicDomainsProjectIdRoute
@@ -1331,6 +1344,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiSupabaseConnectRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/supabase/finish': {
+      id: '/api/supabase/finish'
+      path: '/api/supabase/finish'
+      fullPath: '/api/supabase/finish'
+      preLoaderRoute: typeof ApiSupabaseFinishRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/supabase/select': {
       id: '/api/supabase/select'
       path: '/api/supabase/select'
@@ -1614,6 +1634,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicVisitRoute: ApiPublicVisitRoute,
   ApiSupabaseCallbackRoute: ApiSupabaseCallbackRoute,
   ApiSupabaseConnectRoute: ApiSupabaseConnectRoute,
+  ApiSupabaseFinishRoute: ApiSupabaseFinishRoute,
   ApiSupabaseSelectRoute: ApiSupabaseSelectRoute,
   ApiGenerationsIdMediaRoute: ApiGenerationsIdMediaRoute,
   ApiPublicDomainsProjectIdRoute: ApiPublicDomainsProjectIdRoute,

@@ -17,11 +17,11 @@ import { prepareSupabaseConnect } from "@/lib/supabase-oauth.functions";
 export function useConnectSupabase() {
   const prepare = useServerFn(prepareSupabaseConnect);
   const [busy, setBusy] = useState(false);
-  const start = useCallback(async (projectId: string) => {
+  const start = useCallback(async (projectId: string, hop = false) => {
     setBusy(true);
     try {
       await prepare();
-      window.location.assign(`/api/supabase/connect?from=build&project=${encodeURIComponent(projectId)}`);
+      window.location.assign(`/api/supabase/connect?from=build&project=${encodeURIComponent(projectId)}${hop ? "&hop=1" : ""}`);
     } catch (e) {
       setBusy(false);
       toast.error(e instanceof Error ? e.message : "Could not start the Supabase connection.");

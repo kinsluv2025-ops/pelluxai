@@ -63,7 +63,7 @@ vi.mock('@/lib/active-user.server', () => ({
 }));
 vi.mock('@/lib/ai/providers.server', () => ({ resolveStoredKey: async (k) => (k === 'supabase_client_id' ? 'cid' : 'csecret') }));
 
-const { supabaseConnectStart, supabaseConnectFinish, supabaseSelectProject } = await import('./supabase-connect.server');
+const { supabaseConnectStart, supabaseConnectFinish, supabaseConnectComplete, supabaseSelectProject } = await import('./supabase-connect.server');
 
 const cookiesOf = (res) => Object.fromEntries(res.headers.getSetCookie().map((c) => { const [kv] = c.split(';'); const i = kv.indexOf('='); return [kv.slice(0, i), { value: kv.slice(i + 1), raw: c }]; }));
 const get = (path, headers = {}) => new Request('https://pelluxai.com' + path, { headers });
@@ -96,6 +96,12 @@ describe('GET /api/supabase/connect', () => {
     expect(again.headers.get('location')).toBe('/build?supabase=signin');
     expect(db.supabase_oauth_states).toHaveLength(0);
   });
+  it('moves an attempt started on another address to the Projects page on the return address, once', async () => {
+    const away = (q) => supabaseConnectStart(new Request(`https://www.pelluxai.com/api/supabase/connect?project=${PROJECT}${q}`, { headers: { cookie: 'pellux_sb_ticket=good' } }));
+    expect((await away('')).headers.get('location')).toBe(`https://pelluxai.com/build?supabase=connect&hop=1&project=${PROJECT}`);
+    expect((await away('&hop=1')).headers.get('location')).toBe('/build?supabase=failed');
+    expect(db.supabase_oauth_states).toHaveLength(0);
+  });
   it('starts only for a project the account owns', async () => {
     expect((await begin(FOREIGN)).res.headers.get('location')).toBe('/build?supabase=project');
     expect((await begin('')).res.headers.get('location')).toBe('/build?supabase=project');
@@ -124,27 +130,40 @@ describe('GET /api/supabase/connect', () => {
   });
 });
 
-describe('GET /api/supabase/callback', () => {
-  const back = (state, verifier, query) => supabaseConnectFinish(get(`/api/supabase/callback?${query}`, { cookie: `pellux_sb_state=${state}; pellux_sb_verifier=${verifier}` }));
+describe('GET /api/supabase/callback and POST /api/supabase/finish', () => {
+  const jar = (state, verifier) => ({ cookie: `pellux_sb_state=${state}; pellux_sb_verifier=${verifier}` });
+  const back = (state, verifier, query) => supabaseConnectFinish(get(`/api/supabase/callback?${query}`, jar(state, verifier)));
+  const complete = (state, verifier, input, userId = USER) =>
+    supabaseConnectComplete(get('/api/supabase/finish', jar(state, verifier)), { supabase: client, userId }, input);
 
   it('returns to Projects when the account declines', async () => {
     const res = await supabaseConnectFinish(get('/api/supabase/callback?error=access_denied'));
     expect(res.headers.get('location')).toBe('/build');
   });
-  it('rejects a state that does not match the cookie and exchanges nothing', async () => {
+  it('rejects a state that does not match the cookie', async () => {
     const { state, verifier } = await begin();
-    const res = await back('someone-elses-state', verifier, `code=c&state=${state}`);
-    expect(res.headers.get('location')).toBe('/build?supabase=failed');
-    const none = await supabaseConnectFinish(get(`/api/supabase/callback?code=c&state=${state}`));
-    expect(none.headers.get('location')).toBe('/build?supabase=failed');
+    expect((await back('someone-elses-state', verifier, `code=c&state=${state}`)).headers.get('location')).toBe('/build?supabase=failed');
+    expect((await supabaseConnectFinish(get(`/api/supabase/callback?code=c&state=${state}`))).headers.get('location')).toBe('/build?supabase=failed');
+    expect((await complete('someone-elses-state', verifier, { code: 'c', state })).result).toMatchObject({ ok: false, status: 400 });
     expect(world.exchanged).toHaveLength(0);
     expect(db.supabase_connections).toHaveLength(0);
   });
-  it('exchanges the code once and saves tokens, scope and approved projects on the account that started', async () => {
+  it('hands a matching return to the picker without exchanging anything', async () => {
     const { state, verifier } = await begin();
-    world.signedIn = OTHER; // whoever is signed in later does not matter: the attempt belongs to its starter
     const res = await back(state, verifier, `code=the-code&state=${state}`);
-    expect(res.headers.get('location')).toBe('/build/supabase');
+    expect(res.headers.get('location')).toBe(`/build/supabase?code=the-code&state=${state}`);
+    expect(world.exchanged).toHaveLength(0);
+  });
+  it('finishes only for the signed-in account that started, never another one in the same browser', async () => {
+    const { state, verifier } = await begin();
+    expect((await complete(state, verifier, { code: 'the-code', state }, OTHER)).result).toMatchObject({ ok: false, status: 400 });
+    expect(world.exchanged).toHaveLength(0);
+    expect(db.supabase_connections).toHaveLength(0);
+  });
+  it('exchanges the code once and saves tokens, scope and approved projects on that account', async () => {
+    const { state, verifier } = await begin();
+    const { result, cookies } = await complete(state, verifier, { code: 'the-code', state });
+    expect(result).toEqual({ ok: true });
     expect(world.exchanged).toEqual([{
       auth: 'Basic ' + btoa('cid:csecret'),
       body: { grant_type: 'authorization_code', code: 'the-code', redirect_uri: 'https://pelluxai.com/api/supabase/callback', code_verifier: verifier },
@@ -152,22 +171,21 @@ describe('GET /api/supabase/callback', () => {
     expect(db.supabase_connections).toEqual([expect.objectContaining({
       user_id: USER, access_token: 'AT', refresh_token: 'RT', scope: 'all', project_refs: [REF], pending_project_id: PROJECT,
     })]);
-    const sent = [res.headers.get('location'), ...res.headers.getSetCookie()].join(' ');
-    expect(sent).not.toMatch(/AT|RT|csecret/);
-    const replay = await back(state, verifier, `code=the-code&state=${state}`);
-    expect(replay.headers.get('location')).toBe('/build?supabase=failed');
+    expect(JSON.stringify([result, cookies])).not.toMatch(/AT|RT|csecret/);
+    expect(cookies.join(' ')).toMatch(/pellux_sb_state=; .*Max-Age=0/);
+    expect((await complete(state, verifier, { code: 'the-code', state })).result).toMatchObject({ ok: false, status: 400 });
     expect(world.exchanged).toHaveLength(1);
   });
   it('rejects an attempt older than 10 minutes', async () => {
     const { state, verifier } = await begin();
     db.supabase_oauth_states[0].created_at = new Date(Date.now() - 11 * 60_000).toISOString();
-    expect((await back(state, verifier, `code=c&state=${state}`)).headers.get('location')).toBe('/build?supabase=failed');
+    expect((await complete(state, verifier, { code: 'c', state })).result).toMatchObject({ ok: false, status: 400 });
     expect(world.exchanged).toHaveLength(0);
   });
   it('does not keep a connection Supabase refuses to list projects for', async () => {
     const { state, verifier } = await begin();
     world.projectsStatus = 401;
-    expect((await back(state, verifier, `code=c&state=${state}`)).headers.get('location')).toBe('/build?supabase=failed');
+    expect((await complete(state, verifier, { code: 'c', state })).result).toMatchObject({ ok: false, status: 502 });
     expect(db.supabase_connections).toHaveLength(0);
   });
 });
