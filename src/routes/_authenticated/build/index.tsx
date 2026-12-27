@@ -51,6 +51,10 @@ export const Route = createFileRoute("/_authenticated/build/")({
       { title: "Projects — Pellux AI" },
       { name: "description", content: "Create, import and manage AI-generated software projects." },
       { name: "robots", content: "noindex" },
+      { property: "og:title", content: "Projects — Pellux AI" },
+      { property: "og:description", content: "Create, import and manage AI-generated software projects." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: ProjectsPage,
@@ -190,12 +194,12 @@ function ProjectsPage() {
 
   return (
     <div className="mx-auto max-w-6xl p-4 sm:p-6">
-      <div className="flex items-start justify-between gap-3">
+      <div className="mb-4 grid min-w-0 gap-3 lg:flex lg:items-start lg:justify-between">
         <PageHeader
           title="Projects"
           description="Create with AI, import your code, and connect your tools."
         />
-        <div className="flex shrink-0 flex-col items-end gap-2 sm:flex-row sm:items-center">
+        <div className="flex min-w-0 flex-col items-start gap-2 lg:flex-row lg:items-start">
           <ConnectSupabaseMenu projects={projects.data ?? []} loading={projects.isLoading} />
           <ImportGuideDialog />
         </div>

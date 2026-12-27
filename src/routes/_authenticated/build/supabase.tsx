@@ -6,6 +6,8 @@ import { toast } from "sonner";
 
 import { EmptyState, PageHeader } from "@/components/app-shell";
 import { ConnectSupabaseLink } from "@/components/connect-supabase-link";
+import { SupabaseAccountControls } from "@/components/supabase-account-controls";
+import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { getSupabaseOAuthStatus, listSupabaseProjects } from "@/lib/supabase-oauth.functions";
@@ -20,6 +22,10 @@ export const Route = createFileRoute("/_authenticated/build/supabase")({
       { title: "Choose a Supabase project — Pellux AI" },
       { name: "description", content: "Pick the Supabase project to connect to your Pellux AI project." },
       { name: "robots", content: "noindex" },
+      { property: "og:title", content: "Choose a Supabase project — Pellux AI" },
+      { property: "og:description", content: "Manage your Supabase connection without removing existing app data." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: SupabasePickerPage,
@@ -36,6 +42,7 @@ type Saved = { projectId: string; projectName: string; url: string; appUpdated: 
 
 function SupabasePickerPage() {
   const [saved, setSaved] = useState<Saved | null>(null);
+  const [candidate, setCandidate] = useState<{ ref: string; name: string } | null>(null);
   const queryClient = useQueryClient();
   const navigate = Route.useNavigate();
   const { code, state } = Route.useSearch();
@@ -89,7 +96,7 @@ function SupabasePickerPage() {
       const res = await fetch("/api/supabase/select", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${await sessionToken()}` },
-        body: JSON.stringify({ ref }),
+        body: JSON.stringify({ ref, projectId: target?.id }),
       });
       const body = (await res.json().catch(() => null)) as (Omit<Saved, "ref"> & { error?: string }) | null;
       if (!res.ok || !body) throw new Error(body?.error ?? "Could not save the connection.");
@@ -97,6 +104,10 @@ function SupabasePickerPage() {
     },
     onSuccess: (result) => {
       setSaved(result);
+      setCandidate(null);
+      void queryClient.invalidateQueries({ queryKey: ["supabase-oauth", "status"] });
+      void queryClient.invalidateQueries({ queryKey: ["projects"] });
+      void queryClient.invalidateQueries({ queryKey: ["project", result.projectId] });
       toast.success(`Connected to ${result.projectName}`);
     },
     onError: (e) => toast.error(e instanceof Error ? e.message : "Could not save the connection."),
@@ -105,6 +116,7 @@ function SupabasePickerPage() {
   return (
     <div className="mx-auto max-w-3xl p-4 sm:p-6">
       <PageHeader title="Choose a Supabase project" description="Pick the Supabase project your Pellux project should use." />
+      <div className="mb-4"><SupabaseAccountControls disabled={select.isPending || finishing} /></div>
 
       {finish.status === "error" && (
         <p role="alert" className="mb-4 rounded-xl border border-destructive/40 bg-card p-4 text-sm text-destructive">
@@ -133,6 +145,8 @@ function SupabasePickerPage() {
           <div className="rounded-xl border border-border bg-card p-4 text-sm">
             <p className="text-muted-foreground">Connecting to</p>
             <p className="truncate font-medium">{target.name}</p>
+            {target.supabase_url && <p className="mt-2 break-all text-muted-foreground">Current saved connection: {target.supabase_url}</p>}
+            <p className="mt-2 text-muted-foreground">Browsing changes nothing. A different existing backend is protected and cannot be overwritten here. This does not migrate accounts or data.</p>
           </div>
 
           {saved && (
@@ -167,7 +181,7 @@ function SupabasePickerPage() {
           ) : (
             <ul className="space-y-2">
               {supabaseProjects.data.map((p) => (
-                <li key={p.ref} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-xl border border-border bg-card p-4">
+                <li key={p.ref} className="grid gap-3 rounded-xl border border-border bg-card p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
                   <div className="min-w-0">
                     <p className="truncate font-medium">{p.name}</p>
                     <p className="truncate text-xs text-muted-foreground">{p.ref}{p.region ? ` · ${p.region}` : ""}</p>
@@ -176,11 +190,11 @@ function SupabasePickerPage() {
                     size="sm"
                     className="shrink-0"
                     variant={saved?.ref === p.ref ? "secondary" : "default"}
-                    disabled={select.isPending}
-                    onClick={() => select.mutate(p.ref)}
+                    disabled={select.isPending || saved?.ref === p.ref || Boolean(target.supabase_url && target.supabase_url.replace(/\/+$/, "") !== `https://${p.ref}.supabase.co`)}
+                    onClick={() => setCandidate({ ref: p.ref, name: p.name })}
                   >
                     {select.isPending && select.variables === p.ref && <Loader2 className="size-4 animate-spin" />}
-                    {saved?.ref === p.ref ? "Connected" : "Use this project"}
+                    {saved?.ref === p.ref ? "Connected" : target.supabase_url && target.supabase_url.replace(/\/+$/, "") !== `https://${p.ref}.supabase.co` ? "Existing connection protected" : "Use this project"}
                   </Button>
                 </li>
               ))}
@@ -188,6 +202,9 @@ function SupabasePickerPage() {
           )}
         </div>
       )}
+      <AlertDialog open={Boolean(candidate)} onOpenChange={(open) => { if (!open && !select.isPending) setCandidate(null); }}>
+        <AlertDialogContent><AlertDialogHeader><AlertDialogTitle>Use {candidate?.name}?</AlertDialogTitle><AlertDialogDescription>Save this Supabase connection on {target?.name}. Its public connection settings may update the app’s existing connection file. No accounts or data are transferred or deleted. An existing different backend will not be replaced.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel disabled={select.isPending}>Cancel</AlertDialogCancel><Button disabled={select.isPending} onClick={() => { if (candidate) select.mutate(candidate.ref); }}>{select.isPending && <Loader2 className="size-4 animate-spin" />} Confirm connection</Button></AlertDialogFooter></AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

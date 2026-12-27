@@ -664,3 +664,7 @@
 - [x] Owner's choice: the connection starts from one Pellux project and the picked Supabase project is saved to that project.
 - [x] Signed-in browser run (temporary test account, removed after): Projects button, real Supabase accepts the pelluxai.com/api/supabase/callback return address for the saved OAuth app, declined and mismatched returns, refused code and expired connection on the picker. Fixed the picker staying on "Finishing…" after a refused connection.
 - [ ] Owner publishes and approves one real connection on Supabase; listing real projects and saving a pick need the owner's Supabase account and were not exercised.
+
+## Safe Supabase management
+- [x] Add visible account disconnect and project picker controls in Projects and Integrations, plus confirmed disconnect and selection on the picker. Existing different backends remain protected; no migration or destructive disconnect.
+- [x] 39 tests and isolated signed-in 390px/1280px checks pass: cancel, failed/successful disconnect, picker navigation, protected backend, explicit saving and no overflow. Build OK; independent review clean. All connection writes intercepted; no live account or project changed.

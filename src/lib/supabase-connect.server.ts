@@ -61,6 +61,26 @@ async function ownedProject(auth: Caller, projectId: string) {
   return data;
 }
 
+/** Disconnect account access, never the saved app credentials or data. */
+export async function disconnectSupabaseAccount(userId: string) {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { error: stateError } = await supabaseAdmin.from("supabase_oauth_states").delete().eq("user_id", userId);
+  if (stateError) throw new Error("Could not disconnect Supabase. Please try again.");
+  const { error } = await supabaseAdmin.from("supabase_connections").delete().eq("user_id", userId);
+  if (error) throw new Error("Could not disconnect Supabase. Please try again.");
+  return { ok: true };
+}
+
+/** Reopen the approved picker for an owned project without changing its backend. */
+export async function chooseSupabaseTarget(auth: Caller, projectId: string) {
+  if (!(await ownedProject(auth, projectId))) throw new Error("This project was not found.");
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data, error } = await supabaseAdmin.from("supabase_connections")
+    .update({ pending_project_id: projectId }).eq("user_id", auth.userId).select("user_id");
+  if (error || !data?.length) throw new Error("Connect your Supabase account first.");
+  return { ok: true };
+}
+
 /** GET /api/supabase/connect?project=<Pellux project id> */
 export async function supabaseConnectStart(request: Request): Promise<Response> {
   const url = new URL(request.url);
@@ -189,7 +209,7 @@ type SelectResult =
   | { ok: false; status: number; error: string };
 
 /** POST /api/supabase/select: saves the address and public key of an approved Supabase project on the Pellux project the connection was started from. */
-export async function supabaseSelectProject(auth: Caller, input: { ref: string }): Promise<SelectResult> {
+export async function supabaseSelectProject(auth: Caller, input: { ref: string; projectId: string }): Promise<SelectResult> {
   const no = (status: number, error: string): SelectResult => ({ ok: false, status, error });
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data: connection } = await supabaseAdmin
@@ -201,6 +221,8 @@ export async function supabaseSelectProject(auth: Caller, input: { ref: string }
   if (!connection.pending_project_id) return no(400, "Start Connect Supabase from one of your projects first.");
   const project = await ownedProject(auth, connection.pending_project_id);
   if (!project) return no(404, "The project this connection was started from was not found.");
+
+  if (project.id !== input.projectId) return no(409, "The selected Pellux project changed in another tab. Reopen Switch Supabase project and try again.");
 
   const { supabaseAccess, supabaseApi } = await import("@/lib/supabase-oauth.server");
   const access = await supabaseAccess(auth.userId);

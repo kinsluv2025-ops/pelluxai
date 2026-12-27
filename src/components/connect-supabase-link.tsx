@@ -12,6 +12,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { prepareSupabaseConnect } from "@/lib/supabase-oauth.functions";
+import { SupabaseAccountControls } from "@/components/supabase-account-controls";
 
 /** Confirms the signed-in account for the connect address, then goes there. */
 export function useConnectSupabase() {
@@ -54,6 +55,10 @@ export function ConnectSupabaseLink({ projectId, variant = "outline" }: { projec
 
 /** Connect Supabase on the Projects page: one project starts straight away, several are offered in a menu. */
 export function ConnectSupabaseMenu({ projects, loading }: { projects: { id: string; name: string }[]; loading: boolean }) {
+  return <div className="max-w-sm space-y-2"><ConnectSupabaseProjectMenu projects={projects} loading={loading} /><SupabaseAccountControls projects={projects} disabled={loading} /></div>;
+}
+
+function ConnectSupabaseProjectMenu({ projects, loading }: { projects: { id: string; name: string }[]; loading: boolean }) {
   const { start, busy } = useConnectSupabase();
   const only = projects.length === 1 ? projects[0] : undefined;
   if (only) return <ConnectSupabaseLink projectId={only.id} />;

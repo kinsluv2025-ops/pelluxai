@@ -9,6 +9,8 @@ import { ProjectAuthSettings } from "@/components/project-auth-settings";
 import { GithubExportDialog } from "@/components/github-export-dialog";
 import { ProjectConnectionSection } from "@/components/project-menu-sheet";
 import { SupabaseConnect } from "@/components/supabase-connect";
+import { ConnectSupabaseLink } from "@/components/connect-supabase-link";
+import { SupabaseAccountControls } from "@/components/supabase-account-controls";
 import { DatabaseStatus, StoragePanel } from "@/components/project-health-panels";
 import { ProjectSecretsButton } from "@/components/project-secrets-button";
 import { AppDataExplorerButton } from "@/components/app-data-explorer-button";
@@ -94,6 +96,11 @@ export function ProjectIntegrationsHub({ projectId, projectName, open, onOpenCha
         </div>
         <DatabaseStatus projectId={projectId} />
         <StoragePanel projectId={projectId} />
+        <section className="space-y-3 rounded-lg border border-border p-3">
+          <h3 className="text-sm font-medium">Supabase connection</h3>
+          <ConnectSupabaseLink projectId={projectId} />
+          <SupabaseAccountControls projects={[{ id: projectId, name: projectName }]} />
+        </section>
         <details className="rounded-lg border border-border p-3">
           <summary className="cursor-pointer text-sm font-medium">Connect an existing external database</summary>
           <div className="pt-3"><SupabaseConnect projectId={projectId} /></div>

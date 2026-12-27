@@ -5,7 +5,7 @@ import { SUSPENDED_MESSAGE, isSuspended } from "@/lib/active-user.server";
 import { jsonError } from "@/lib/api-guard.server";
 import { authenticateRequest } from "@/lib/auth.server";
 
-const Body = z.object({ ref: z.string().regex(/^[a-z0-9]{16,32}$/) });
+const Body = z.object({ ref: z.string().regex(/^[a-z0-9]{16,32}$/), projectId: z.string().uuid() });
 
 export const Route = createFileRoute("/api/supabase/select")({
   server: {

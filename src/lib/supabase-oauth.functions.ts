@@ -32,11 +32,11 @@ export const getSupabaseOAuthStatus = createServerFn({ method: "GET" })
       .eq("user_id", context.userId)
       .maybeSingle();
     // The project the connection was started from, shown only while the caller still owns it.
-    let target: { id: string; name: string } | null = null;
+    let target: { id: string; name: string; supabase_url: string | null } | null = null;
     if (data?.pending_project_id) {
       const { data: project } = await context.supabase
         .from("projects")
-        .select("id, name")
+        .select("id, name, supabase_url")
         .eq("id", data.pending_project_id)
         .eq("user_id", context.userId)
         .maybeSingle();
@@ -119,9 +119,16 @@ export const finishSupabaseConnect = createServerFn({ method: "POST" })
 export const disconnectSupabase = createServerFn({ method: "POST" })
   .middleware([requireActiveUser])
   .handler(async ({ context }) => {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    await supabaseAdmin.from("supabase_connections").delete().eq("user_id", context.userId);
-    return { ok: true };
+    const { disconnectSupabaseAccount } = await import("@/lib/supabase-connect.server");
+    return disconnectSupabaseAccount(context.userId);
+  });
+
+export const openSupabaseProjectPicker = createServerFn({ method: "POST" })
+  .middleware([requireActiveUser])
+  .inputValidator((input: unknown) => z.object({ projectId: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { chooseSupabaseTarget } = await import("@/lib/supabase-connect.server");
+    return chooseSupabaseTarget(context, data.projectId);
   });
 
 /** The connected account's Supabase projects: reference, name and region only. */
