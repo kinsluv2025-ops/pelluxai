@@ -151,8 +151,7 @@ export async function lbankOpenOrderPrices(apiKey: string, secretKey: string, sy
     for (let page = 1; page <= 10; page++) {
       const r = await lbankSignedPost("/v2/orders_info_no_deal.do", apiKey, secretKey, { symbol, current_page: String(page), page_length: "100" }, proxy);
       if (!lbOk(r)) return null;
-      let list = r?.orders ?? r?.data?.orders ?? r?.data ?? [];
-      if (!Array.isArray(list)) list = list && typeof list === "object" && !Number(list.total) ? [] : null;
+      const list = r?.orders ?? r?.data?.orders ?? (Array.isArray(r?.data) ? r.data : null);
       if (!Array.isArray(list)) return null;
       let fresh = 0;
       for (const o of list) {

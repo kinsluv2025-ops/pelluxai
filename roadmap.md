@@ -640,6 +640,6 @@
 ## Giftedone bookings and active trades (26 Dec)
 - [x] Remove the 1% auto-band floor and stop the moving auto-range flattening owner-selected spread ranges; manual safe bounds stay enforced.
 - [x] Add optional active IOC buy/sell with owner-entered per-trade/daily USDT caps, wait time, price distance, account-wide open-order checks and fail-closed spend reservation; off by default, no live settings changed.
-- [ ] Add the Admin card to Ghdtrade one with a restore point; keep Ghdtrade 2 untouched.
-- [ ] Verify trading rules, account open-order pagination, Admin phone/desktop controls, build and independent review.
+- [x] Added the Admin card to Ghdtrade one with restore point 24; saved card and template hashes match; Ghdtrade 2 untouched.
+- [x] 80 related trading tests pass, rollback-only real database reservation/cooldown/daily-reset/access checks pass with no leftovers, and phone/desktop Admin controls pass with isolated no-trading reads/saves; build OK and independent review clean.
 - [ ] Publish Pellux AI and owner enables active trades after choosing limits; no live orders will be placed by this task.

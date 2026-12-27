@@ -19,7 +19,7 @@ describe("active trading reads all account open-order prices", () => {
     expect(await lbankOpenOrderPrices("fake", "fake", "ghd_usdt")).toBeNull();
   });
   it("fails closed on unreadable side, price, rejected reply or network failure", async () => {
-    for (const data of [{ result: true, orders: [{ order_id: "1", price: "1" }] }, { result: true, orders: [order(1, "sell", "no")] }, { result: false, orders: [] }]) {
+    for (const data of [{ result: true, orders: [{ order_id: "1", price: "1" }] }, { result: true, orders: [order(1, "sell", "no")] }, { result: false, orders: [] }, { result: true, data: { total: 10 } }, { result: true }]) {
       vi.stubGlobal("fetch", async () => answer(data));
       expect(await lbankOpenOrderPrices("fake", "fake", "ghd_usdt")).toBeNull();
     }
