@@ -983,7 +983,8 @@ export const proposeProjectChanges = createServerFn({ method: "POST" })
           : `Project files:\n${context_}\n\nRequest: ${data.instruction}${data.plan ? `\n\nFollow this approved plan:\n${data.plan}` : ""}`) as any,
       },
     ] as const;
-    try {
+    // One path for every build inference, so project keys, admin provider switches and the platform-key switch always apply.
+    const runModel = async (messages: any[]): Promise<string> => {
       // Hybrid order: the project's own keys first, then platform keys if the admin allows it.
       const keys = await import("@/lib/project-ai-keys.server");
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -1019,7 +1020,7 @@ export const proposeProjectChanges = createServerFn({ method: "POST" })
         if (lovableKey) {
           try {
             await cancellation.checkpoint();
-            result = await keys.projectKeyText("lovable", lovableKey, [...buildMessages], model, cancellation.signal, onText);
+            result = await keys.projectKeyText("lovable", lovableKey, messages, model, cancellation.signal, onText);
           } catch (error) {
             console.error("[build] escalated lovable fix failed over", error instanceof Error ? error.message : "");
           }
@@ -1037,7 +1038,7 @@ export const proposeProjectChanges = createServerFn({ method: "POST" })
         }
         if (!key) continue;
         try {
-          result = await keys.projectKeyText(provider, key, [...buildMessages], model, cancellation.signal, onText);
+          result = await keys.projectKeyText(provider, key, messages, model, cancellation.signal, onText);
           break;
         } catch (error) {
           console.error("[build] project key failed over", provider, error instanceof Error ? error.message : "");
@@ -1047,10 +1048,13 @@ export const proposeProjectChanges = createServerFn({ method: "POST" })
         if (!(await keys.getBuilderFallback()))
           throw new Error("This project has no working AI key and platform keys are turned off. Add a key in Settings → Advanced.");
         await cancellation.checkpoint();
-        result = await generateTextOnce([...buildMessages], model, cancellation.signal, onText);
+        result = await generateTextOnce(messages, model, cancellation.signal, onText);
       }
       if (liveTimer) { clearTimeout(liveTimer); pushLive(); }
-      raw = result;
+      return result;
+    };
+    try {
+      raw = await runModel([...buildMessages]);
     } catch (error) {
       return await fail_(error instanceof Error ? error.message : "The AI provider could not complete this request.");
     }
@@ -1060,15 +1064,11 @@ export const proposeProjectChanges = createServerFn({ method: "POST" })
     if (!parsed.operations.length && !parsed.cutOff.length) {
       await cancellation.checkpoint();
       try {
-        const retryRaw = await generateTextOnce(
-          [
-            ...buildMessages,
-            { role: "assistant", content: raw.slice(0, 4_000) },
-            { role: "user", content: BUILD_EDIT_RETRY_PROMPT },
-          ],
-          model,
-          cancellation.signal,
-        );
+        const retryRaw = await runModel([
+          ...buildMessages,
+          { role: "assistant", content: raw.slice(0, 4_000) },
+          { role: "user", content: BUILD_EDIT_RETRY_PROMPT },
+        ]);
         parsed = parseBuildReply(retryRaw);
       } catch (error) {
         console.error("[build] edit retry failed", error instanceof Error ? error.message : "");
