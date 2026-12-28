@@ -69,7 +69,7 @@ export function AppDbAccessRules({ projectId, tables }: { projectId: string; tab
       })}
       <details className="rounded-md border border-border p-3 text-xs">
         <summary className="cursor-pointer font-medium">Use it from your app</summary>
-        <pre className="mt-2 overflow-x-auto font-mono text-muted-foreground">{`<script src="https://pelluxai.com/pellux-auth.js" data-project="${projectId}"></script>
+        <pre className="mt-2 overflow-x-auto font-mono text-muted-foreground">{`<script src="https://pelluxai.app/pellux-auth.js" data-project="${projectId}"></script>
 
 const notes = PelluxAuth.db.from("notes");
 await notes.select({ where: { done: false }, order: "created_at", ascending: false, limit: 50 });

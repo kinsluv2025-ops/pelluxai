@@ -146,7 +146,7 @@ export function SecurityPanel({ projectId }: { projectId: string }) {
 }
 
 export const PELLUX_DB_TAG = (projectId: string) =>
-  `<script src="https://pelluxai.com/pellux-auth.js" data-project="${projectId}"></script>`;
+  `<script src="https://pelluxai.app/pellux-auth.js" data-project="${projectId}"></script>`;
 
 export function linkPelluxCloud(html: string, projectId: string) {
   if (html.includes("pellux-auth.js")) return html;

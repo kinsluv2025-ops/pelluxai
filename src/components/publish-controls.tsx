@@ -5,7 +5,7 @@ import { Copy, ExternalLink, Globe, Loader2, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { getPublishState, publishProject, unpublishProject } from "@/lib/project-build.functions";
-import { PUBLISH_DOMAIN, PUBLISH_DOMAIN_LIVE, publishedAppUrl } from "@/lib/site";
+import { PUBLISH_DOMAIN, PUBLISH_DOMAIN_LIVE, hasOwnAddress, publishedAppUrl } from "@/lib/site";
 import { publishWithDomain } from "@/lib/domain-publish";
 
 function toSlug(name: string) {
@@ -61,6 +61,9 @@ export function PublishControls({ projectId, projectName, saveDomain, disabled =
           <Input aria-label="Link name" value={slug} disabled={publish.isPending} maxLength={48} className="h-8 min-w-0" onChange={(e) => setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))} />
           {PUBLISH_DOMAIN_LIVE && <span className="shrink-0 text-muted-foreground">.{PUBLISH_DOMAIN}</span>}
         </div>
+        {PUBLISH_DOMAIN_LIVE && slug.length >= 2 && !hasOwnAddress(slug) && (
+          <span className="block text-xs text-muted-foreground">This name can't be its own address, so the project opens at {PUBLISH_DOMAIN}/p/{slug}.</span>
+        )}
       </label>
       {live && when && <p className="text-xs text-muted-foreground">Last published {when}</p>}
       <div className="flex flex-wrap gap-2">

@@ -659,6 +659,13 @@
       "when": 1798493866252,
       "tag": "0093_suspended_staff_and_server_revoke_time",
       "breakpoints": true
+    },
+    {
+      "idx": 94,
+      "version": "7",
+      "when": 1798497716673,
+      "tag": "0094_project_links_on_own_pelluxai_app_address",
+      "breakpoints": true
     }
   ]
 }

@@ -80,7 +80,7 @@ function timeAgo(iso: string) {
   return `${Math.floor(s / 86400)}d ago`;
 }
 
-const AUTH_PROMPT = `Also include REAL user accounts using the Pellux Auth SDK. Add this exact tag in <head>: <script src="https://pelluxai.com/pellux-auth.js" data-project="__PELLUX_PROJECT_ID__"></script>
+const AUTH_PROMPT = `Also include REAL user accounts using the Pellux Auth SDK. Add this exact tag in <head>: <script src="https://pelluxai.app/pellux-auth.js" data-project="__PELLUX_PROJECT_ID__"></script>
 It exposes window.PelluxAuth with promise methods: signUp(email, password, name?), signIn(email, password), signInWithGoogle(), signOut(), getUser() (returns {id,email,provider,displayName} or null), onChange(cb), and PelluxAuth.ready (promise resolving to the current user). Build a polished Sign in / Sign up screen with ONLY email & password and a 'Continue with Google' button (no phone and no Apple sign-in), an 'or' divider, email and password fields, a Sign in/Sign up toggle, a Terms/Privacy checkbox on sign up, and visible error messages (catch errors and show err.message). On load await PelluxAuth.ready to restore the session; show the user's email with a Sign out button in the header. Do NOT use localStorage for accounts or fake auth.`;
 
 function ProjectsPage() {

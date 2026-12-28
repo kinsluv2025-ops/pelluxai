@@ -20,7 +20,7 @@ import {
   unpublishProject,
   verifyProjectDomain,
 } from "@/lib/project-build.functions";
-import { PUBLISH_DOMAIN, PUBLISH_DOMAIN_LIVE, projectPageUrl, publishedAppUrl } from "@/lib/site";
+import { PUBLISH_DOMAIN, PUBLISH_DOMAIN_LIVE, hasOwnAddress, projectPageUrl, publishedAppUrl } from "@/lib/site";
 
 function toSlug(name: string) {
   return (
@@ -51,7 +51,7 @@ export function PublishProjectDialog({ projectId, projectName }: { projectId: st
   const shownSlug = state.data?.slug ?? slug;
   const url = publishedAppUrl(shownSlug);
   // The other address for the same project; shown only once pelluxai.app is switched on.
-  const fallbackUrl = PUBLISH_DOMAIN_LIVE ? projectPageUrl(shownSlug) : null;
+  const fallbackUrl = PUBLISH_DOMAIN_LIVE && hasOwnAddress(shownSlug) ? projectPageUrl(shownSlug) : null;
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["publish-state", projectId] });
 
   const publish = useMutation({
@@ -117,6 +117,9 @@ export function PublishProjectDialog({ projectId, projectName }: { projectId: st
               />
               {PUBLISH_DOMAIN_LIVE && <span className="pr-3 text-xs text-muted-foreground">.{PUBLISH_DOMAIN}</span>}
             </div>
+            {PUBLISH_DOMAIN_LIVE && slug.length >= 2 && !hasOwnAddress(slug) && (
+              <span className="mt-1 block">This name can't be its own address, so the project opens at {PUBLISH_DOMAIN}/p/{slug}.</span>
+            )}
           </label>
           {live && (
             <div className="space-y-1">

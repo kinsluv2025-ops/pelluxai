@@ -1,10 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { PUBLISH_DOMAIN, PUBLISH_DOMAIN_LIVE, projectPageUrl, publishSubdomain, publishedAppUrl, safeReturnBase } from "./site";
+import { PUBLISH_DOMAIN, PUBLISH_DOMAIN_LIVE, hasOwnAddress, projectPageUrl, publishSubdomain, publishedAppUrl, safeReturnBase } from "./site";
 
 describe("published app addresses", () => {
   it("publishes apps under pelluxai.app", () => {
     expect(PUBLISH_DOMAIN).toBe("pelluxai.app");
-    expect(publishedAppUrl("myapp")).toBe(PUBLISH_DOMAIN_LIVE ? "https://myapp.pelluxai.app" : "https://pelluxai.app/p/myapp");
+    expect(PUBLISH_DOMAIN_LIVE).toBe(true);
+    expect(publishedAppUrl("myapp")).toBe("https://myapp.pelluxai.app");
+    expect(publishedAppUrl("giftedone")).toBe("https://giftedone.pelluxai.app");
+  });
+  it("keeps the /p/ link for names that cannot be their own address", () => {
+    for (const name of ["www", "api", "app", "admin", "mail", "docs", "shop-"]) {
+      expect(hasOwnAddress(name)).toBe(false);
+      expect(publishedAppUrl(name)).toBe(`https://pelluxai.app/p/${name}`);
+    }
+    expect(hasOwnAddress("ghdtrade-2")).toBe(true);
   });
   it("keeps project pages on pelluxai.app, never pelluxai.com", () => {
     expect(projectPageUrl("giftedone")).toBe("https://pelluxai.app/p/giftedone");

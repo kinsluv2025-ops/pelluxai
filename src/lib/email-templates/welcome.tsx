@@ -12,7 +12,7 @@ const features = [
   ['AI Chat', 'Ask anything, with Deep Thinking for harder questions.'],
   ['Image Studio', 'Create and edit pictures from a short description.'],
   ['Video Studio', 'Turn ideas into short videos.'],
-  ['Projects', 'Build, preview and publish apps at pelluxai.app/p/your-name.'],
+  ['Projects', 'Build, preview and publish apps at your-name.pelluxai.app.'],
 ]
 
 const WelcomeEmail = ({ name, dailyCredits = 15, appUrl = 'https://pelluxai.com' }: Props) => (

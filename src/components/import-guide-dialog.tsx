@@ -29,7 +29,7 @@ const SECTIONS: { title: string; points: string[] }[] = [
     title: "4. Clerk, Auth0 or other sign-in services",
     points: [
       "Use only the publishable key / client ID in the app.",
-      "Add https://pelluxai.app/p/your-slug and your domain to the allowed callback URLs and origins.",
+      "Add https://your-slug.pelluxai.app and your domain to the allowed callback URLs and origins.",
       "Or switch to Pellux sign-in: Settings → Auth gives email, phone, Google and Apple with no setup.",
     ],
   },
@@ -50,7 +50,7 @@ const SECTIONS: { title: string; points: string[] }[] = [
   {
     title: "7. Go live",
     points: [
-      "Click Publish to get pelluxai.app/p/your-slug.",
+      "Click Publish to get your-slug.pelluxai.app.",
       "Connect your own domain in Settings → Domains, and see sign-ups in Settings → Admin.",
     ],
   },

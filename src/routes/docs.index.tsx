@@ -46,7 +46,7 @@ const GUIDES: Guide[] = [
       "Email verification sends a 6-digit code from noreply@pelluxai.com; password resets work the same way.",
       "See, search, export or remove users in Settings → Admin.",
     ],
-    code: `<script src="https://pelluxai.com/pellux-auth.js" data-project="YOUR_PROJECT_ID"></script>
+    code: `<script src="https://pelluxai.app/pellux-auth.js" data-project="YOUR_PROJECT_ID"></script>
 <script type="module">
   const auth = window.PelluxAuth;
   auth.onChange((user) => console.log("user:", user));
@@ -117,7 +117,7 @@ curl -X POST https://pelluxai.com/api/public/project-fn/YOUR_PROJECT_ID/bot-cont
       "Supabase: Settings → Supabase, paste the project URL and publishable key.",
       "Own server (Node, Python, Go): replace localhost addresses and allow pelluxai.com in CORS.",
       "Firebase: add pelluxai.com and your domain to Authorized domains.",
-      "Clerk / Auth0: add pelluxai.app/p/your-slug to allowed callback URLs — or switch to PelluxAuth.",
+      "Clerk / Auth0: add your-slug.pelluxai.app to allowed callback URLs — or switch to PelluxAuth.",
       "Stripe, Mapbox, Algolia: public keys work as-is; never put secret keys in code.",
     ],
   },
@@ -158,7 +158,7 @@ curl -X POST https://pelluxai.com/api/public/project-fn/YOUR_PROJECT_ID/bot-cont
     title: "Publish & go live",
     intro: "Share your app with the world.",
     steps: [
-      "Click Publish to get pelluxai.app/p/your-slug. Unpublish any time.",
+      "Click Publish to get your-slug.pelluxai.app. Unpublish any time.",
       "Connect a custom domain and watch sign-ups in Settings → Admin.",
       "Republish after changes so visitors see the latest version.",
     ],

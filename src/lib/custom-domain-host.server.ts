@@ -1,8 +1,7 @@
 import { publishedSandbox } from "./published-sandbox";
 import { canonicalRedirect } from "./domain-canonical";
-import { publishSubdomain } from "./site";
+import { RESERVED_PUBLISH_NAMES as RESERVED_SUBS, publishSubdomain } from "./site";
 const OWN_HOSTS = /(^|\.)(lovable\.app|lovable\.dev|lovableproject\.com)$|^(www\.)?pelluxai\.(com|app)$|^localhost$|^127\./;
-const RESERVED_SUBS = new Set(["www", "api", "app", "admin", "mail", "docs"]);
 const dnsCheckTimes = new Map<string, number>();
 
 /**
