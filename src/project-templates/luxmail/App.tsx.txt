@@ -1239,7 +1239,7 @@ function AdminView({ user, onSignOut, setView }: { user: ProjectUser; onSignOut:
   );
 }
 
-const MAIL_API = 'https://pelluxai.com/api/public/project-fn/33ff486c-f5db-46f1-af5f-ffee106d9497/mailbox';
+const MAIL_API = 'https://pelluxai.app/api/public/project-fn/33ff486c-f5db-46f1-af5f-ffee106d9497/mailbox';
 async function mbx(body: Record<string, unknown>, token?: string) {
   const r = await fetch(MAIL_API, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) }, body: JSON.stringify(body) });
   const j: any = await r.json().catch(() => ({}));

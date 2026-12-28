@@ -245,7 +245,7 @@
   async function loadMarketplace() {
     const status = $('gd-market-status'); status.textContent = 'Loading domains…'; $('gd-market-retry').hidden = true;
     try {
-      const response = await fetch('https://pelluxai.com/api/public/domains/b982a485-6ccf-4e89-bc4b-81022e272ed4');
+      const response = await fetch('https://pelluxai.app/api/public/domains/b982a485-6ccf-4e89-bc4b-81022e272ed4');
       if (!response.ok) throw new Error('Could not load the marketplace. Try again.');
       const data = await response.json();
       const query = $('gd-market-search').value.trim().toLowerCase();

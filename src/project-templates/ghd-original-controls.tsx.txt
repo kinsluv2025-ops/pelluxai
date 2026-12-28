@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 
 const THIS_PROJECT = '251ad423-3c6b-4c0d-9bb1-20a19ad38453';
-const PELLUX_GUARD = 'https://pelluxai.com/api/public/project-runner-guard/' + THIS_PROJECT;
+const PELLUX_GUARD = 'https://pelluxai.app/api/public/project-runner-guard/' + THIS_PROJECT;
 // Written in parts on purpose: Duplicate rewrites the full project ID above for a copy but leaves this alone,
 // so a copy can tell that the bot behind this connection belongs to another project.
 const BOT_OWNER = ['251ad423', '3c6b', '4c0d', '9bb1', '20a19ad38453'].join('-');

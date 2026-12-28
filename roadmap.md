@@ -678,3 +678,8 @@
 - [x] Saved and shown project links use pelluxai.app/p/<link name>; link names, publish state and verified custom domains unchanged; no project created or renamed.
 - [x] The app answers forwarded project addresses that arrive on pelluxai.app as well as pelluxai.com.
 - [ ] <link name>.pelluxai.app (e.g. giftedone.pelluxai.app) does not reach hosting yet: its DNS answer is a placeholder that is not routed through Cloudflare. Waits on the owner's Cloudflare wildcard record being proxied; then switch the subdomain display on.
+
+## Apps calling the retired pelluxai.com address
+- [x] VibeSave: saved connection file and the shared template now call pelluxai.app; the shared sign-in script does too (needs Publish).
+- [x] Other apps' saved files updated (Ghdtrade 2, Isokan African, LuxMail, Myndely Live, Ydm Registrar): only the old address in direct calls changed, after a restore point for each; templates match.
+- [ ] Publish Pellux AI so the shared sign-in script sends every app to pelluxai.app; until then app sign-in on the other apps still fails.

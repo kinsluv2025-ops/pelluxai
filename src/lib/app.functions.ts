@@ -793,7 +793,7 @@ export const generateProject = createServerFn({ method: "POST" })
     for (const f of parsed.files) {
       let content = f.content.split("__PELLUX_PROJECT_ID__").join(projectId!);
       if (f.path === "index.html" && !content.includes("pellux-auth.js")) {
-        const tag = `<script src="https://pelluxai.com/pellux-auth.js" data-project="${projectId}"></script>`;
+        const tag = `<script src="https://pelluxai.app/pellux-auth.js" data-project="${projectId}"></script>`;
         content = /<\/head>/i.test(content) ? content.replace(/<\/head>/i, `${tag}\n</head>`) : `${tag}\n${content}`;
       }
       const file = { ...f, content };

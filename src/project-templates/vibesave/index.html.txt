@@ -67,7 +67,7 @@ gtag("consent", "default", {
     <meta name="apple-mobile-web-app-title" content="VibeSave" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <title>VibeSave - Download from X, Instagram, TikTok & more</title>
-    <script src="https://pelluxai.com/pellux-auth.js" data-project="4cbbd551-5c10-459f-816c-90bfaa1ef40a"></script>
+    <script src="https://pelluxai.app/pellux-auth.js" data-project="4cbbd551-5c10-459f-816c-90bfaa1ef40a"></script>
   <!-- pellux-custom-verification:start -->
 <meta name="20ada9fb628e09c035758bc1b33d7e27d322eb20" content="20ada9fb628e09c035758bc1b33d7e27d322eb20" />
 <!-- pellux-custom-verification:end -->

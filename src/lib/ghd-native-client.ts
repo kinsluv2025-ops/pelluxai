@@ -2,7 +2,7 @@
 export function buildGhdNativeClient(projectId: string) {
   return `
 const PROJECT=${JSON.stringify(projectId)};
-const BASE="https://pelluxai.com";
+const BASE="https://pelluxai.app";
 let ready;
 let cachedUser=null;
 function stableUser(user){if(user&&cachedUser&&JSON.stringify(user)===JSON.stringify(cachedUser))return cachedUser;cachedUser=user;return user;}

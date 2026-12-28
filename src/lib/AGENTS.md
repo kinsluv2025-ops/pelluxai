@@ -39,3 +39,4 @@
 - Purchases, generations, sandboxes, conversations, projects, usage, profiles and roles are owner-only at the database; Admin reads them solely through admin-checked server functions returning chosen columns, so admin sessions cannot pull private fields directly.
 
 - Proxied LBank calls open a plain socket and run TLS 1.3 in app code (`subtls`, roots in `tls-roots.server.ts`) against `LBANK_PROXY_BASE`, because the hosting runtime's own TLS upgrade drops every link made through a proxy tunnel and api.lbkex.com has no TLS 1.3; only a tunnel that never opened is retried, so an order is never sent twice.
+- Hosted-app browser code (the sign-in SDK, saved connection files and templates) calls the primary address from `PROJECT_PAGE_BASE` directly, never pelluxai.com or the lovable.app host: those only redirect, and browsers refuse redirected cross-site calls.
