@@ -73,6 +73,18 @@ BEGIN
   INSERT INTO public.user_api_keys(user_id, key_prefix, key_hash, created_at)
     VALUES(u, 'syn', 'synthetic-hash-3', now() - interval '1 year') RETURNING created_at INTO ts;
   IF ts < now() - interval '1 minute' THEN RAISE EXCEPTION 'owner backdated created_at on insert'; END IF;
+  -- A new key cannot start out revoked, and the revocation time is the server's clock.
+  INSERT INTO public.user_api_keys(user_id, key_prefix, key_hash, revoked_at)
+    VALUES(u, 'syn', 'synthetic-hash-4', now() - interval '1 year') RETURNING revoked_at INTO ts;
+  IF ts IS NOT NULL THEN RAISE EXCEPTION 'owner created an already-revoked key'; END IF;
+  UPDATE public.user_api_keys SET revoked_at = now() - interval '1 year' WHERE id = k RETURNING revoked_at INTO ts;
+  IF ts IS NULL OR ts < now() - interval '1 minute' THEN RAISE EXCEPTION 'owner chose the revocation time'; END IF;
+  BEGIN
+    UPDATE public.user_api_keys SET revoked_at = NULL WHERE id = k;
+    RAISE EXCEPTION 'owner un-revoked a key';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM <> 'This key field cannot be changed.' THEN RAISE; END IF;
+  END;
   RESET ROLE;
 
   -- The server still records usage.

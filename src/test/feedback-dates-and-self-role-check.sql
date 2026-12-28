@@ -36,5 +36,18 @@ BEGIN
   SELECT extensions.has_role(staff, staff_role) INTO ok;
   IF NOT ok THEN RAISE EXCEPTION 'FAIL: server role check stopped working'; END IF;
 
+  IF NOT extensions.is_admin(staff) AND staff_role IN ('SUPER_ADMIN', 'ADMIN') THEN RAISE EXCEPTION 'FAIL: admin check stopped working'; END IF;
+
+  -- A suspended account passes no staff check, for itself or for the server; un-suspending restores it.
+  UPDATE public.profiles SET suspended = true WHERE id = staff;
+  IF extensions.has_role(staff, staff_role) OR extensions.is_admin(staff) THEN RAISE EXCEPTION 'FAIL: server honoured a suspended staff role'; END IF;
+  PERFORM set_config('request.jwt.claims', json_build_object('sub', staff, 'role', 'authenticated')::text, true);
+  SET LOCAL ROLE authenticated;
+  IF extensions.has_role(staff, staff_role) OR extensions.is_admin(staff) THEN RAISE EXCEPTION 'FAIL: suspended staff passed own check'; END IF;
+  RESET ROLE;
+  UPDATE public.profiles SET suspended = false WHERE id = staff;
+  PERFORM set_config('request.jwt.claims', json_build_object('role', 'service_role')::text, true);
+  IF NOT extensions.has_role(staff, staff_role) THEN RAISE EXCEPTION 'FAIL: un-suspended staff role not restored'; END IF;
+
   RAISE EXCEPTION 'ROLLBACK_OK';
 END $$;
