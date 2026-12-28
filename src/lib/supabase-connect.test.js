@@ -67,7 +67,7 @@ vi.mock('@/lib/ai/providers.server', () => ({ resolveStoredKey: async (k) => (k 
 const { supabaseConnectStart, supabaseConnectFinish, supabaseConnectComplete, supabaseSelectProject, disconnectSupabaseAccount, chooseSupabaseTarget } = await import('./supabase-connect.server');
 
 const cookiesOf = (res) => Object.fromEntries(res.headers.getSetCookie().map((c) => { const [kv] = c.split(';'); const i = kv.indexOf('='); return [kv.slice(0, i), { value: kv.slice(i + 1), raw: c }]; }));
-const get = (path, headers = {}) => new Request('https://pelluxai.com' + path, { headers });
+const get = (path, headers = {}) => new Request('https://pelluxai.app' + path, { headers });
 
 async function begin(project = PROJECT) {
   const res = await supabaseConnectStart(get(`/api/supabase/connect?project=${project}`, { cookie: 'pellux_sb_ticket=good' }));
@@ -97,9 +97,9 @@ describe('GET /api/supabase/connect', () => {
     expect(again.headers.get('location')).toBe('/build?supabase=signin');
     expect(db.supabase_oauth_states).toHaveLength(0);
   });
-  it('moves an attempt started on another address to the Projects page on the return address, once', async () => {
+  it('moves an attempt started on the legacy address to the primary Projects page, once', async () => {
     const away = (q) => supabaseConnectStart(new Request(`https://www.pelluxai.com/api/supabase/connect?project=${PROJECT}${q}`, { headers: { cookie: 'pellux_sb_ticket=good' } }));
-    expect((await away('')).headers.get('location')).toBe(`https://pelluxai.com/build?supabase=connect&hop=1&project=${PROJECT}`);
+    expect((await away('')).headers.get('location')).toBe(`https://pelluxai.app/build?supabase=connect&hop=1&project=${PROJECT}`);
     expect((await away('&hop=1')).headers.get('location')).toBe('/build?supabase=failed');
     expect(db.supabase_oauth_states).toHaveLength(0);
   });
@@ -112,11 +112,11 @@ describe('GET /api/supabase/connect', () => {
     db.profiles.push({ id: USER, suspended: true });
     expect((await begin()).res.headers.get('location')).toBe('/build?supabase=failed');
   });
-  it('redirects to Supabase with PKCE and keeps state and verifier in 10-minute httpOnly Secure cookies', async () => {
+  it('starts on pelluxai.app without a cross-domain hop and keeps PKCE state in 10-minute httpOnly Secure cookies', async () => {
     const { res, state, verifier, cookies } = await begin();
     const to = new URL(res.headers.get('location'));
     expect(to.origin + to.pathname).toBe('https://api.supabase.com/v1/oauth/authorize');
-    expect(to.searchParams.get('redirect_uri')).toBe('https://pelluxai.com/api/supabase/callback');
+    expect(to.searchParams.get('redirect_uri')).toBe('https://pelluxai.app/api/supabase/callback');
     expect(to.searchParams.get('state')).toBe(state);
     expect(to.searchParams.get('code_challenge_method')).toBe('S256');
     const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
@@ -167,7 +167,7 @@ describe('GET /api/supabase/callback and POST /api/supabase/finish', () => {
     expect(result).toEqual({ ok: true });
     expect(world.exchanged).toEqual([{
       auth: 'Basic ' + btoa('cid:csecret'),
-      body: { grant_type: 'authorization_code', code: 'the-code', redirect_uri: 'https://pelluxai.com/api/supabase/callback', code_verifier: verifier },
+      body: { grant_type: 'authorization_code', code: 'the-code', redirect_uri: 'https://pelluxai.app/api/supabase/callback', code_verifier: verifier },
     }]);
     expect(db.supabase_connections).toEqual([expect.objectContaining({
       user_id: USER, access_token: 'AT', refresh_token: 'RT', scope: 'all', project_refs: [REF], pending_project_id: PROJECT,
@@ -238,18 +238,29 @@ describe('POST /api/supabase/select', () => {
 describe('Connect Supabase return address', () => {
   it('returns to the local test server only in development, and to the registered address everywhere else', async () => {
     const { supabaseReturnAddress } = await import('./supabase-oauth.server');
-    const registered = 'https://pelluxai.com/api/supabase/callback';
+    const registered = 'https://pelluxai.app/api/supabase/callback';
     const before = process.env.NODE_ENV;
     try {
       process.env.NODE_ENV = 'production';
       expect(supabaseReturnAddress('http://localhost:8080/api/supabase/connect')).toBe(registered);
       process.env.NODE_ENV = 'development';
       expect(supabaseReturnAddress('http://localhost:8080/api/supabase/connect')).toBe('http://localhost:8080/api/supabase/callback');
-      expect(supabaseReturnAddress('https://pelluxai.com/api/supabase/connect')).toBe(registered);
+      expect(supabaseReturnAddress('https://pelluxai.app/api/supabase/connect')).toBe(registered);
       expect(supabaseReturnAddress('http://localhost:9999/api/supabase/connect')).toBe(registered);
       expect(supabaseReturnAddress('https://evil.example/api/supabase/connect')).toBe(registered);
     } finally {
       process.env.NODE_ENV = before;
+    }
+  });
+  it('ignores the retired .com callback left in server settings', async () => {
+    const { supabaseRedirectUri } = await import('./supabase-oauth.server');
+    const before = process.env.SUPABASE_OAUTH_REDIRECT_URI;
+    try {
+      process.env.SUPABASE_OAUTH_REDIRECT_URI = 'https://pelluxai.com/api/supabase/callback';
+      expect(supabaseRedirectUri()).toBe('https://pelluxai.app/api/supabase/callback');
+    } finally {
+      if (before === undefined) delete process.env.SUPABASE_OAUTH_REDIRECT_URI;
+      else process.env.SUPABASE_OAUTH_REDIRECT_URI = before;
     }
   });
 });

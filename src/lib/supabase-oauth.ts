@@ -47,7 +47,7 @@ export function supabaseProjectList(body: unknown): { ref: string; name: string;
 }
 
 /** Where Supabase sends the account back for the Connect Supabase link. */
-export const SUPABASE_REDIRECT_URI = "https://pelluxai.com/api/supabase/callback";
+export const SUPABASE_REDIRECT_URI = "https://pelluxai.app/api/supabase/callback";
 export const SUPABASE_PICKER_PATH = "/build/supabase";
 
 export function supabaseAuthorizeUrl(p: { clientId: string; redirectUri: string; state: string; challenge: string }) {

@@ -20,7 +20,11 @@ export function supabaseRedirectUri() {
   if (!raw) return SUPABASE_REDIRECT_URI;
   try {
     const u = new URL(raw);
-    if (u.protocol === "https:" && u.pathname === "/api/supabase/callback" && !u.search && !u.hash) return u.toString();
+    if (u.protocol === "https:" && u.pathname === "/api/supabase/callback" && !u.search && !u.hash) {
+      // The retired .com callback now redirects to the primary .app host, where its host-scoped cookies are absent.
+      if (u.origin === "https://pelluxai.com") return SUPABASE_REDIRECT_URI;
+      return u.toString();
+    }
   } catch { /* fall through */ }
   return SUPABASE_REDIRECT_URI;
 }
