@@ -81,10 +81,26 @@ export async function chooseSupabaseTarget(auth: Caller, projectId: string) {
   return { ok: true };
 }
 
+/**
+ * True only for a navigation started by our own page. The sign-in ticket is a cookie, which a browser also sends
+ * when another site opens this address, so the ticket counts only when the browser says the request is same-origin.
+ */
+export function startedByOwnPage(request: Request) {
+  const site = request.headers.get("sec-fetch-site");
+  if (site) return site === "same-origin";
+  const from = request.headers.get("origin") ?? request.headers.get("referer");
+  if (!from) return false;
+  try {
+    return new URL(from).origin === new URL(request.url).origin;
+  } catch {
+    return false;
+  }
+}
+
 /** GET /api/supabase/connect?project=<Pellux project id> */
 export async function supabaseConnectStart(request: Request): Promise<Response> {
   const url = new URL(request.url);
-  const ticket = cookieValue(request.headers.get("cookie"), SUPABASE_TICKET_COOKIE);
+  const ticket = startedByOwnPage(request) ? cookieValue(request.headers.get("cookie"), SUPABASE_TICKET_COOKIE) : null;
   const spent = [setCookie(SUPABASE_TICKET_COOKIE, "", 0, SUPABASE_CONNECT_PATH)];
   const signedRequest =
     !request.headers.get("authorization") && ticket
@@ -102,7 +118,8 @@ export async function supabaseConnectStart(request: Request): Promise<Response> 
     return redirectTo(`${home}/build?supabase=connect&hop=1${projectId ? `&project=${projectId}` : ""}`, spent);
   }
   const auth = await authenticateRequest(signedRequest).catch(() => null);
-  // A plain link carries no session: the Projects page confirms the sign-in and comes straight back, once.
+  // A plain link, or one opened from another site, carries no session: the Projects page asks the person to
+  // confirm there, so nothing starts without their own click.
   if (!auth) {
     if (url.searchParams.get("from") === "build") return redirectTo("/build?supabase=signin", spent);
     return redirectTo(`/build?supabase=connect${projectId ? `&project=${projectId}` : ""}`, spent);

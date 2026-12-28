@@ -103,7 +103,14 @@ function ProjectsPage() {
     if (!supabaseNotice || handledNotice.current === supabaseNotice) return;
     handledNotice.current = supabaseNotice;
     if (supabaseNotice === "connect" && supabaseProject) {
-      void connectSupabase.start(supabaseProject, Boolean(supabaseHop));
+      // Arriving by a link never starts a connection on its own: the person confirms with their own click.
+      const project = supabaseProject;
+      const hop = Boolean(supabaseHop);
+      toast("Connect Supabase to your project?", {
+        description: "Only continue if you asked for this.",
+        duration: 60000,
+        action: { label: "Connect", onClick: () => void connectSupabase.start(project, hop) },
+      });
     } else if (supabaseNotice === "connect") {
       toast.error(SUPABASE_NOTICES["project"]);
     } else {

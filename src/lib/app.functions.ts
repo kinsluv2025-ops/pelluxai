@@ -252,14 +252,14 @@ export const generateImage = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { gatewayImageProvider, resolveProvider } = await import("@/lib/ai/providers.server");
     const { enforceRateLimit } = await import("@/lib/api-guard.server");
-    const { spendCredits, refundCredits } = await import("@/lib/credits.server");
+    const { spendCreditsTimes, refundCredits } = await import("@/lib/credits.server");
     enforceRateLimit("image", context.userId);
     const resolvedImage = await resolveProvider("image", data.model);
 
     const count = data.count ?? 1;
     const results: Array<{ id: string; url: string }> = [];
-    // One charge per picture requested.
-    for (let i = 0; i < count; i++) await spendCredits(context.userId, "image");
+    // One charge covering every picture requested: a batch the balance cannot cover is not charged at all.
+    await spendCreditsTimes(context.userId, "image", count);
 
     for (let i = 0; i < count; i++) {
       try {

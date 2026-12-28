@@ -115,6 +115,15 @@ export async function spendCredits(userId: string, action: CreditAction, amountO
   return { daily, purchased, total, dailyAllowance: rules.daily };
 }
 
+/**
+ * Charges for several of the same action in one step, so a batch is either paid in full or not charged at all.
+ */
+export async function spendCreditsTimes(userId: string, action: CreditAction, times: number): Promise<CreditBalance> {
+  const rules = await getCreditRules();
+  const each = rules.costs[action] ?? CREDIT_COSTS[action];
+  return spendCredits(userId, action, each * Math.max(1, Math.floor(times)));
+}
+
 /** Refunds credits after a failed job (goes back to the purchased bucket). */
 export async function refundCredits(userId: string, action: CreditAction, amountOverride?: number) {
   try {

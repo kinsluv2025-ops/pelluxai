@@ -67,7 +67,7 @@ vi.mock('@/lib/ai/providers.server', () => ({ resolveStoredKey: async (k) => (k 
 const { supabaseConnectStart, supabaseConnectFinish, supabaseConnectComplete, supabaseSelectProject, disconnectSupabaseAccount, chooseSupabaseTarget } = await import('./supabase-connect.server');
 
 const cookiesOf = (res) => Object.fromEntries(res.headers.getSetCookie().map((c) => { const [kv] = c.split(';'); const i = kv.indexOf('='); return [kv.slice(0, i), { value: kv.slice(i + 1), raw: c }]; }));
-const get = (path, headers = {}) => new Request('https://pelluxai.app' + path, { headers });
+const get = (path, headers = {}) => new Request('https://pelluxai.app' + path, { headers: { 'sec-fetch-site': 'same-origin', ...headers } });
 
 async function begin(project = PROJECT) {
   const res = await supabaseConnectStart(get(`/api/supabase/connect?project=${project}`, { cookie: 'pellux_sb_ticket=good' }));
@@ -102,6 +102,17 @@ describe('GET /api/supabase/connect', () => {
     expect((await away('')).headers.get('location')).toBe(`https://pelluxai.app/build?supabase=connect&hop=1&project=${PROJECT}`);
     expect((await away('&hop=1')).headers.get('location')).toBe('/build?supabase=failed');
     expect(db.supabase_oauth_states).toHaveLength(0);
+  });
+  it('never starts from a link opened by another site, even with a valid sign-in ticket', async () => {
+    const path = `/api/supabase/connect?project=${PROJECT}`;
+    for (const headers of [{ 'sec-fetch-site': 'cross-site' }, { 'sec-fetch-site': 'same-site' }, { 'sec-fetch-site': 'none' }, { 'sec-fetch-site': '', referer: 'https://evil.example/page' }, { 'sec-fetch-site': '' }]) {
+      const res = await supabaseConnectStart(get(path, { cookie: 'pellux_sb_ticket=good', ...headers }));
+      expect(res.headers.get('location')).toBe(`/build?supabase=connect&project=${PROJECT}`);
+    }
+    expect(db.supabase_oauth_states).toHaveLength(0);
+    const own = await supabaseConnectStart(get(path, { cookie: 'pellux_sb_ticket=good', 'sec-fetch-site': '', referer: 'https://pelluxai.app/build' }));
+    expect(own.headers.get('location')).toContain('supabase.com');
+    expect(db.supabase_oauth_states).toHaveLength(1);
   });
   it('starts only for a project the account owns', async () => {
     expect((await begin(FOREIGN)).res.headers.get('location')).toBe('/build?supabase=project');
