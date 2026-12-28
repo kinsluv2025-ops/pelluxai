@@ -5,6 +5,7 @@ import { z } from "zod";
 import { chatMessageInput } from './chat-message-input';
 
 import { requireActiveUser } from "@/lib/active-user.server";
+import { BUILD_EDIT_RETRY_PROMPT, parseBuildReply } from "@/lib/build-reply";
 import {
   extractJson,
   fileOperationSchema,
@@ -970,7 +971,7 @@ export const proposeProjectChanges = createServerFn({ method: "POST" })
       {
         role: "system",
         content:
-          `You modify an existing project. Change only what is needed and only include files you change. Always return the COMPLETE file content for every file you update, never "..." placeholders. When fixing an error: read the error carefully, locate the exact file and line, check imports/exports and missing files, fix the root cause, and create any missing file that is imported. When you update a stylesheet, keep every existing rule that the markup still uses (header, nav, buttons, hero, cards, layout) and add new rules alongside them - never replace a stylesheet with only the new styles; every className you use must have matching CSS. Never emit shell commands or absolute paths.\n\n${FILE_BLOCK_FORMAT}`,
+          `You are in Build mode modifying an existing project. A chat reply alone is never enough — you MUST return at least one FILE block that edits, creates, renames, or deletes files in this project to fulfill the request. Change only what is needed and only include files you change. Always return the COMPLETE file content for every file you update, never "..." placeholders. When fixing an error: read the error carefully, locate the exact file and line, check imports/exports and missing files, fix the root cause, and create any missing file that is imported. When you update a stylesheet, keep every existing rule that the markup still uses (header, nav, buttons, hero, cards, layout) and add new rules alongside them - never replace a stylesheet with only the new styles; every className you use must have matching CSS. Never emit shell commands or absolute paths.\n\n${FILE_BLOCK_FORMAT}`,
       },
       {
         role: "user",
@@ -1054,37 +1055,35 @@ export const proposeProjectChanges = createServerFn({ method: "POST" })
       return await fail_(error instanceof Error ? error.message : "The AI provider could not complete this request.");
     }
 
-    let parsed: { summary: string; operations: unknown[] };
-    let cutOff: string[] = [];
-    try {
-      if (looksLikeFileBlocks(raw)) {
-        const blocks = parseFileBlocks(raw);
-        parsed = { summary: blocks.summary, operations: blocks.operations };
-        cutOff = blocks.incomplete;
-      } else {
-        const j = z
-          .object({ summary: z.string().default(""), operations: z.array(z.unknown()) })
-          .parse(extractJson(raw));
-        parsed = { summary: j.summary, operations: j.operations };
+    let parsed = parseBuildReply(raw);
+    // In Build mode a text-only reply is not enough: retry once to require concrete file edits.
+    if (!parsed.operations.length && !parsed.cutOff.length) {
+      await cancellation.checkpoint();
+      try {
+        const retryRaw = await generateTextOnce(
+          [
+            ...buildMessages,
+            { role: "assistant", content: raw.slice(0, 4_000) },
+            { role: "user", content: BUILD_EDIT_RETRY_PROMPT },
+          ],
+          model,
+          cancellation.signal,
+        );
+        parsed = parseBuildReply(retryRaw);
+      } catch (error) {
+        console.error("[build] edit retry failed", error instanceof Error ? error.message : "");
       }
-    } catch {
-      parsed = { summary: "", operations: [] };
     }
-    parsed.summary = parsed.summary.slice(0, 600);
-    parsed.operations = parsed.operations.slice(0, 40);
     if (!parsed.operations.length)
       return fail_(
-        cutOff.length
-          ? `Pellux AI's reply was cut off before it finished ${cutOff.join(", ")}. Nothing was changed. Try asking for a smaller change.`
-          : "Pellux AI's reply couldn't be read, so nothing was changed. Please send your request again.",
+        parsed.cutOff.length
+          ? `Pellux AI's reply was cut off before it finished ${parsed.cutOff.join(", ")}. Nothing was changed. Try asking for a smaller change.`
+          : "Pellux AI replied without editing any files, so nothing was changed and your credits were refunded. Please try again.",
       );
-    if (cutOff.length)
-      parsed.summary = `${parsed.summary}\n\nSkipped ${cutOff.join(", ")} because the reply was cut off.`.trim();
+    if (parsed.cutOff.length)
+      parsed.summary = `${parsed.summary}\n\nSkipped ${parsed.cutOff.join(", ")} because the reply was cut off.`.trim();
 
-    let operations = parsed.operations.flatMap((op) => {
-      const r = fileOperationSchema.safeParse(op);
-      return r.success ? [r.data] : [];
-    });
+    let operations = parsed.operations;
 
     // Pre-save validation: catch broken or truncated files and ask the AI to repair them once.
     const { checkSyntax } = await import("@/lib/code-syntax");

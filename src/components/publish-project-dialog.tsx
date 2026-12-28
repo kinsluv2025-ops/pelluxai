@@ -57,7 +57,7 @@ export function PublishProjectDialog({ projectId, projectName }: { projectId: st
   const publish = useMutation({
     mutationFn: () => publishProject({ data: { projectId, slug } }),
     onSuccess: async () => {
-      toast.success("Your project is live");
+      toast.success(live ? "Your live site is updated" : "Your project is live");
       await refresh();
     },
     onError: (e) => toast.error(e instanceof Error ? e.message : "Could not publish."),
@@ -150,7 +150,7 @@ export function PublishProjectDialog({ projectId, projectName }: { projectId: st
             </div>
           )}
           <div className="flex gap-2">
-            <Button onClick={() => publish.mutate()} disabled={publish.isPending || slug.length < 2}>
+            <Button onClick={() => publish.mutate()} disabled={publish.isPending || state.isLoading || state.isError || slug.length < 2}>
               {publish.isPending && <Loader2 className="size-4 animate-spin" />}
               {live ? "Update" : "Publish"}
             </Button>

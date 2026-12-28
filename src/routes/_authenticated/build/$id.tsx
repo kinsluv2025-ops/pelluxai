@@ -81,8 +81,7 @@ import { BuildStatusPanel } from "@/components/build-status-panel";
 import { PlanDetails } from "@/components/plan-details";
 import { MessageActions, replyKeyFor } from "@/components/message-actions";
 import { listReplyFeedback } from "@/lib/reply-feedback.functions";
-import { askProjectQuestion, planProjectChanges, reviewBuildRequest, suggestNextSteps } from "@/lib/project-build.functions";
-import { withAnswers, type BuildQuestion } from "@/lib/build-review";
+import { askProjectQuestion, planProjectChanges, suggestNextSteps } from "@/lib/project-build.functions";
 import { cn } from "@/lib/utils";
 import { isSafePath, normalizeProjectPath } from "@/lib/validation";
 import { acknowledgeEditorSave, reconcileEditorDraft, type EditorDraft } from "@/lib/project-editor-draft";
@@ -351,6 +350,7 @@ ${t}` : t);
     onSuccess: async () => {
       setActivePath(null);
       await queryClient.invalidateQueries({ queryKey: ["project", id] });
+      setReloadKey((k) => k + 1);
     },
   });
 
@@ -397,30 +397,12 @@ ${t}` : t);
       setMode("instant");
     }
   };
-  const [questions, setQuestions] = useState<{ text: string; approach: string; items: BuildQuestion[]; picks: Record<number, string> } | null>(null);
-  const review = useMutation({
-    mutationFn: (text: string) => reviewBuildRequest({ data: { projectId: id, instruction: withPicked(text) } }),
-    onSuccess: (res, text) => {
-      const items = [...(res.clear ? [] : res.questions)];
-      if (!items.length) { propose.mutate({ text, approach: res.approach }); return; }
-      setQuestions({ text, approach: res.approach, items, picks: {} });
-    },
-    onError: (_e, text) => propose.mutate(text),
-  });
-  /** Build from the typed box: a free review first, so unclear requests get questions before credits are spent. */
   const pendingShots = useRef<string[]>([]);
+  /** In Build mode, every message edits the current project's files and reloads the preview. */
   const startBuild = () => {
     enterBuild();
-    // Keep attached pictures while option questions are answered.
     pendingShots.current = attachRef.current?.images() ?? [];
-    if (plan) { propose.mutate(undefined); return; }
-    review.mutate(instruction);
-  };
-  const answerQuestions = () => {
-    if (!questions) return;
-    const answers = questions.items.map((q, i) => ({ question: q.question, answer: questions.picks[i] ?? q.options[0] ?? "" }));
-    setQuestions(null);
-    propose.mutate({ text: withAnswers(questions.text, answers), approach: questions.approach });
+    propose.mutate(undefined);
   };
   const [lastBuild, setLastBuild] = useState<{ summary: string; operations: Operation[] } | null>(null);
 
@@ -614,6 +596,8 @@ ${t}` : t);
         playSound("success");
         await queryClient.invalidateQueries({ queryKey: ["project", id] });
         await queryClient.invalidateQueries({ queryKey: ["project-versions", id] });
+        setShowPreview(true);
+        setMobileTab("canvas");
         setReloadKey((k) => k + 1);
       } else {
         setProposal(result);
@@ -659,6 +643,9 @@ ${t}` : t);
       toast.success("Changes applied");
       await queryClient.invalidateQueries({ queryKey: ["project", id] });
       await queryClient.invalidateQueries({ queryKey: ["project-versions", id] });
+      setShowPreview(true);
+      setMobileTab("canvas");
+      setReloadKey((k) => k + 1);
     },
   });
 
@@ -765,6 +752,7 @@ ${t}` : t);
                 try {
                   await saveProjectFile({ data: { projectId: id, path, content: "" } });
                   await queryClient.invalidateQueries({ queryKey: ["project", id] });
+                  setReloadKey((k) => k + 1);
                   setActivePath(path);
                 } catch (error) {
                   toast.error(error instanceof Error ? error.message : "Could not create the file.");
@@ -1077,44 +1065,15 @@ ${t}` : t);
                   aria-label={mode === "chat" ? "Ask Pellux (free)" : mode === "plan" && !plan ? "Make a plan" : plan ? "Approve & build" : "Build changes"}
                   title={mode === "chat" ? "Send" : mode === "plan" && !plan ? "Make a plan" : plan ? "Approve & build" : "Build"}
                   onClick={() => mode === "chat" ? ask.mutate(withPicked(instruction)) : mode === "plan" && !plan ? draftPlan.mutate(undefined) : startBuild()}
-                  disabled={!instruction.trim() || ask.isPending || draftPlan.isPending || review.isPending}
+                  disabled={!instruction.trim() || ask.isPending || draftPlan.isPending}
                   className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground shadow transition-opacity disabled:opacity-40">
-                  {ask.isPending || draftPlan.isPending || review.isPending ? <Loader2 className="size-4 animate-spin" /> : <ArrowUp className="size-4" />}
+                  {ask.isPending || draftPlan.isPending ? <Loader2 className="size-4 animate-spin" /> : <ArrowUp className="size-4" />}
                 </button>
               )}
             </div>
             </div>
             <p className="px-2 text-[11px] text-muted-foreground">{MODES.find((x) => x.id === mode)!.desc}</p>
-            {review.isPending && (
-              <p className="flex items-center gap-2 rounded-lg border border-border bg-background px-3 py-2 text-xs text-muted-foreground"><Loader2 className="size-3.5 animate-spin" /> Reading your request to make sure I understand it…</p>
-            )}
             </div>
-            {questions && (
-              <div className="space-y-3 rounded-lg border border-primary/40 bg-primary/5 p-3 text-xs">
-                {questions.approach && <p className="text-muted-foreground">{questions.approach}</p>}
-                <p className="font-medium">A few quick questions before I build:</p>
-                {questions.items.map((q, i) => (
-                  <div key={i} className="space-y-1.5">
-                    <p>{q.question}</p>
-                    <div className="flex flex-wrap gap-1.5">
-                      {q.options.map((o) => {
-                        const on = (questions.picks[i] ?? q.options[0]) === o;
-                        return (
-                          <button key={o} type="button" onClick={() => setQuestions((v) => v && { ...v, picks: { ...v.picks, [i]: o } })}
-                            className={cn("rounded-full border px-2.5 py-1 transition-colors", on ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background hover:border-primary/50")}>
-                            {o}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                ))}
-                <div className="flex gap-2">
-                  <Button size="sm" onClick={answerQuestions} disabled={propose.isPending}><Wand2 className="size-4" /> Build with these answers</Button>
-                  <Button size="sm" variant="ghost" onClick={() => { pendingShots.current = []; setQuestions(null); }}>Cancel</Button>
-                </div>
-              </div>
-            )}
             {chatLog.length > 0 && (
               <div className="space-y-4 text-xs">
                 {chatLog.map((c, i) => (
