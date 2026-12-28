@@ -1,8 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { SITE_URL } from "@/lib/site";
+import { PROJECT_PAGE_BASE } from "@/lib/site";
 
 // Drop-in SDK for apps built in Pellux projects:
-// <script src="https://pelluxai.com/pellux-auth.js" data-project="PROJECT_ID"></script>
+// <script src="https://pelluxai.app/pellux-auth.js" data-project="PROJECT_ID"></script>
+// Calls go straight to the primary address: pelluxai.com only redirects there, and browsers refuse redirected cross-site calls.
 const sdk = (base: string, rt: { url: string; key: string }) => `(function(){
 var RT=${JSON.stringify(rt)};
 var s=document.currentScript;var P=(s&&s.dataset.project)||window.PELLUX_PROJECT_ID;var B=${JSON.stringify(base)};
@@ -50,7 +51,7 @@ export const Route = createFileRoute("/pellux-auth.js")({
     handlers: {
       GET: async ({ request }) => {
         const origin = new URL(request.url).origin;
-        const base = /localhost|lovable\.app/.test(origin) ? origin : SITE_URL;
+        const base = /localhost|lovable\.app/.test(origin) ? origin : PROJECT_PAGE_BASE;
         const rt = { url: process.env["SUPABASE_URL"] ?? "", key: process.env["SUPABASE_PUBLISHABLE_KEY"] ?? process.env["VITE_SUPABASE_PUBLISHABLE_KEY"] ?? "" };
         return new Response(sdk(base, rt), {
           headers: {

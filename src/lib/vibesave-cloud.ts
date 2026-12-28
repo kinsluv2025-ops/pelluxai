@@ -74,9 +74,11 @@ export function hasVibeSaveCloud(files: File[]) {
 export function buildVibeSaveCloudClient(projectId = VIBESAVE_PREVIEW_PROJECT_ID) {
   return `${marker}
 const PROJECT = ${JSON.stringify(projectId)};
-const configuredOrigin = import.meta.env.VITE_PELLUX_CLOUD_ORIGIN || "https://pelluxai.com";
-// Protected workspace preview hosts cannot receive anonymous project-account requests.
-const BASE = new URL(configuredOrigin).hostname.endsWith(".lovable.app") ? "https://pelluxai.com" : configuredOrigin;
+const CLOUD = "https://pelluxai.app";
+const configuredOrigin = import.meta.env.VITE_PELLUX_CLOUD_ORIGIN || CLOUD;
+const configuredHost = new URL(configuredOrigin).hostname;
+// Preview hosts refuse anonymous project-account requests, and the retired addresses only redirect to pelluxai.app, which browsers refuse for these calls.
+const BASE = configuredHost.endsWith(".lovable.app") || ["pelluxai.com","www.pelluxai.com","www.pelluxai.app"].includes(configuredHost) ? CLOUD : configuredOrigin;
 const KEY = "vibesave_cloud_session_" + PROJECT;
 function tabState(): Record<string,string>{try{const v=JSON.parse(window.name||"{}");return v&&typeof v==="object"&&!Array.isArray(v)?v:{};}catch{return {};}}
 function storeToken(value: string|null){
@@ -86,13 +88,13 @@ function storeToken(value: string|null){
 function token(){return localStorage.getItem(KEY)||(window.origin==="null"?tabState()[KEY]:null);}
 // Published opaque pages have no persistent browser storage; retain only this project's session in its own tab.
 const restored=token();if(restored)localStorage.setItem(KEY,restored);
-// Mobile networks and browser shields drop or block single requests; retry across both Cloud addresses, then explain the exact fix.
-const HOSTS=[BASE,...["https://pelluxai.com","https://pelluxai.lovable.app"].filter((h)=>h!==BASE)];
+// Mobile networks and browser shields drop or block single requests; retry, then explain the exact fix. Only addresses that answer directly belong here.
+const HOSTS=[BASE,...[CLOUD].filter((h)=>h!==BASE)];
 let reachable=BASE;
 export const CLOUD_ERRORS={
  offline:"Your device is offline. Turn on Wi-Fi or mobile data - VibeSave reconnects by itself as soon as you are back online.",
  timeout:"Pellux Cloud is taking too long to answer on this network. Move to a stronger signal or switch between Wi-Fi and mobile data - VibeSave keeps retrying.",
- blocked:"Something on this device is blocking pelluxai.com. Turn off your ad blocker, Brave Shields, VPN or Private DNS for this page (or allow pelluxai.com), then tap Retry now.",
+ blocked:"Something on this device is blocking pelluxai.app. Turn off your ad blocker, Brave Shields, VPN or Private DNS for this page (or allow pelluxai.app), then tap Retry now.",
 };
 async function send(path: string, baseHeaders: Record<string,string>, body: any, authenticated: boolean){
  let timedOut=false;
@@ -101,7 +103,7 @@ async function send(path: string, baseHeaders: Record<string,string>, body: any,
   if(typeof navigator!=="undefined"&&navigator.onLine===false)break;
   for(const host of [reachable,...HOSTS.filter((h)=>h!==reachable)]){
    const headers={...baseHeaders};let payload=body;
-   if(authenticated){const t=token();if(!t)throw new Error("Sign in first.");if(host==="https://pelluxai.com")headers["Authorization"]="Bearer "+t;else payload={...body,sessionToken:t};}
+   if(authenticated){const t=token();if(!t)throw new Error("Sign in first.");if(host===CLOUD)headers["Authorization"]="Bearer "+t;else payload={...body,sessionToken:t};}
    const ctrl=typeof AbortController!=="undefined"?new AbortController():null;
    const timer=ctrl?setTimeout(()=>ctrl.abort(),12000):null;
    try{const response=await fetch(host+path,{method:"POST",headers,body:JSON.stringify(payload),...(ctrl?{signal:ctrl.signal}:{})});reachable=host;return response;}

@@ -124,7 +124,7 @@ export function compileProject(files: File[], options?: { storage?: PreviewStora
   }
   if (cloudConnected && options?.cloudOrigin) {
     // Older saved adapters also need a public host: preview gateways reject project-account requests.
-    viteEnv["VITE_PELLUX_CLOUD_ORIGIN"] = new URL(options.cloudOrigin).hostname.endsWith(".lovable.app") ? "https://pelluxai.com" : options.cloudOrigin;
+    viteEnv["VITE_PELLUX_CLOUD_ORIGIN"] = new URL(options.cloudOrigin).hostname.endsWith(".lovable.app") ? "https://pelluxai.app" : options.cloudOrigin;
   }
   const startProject = "@tanstack/react-start" in deps;
   const tailwindMajor = Number((deps["tailwindcss"] ?? "").match(/\d+/)?.[0] ?? 0);

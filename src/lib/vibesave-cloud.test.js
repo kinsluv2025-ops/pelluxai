@@ -32,7 +32,7 @@ function client(windowOptions = {}, configStatuses = [], origin = "http://localh
     }
     return new Response(JSON.stringify(data));
   } };
-  const source = transform(buildVibeSaveCloudClient(), { transforms: ["typescript"] }).code.replace('import.meta.env.VITE_PELLUX_CLOUD_ORIGIN', JSON.stringify(origin)).replaceAll("export ", "");
+  const source = transform(buildVibeSaveCloudClient(), { transforms: ["typescript"] }).code.replace('import.meta.env.VITE_PELLUX_CLOUD_ORIGIN', origin === null ? '""' : JSON.stringify(origin)).replaceAll("export ", "");
   vm.runInNewContext(source+"\nthis.cloudFetch=cloudFetch",context);
   return { ...context, values, saved, requests };
 }
@@ -40,33 +40,44 @@ function client(windowOptions = {}, configStatuses = [], origin = "http://localh
 describe("VibeSave real Cloud", () => {
   it("retries a dropped connection once, then succeeds", async () => {
     let drops = 1;
-    const c = client({}, [], "https://pelluxai.com", [], () => drops-- > 0);
+    const c = client({}, [], "https://pelluxai.app", [], () => drops-- > 0);
     expect((await c.cloudFetch("/api/health")).status).toBe(200);
     expect(c.requests.length).toBe(2);
   });
-  it("keeps retrying both Cloud addresses, then names the blocker and the fix", async () => {
-    const c = client({}, [], "https://pelluxai.com", ["https://pelluxai.com", "https://pelluxai.lovable.app"]);
+  it("keeps retrying the Cloud address, then names the blocker and the fix", async () => {
+    const c = client({}, [], "https://pelluxai.app", ["https://pelluxai.app"]);
     const r = await c.cloudFetch("/api/health");
     expect(r.status).toBe(400);
-    expect(c.requests).toHaveLength(6);
-    expect((await r.json()).error).toMatch(/blocking pelluxai\.com.*ad blocker/);
+    expect(c.requests).toHaveLength(3);
+    expect((await r.json()).error).toMatch(/blocking pelluxai\.app.*ad blocker/);
   });
-  it("uses the backup Cloud address with the session kept out of headers", async () => {
-    const c = client({}, [], "https://pelluxai.com", ["https://pelluxai.com"]);
+  it("never calls the retired addresses, which only redirect and so fail in browsers", async () => {
+    for (const retired of [null, "https://pelluxai.com", "https://www.pelluxai.com", "https://pelluxai.lovable.app"]) {
+      const c = client({}, [], retired);
+      await c.cloudFetch("/api/auth/login", { body: JSON.stringify({ email: "cloud@example.test", password: "secret123" }) });
+      expect(c.requests.length).toBeGreaterThan(0);
+      for (const r of c.requests) expect(r.url.startsWith("https://pelluxai.app/api/public/")).toBe(true);
+    }
+  });
+  it("falls back from a local address to the public one, sending the session as a header only there", async () => {
+    const c = client({}, [], "http://localhost:8080", ["http://localhost:8080/api/public/project-fn"]);
     await c.cloudFetch("/api/auth/login", { body: JSON.stringify({ email: "cloud@example.test", password: "secret123" }) });
-    const fn = c.requests.find((r) => r.url.startsWith("https://pelluxai.lovable.app/api/public/project-fn"));
-    expect(fn.body.sessionToken).toBe("real-session");
-    expect(fn.headers.Authorization).toBeUndefined();
+    const fn = c.requests.find((r) => r.url.startsWith("https://pelluxai.app/api/public/project-fn"));
+    expect(fn.headers.Authorization).toBe("Bearer real-session");
+    expect(fn.body.sessionToken).toBeUndefined();
+    const local = c.requests.find((r) => r.url.startsWith("http://localhost:8080/api/public/project-fn"));
+    expect(local.body.sessionToken).toBe("real-session");
+    expect(local.headers.Authorization).toBeUndefined();
   });
   it("tells an offline visitor to turn on Wi-Fi or mobile data", async () => {
-    const c = client({ navigator: { onLine: false } }, [], "https://pelluxai.com", ["https://pelluxai.com", "https://pelluxai.lovable.app"]);
+    const c = client({ navigator: { onLine: false } }, [], "https://pelluxai.app", ["https://pelluxai.app"]);
     const r = await c.cloudFetch("/api/health");
     expect((await r.json()).error).toMatch(/offline.*Wi-Fi or mobile data/);
   });
   it("routes protected preview-host requests to reachable public Cloud without changing local development", async () => {
     const preview = client({}, [], "https://id-preview--ab70373c-a874-4b08-b453-633e9087857c.lovable.app");
     expect((await preview.cloudFetch("/api/health")).status).toBe(200);
-    expect(preview.requests[0].url).toBe("https://pelluxai.com/api/public/project-auth");
+    expect(preview.requests[0].url).toBe("https://pelluxai.app/api/public/project-auth");
     const local = client();
     await local.cloudFetch("/api/health");
     expect(local.requests[0].url).toBe("http://localhost:8080/api/public/project-auth");
@@ -149,7 +160,7 @@ describe("VibeSave real Cloud", () => {
     const files=[{path:"src/main.tsx",content:'import "./lib/pellux-cloud";'},{path:VIBESAVE_CLOUD_PATH,content:'export const PELLUX_CLOUD_CONNECTED = true; export const base = import.meta.env.VITE_PELLUX_CLOUD_ORIGIN;'}];
     const result=compileProject(files,{cloudOrigin:host});
     if("error" in result)throw new Error(result.error);
-    expect(result.html).toContain(encodeURIComponent("https://pelluxai.com"));
+    expect(result.html).toContain(encodeURIComponent("https://pelluxai.app"));
     expect(result.html).not.toContain(encodeURIComponent(host));
   });
 });
