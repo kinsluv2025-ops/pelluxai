@@ -66,6 +66,9 @@ export const Route = createFileRoute("/api/edit-image")({
           if (error instanceof InsufficientCreditsError) return jsonError(error.message, 402);
           return jsonError("Could not check your credits. Please try again.", 502);
         }
+        // One charge, at most one refund: several failure paths below can be reached for the same edit.
+        const { refundOnce } = await import("@/lib/refund-once");
+        const refund = refundOnce(() => refundCredits(auth.userId, "image"));
 
         try {
           const editInput = {
@@ -80,7 +83,6 @@ export const Route = createFileRoute("/api/edit-image")({
           if (stream) {
             // Open the stream right away and send keep-alive pings, so slow edits
             // (several providers tried in turn) don't get cut off as "Failed to fetch".
-            const userId = auth.userId;
             const enc = new TextEncoder();
             const body = new ReadableStream<Uint8Array>({
               async start(controller) {
@@ -103,7 +105,7 @@ export const Route = createFileRoute("/api/edit-image")({
                   // commonly span chunks). That corrupts the JSON image payload.
                   clearInterval(ping);
                   if (!upstream.ok) {
-                    await refundCredits(userId, "image");
+                    await refund();
                     const raw = await upstream.text();
                     let message = "Image editing failed.";
                     try {
@@ -128,7 +130,7 @@ export const Route = createFileRoute("/api/edit-image")({
                   }
                 } catch (error) {
                   clearInterval(ping);
-                  await refundCredits(userId, "image").catch((refundError) => console.error("[image] refund failed", refundError));
+                  await refund().catch((refundError) => console.error("[image] refund failed", refundError));
                   try {
                     // Separate an interrupted upstream frame from this error.
                     controller.enqueue(enc.encode("\n\n"));
@@ -147,7 +149,7 @@ export const Route = createFileRoute("/api/edit-image")({
             });
           }
           const upstream = await editUploadedMedia(editInput);
-          if (!upstream.ok) await refundCredits(auth.userId, "image");
+          if (!upstream.ok) await refund();
           return new Response(upstream.body, {
             status: upstream.status,
             headers: {
@@ -156,7 +158,7 @@ export const Route = createFileRoute("/api/edit-image")({
             },
           });
         } catch (error) {
-          await refundCredits(auth.userId, "image");
+          await refund();
           const status = typeof error === "object" && error && "status" in error ? Number(error.status) : 502;
           const message = error instanceof Error ? error.message : "Image editing failed.";
           return jsonError(message, status);
