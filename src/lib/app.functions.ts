@@ -31,16 +31,21 @@ import {
 
 /** Reads repaired files from either the plain-text file format or older JSON replies. */
 function parseRepairFiles(raw: string): Map<string, string> {
+  const map = new Map<string, string>();
+  // Repair replies get the same path and size rules as the main reply, so they can never save a path other writers reject.
+  const add = (path: string, content: string) => {
+    if (isSafePath(path) && content.length <= MAX_FILE_BYTES) map.set(path, content);
+  };
   if (looksLikeFileBlocks(raw)) {
-    const map = new Map<string, string>();
     for (const op of parseFileBlocks(raw).operations)
-      if (op.type === "CREATE_FILE" || op.type === "UPDATE_FILE") map.set(op.path, op.content);
+      if (op.type === "CREATE_FILE" || op.type === "UPDATE_FILE") add(op.path, op.content);
     return map;
   }
   const fixed = z
     .object({ files: z.array(z.object({ path: z.string(), content: z.string() })) })
     .parse(extractJson(raw));
-  return new Map(fixed.files.map((f) => [f.path, f.content]));
+  for (const f of fixed.files) add(f.path, f.content);
+  return map;
 }
 
 /** New-project reply → { name, description, files }, tolerating older JSON replies. */
@@ -1016,7 +1021,9 @@ export const proposeProjectChanges = createServerFn({ method: "POST" })
       // Escalated fix (same issue unfixed after 3 tries): Lovable AI key first, if the admin allows Lovable.
       if (data.escalate && controls.providers.lovable) {
         const { data: cred } = await (supabaseAdmin as any).from("provider_credentials").select("api_key").eq("kind", "lovable").maybeSingle();
-        const lovableKey = (row?.lovable_api_key as string | undefined) || (cred?.api_key as string | undefined) || process.env["LOVABLE_API_KEY"] || "";
+        // The platform's own Lovable key counts as a platform key: only when the admin allows platform keys.
+        const platformLovable = (await keys.getBuilderFallback()) ? (cred?.api_key as string | undefined) || process.env["LOVABLE_API_KEY"] || "" : "";
+        const lovableKey = (row?.lovable_api_key as string | undefined) || platformLovable;
         if (lovableKey) {
           try {
             await cancellation.checkpoint();
@@ -1097,7 +1104,7 @@ export const proposeProjectChanges = createServerFn({ method: "POST" })
     for (let pass = 0; pass < 3 && broken.length; pass++) {
       await cancellation.checkpoint();
       try {
-        const repairRaw = await generateTextOnce(
+        const repairRaw = await runModel(
           [
             {
               role: "system",
@@ -1111,8 +1118,6 @@ export const proposeProjectChanges = createServerFn({ method: "POST" })
                 .join("\n\n")}`,
             },
           ],
-          model,
-          cancellation.signal,
         );
         const fixMap = parseRepairFiles(repairRaw);
         operations = operations.map((op) =>
@@ -1158,13 +1163,11 @@ export const proposeProjectChanges = createServerFn({ method: "POST" })
         const merged = mergeOperations(files ?? [], operations as any);
         const relevant = merged.filter((f) => touched().has(f.path) || problems!.includes(f.path)).slice(0, 25);
         try {
-          const repairRaw = await generateTextOnce(
+          const repairRaw = await runModel(
             [
               { role: "system", content: `You fix build errors in a web project. Read each error, find the exact file and line, and fix the root cause: create any missing imported file, fix wrong import paths, types and exports. Return the COMPLETE content of every file you change or create. Never remove features to silence errors.\n\n${FILE_BLOCK_FORMAT}` },
               { role: "user", content: `Original request: ${data.instruction}\n\nBuild errors:\n${problems.slice(0, 6000)}\n\nFiles:\n${relevant.map((f) => `--- ${f.path}\n${f.content.slice(0, 40_000)}`).join("\n\n")}` },
             ],
-            model,
-            cancellation.signal,
           );
           const fixMap = parseRepairFiles(repairRaw);
           for (const [path, content] of fixMap) {
