@@ -129,4 +129,10 @@ describe("VibeSave ad configuration checker", () => {
   it.each([-1, 169, 1.5, "bad"])("rejects invalid interval %s", (frequencyHours) => {
     expect(() => normalizeAdNetworks([{ ...adsense, frequencyHours }])).toThrow("whole number");
   });
+  it("preserves the once-per-session cap across Admin save and reload", () => {
+    const networks = normalizeAdNetworks([{ ...adsense, id: "adsterra-popunder", display: "background", oncePerSession: true }]);
+    expect(parseAdNetworksSource(serializeAdNetworks(networks))[0].oncePerSession).toBe(true);
+    const uncapped = normalizeAdNetworks([{ ...adsense, oncePerSession: false }]);
+    expect(parseAdNetworksSource(serializeAdNetworks(uncapped))[0].oncePerSession).toBeUndefined();
+  });
  });

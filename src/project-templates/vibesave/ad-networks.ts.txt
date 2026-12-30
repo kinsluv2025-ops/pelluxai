@@ -9,6 +9,7 @@ export type AdNetwork = {
   placements: AdPlacement[];
   display?: 'background' | 'inpage' | 'banner';
   frequencyHours?: number;
+  oncePerSession?: boolean;
 };
 
 const networks: AdNetwork[] = [

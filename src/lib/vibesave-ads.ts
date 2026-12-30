@@ -10,6 +10,7 @@ export type AdNetwork = {
   placements: AdPlacement[];
   display?: "background" | "inpage" | "banner";
   frequencyHours?: number;
+  oncePerSession?: boolean;
 };
 
 export type AdCheck = {
@@ -87,6 +88,7 @@ export function normalizeAdNetworks(input: unknown): AdNetwork[] {
     if (totalCode > 140_000) throw new Error("Keep all ad network code under 140,000 characters in total.");
     const frequencyHours = Number(value["frequencyHours"] ?? 0);
     if (!Number.isInteger(frequencyHours) || frequencyHours < 0 || frequencyHours > 168) throw new Error("Show again after must be a whole number from 0 to 168 hours.");
+    const oncePerSession = value["oncePerSession"] === true;
     return {
       id,
       name: text(value["name"], 60, "Network name") || `Ad network ${index + 1}`,
@@ -95,13 +97,14 @@ export function normalizeAdNetworks(input: unknown): AdNetwork[] {
       snippet,
       placements: [...placements],
       frequencyHours,
+      ...(oncePerSession ? { oncePerSession: true } : {}),
       display: value["display"] === "inpage" || value["display"] === "banner" ? value["display"] : "background",
     };
   });
 }
 
 export function serializeAdNetworks(networks: AdNetwork[]): string {
-  return `// Saved from VibeSave Admin. Snippets run only on the selected views.\nexport type AdPlacement = 'home' | 'results' | 'download';\nexport type AdNetwork = {\n  id: string;\n  name: string;\n  publisherId: string;\n  verificationTag: string;\n  snippet: string;\n  placements: AdPlacement[];\n  display?: 'background' | 'inpage' | 'banner';\n  frequencyHours?: number;\n};\n\nconst networks: AdNetwork[] = ${JSON.stringify(networks, null, 2)};\nexport default networks;\n`;
+  return `// Saved from VibeSave Admin. Snippets run only on the selected views.\nexport type AdPlacement = 'home' | 'results' | 'download';\nexport type AdNetwork = {\n  id: string;\n  name: string;\n  publisherId: string;\n  verificationTag: string;\n  snippet: string;\n  placements: AdPlacement[];\n  display?: 'background' | 'inpage' | 'banner';\n  frequencyHours?: number;\n  oncePerSession?: boolean;\n};\n\nconst networks: AdNetwork[] = ${JSON.stringify(networks, null, 2)};\nexport default networks;\n`;
 }
 
 export function parseAdNetworksSource(source: string): AdNetwork[] {

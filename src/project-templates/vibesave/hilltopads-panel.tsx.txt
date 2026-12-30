@@ -11,6 +11,7 @@ type Network = {
   placements: Placement[];
   display?: 'background' | 'inpage' | 'banner';
   frequencyHours?: number;
+  oncePerSession?: boolean;
 };
 type Check = { level: 'error' | 'warning' | 'pass'; code: string; network: string; message: string; networkId?: string };
 type Format = 'popunder' | 'inpage' | 'banner' | 'unknown';
@@ -53,8 +54,8 @@ export function adsterraMonitorDocument(network: Pick<Network, 'snippet'>, check
 
 export type AdLiveState = 'live' | 'checking' | 'unsaved' | 'off' | 'nocode' | 'failed' | 'timeout' | 'unchecked';
 
-function adLiveSignature(network: Pick<Network, 'snippet' | 'display' | 'placements' | 'frequencyHours'>): string {
-  return [network.snippet, network.display || 'background', [...network.placements].sort().join(','), network.frequencyHours ?? 0].join('\n');
+function adLiveSignature(network: Pick<Network, 'snippet' | 'display' | 'placements' | 'frequencyHours' | 'oncePerSession'>): string {
+  return [network.snippet, network.display || 'background', [...network.placements].sort().join(','), network.frequencyHours ?? 0, network.oncePerSession ? '1' : '0'].join('\n');
 }
 
 /** Live needs the saved copy, a selected page, ad code and a finished load check; it never means a paid ad was shown. */
@@ -601,6 +602,10 @@ const HilltopAdsPanel: React.FC = () => {
             <label className="block text-xs text-zinc-500 mb-1.5" htmlFor={`frequency-${network.id}`}>Show again after (hours)</label>
             <input id={`frequency-${network.id}`} type="number" min="0" max="168" step="1" value={network.frequencyHours ?? 0} onChange={(e) => update(network.id, { frequencyHours: Number(e.target.value) })} className={field + ' mb-2'} />
             <p className="text-xs text-zinc-500 mb-4">6 means at most once every six hours per browser, across page visits and reloads. 0 means every visit. Clearing browser data resets this limit; capped ads stay hidden if storage is blocked.</p>
+            <label className="flex items-center gap-2 text-xs text-zinc-300 mb-4 cursor-pointer" htmlFor={`session-cap-${network.id}`}>
+              <input id={`session-cap-${network.id}`} type="checkbox" checked={Boolean(network.oncePerSession)} onChange={(e) => update(network.id, { oncePerSession: e.target.checked })} className="w-4 h-4" />
+              Limit to 1 per session (once per browser session across pages)
+            </label>
 
             <fieldset className="mb-4">
               <legend className="text-xs text-zinc-500 mb-2">Show this network on</legend>

@@ -16,6 +16,16 @@ export function claimAdDisplay(storage: Pick<Storage, 'getItem' | 'setItem'>, id
   } catch { return false; }
 }
 
+/** Only an anonymous per-ad flag is stored for the current browser session. If storage is blocked, capped ads stay hidden. */
+export function claimSessionAdDisplay(storage: Pick<Storage, 'getItem' | 'setItem'>, id: string): boolean {
+  try {
+    const key = `vibesave:ad:session-shown:${id}`;
+    if (storage.getItem(key) !== null) return false;
+    storage.setItem(key, '1');
+    return true;
+  } catch { return false; }
+}
+
 /** Runs each owner-supplied network only in its selected view. Removing an isolated frame also revokes its timers and handlers. */
 export default function AdPlacements({ view }: { view: AdPlacement }) {
   const host = useRef<HTMLDivElement>(null);
@@ -42,6 +52,10 @@ export default function AdPlacements({ view }: { view: AdPlacement }) {
           continue;
         }
         if (frames.has(network.id) || dismissed.has(network.id)) continue;
+        if (network.oncePerSession) {
+          try { if (!claimSessionAdDisplay(window.sessionStorage, network.id)) continue; }
+          catch { continue; }
+        }
         if (network.frequencyHours) {
           try { if (!claimAdDisplay(window.localStorage, network.id, network.frequencyHours, Date.now())) continue; }
           catch { continue; }
