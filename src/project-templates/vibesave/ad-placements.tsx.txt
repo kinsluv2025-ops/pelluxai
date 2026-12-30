@@ -36,48 +36,7 @@ export default function AdPlacements({ view }: { view: AdPlacement }) {
     const dismissed = new Set<string>();
     let disposed = false;
     let revision = 0;
-    let inpageStack: HTMLDivElement | null = null;
     const managedConsent = Boolean(document.querySelector('meta[name="vibesave-consent"]'));
-    const getInpageStack = () => {
-      if (!inpageStack) {
-        inpageStack = document.createElement('div');
-        inpageStack.setAttribute('data-vibesave-floating-stack', '');
-        inpageStack.style.cssText = 'position:fixed;right:12px;bottom:12px;width:min(360px,calc(100vw - 24px));max-width:100%;display:flex;flex-direction:column;gap:8px;pointer-events:none;z-index:40';
-        host.current?.appendChild(inpageStack);
-      }
-      return inpageStack;
-    };
-    const hideSurface = (surface: HTMLElement, isInpage: boolean) => {
-      surface.style.position = 'fixed';
-      if (isInpage) {
-        surface.style.removeProperty('left');
-        surface.style.removeProperty('top');
-        surface.style.right = '12px';
-        surface.style.bottom = '12px';
-        surface.style.width = 'min(360px,calc(100vw - 24px))';
-      } else {
-        surface.style.left = '-9999px';
-        surface.style.top = '0';
-      }
-      surface.style.visibility = 'hidden';
-      surface.style.opacity = '0';
-      surface.style.pointerEvents = 'none';
-    };
-    const showSurface = (surface: HTMLElement, isInpage: boolean) => {
-      surface.style.removeProperty('left');
-      surface.style.removeProperty('top');
-      surface.style.removeProperty('right');
-      surface.style.removeProperty('bottom');
-      if (isInpage) {
-        surface.style.position = 'relative';
-        surface.style.width = '100%';
-      } else {
-        surface.style.removeProperty('position');
-      }
-      surface.style.visibility = 'visible';
-      surface.style.opacity = '1';
-      surface.style.pointerEvents = 'auto';
-    };
 
     const sync = async () => {
       const current = ++revision;
@@ -105,7 +64,6 @@ export default function AdPlacements({ view }: { view: AdPlacement }) {
         const frame = document.createElement('iframe');
         frame.title = `${network.name} advertising`;
         const visible = network.display === 'inpage' || network.display === 'banner';
-        const scriptVisible = visible && !imageBanner;
         frame.hidden = !visible;
         if (visible) {
           frame.style.cssText = 'display:block;width:100%;height:280px;border:0;background:transparent';
@@ -122,7 +80,6 @@ export default function AdPlacements({ view }: { view: AdPlacement }) {
         frame.setAttribute('sandbox', 'allow-scripts allow-popups allow-popups-to-escape-sandbox');
         frame.referrerPolicy = 'no-referrer-when-downgrade';
         let analyticsBridge = '';
-        let visibilityBridge = '';
         const displayId = typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, c => (Number(c) ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> Number(c) / 4).toString(16));
         if (imageBanner) {
           let loaded = false, inView = false, impressed = false, clicked = false;
@@ -161,72 +118,35 @@ export default function AdPlacements({ view }: { view: AdPlacement }) {
           cleanup.push(() => { observer.disconnect(); if (timer) clearTimeout(timer); window.removeEventListener('message', receive); document.removeEventListener('visibilitychange', reconsider); });
           analyticsBridge = `<script>(()=>{const id=${JSON.stringify(displayId)};const send=type=>parent.postMessage({type,displayId:id},'*');const images=[...document.images];const ready=(failed=false)=>{if(images.length&&images.every(i=>i.complete&&i.naturalWidth>0))send('banner-loaded');else if(failed&&images.some(i=>i.complete&&i.naturalWidth===0))send('banner-failed')};images.forEach(i=>{i.addEventListener('load',()=>ready());i.addEventListener('error',()=>queueMicrotask(()=>ready(true)))});ready(images.every(i=>!i.onerror));document.addEventListener('click',e=>{if(e.isTrusted&&e.target.closest('a'))send('banner-click')},true)})();<\/script>`;
         }
-        if (scriptVisible) {
-          let sized = false;
-          const receiveScript = (event: MessageEvent) => {
-            if (event.origin !== 'null' || event.source !== frame.contentWindow || event.data?.displayId !== displayId) return;
-            const surface = surfaces.get(network.id);
-            if (!surface) return;
-            const isInpage = network.display === 'inpage';
-            if (event.data.type === 'ad-ready') {
-              if (!sized && typeof event.data.height === 'number' && Number.isFinite(event.data.height) && event.data.height >= 10) {
-                sized = true;
-                frame.style.height = `${Math.min(280, Math.max(36, Math.ceil(event.data.height)))}px`;
-              }
-              showSurface(surface, isInpage);
-            } else if (event.data.type === 'ad-empty') {
-              hideSurface(surface, isInpage);
-            }
-          };
-          window.addEventListener('message', receiveScript);
-          cleanup.push(() => window.removeEventListener('message', receiveScript));
-          visibilityBridge = `<script>(()=>{const id=${JSON.stringify(displayId)};const ignore=new Set(['SCRIPT','STYLE','LINK','META','NOSCRIPT','TEMPLATE']);const media=new Set(['IMG','IFRAME','VIDEO','CANVAS','SVG','OBJECT','EMBED']);const MAX=250;let phase=0,settleAt=0,reported=false,timer=0;const hasPaint=(el,st)=>{if(media.has(el.tagName))return el.tagName!=='IMG'||el.naturalWidth!==0;if(st.backgroundImage&&st.backgroundImage!=='none')return true;if(st.backgroundColor&&st.backgroundColor!=='transparent'&&st.backgroundColor!=='rgba(0, 0, 0, 0)')return true;if(el.childNodes){for(const n of el.childNodes)if(n.nodeType===3&&n.textContent&&n.textContent.trim())return true;}else if(typeof el.textContent==='string'&&el.textContent.trim())return true;return false;};const walk=(root,out)=>{for(const el of root.querySelectorAll('*')){if(out.length>=MAX)return;out.push(el);if(el.shadowRoot)walk(el.shadowRoot,out);}};const measure=()=>{const vw=window.innerWidth||360,vh=window.innerHeight||280;let minT=Infinity,maxB=0,maxH=0;const els=[];walk(document.body,els);for(const el of els){if(ignore.has(el.tagName))continue;const st=getComputedStyle(el);if(st.display==='none'||st.visibility==='hidden'||st.visibility==='collapse'||Number(st.opacity)<=0.01)continue;if(!hasPaint(el,st))continue;const r=el.getBoundingClientRect();const left=r.left??0,right=r.right??left+r.width;if(r.width>=10&&r.height>=10&&right>0&&r.bottom>0&&left<vw&&r.top<vh){const t=Math.max(0,r.top),b=Math.min(vh,r.bottom);if(b-t>=10){if(t<minT)minT=t;if(b>maxB)maxB=b;if(b-t>maxH)maxH=b-t;}}}return maxH>0?Math.ceil(Math.max(maxH,maxB-minT)):0;};const send=(type,height)=>{parent.postMessage(height===undefined?{type,displayId:id}:{type,displayId:id,height},'*');};const check=()=>{const h=measure();if(h>=10){if(phase===0){phase=1;settleAt=Date.now()+1000;}else if(phase===1&&Date.now()>=settleAt){phase=2;const h=reported?undefined:measure();reported=true;send('ad-ready',h);}}else if(phase!==0){phase=0;send('ad-empty');}timer=setTimeout(check,phase===2?500:250);};timer=setTimeout(check,250);})();<\/script>`;
-        }
         const bridge = '<script>window.addEventListener("message",function(e){if(e.source===parent&&e.data==="vibesave-ad-click"){document.body.dispatchEvent(new MouseEvent("click",{bubbles:true}));}});<\/script>';
-        frame.src = 'data:text/html;charset=utf-8,' + encodeURIComponent(`<!doctype html><html><head><base href="${location.origin}/" target="_blank"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;background:transparent;overflow-x:hidden}img{display:block;max-width:100%;height:auto}a{display:block}</style></head><body>${network.snippet}${bridge}${analyticsBridge}${visibilityBridge}</body></html>`);
+        frame.src = 'data:text/html;charset=utf-8,' + encodeURIComponent(`<!doctype html><html><head><base href="${location.origin}/" target="_blank"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;overflow-x:hidden}img{display:block;max-width:100%;height:auto}a{display:block}</style></head><body>${network.snippet}${bridge}${analyticsBridge}</body></html>`);
         frames.set(network.id, frame);
         if (visible) {
           const surface = document.createElement('section');
           surface.setAttribute('aria-label', `${network.name} ad placement`);
-          const dismiss = (event: MouseEvent) => {
+          surface.style.cssText = `box-sizing:border-box;max-width:100%;width:${imageBanner ? '728' : '360'}px;border:1px solid #3f3f46;border-radius:12px;background:#18181b;color:#a1a1aa;overflow:hidden;margin:12px auto`;
+          if (imageBanner) surface.style.display = 'none';
+          if (network.display === 'inpage') surface.style.cssText += ';position:fixed;right:12px;bottom:12px;width:min(360px,calc(100vw - 24px));z-index:40';
+          const bar = document.createElement('div');
+          bar.style.cssText = 'display:flex;justify-content:space-between;align-items:center;padding:4px 12px;font:12px system-ui';
+          const label = document.createElement('span');
+          label.textContent = 'Advertisement';
+          const close = document.createElement('button');
+          close.type = 'button';
+          close.textContent = '×';
+          close.setAttribute('aria-label', `Close ${network.name} ad`);
+          close.style.cssText = 'min-width:44px;min-height:44px;background:transparent;border:0;color:inherit;font-size:24px;cursor:pointer';
+          close.onclick = (event) => {
             event.stopPropagation();
             dismissed.add(network.id);
             surface.remove();
-            frame.remove();
             frames.delete(network.id);
             surfaces.delete(network.id);
           };
-          if (network.display === 'inpage') {
-            surface.style.cssText = 'box-sizing:border-box;max-width:100%;background:transparent;border:0;margin:0;padding:0;overflow:hidden';
-            hideSurface(surface, true);
-            const close = document.createElement('button');
-            close.type = 'button';
-            close.textContent = '×';
-            close.setAttribute('aria-label', `Close ${network.name} ad`);
-            close.style.cssText = 'position:absolute;top:4px;right:4px;z-index:2;width:28px;height:28px;border-radius:9999px;border:0;background:rgba(24,24,27,0.72);color:#f4f4f5;font:18px/1 system-ui;cursor:pointer;display:flex;align-items:center;justify-content:center';
-            close.onclick = dismiss;
-            surface.append(frame, close);
-            surfaces.set(network.id, surface);
-            getInpageStack().appendChild(surface);
-          } else {
-            surface.style.cssText = `box-sizing:border-box;max-width:100%;width:${imageBanner ? '728' : '360'}px;border:1px solid #3f3f46;border-radius:12px;background:#18181b;color:#a1a1aa;overflow:hidden;margin:12px auto`;
-            if (imageBanner) surface.style.display = 'none';
-            else hideSurface(surface, false);
-            const bar = document.createElement('div');
-            bar.style.cssText = 'display:flex;justify-content:space-between;align-items:center;padding:4px 12px;font:12px system-ui';
-            const label = document.createElement('span');
-            label.textContent = 'Advertisement';
-            const close = document.createElement('button');
-            close.type = 'button';
-            close.textContent = '×';
-            close.setAttribute('aria-label', `Close ${network.name} ad`);
-            close.style.cssText = 'min-width:44px;min-height:44px;background:transparent;border:0;color:inherit;font-size:24px;cursor:pointer';
-            close.onclick = dismiss;
-            bar.append(label, close);
-            surface.append(bar, frame);
-            surfaces.set(network.id, surface);
-            host.current?.appendChild(surface);
-          }
+          bar.append(label, close);
+          surface.append(bar, frame);
+          surfaces.set(network.id, surface);
+          host.current?.appendChild(surface);
         } else document.body.appendChild(frame);
       }
     };
@@ -247,7 +167,6 @@ export default function AdPlacements({ view }: { view: AdPlacement }) {
       document.removeEventListener('click', click);
       for (const frame of frames.values()) frame.remove();
       for (const surface of surfaces.values()) surface.remove();
-      inpageStack?.remove();
     };
   }, [view]);
   return <div ref={host} data-testid="vibesave-ad-placements" style={{ width: '100%', minWidth: 0 }} />;

@@ -24,4 +24,4 @@
 - TikTok resolution tries fixed Tikmate, Tikwm and Cobalt endpoints in order; short-link expansion validates every redirect remains HTTPS on TikTok, preventing arbitrary server fetching.
 - VibeSave install analytics go to service-only `vibesave_install_events` (event click/instructions/installed + browser guide name only) via the anonymous, IP-limited `vibesave-install-event` project function; Admin totals ride on owner-only `install-get`, so no new admin route or visitor data is needed.
 
-- The ad visibility checker inside each floating-ad frame polls on a bounded timer (capped element walk, height reported once) instead of watching every DOM change, because a mutation-driven full-page scan can hang and crash Safari on phones.
+- Floating ad frames carry no in-frame visibility checker and are never hidden, moved or resized after creation: that mechanism crash-looped vibesave.xyz on iPhones (30 Dec) and could not be reproduced in the sandbox, so reintroduce it only in steps the owner confirms on a real phone.
