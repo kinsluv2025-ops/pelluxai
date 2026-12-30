@@ -32,15 +32,27 @@ function setupScriptAd(elements) {
   let current = elements;
   const postMessage = vi.fn();
   let mutate = () => {};
+  const docListeners = new Map();
+  const timers = [];
   class FakeObserver { constructor(cb) { mutate = cb; } observe() {} }
   runInNewContext(visibilityBridge, {
-    document: { body: { querySelectorAll: () => current }, addEventListener() {} },
-    window: { addEventListener() {} },
+    document: {
+      body: { querySelectorAll: () => current },
+      addEventListener(name, fn) { docListeners.set(name, fn); },
+    },
+    window: { innerWidth: 360, innerHeight: 280, addEventListener() {} },
     parent: { postMessage },
     MutationObserver: FakeObserver,
     getComputedStyle: (el) => el.style ?? { display: 'block', visibility: 'visible', opacity: '1' },
+    setTimeout: (fn) => { timers.push(fn); return timers.length; },
+    clearTimeout: () => {},
   });
-  return { postMessage, setElements(next) { current = next; mutate(); } };
+  return {
+    postMessage,
+    setElements(next) { current = next; mutate(); },
+    fire(event) { docListeners.get(event)?.(); },
+    flushTimers() { while (timers.length) timers.shift()(); },
+  };
 }
 
 describe('script ad visibility', () => {
@@ -54,9 +66,40 @@ describe('script ad visibility', () => {
   it('reveals when a visible ad element renders and hides again when closed', () => {
     const state = setupScriptAd([]);
     expect(state.postMessage).not.toHaveBeenCalled();
-    state.setElements([{ tagName: 'DIV', getBoundingClientRect: () => ({ top: 0, bottom: 92, width: 320, height: 92 }) }]);
+    state.setElements([{ tagName: 'DIV', textContent: 'Sponsored', getBoundingClientRect: () => ({ left: 0, right: 320, top: 0, bottom: 92, width: 320, height: 92 }) }]);
     expect(state.postMessage).toHaveBeenCalledWith({ type: 'ad-ready', displayId: 'test-display', height: 92 }, '*');
     state.setElements([]);
     expect(state.postMessage).toHaveBeenCalledWith({ type: 'ad-empty', displayId: 'test-display' }, '*');
+  });
+  it('hides again when only an empty transparent wrapper div remains after closing', () => {
+    const state = setupScriptAd([
+      { tagName: 'DIV', textContent: 'Ad offer', getBoundingClientRect: () => ({ left: 0, right: 320, top: 0, bottom: 90, width: 320, height: 90 }) },
+    ]);
+    expect(state.postMessage).toHaveBeenCalledWith({ type: 'ad-ready', displayId: 'test-display', height: 90 }, '*');
+    state.setElements([
+      { tagName: 'DIV', textContent: '', style: { display: 'block', visibility: 'visible', opacity: '1', backgroundColor: 'rgba(0, 0, 0, 0)', backgroundImage: 'none' }, getBoundingClientRect: () => ({ left: 0, right: 360, top: 0, bottom: 280, width: 360, height: 280 }) },
+    ]);
+    expect(state.postMessage).toHaveBeenCalledWith({ type: 'ad-empty', displayId: 'test-display' }, '*');
+  });
+  it('hides again when a floating ad slides off-screen or finishes a fade-out transition', () => {
+    const card = {
+      tagName: 'DIV',
+      textContent: 'Push ad',
+      style: { display: 'block', visibility: 'visible', opacity: '1' },
+      getBoundingClientRect: () => ({ left: 0, right: 320, top: 0, bottom: 80, width: 320, height: 80 }),
+    };
+    const state = setupScriptAd([card]);
+    expect(state.postMessage).toHaveBeenCalledWith({ type: 'ad-ready', displayId: 'test-display', height: 80 }, '*');
+    // Fade-out transition finishes after the initial DOM mutation
+    card.style = { display: 'block', visibility: 'visible', opacity: '0' };
+    state.fire('transitionend');
+    expect(state.postMessage).toHaveBeenLastCalledWith({ type: 'ad-empty', displayId: 'test-display' }, '*');
+    // Re-shown, then slid off-screen to the right
+    card.style = { display: 'block', visibility: 'visible', opacity: '1' };
+    state.setElements([card]);
+    expect(state.postMessage).toHaveBeenLastCalledWith({ type: 'ad-ready', displayId: 'test-display', height: 80 }, '*');
+    card.getBoundingClientRect = () => ({ left: 400, right: 720, top: 0, bottom: 80, width: 320, height: 80 });
+    state.setElements([card]);
+    expect(state.postMessage).toHaveBeenLastCalledWith({ type: 'ad-empty', displayId: 'test-display' }, '*');
   });
 });
