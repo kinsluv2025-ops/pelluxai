@@ -23,3 +23,5 @@
 - VibeSave APK metadata is service-only in project_secrets, bytes use project Storage API keys outside the public bucket, and project-apk verifies the project admin on every mutation; only the active APK is publicly downloadable.
 - TikTok resolution tries fixed Tikmate, Tikwm and Cobalt endpoints in order; short-link expansion validates every redirect remains HTTPS on TikTok, preventing arbitrary server fetching.
 - VibeSave install analytics go to service-only `vibesave_install_events` (event click/instructions/installed + browser guide name only) via the anonymous, IP-limited `vibesave-install-event` project function; Admin totals ride on owner-only `install-get`, so no new admin route or visitor data is needed.
+
+- The ad visibility checker inside each floating-ad frame polls on a bounded timer (capped element walk, height reported once) instead of watching every DOM change, because a mutation-driven full-page scan can hang and crash Safari on phones.
