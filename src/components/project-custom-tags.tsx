@@ -14,9 +14,9 @@ export function ProjectCustomTags({ projectId, adsense: showAdsense = true }: { 
   const q = useQuery({ queryKey: ['project', projectId], queryFn: () => load({ data: { id: projectId } }) });
   if (q.isPending) return <Loader2 aria-label="Loading tags and files" className="size-4 animate-spin" />;
   if (q.isError) return <div className="space-y-2"><p className="text-sm text-destructive">Could not load tags and files.</p><Button onClick={() => void q.refetch()} variant="outline">Retry</Button></div>;
-  return <TagEditor key={projectId} projectId={projectId} files={q.data.files} />;
+  return <TagEditor key={projectId} projectId={projectId} files={q.data.files} showAdsense={showAdsense} />;
 }
-function TagEditor({ projectId, files }: { projectId: string; files: { path: string; content: string }[] }) {
+function TagEditor({ projectId, files, showAdsense }: { projectId: string; files: { path: string; content: string }[]; showAdsense: boolean }) {
   const load = useServerFn(getProject);
   const save = useServerFn(saveProjectFile);
   const qc = useQueryClient();
