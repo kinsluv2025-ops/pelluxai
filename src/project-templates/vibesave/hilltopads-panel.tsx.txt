@@ -419,7 +419,6 @@ const HilltopAdsPanel: React.FC = () => {
   const [fileName, setFileName] = useState('');
   const [fileText, setFileText] = useState('');
   const [adsTxt, setAdsTxt] = useState('');
-  const [pub, setPub] = useState('');
   const [checks, setChecks] = useState<Check[]>([]);
   const [formats, setFormats] = useState<Record<string, Format>>({});
   const [previewId, setPreviewId] = useState('');
@@ -444,8 +443,6 @@ const HilltopAdsPanel: React.FC = () => {
     setChecks(d.checks || []);
     setFormats(d.formats || {});
     setPreviewId('');
-    const adsense = saved.find((n: Network) => n.id === 'adsense' || /adsense/i.test(n.name));
-    if (adsense?.publisherId) setPub(adsense.publisherId);
   };
   const load = async () => {
     const d = await call('/api/admin/tags');
@@ -553,34 +550,6 @@ const HilltopAdsPanel: React.FC = () => {
     applyData(d);
   };
 
-  const setupAdsense = async () => {
-    const id = pub.trim().replace(/^ca-/, '');
-    if (!/^pub-\d{10,20}$/.test(id)) throw new Error('Enter a publisher ID like pub-1234567890123456.');
-    const client = 'ca-' + id;
-    const verificationTag = `<meta name="google-adsense-account" content="${client}" />`;
-    const loader = `<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${client}" crossorigin="anonymous"></script>`;
-    const existing = networks.find((network) => network.id === 'adsense' || /adsense/i.test(network.name));
-    const remaining = (existing?.snippet || '').replace(/<script[^>]*adsbygoogle\.js[^>]*>\s*<\/script>\s*/gi, '').trim();
-    const nextNetwork: Network = {
-      id: 'adsense', name: 'Google AdSense', publisherId: id, verificationTag,
-      snippet: loader + (remaining ? '\n' + remaining : ''),
-      display: existing?.display || 'background',
-      placements: existing?.placements || ['home', 'results', 'download'],
-    };
-    const next = existing ? networks.map((network) => network === existing ? nextNetwork : network) : [...networks, nextNetwork];
-    const duplicates = checkDuplicateAdCodes(next);
-    if (duplicates.length) {
-      setNetworks(next);
-      setChecks(duplicates);
-      setPub(id);
-      throw new Error('Duplicate code found. The AdSense changes are in the cards but are not saved. Review the highlighted warnings, then use “Validate & save networks” if you want to keep them.');
-    }
-    const lines = adsTxt.split(/\r?\n/).filter((line) => line.trim() && !/^google\.com\s*,/i.test(line.trim()));
-    lines.push(`google.com, ${id}, DIRECT, f08c47fec0942fa0`);
-    await saveNetworks(next, lines.join('\n') + '\n');
-    setPub(id);
-  };
-
   const pick = (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0]; if (!f) return;
     setFileName(f.name); f.text().then(setFileText);
@@ -602,23 +571,12 @@ const HilltopAdsPanel: React.FC = () => {
 
       <BannerPerformance />
       <AdsterraDashboard networks={networks} statuses={adsterraStatuses} onCheck={checkAdsterra} onCheckAll={() => networks.filter(isAdsterraNetwork).forEach(checkAdsterra)} />
-      <div className="mb-6 rounded-2xl border border-zinc-700 p-4">
-        <div className="flex items-center justify-between gap-3 mb-2">
-          <div className="text-sm font-semibold text-white">Google AdSense quick setup</div>
-          <a href="https://adsense.google.com" target="_blank" rel="noreferrer" className="text-xs text-primary-light underline">Open AdSense</a>
-        </div>
-        <label htmlFor="adsense-pub" className="block text-xs text-zinc-500 mb-1.5">Publisher ID</label>
-        <input id="adsense-pub" value={pub} onChange={(e) => { setPub(e.target.value); setChecks([]); }} placeholder="pub-1234567890123456" className={field} />
-        <p className="mt-2 text-xs text-zinc-500">Adds or updates the AdSense network, verification tag, script and ads.txt line. Other networks stay unchanged.</p>
-        <button type="button" disabled={!!busy || !loaded || !pub.trim()} onClick={() => run('adsense', setupAdsense, 'AdSense saved. Run the checker below, then request a review in AdSense.')} className={btn + ' mt-3'}>{busy === 'adsense' ? 'Setting up…' : 'Set up AdSense'}</button>
-      </div>
-
       <div className="mb-4">
         <div className="text-sm font-semibold text-white">Ad networks & placements</div>
         <p className="mt-1 text-xs text-zinc-500">Choose where each network runs. Leaving every placement off turns that network off.</p>
       </div>
       {!loaded && !note && <p className="text-sm text-zinc-500 mb-4">Loading ad settings…</p>}
-      {loaded && !networks.length && <p className="text-sm text-zinc-400 mb-4">No networks configured yet. Add one below or use AdSense quick setup.</p>}
+      {loaded && !networks.length && <p className="text-sm text-zinc-400 mb-4">No networks configured yet. Add one below.</p>}
       <div className="space-y-4 mb-4">
         {networks.map((network) => (
           <article key={network.id} className="rounded-2xl border border-zinc-700 p-4" data-testid={`ad-network-${network.id}`}>
@@ -630,7 +588,7 @@ const HilltopAdsPanel: React.FC = () => {
             <label className="block text-xs text-zinc-500 mb-1.5" htmlFor={`name-${network.id}`}>Network name</label>
             <input id={`name-${network.id}`} value={network.name} onChange={(e) => update(network.id, { name: e.target.value })} className={field + ' mb-3'} />
             <label className="block text-xs text-zinc-500 mb-1.5" htmlFor={`publisher-${network.id}`}>Publisher / account ID (if supplied)</label>
-            <input id={`publisher-${network.id}`} value={network.publisherId} onChange={(e) => update(network.id, { publisherId: e.target.value })} placeholder={network.id === 'adsense' ? 'pub-1234567890123456' : 'Optional'} className={field + ' mb-4'} />
+            <input id={`publisher-${network.id}`} value={network.publisherId} onChange={(e) => update(network.id, { publisherId: e.target.value })} placeholder="Optional" className={field + ' mb-4'} />
 
             <label className="block text-xs text-zinc-500 mb-1.5" htmlFor={`display-${network.id}`}>Ad display</label>
             <select id={`display-${network.id}`} value={network.display || 'background'} onChange={(e) => update(network.id, { display: e.target.value as Network['display'] })} className={field + ' mb-2'}>

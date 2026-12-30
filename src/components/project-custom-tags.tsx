@@ -9,7 +9,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { getProject, saveProjectFile } from '@/lib/app.functions';
 import { readCustomTags, updateCustomTags, validateRootTextFile, type TagSection } from '@/lib/project-custom-tags';
 
-export function ProjectCustomTags({ projectId }: { projectId: string }) {
+export function ProjectCustomTags({ projectId, adsense: showAdsense = true }: { projectId: string; adsense?: boolean }) {
   const load = useServerFn(getProject);
   const q = useQuery({ queryKey: ['project', projectId], queryFn: () => load({ data: { id: projectId } }) });
   if (q.isPending) return <Loader2 aria-label="Loading tags and files" className="size-4 animate-spin" />;
@@ -81,15 +81,15 @@ function TagEditor({ projectId, files }: { projectId: string; files: { path: str
   });
   const busy = tags.isPending || textFile.isPending || adsense.isPending;
   return <div className="min-w-0 space-y-6 py-3 text-sm">
-    <section className="space-y-2">
+    {showAdsense && <section className="space-y-2">
       <h3 className="font-medium">Google AdSense</h3>
       <label htmlFor="adsense-pub" className="block text-xs text-muted-foreground">Publisher ID (from AdSense → Account → Account information)</label>
       <Input id="adsense-pub" placeholder="pub-1234567890123456" value={pub} disabled={busy} onChange={e => setPub(e.target.value)} />
       <Button size="sm" disabled={busy || !html || !pub.trim()} onClick={() => adsense.mutate()}><Save className="size-4" />Set up AdSense</Button>
       <Button size="sm" variant="outline" className="ml-2" asChild><a href="https://adsense.google.com/" target="_blank" rel="noopener noreferrer">Open AdSense</a></Button>
       <p className="text-xs text-muted-foreground">Adds the AdSense meta tag, the ad script and the ads.txt line in one step.</p>
-    </section>
-    <section className="space-y-2 border-t border-border pt-4">
+    </section>}
+    <section className={showAdsense ? "space-y-2 border-t border-border pt-4" : "space-y-2"}>
       <h3 className="font-medium">Verification tags (any ad network)</h3>
       <label htmlFor="verification-tags" className="block text-xs text-muted-foreground">Verification meta tags</label>
       <Textarea id="verification-tags" className="min-h-28 font-mono text-xs" value={verification} disabled={busy} onChange={e => setVerification(e.target.value)} />
@@ -102,7 +102,7 @@ function TagEditor({ projectId, files }: { projectId: string; files: { path: str
         const file = e.target.files?.[0]; e.target.value = ''; if (!file) return;
         try { if (file.size > 100_000) throw new Error('Ad code must be 100 KB or smaller.'); const code = await file.text(); updateCustomTags(html, 'ads', code); setAds(code); } catch (err) { toast.error(err instanceof Error ? err.message : 'Could not read ad code.'); }
       }} /></label></Button>
-      <label htmlFor="ad-code" className="block text-xs text-muted-foreground">Ad snippets — HilltopAds, AdSense or any other network (paste several, one after another)</label>
+      <label htmlFor="ad-code" className="block text-xs text-muted-foreground">Ad snippets — HilltopAds, Adsterra or any other network (paste several, one after another)</label>
       <Textarea id="ad-code" className="min-h-28 font-mono text-xs" value={ads} disabled={busy} onChange={e => setAds(e.target.value)} />
       <Button size="sm" disabled={busy || !html} onClick={() => tags.mutate('ads')}><Save className="size-4" />Save ad code</Button>
     </section>

@@ -10,7 +10,6 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useVideoSaver, VideoSaveStatus } from './components/VideoSaver';
 import { LogOut, Check, AlertCircle, Loader2, Users, Home, Instagram, Music, Youtube, Facebook, Clock, Download, Save, X, Edit2, Copy, RefreshCw } from 'lucide-react';
 import HilltopAdsPanel from './components/HilltopAdsPanel';
-import AdsenseChecklistPanel from './components/AdsenseChecklistPanel';
 import AdPlacements from './components/AdPlacements';
 import SignInSettings from './components/SignInSettings';
 import SocialLinksPanel from './components/SocialLinksPanel';
@@ -664,14 +663,12 @@ function VibeSaveApp() {
             <div className="grid grid-cols-3 gap-3 mb-8">
               <button onClick={() => document.getElementById('signin-settings')?.scrollIntoView({ behavior: 'smooth' })} className="py-4 rounded-2xl bg-gradient-logo text-white font-semibold text-sm">Sign-in settings</button>
               <button onClick={() => document.getElementById('hilltopads')?.scrollIntoView({ behavior: 'smooth' })} className="py-4 rounded-2xl bg-gradient-logo text-white font-semibold text-sm">Ads</button>
-              <button onClick={() => document.getElementById('adsense-checklist')?.scrollIntoView({ behavior: 'smooth' })} className="py-4 rounded-2xl bg-gradient-logo text-white font-semibold text-sm">AdSense checklist</button>
               <button onClick={() => document.getElementById('site-pages')?.scrollIntoView({ behavior: 'smooth' })} className="py-4 rounded-2xl bg-gradient-logo text-white font-semibold text-sm">Privacy, About & Contact</button>
               <button onClick={() => document.getElementById('social-links')?.scrollIntoView({ behavior: 'smooth' })} className="py-4 rounded-2xl bg-gradient-logo text-white font-semibold text-sm">Social links</button>
             </div>
             <InstallCardPanel />
             <ApkPanel />
             <div id="hilltopads" className="scroll-mt-24"><HilltopAdsPanel /></div>
-            <AdsenseChecklistPanel />
             <SignInSettings adminEmail={user?.email} />
             <SitePagesPanel />
             <div id="social-links" className="scroll-mt-24"><SocialLinksPanel /></div>
