@@ -49,16 +49,25 @@ export default function AdPlacements({ view }: { view: AdPlacement }) {
     };
     const hideSurface = (surface: HTMLElement, isInpage: boolean) => {
       surface.style.position = 'fixed';
-      surface.style.left = '-9999px';
-      surface.style.top = '0';
+      if (isInpage) {
+        surface.style.removeProperty('left');
+        surface.style.removeProperty('top');
+        surface.style.right = '12px';
+        surface.style.bottom = '12px';
+        surface.style.width = 'min(360px,calc(100vw - 24px))';
+      } else {
+        surface.style.left = '-9999px';
+        surface.style.top = '0';
+      }
       surface.style.visibility = 'hidden';
       surface.style.opacity = '0';
       surface.style.pointerEvents = 'none';
-      if (isInpage) surface.style.width = 'min(360px,calc(100vw - 24px))';
     };
     const showSurface = (surface: HTMLElement, isInpage: boolean) => {
       surface.style.removeProperty('left');
       surface.style.removeProperty('top');
+      surface.style.removeProperty('right');
+      surface.style.removeProperty('bottom');
       if (isInpage) {
         surface.style.position = 'relative';
         surface.style.width = '100%';
