@@ -46,6 +46,7 @@ function VibeSaveApp() {
   const [retryCount, setRetryCount] = useState(0);
   const [isChecking, setIsChecking] = useState(false);
   const retryNowRef = useRef<() => void>(() => {});
+  const recoverInitRef = useRef<() => void>(() => {});
   const userRef = useRef<any>(null);
   userRef.current = user;
 
@@ -234,6 +235,7 @@ function VibeSaveApp() {
       setLoading(false);
     };
 
+    recoverInitRef.current = initializeAuth;
     initializeAuth();
   }, []);
 
@@ -445,7 +447,7 @@ function VibeSaveApp() {
       if (healthy) {
         const recovered = failures > 0;
         failures = 0; setRetryCount(0);
-        if (recovered && !userRef.current) { window.location.reload(); return; }
+        if (recovered && !userRef.current) { recoverInitRef.current(); }
         schedule(15000);
       } else {
         failures += 1; setRetryCount(failures);
