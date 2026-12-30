@@ -64,6 +64,7 @@ export default function AdPlacements({ view }: { view: AdPlacement }) {
         const frame = document.createElement('iframe');
         frame.title = `${network.name} advertising`;
         const visible = network.display === 'inpage' || network.display === 'banner';
+        const scriptVisible = visible && !imageBanner;
         frame.hidden = !visible;
         if (visible) {
           frame.style.cssText = 'display:block;width:100%;height:280px;border:0;background:transparent';
@@ -80,6 +81,7 @@ export default function AdPlacements({ view }: { view: AdPlacement }) {
         frame.setAttribute('sandbox', 'allow-scripts allow-popups allow-popups-to-escape-sandbox');
         frame.referrerPolicy = 'no-referrer-when-downgrade';
         let analyticsBridge = '';
+        let visibilityBridge = '';
         const displayId = typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, c => (Number(c) ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> Number(c) / 4).toString(16));
         if (imageBanner) {
           let loaded = false, inView = false, impressed = false, clicked = false;
@@ -118,33 +120,74 @@ export default function AdPlacements({ view }: { view: AdPlacement }) {
           cleanup.push(() => { observer.disconnect(); if (timer) clearTimeout(timer); window.removeEventListener('message', receive); document.removeEventListener('visibilitychange', reconsider); });
           analyticsBridge = `<script>(()=>{const id=${JSON.stringify(displayId)};const send=type=>parent.postMessage({type,displayId:id},'*');const images=[...document.images];const ready=(failed=false)=>{if(images.length&&images.every(i=>i.complete&&i.naturalWidth>0))send('banner-loaded');else if(failed&&images.some(i=>i.complete&&i.naturalWidth===0))send('banner-failed')};images.forEach(i=>{i.addEventListener('load',()=>ready());i.addEventListener('error',()=>queueMicrotask(()=>ready(true)))});ready(images.every(i=>!i.onerror));document.addEventListener('click',e=>{if(e.isTrusted&&e.target.closest('a'))send('banner-click')},true)})();<\/script>`;
         }
+        if (scriptVisible) {
+          const receiveScript = (event: MessageEvent) => {
+            if (event.origin !== 'null' || event.source !== frame.contentWindow || event.data?.displayId !== displayId) return;
+            const surface = surfaces.get(network.id);
+            if (!surface) return;
+            if (event.data.type === 'ad-ready') {
+              if (typeof event.data.height === 'number' && Number.isFinite(event.data.height) && event.data.height >= 10) {
+                frame.style.height = `${Math.min(280, Math.max(50, Math.ceil(event.data.height)))}px`;
+              }
+              if (network.display === 'inpage') {
+                surface.style.visibility = 'visible';
+                surface.style.opacity = '1';
+                surface.style.pointerEvents = 'auto';
+              } else {
+                surface.style.removeProperty('position');
+                surface.style.removeProperty('left');
+                surface.style.removeProperty('top');
+                surface.style.removeProperty('visibility');
+                surface.style.removeProperty('opacity');
+                surface.style.removeProperty('pointer-events');
+              }
+            } else if (event.data.type === 'ad-empty') {
+              surface.style.visibility = 'hidden';
+              surface.style.opacity = '0';
+              surface.style.pointerEvents = 'none';
+              if (network.display !== 'inpage') {
+                surface.style.position = 'fixed';
+                surface.style.left = '-9999px';
+                surface.style.top = '0';
+              }
+            }
+          };
+          window.addEventListener('message', receiveScript);
+          cleanup.push(() => window.removeEventListener('message', receiveScript));
+          visibilityBridge = `<script>(()=>{const id=${JSON.stringify(displayId)};const ignore=new Set(['SCRIPT','STYLE','LINK','META','NOSCRIPT','TEMPLATE']);let shown=false,lastH=0;const measure=()=>{let minT=Infinity,maxB=0,maxH=0;for(const el of document.body.querySelectorAll('*')){if(ignore.has(el.tagName))continue;const st=getComputedStyle(el);if(st.display==='none'||st.visibility==='hidden'||Number(st.opacity)===0)continue;const r=el.getBoundingClientRect();if(r.width>=10&&r.height>=10){if(r.top<minT)minT=r.top;if(r.bottom>maxB)maxB=r.bottom;if(r.height>maxH)maxH=r.height;}}return maxH>0?Math.ceil(Math.max(maxH,maxB-minT)):0;};const check=()=>{const h=measure();if(h>=10){if(!shown||Math.abs(h-lastH)>=8){shown=true;lastH=h;parent.postMessage({type:'ad-ready',displayId:id,height:h},'*');}}else if(shown){shown=false;lastH=0;parent.postMessage({type:'ad-empty',displayId:id},'*');}};new MutationObserver(check).observe(document.body,{childList:true,subtree:true,attributes:true});document.addEventListener('load',check,true);window.addEventListener('resize',check);check();})();<\/script>`;
+        }
         const bridge = '<script>window.addEventListener("message",function(e){if(e.source===parent&&e.data==="vibesave-ad-click"){document.body.dispatchEvent(new MouseEvent("click",{bubbles:true}));}});<\/script>';
-        frame.src = 'data:text/html;charset=utf-8,' + encodeURIComponent(`<!doctype html><html><head><base href="${location.origin}/" target="_blank"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;overflow-x:hidden}img{display:block;max-width:100%;height:auto}a{display:block}</style></head><body>${network.snippet}${bridge}${analyticsBridge}</body></html>`);
+        frame.src = 'data:text/html;charset=utf-8,' + encodeURIComponent(`<!doctype html><html><head><base href="${location.origin}/" target="_blank"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;background:transparent;overflow-x:hidden}img{display:block;max-width:100%;height:auto}a{display:block}</style></head><body>${network.snippet}${bridge}${analyticsBridge}${visibilityBridge}</body></html>`);
         frames.set(network.id, frame);
         if (visible) {
           const surface = document.createElement('section');
           surface.setAttribute('aria-label', `${network.name} ad placement`);
-          surface.style.cssText = `box-sizing:border-box;max-width:100%;width:${imageBanner ? '728' : '360'}px;border:1px solid #3f3f46;border-radius:12px;background:#18181b;color:#a1a1aa;overflow:hidden;margin:12px auto`;
-          if (imageBanner) surface.style.display = 'none';
-          if (network.display === 'inpage') surface.style.cssText += ';position:fixed;right:12px;bottom:12px;width:min(360px,calc(100vw - 24px));z-index:40';
-          const bar = document.createElement('div');
-          bar.style.cssText = 'display:flex;justify-content:space-between;align-items:center;padding:4px 12px;font:12px system-ui';
-          const label = document.createElement('span');
-          label.textContent = 'Advertisement';
-          const close = document.createElement('button');
-          close.type = 'button';
-          close.textContent = '×';
-          close.setAttribute('aria-label', `Close ${network.name} ad`);
-          close.style.cssText = 'min-width:44px;min-height:44px;background:transparent;border:0;color:inherit;font-size:24px;cursor:pointer';
-          close.onclick = (event) => {
-            event.stopPropagation();
-            dismissed.add(network.id);
-            surface.remove();
-            frames.delete(network.id);
-            surfaces.delete(network.id);
-          };
-          bar.append(label, close);
-          surface.append(bar, frame);
+          if (network.display === 'inpage') {
+            surface.style.cssText = 'box-sizing:border-box;position:fixed;right:12px;bottom:12px;width:min(360px,calc(100vw - 24px));max-width:100%;background:transparent;border:0;margin:0;padding:0;overflow:hidden;z-index:40;visibility:hidden;opacity:0;pointer-events:none';
+            surface.append(frame);
+          } else {
+            surface.style.cssText = `box-sizing:border-box;max-width:100%;width:${imageBanner ? '728' : '360'}px;border:1px solid #3f3f46;border-radius:12px;background:#18181b;color:#a1a1aa;overflow:hidden;margin:12px auto`;
+            if (imageBanner) surface.style.display = 'none';
+            else surface.style.cssText += ';position:fixed;left:-9999px;top:0;visibility:hidden;opacity:0;pointer-events:none';
+            const bar = document.createElement('div');
+            bar.style.cssText = 'display:flex;justify-content:space-between;align-items:center;padding:4px 12px;font:12px system-ui';
+            const label = document.createElement('span');
+            label.textContent = 'Advertisement';
+            const close = document.createElement('button');
+            close.type = 'button';
+            close.textContent = '×';
+            close.setAttribute('aria-label', `Close ${network.name} ad`);
+            close.style.cssText = 'min-width:44px;min-height:44px;background:transparent;border:0;color:inherit;font-size:24px;cursor:pointer';
+            close.onclick = (event) => {
+              event.stopPropagation();
+              dismissed.add(network.id);
+              surface.remove();
+              frames.delete(network.id);
+              surfaces.delete(network.id);
+            };
+            bar.append(label, close);
+            surface.append(bar, frame);
+          }
           surfaces.set(network.id, surface);
           host.current?.appendChild(surface);
         } else document.body.appendChild(frame);
