@@ -2,7 +2,8 @@
 - [x] Owner confirmed VibeSave stayed open on their phone after the recovery fix.
 - [x] Restore only HilltopAds floating styling; retain iframe loading, size, sandbox and close control.
 - [x] Isolated WebKit/Chromium checks confirm transparent HilltopAds surface, unchanged other frames, dismissal and one load; 15 regression tests and build pass. Real-ad Chromium check passes; longer real-ad WebKit check became unresponsive, so physical-phone stability remains unconfirmed.
-- [ ] Restore Vibesave in-push and Adsterra Social Bar separately after owner phone confirmation of each step.
+- [x] Owner confirmed the phone stayed open with HilltopAds frameless (31 Dec). Vibesave in-push made frameless the same way; live Chromium phone-size check passes (both transparent, Social Bar still framed, close works, one load).
+- [ ] Restore Adsterra Social Bar after the owner confirms the in-push step on their phone.
 
 ## Giftedone clear active-trade button
 - [x] Replace the small switch with Turn ON / Turn OFF and distinguish saved state from unsaved selection; preserve limits and bot state.
