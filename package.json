@@ -12,6 +12,10 @@
     "format": "prettier --write ."
   },
   "overrides": {
+    "htmlparser2": {
+      ".": "8.0.2",
+      "entities": "4.5.0"
+    },
     "rolldown": "1.2.1",
     "hono": "4.13.21",
     "@hono/node-server": "^2.1.11"
