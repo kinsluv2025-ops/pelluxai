@@ -24,7 +24,6 @@ import { ProjectCodeProtection } from "@/components/project-code-protection";
 import { BuildPanel, SecurityPanel, SeoPanel } from "@/components/project-health-panels";
 import { DomainRecordList } from "@/components/domain-record-list";
 import { domainReadiness } from "@/lib/domain-readiness";
-import { ProjectCustomTags } from "@/components/project-custom-tags";
 
 function CopyCell({ value, wrap = false }: { value: string; wrap?: boolean }) {
   return (
@@ -156,10 +155,8 @@ export function ProjectSettingsDialog({
             <TabsTrigger value="domains">Domains</TabsTrigger>
             {onIntegrations && <TabsTrigger value="integrations">Integrations</TabsTrigger>}
             <TabsTrigger value="checks">Checks</TabsTrigger>
-            <TabsTrigger value="tags">Tags & files</TabsTrigger>
             <TabsTrigger value="advanced">Advanced</TabsTrigger>
           </TabsList>
-          <TabsContent value="tags"><ProjectCustomTags projectId={projectId} /></TabsContent>
           <TabsContent value="integrations" className="space-y-3 pt-3">
             <p className="text-sm text-muted-foreground">Sign-in, OAuth apps, database, secrets and connected services are together in the project Integrations hub.</p>
             <Button variant="outline" onClick={onIntegrations}>Open integrations</Button>
